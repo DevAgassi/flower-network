@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### CI `database` job could not find `@flower/i18n`
+
+- **When:** 2026-11-28 · PLT-15 (#112)
+- **Symptom:** in CI the `database` job failed at `pnpm db:migrate` with `TS2307: Cannot find module '@flower/i18n'`, while the `checks` job was green.
+- **Cause:** workspace packages export only their built `dist/`. `db:migrate` ran `nest build` directly, not through turbo, so `^build` never ran and a clean checkout had no `packages/i18n/dist`. `checks` passed because `typecheck`, `test` and `build` go through turbo. The API had imported no workspace package before.
+- **Fix:** the root `db:migrate` first runs `turbo run build --filter=@flower/api^...` (the API's workspace dependencies, not the API itself). Later steps of the job (e2e, `api:generate`) reuse that `dist/`.
+- **Lesson:** a root script that builds or runs an app outside turbo must build the app's workspace dependencies first.
+
 ### Money through Intl without floats
 
 - **When:** 2026-11-28 · PLT-15 (#112)

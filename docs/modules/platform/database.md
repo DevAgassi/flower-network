@@ -46,13 +46,13 @@ await this.db.transaction(async (tx: Transaction) => {
 
 Change a `*.schema.ts` → `db:generate` → review the generated SQL → `db:migrate` → commit the schema and the migration together.
 
-| Command                                                        | What it does                                                                                  |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `pnpm db:migrate`                                              | Builds the API, applies Drizzle migrations (table `drizzle.migrations`) and the outbox schema |
-| `pnpm db:studio`                                               | Opens Drizzle Studio                                                                          |
-| `pnpm --filter @flower/api db:generate`                        | Generates a migration from schema changes                                                     |
-| `pnpm --filter @flower/api db:generate --custom --name=<name>` | Empty migration for hand-written SQL (extensions, views)                                      |
-| `pnpm --filter @flower/api db:check`                           | Checks migration files for consistency                                                        |
+| Command                                                        | What it does                                                                                                             |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm db:migrate`                                              | Builds the API and its workspace packages, applies Drizzle migrations (table `drizzle.migrations`) and the outbox schema |
+| `pnpm db:studio`                                               | Opens Drizzle Studio                                                                                                     |
+| `pnpm --filter @flower/api db:generate`                        | Generates a migration from schema changes                                                                                |
+| `pnpm --filter @flower/api db:generate --custom --name=<name>` | Empty migration for hand-written SQL (extensions, views)                                                                 |
+| `pnpm --filter @flower/api db:check`                           | Checks migration files for consistency                                                                                   |
 
 `0000_enable_extensions.sql` enables `ltree` (category trees, init.md §4.2).
 
