@@ -71,4 +71,4 @@ POST /products
 
 ## Not yet
 
-Option types (CAT-03), prices (CAT-04), photos (CAT-05), bouquet recipes and `kit_type` (CAT-06), barcodes (POS), the public storefront API (STF-01).
+Option types (CAT-03), prices (CAT-04), photos (CAT-05), bouquet recipes and `kit_type` (CAT-06), barcodes (POS), the public storefront API (STF-01). The admin screens for options, prices, photos and bouquet recipes come with CAT-03…CAT-06, each in its own feature.

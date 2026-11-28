@@ -65,4 +65,4 @@ The `CASE` is needed: `subpath`/`subltree` with an empty remainder fails with `i
 
 ## Not yet
 
-Reordering products inside a taxon and storefront category pages (ADM-02, STF-01), taxon images and SEO texts, translated names (PLT-16), seed taxonomies (PLT-08).
+Reordering products inside a taxon and storefront category pages (STF-01), taxon images and SEO texts, translated names (PLT-16), seed taxonomies (PLT-08).

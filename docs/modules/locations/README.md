@@ -35,7 +35,7 @@ flowchart LR
 
 ## Guides
 
-None yet — location screens arrive in the admin with ADM-02.
+- [Manage locations](guides/locations.md): owner and admin.
 
 ## Journal
 

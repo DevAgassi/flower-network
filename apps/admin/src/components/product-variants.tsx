@@ -1,0 +1,281 @@
+import { type FormEvent, useState } from 'react';
+import { useServerFn } from '@tanstack/react-start';
+import { useTranslations } from 'use-intl';
+import { ConfirmDialog } from '#/components/confirm-dialog';
+import { FormError } from '#/components/form-error';
+import { Badge } from '#/components/ui/badge';
+import { Button } from '#/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '#/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '#/components/ui/dialog';
+import { Input } from '#/components/ui/input';
+import { Label } from '#/components/ui/label';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '#/components/ui/table';
+import type { ApiError } from '#/server/failure';
+import {
+  type Product,
+  type Variant,
+  createVariant,
+  deleteVariant,
+  updateVariant,
+} from '#/server/products.functions';
+
+type Editing = { kind: 'add' } | { kind: 'edit'; variant: Variant } | null;
+
+interface ProductVariantsProps {
+  product: Product;
+  /** Called after any change so the page reloads the product. */
+  onChanged: () => Promise<void>;
+}
+
+/** Variants block of the product page: sellable marker, add, edit and delete (never the master). */
+export function ProductVariants({ product, onChanged }: ProductVariantsProps) {
+  const t = useTranslations('variants');
+  const common = useTranslations('common');
+  const create = useServerFn(createVariant);
+  const update = useServerFn(updateVariant);
+  const remove = useServerFn(deleteVariant);
+  const [editing, setEditing] = useState<Editing>(null);
+  const [toDelete, setToDelete] = useState<Variant | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [pending, setPending] = useState(false);
+
+  const nextPosition = product.variants
+    .filter((variant) => !variant.isMaster)
+    .reduce((max, variant) => Math.max(max, variant.position + 1), 0);
+
+  function open(next: Editing) {
+    setError(null);
+    setEditing(next);
+  }
+
+  async function onSave(values: { sku: string; position: number }) {
+    if (!editing) return;
+    setPending(true);
+    setError(null);
+    try {
+      const result =
+        editing.kind === 'add'
+          ? await create({ data: { productId: product.id, ...values } })
+          : await update({
+              data: {
+                productId: product.id,
+                variantId: editing.variant.id,
+                ...values,
+              },
+            });
+      if (result.ok) {
+        setEditing(null);
+        await onChanged();
+      } else {
+        setError(result.error);
+      }
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function onDelete() {
+    if (!toDelete) return;
+    setPending(true);
+    setError(null);
+    try {
+      const result = await remove({
+        data: { productId: product.id, variantId: toDelete.id },
+      });
+      if (result.ok) {
+        setToDelete(null);
+        await onChanged();
+      } else {
+        setError(result.error);
+      }
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('title')}</CardTitle>
+        <CardDescription>{t('masterRule')}</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('columns.sku')}</TableHead>
+              <TableHead>{t('columns.position')}</TableHead>
+              <TableHead>{t('columns.kind')}</TableHead>
+              <TableHead className="text-right">
+                <span className="sr-only">{t('columns.actions')}</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {product.variants.map((variant) => (
+              <TableRow key={variant.id}>
+                <TableCell className="font-medium">{variant.sku}</TableCell>
+                <TableCell>{variant.position}</TableCell>
+                <TableCell className="flex gap-1">
+                  {variant.isMaster && (
+                    <Badge variant="outline">{t('master')}</Badge>
+                  )}
+                  {product.sellableVariantIds.includes(variant.id) && (
+                    <Badge variant="secondary">{t('sellable')}</Badge>
+                  )}
+                </TableCell>
+                <TableCell className="text-right">
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => open({ kind: 'edit', variant })}
+                    >
+                      {common('edit')}
+                    </Button>
+                    {!variant.isMaster && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setError(null);
+                          setToDelete(variant);
+                        }}
+                      >
+                        {common('delete')}
+                      </Button>
+                    )}
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        <div>
+          <Button variant="outline" onClick={() => open({ kind: 'add' })}>
+            {t('add')}
+          </Button>
+        </div>
+      </CardContent>
+
+      <Dialog
+        open={editing !== null}
+        onOpenChange={(isOpen) => !isOpen && setEditing(null)}
+      >
+        <DialogContent>
+          {editing && (
+            <VariantForm
+              // A fresh form for every opening: values start from the variant, not from the last edit.
+              key={editing.kind === 'edit' ? editing.variant.id : 'add'}
+              variant={editing.kind === 'edit' ? editing.variant : undefined}
+              defaultPosition={nextPosition}
+              error={error}
+              pending={pending}
+              onSubmit={onSave}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={toDelete !== null}
+        onOpenChange={(isOpen) => !isOpen && setToDelete(null)}
+        title={t('deleteTitle')}
+        description={t('deleteDescription', { sku: toDelete?.sku ?? '' })}
+        confirmLabel={common('delete')}
+        pending={pending}
+        error={error}
+        onConfirm={onDelete}
+      />
+    </Card>
+  );
+}
+
+interface VariantFormProps {
+  variant?: Variant;
+  defaultPosition: number;
+  error: ApiError | null;
+  pending: boolean;
+  onSubmit: (values: { sku: string; position: number }) => void;
+}
+
+function VariantForm({
+  variant,
+  defaultPosition,
+  error,
+  pending,
+  onSubmit,
+}: VariantFormProps) {
+  const t = useTranslations('variants.form');
+  const common = useTranslations('common');
+  const [sku, setSku] = useState(variant?.sku ?? '');
+  const [position, setPosition] = useState(
+    String(variant?.position ?? defaultPosition),
+  );
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    onSubmit({ sku: sku.trim(), position: Number(position) });
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      <DialogHeader>
+        <DialogTitle>{variant ? t('editTitle') : t('addTitle')}</DialogTitle>
+      </DialogHeader>
+      <FormError error={error} />
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="variant-sku">{t('sku')}</Label>
+        <Input
+          id="variant-sku"
+          value={sku}
+          maxLength={64}
+          required
+          pattern="[A-Za-z0-9][A-Za-z0-9._\-]*"
+          title={t('skuHint')}
+          onChange={(event) => setSku(event.target.value)}
+        />
+        <p className="text-muted-foreground text-sm">{t('skuHint')}</p>
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="variant-position">{t('position')}</Label>
+        <Input
+          id="variant-position"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={10000}
+          step={1}
+          value={position}
+          required
+          onChange={(event) => setPosition(event.target.value)}
+        />
+        <p className="text-muted-foreground text-sm">{t('positionHint')}</p>
+      </div>
+      <DialogFooter>
+        <Button type="submit" disabled={pending}>
+          {common('save')}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}

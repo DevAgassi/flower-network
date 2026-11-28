@@ -35,7 +35,8 @@ flowchart LR
 
 ## Guides
 
-None yet — catalog screens arrive with ADM-02.
+- [Manage products](guides/products.md): owner and admin.
+- [Manage categories](guides/categories.md): owner and admin.
 
 ## Journal
 
