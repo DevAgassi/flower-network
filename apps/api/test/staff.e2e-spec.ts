@@ -132,6 +132,7 @@ describe('Roles, permissions and staff management (e2e)', () => {
             'staff:manage',
             'locations:manage',
             'catalog:manage',
+            'inventory:read',
           ],
           locations: 'all',
         }),

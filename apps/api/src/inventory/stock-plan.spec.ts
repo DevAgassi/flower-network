@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import {
+  assertValidLines,
+  InsufficientStockException,
+  lockOrder,
+  planMovements,
+  stockKey,
+  type StockMovementLine,
+} from './stock-plan.js';
+
+const L1 = '0190a000-0000-7000-8000-000000000001';
+const L2 = '0190a000-0000-7000-8000-000000000002';
+const V1 = '0190b000-0000-7000-8000-00000000000a';
+const V2 = '0190b000-0000-7000-8000-00000000000b';
+
+const receipt = { type: 'goods_receipt', id: L1 } as const;
+const order = { type: 'order', id: L1 } as const;
+
+function line(over: Partial<StockMovementLine>): StockMovementLine {
+  return { locationId: L1, variantId: V1, type: 'receipt', qty: 1, ...over };
+}
+
+describe('assertValidLines', () => {
+  it('accepts lines matching sign and source', () => {
+    expect(() => assertValidLines(receipt, [line({ qty: 5 })])).not.toThrow();
+    expect(() =>
+      assertValidLines({ type: 'stock_count', id: L1 }, [
+        line({ type: 'count_adjustment', qty: -2 }),
+        line({ type: 'count_adjustment', qty: 3, variantId: V2 }),
+      ]),
+    ).not.toThrow();
+    expect(() =>
+      assertValidLines({ type: 'return', id: L1 }, [
+        line({ type: 'write_off', qty: -1 }),
+      ]),
+    ).not.toThrow();
+  });
+
+  it('rejects an empty document', () => {
+    expect(() => assertValidLines(receipt, [])).toThrow(/at least one line/);
+  });
+
+  it.each([0, 1.5, Number.NaN, 2 ** 31])('rejects quantity %s', (qty) => {
+    expect(() => assertValidLines(receipt, [line({ qty })])).toThrow(
+      /Invalid quantity/,
+    );
+  });
+
+  it('rejects a sign that does not fit the type', () => {
+    expect(() => assertValidLines(receipt, [line({ qty: -1 })])).toThrow(
+      /cannot have quantity/,
+    );
+    expect(() =>
+      assertValidLines(order, [line({ type: 'sale_pos', qty: 1 })]),
+    ).toThrow(/cannot have quantity/);
+  });
+
+  it('rejects a type from a foreign source', () => {
+    expect(() =>
+      assertValidLines(order, [line({ type: 'receipt', qty: 1 })]),
+    ).toThrow(/cannot come from a order/);
+  });
+});
+
+describe('lockOrder', () => {
+  it('dedupes and sorts by location, then variant, case-insensitively', () => {
+    const keys = lockOrder([
+      { locationId: L2, variantId: V1 },
+      { locationId: L1, variantId: V2.toUpperCase() },
+      { locationId: L1, variantId: V1 },
+      { locationId: L1.toUpperCase(), variantId: V2 },
+    ]);
+    expect(keys).toEqual([
+      { locationId: L1, variantId: V1 },
+      { locationId: L1, variantId: V2 },
+      { locationId: L2, variantId: V1 },
+    ]);
+  });
+});
+
+describe('planMovements', () => {
+  const k11 = stockKey({ locationId: L1, variantId: V1 });
+
+  it('runs a balance per stock row in line order', () => {
+    const { movements, balances } = planMovements(new Map([[k11, 3]]), [
+      line({ type: 'sale_pos', qty: -2 }),
+      line({ type: 'sale_pos', qty: -1 }),
+      line({ locationId: L2, qty: 4 }),
+    ]);
+    expect(movements.map((m) => m.qtyAfter)).toEqual([1, 0, 4]);
+    expect(balances.get(k11)).toBe(0);
+    expect(balances.get(stockKey({ locationId: L2, variantId: V1 }))).toBe(4);
+  });
+
+  it('treats a missing row as zero', () => {
+    const { movements } = planMovements(new Map(), [line({ qty: 2 })]);
+    expect(movements[0]?.qtyAfter).toBe(2);
+  });
+
+  it('refuses to go below zero, naming every short item once', () => {
+    const run = () =>
+      planMovements(new Map([[k11, 1]]), [
+        line({ type: 'sale_pos', qty: -2 }),
+        line({ type: 'sale_pos', qty: -1 }),
+        line({ type: 'sale_pos', qty: -1, variantId: V2 }),
+      ]);
+    expect(run).toThrow(InsufficientStockException);
+    try {
+      run();
+    } catch (e) {
+      expect((e as InsufficientStockException).items).toEqual([
+        { locationId: L1, variantId: V1, available: 1, requested: 2 },
+        { locationId: L1, variantId: V2, available: 0, requested: 1 },
+      ]);
+    }
+  });
+
+  it('checks intermediate balances, not only the final one', () => {
+    expect(() =>
+      planMovements(new Map(), [
+        line({ type: 'count_adjustment', qty: -1 }),
+        line({ type: 'count_adjustment', qty: 5 }),
+      ]),
+    ).toThrow(InsufficientStockException);
+  });
+});

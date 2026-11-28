@@ -465,6 +465,40 @@ export interface paths {
         patch: operations["OptionValues_update"];
         trace?: never;
     };
+    "/locations/{locationId}/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock of a location, one page at a time */
+        get: operations["Inventory_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/locations/{locationId}/stock/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock ledger of a location, newest first, one page at a time */
+        get: operations["Inventory_movements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -532,7 +566,7 @@ export interface components {
          */
         StaffRole: "owner" | "admin" | "florist" | "courier";
         /** @enum {string} */
-        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage";
+        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read";
         ApiError: {
             /** @example 401 */
             statusCode: number;
@@ -902,6 +936,72 @@ export interface components {
             slug?: string;
             position?: number;
         };
+        StockPage: {
+            items: components["schemas"]["StockItem"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        StockItem: {
+            /** Format: uuid */
+            variantId: string;
+            sku: string;
+            /** Format: uuid */
+            productId: string;
+            productName: string;
+            /** @description Pieces at the location */
+            physicalQty: number;
+            /** @description Pieces promised to unfinished orders */
+            reservedQty: number;
+            /** @description Physical minus reserved, never below 0 */
+            availableQty: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        StockMovementPage: {
+            items: components["schemas"]["StockMovement"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        StockMovement: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            variantId: string;
+            sku: string;
+            productName: string;
+            type: components["schemas"]["StockMovementType"];
+            /** @description Signed pieces, never 0 */
+            qty: number;
+            /** @description Physical quantity right after this movement */
+            qtyAfter: number;
+            sourceType: components["schemas"]["StockSourceType"];
+            /** Format: uuid */
+            sourceId: string;
+            reason: string | null;
+            /**
+             * Format: uuid
+             * @description Null for system jobs
+             */
+            userId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /**
+         * @description Why stock changed; the sign of `qty` follows the type (`count_adjustment` either way)
+         * @enum {string}
+         */
+        StockMovementType: "receipt" | "sale_online" | "sale_pos" | "return" | "write_off" | "transfer_out" | "transfer_in" | "transfer_loss" | "assembly_consume" | "assembly_produce" | "count_adjustment";
+        /**
+         * @description The kind of document a movement comes from
+         * @enum {string}
+         */
+        StockSourceType: "goods_receipt" | "order" | "stock_transfer" | "stock_count" | "return" | "write_off" | "assembly";
     };
     responses: never;
     parameters: never;
@@ -2981,6 +3081,126 @@ export interface operations {
             };
             /** @description Slug already used in the type */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Inventory_list: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                locationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `inventory:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Inventory_movements: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+                /** @description Only movements of this variant */
+                variantId?: string;
+            };
+            header?: never;
+            path: {
+                locationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockMovementPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `inventory:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

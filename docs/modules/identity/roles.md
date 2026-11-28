@@ -30,6 +30,7 @@ Defined in one place, [`permissions.ts`](../../../apps/api/src/identity/permissi
 | `staff:manage`     | ✓     | ✓ (florists and couriers only) | –       | –       |
 | `locations:manage` | ✓     | ✓                              | –       | –       |
 | `catalog:manage`   | ✓     | ✓                              | –       | –       |
+| `inventory:read`   | ✓     | ✓                              | ✓       | –       |
 
 The owner always has every permission.
 

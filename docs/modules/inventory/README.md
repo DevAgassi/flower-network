@@ -1,0 +1,52 @@
+---
+title: Inventory
+module: inventory
+kind: overview
+audience: [developer]
+---
+
+# Inventory
+
+How many pieces of each variant every location holds, and why that number changed. The **ledger** (`stock_movements`) is the source of truth; `location_stocks.physical_qty` is a cache updated in the same transaction as the movement.
+
+Roadmap: INV-01 ([#41](https://github.com/DevAgassi/flower-network/issues/41)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §2.5, §4.3, §8.3](../../../init.md)
+
+## Pieces
+
+| Piece                                   | Code                                                                                                                                                                   | Reference                                |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `location_stocks`, `stock_movements`    | [`inventory.schema.ts`](../../../apps/api/src/inventory/inventory.schema.ts)                                                                                           | [Stock ledger](ledger.md#data)           |
+| `StockLedger` for other modules         | [`stock-ledger.service.ts`](../../../apps/api/src/inventory/stock-ledger.service.ts), [`stock-plan.ts`](../../../apps/api/src/inventory/stock-plan.ts)                 | [Stock ledger](ledger.md#applymovements) |
+| `GET /locations/:locationId/stock` etc. | [`inventory.controller.ts`](../../../apps/api/src/inventory/inventory.controller.ts), [`inventory.contract.ts`](../../../apps/api/src/inventory/inventory.contract.ts) | [Stock ledger](ledger.md#read-api)       |
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  doc[Document service: receipt, transfer, count, sale] -->|applyMovements in its transaction| led[StockLedger]
+  led --> pg[(location_stocks, stock_movements)]
+  staff[Owner, admin, florist] -->|GET stock, movements| ctl[InventoryController] --> svc[InventoryService] --> pg
+  svc -->|variantSummaries| cat[catalog: CatalogService]
+```
+
+- Data: `location_stocks` and `stock_movements`. Only this module reads or writes them. Other modules never update stock directly; they call `StockLedger.applyMovements` inside their own transaction.
+- There is no write endpoint: every movement comes from a document.
+- Events: none yet. The first consumer (availability, INV-07) adds `inventory.stock_changed`.
+
+## Planned
+
+| ID     | What                                                        |
+| ------ | ----------------------------------------------------------- |
+| INV-02 | Stock batches with FIFO consumption                         |
+| INV-03 | Write-offs                                                  |
+| INV-04 | Stock transfers (in transit, losses)                        |
+| INV-05 | Inventory counts and `count_adjustment`                     |
+| INV-06 | Bouquet assembly                                            |
+| INV-07 | Availability per location API, including `made_to_order`    |
+| INV-08 | Nightly reconciliation of `location_stocks` with the ledger |
+
+Each document feature calls `applyMovements`. Reservations (ORD-03) change `reserved_qty` and lock rows with `lockStocks`.
+
+## Journal
+
+Problems and their solutions: [journal.md](journal.md).
