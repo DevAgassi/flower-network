@@ -1,13 +1,15 @@
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from '../app.module.js';
 import { runOrExit, STARTUP_LOG_LEVELS } from '../bootstrap.js';
 import { AppConfigService } from '../config/app-config.module.js';
+import { applyTrustProxy } from '../http/trust-proxy.js';
 import { setupApiDocs } from '../openapi/openapi.js';
 
 /** HTTP API. Also runs the outbox relay unless OUTBOX_RELAY=off. */
 await runOrExit(async () => {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     abortOnError: false,
     bufferLogs: true,
     logger: STARTUP_LOG_LEVELS,
@@ -18,6 +20,7 @@ await runOrExit(async () => {
   // releases its leases before the database pool is closed.
   app.enableShutdownHooks();
   const config = app.get(AppConfigService);
+  applyTrustProxy(app, config.get('TRUST_PROXY', { infer: true }));
   if (config.get('NODE_ENV', { infer: true }) !== 'production') {
     setupApiDocs(app);
   }

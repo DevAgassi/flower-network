@@ -1,0 +1,101 @@
+import { existsSync } from 'node:fs';
+import { exactLocale, parseLocaleList } from '@flower/i18n';
+import { z } from 'zod';
+
+/** Default API location for local development. */
+const DEVELOPMENT_API_URL = 'http://localhost:3001';
+
+/**
+ * .env files read outside production, relative to the app directory
+ * (scripts run with cwd = apps/admin). Real environment variables always win.
+ */
+const ENV_FILE_PATHS = ['.env', '../../.env'];
+
+/** Default business time zone: dates are stored in UTC and shown in it. */
+const DEFAULT_TIME_ZONE = 'Europe/Kyiv';
+
+function isTimeZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const optional = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
+
+/** Server-side environment of the admin app. Never import this from client code. */
+export const envSchema = z
+  .object({
+    NODE_ENV: z
+      .enum(['development', 'test', 'production'])
+      .default('development'),
+    API_URL: optional(z.url({ protocol: /^https?$/ })),
+    // Supported UI locales (BCP 47, comma-separated), each needs messages/<locale>.json.
+    LOCALES: optional(z.string()).transform((value, ctx) => {
+      try {
+        return parseLocaleList(value ?? 'en,uk');
+      } catch (error) {
+        ctx.addIssue({
+          code: 'custom',
+          message: error instanceof Error ? error.message : String(error),
+        });
+        return z.NEVER;
+      }
+    }),
+    DEFAULT_LOCALE: optional(z.string()).transform((v) => v ?? 'en'),
+    TIME_ZONE: optional(
+      z.string().refine(isTimeZone, 'must be a valid IANA time zone'),
+    ).transform((v) => v ?? DEFAULT_TIME_ZONE),
+  })
+  .superRefine((env, ctx) => {
+    if (!exactLocale(env.DEFAULT_LOCALE, env.LOCALES)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DEFAULT_LOCALE'],
+        message: `must be one of LOCALES (${env.LOCALES.join(', ')})`,
+      });
+    }
+    if (env.NODE_ENV === 'production' && !env.API_URL) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['API_URL'],
+        message: 'is required in production',
+      });
+    }
+  })
+  .transform((env) => ({
+    ...env,
+    API_URL: env.API_URL ?? DEVELOPMENT_API_URL,
+    DEFAULT_LOCALE:
+      exactLocale(env.DEFAULT_LOCALE, env.LOCALES) ?? env.DEFAULT_LOCALE,
+  }));
+
+export type ServerEnv = z.output<typeof envSchema>;
+
+function loadServerEnv(): ServerEnv {
+  if (process.env.NODE_ENV !== 'production') {
+    for (const file of ENV_FILE_PATHS) {
+      if (existsSync(file)) process.loadEnvFile(file);
+    }
+  }
+  const result = envSchema.safeParse(process.env);
+  if (result.success) return result.data;
+  const problems = result.error.issues
+    .map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`)
+    .join('\n');
+  throw new Error(`Invalid environment configuration:\n${problems}`);
+}
+
+let cached: ServerEnv | undefined;
+
+/**
+ * Validated environment, parsed once. The Nitro plugin
+ * src/server-plugins/validate-env.ts calls it at server start.
+ */
+export function getServerEnv(): ServerEnv {
+  cached ??= loadServerEnv();
+  return cached;
+}

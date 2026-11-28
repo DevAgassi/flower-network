@@ -65,7 +65,7 @@ Money never passes through `number`, not even for display ([journal](journal.md)
 
 ## Catalogs
 
-- Files: `apps/web/messages/<locale>.json`, ICU MessageFormat, nested keys per screen.
+- Files: `apps/web/messages/<locale>.json` for the storefront and `apps/admin/messages/<locale>.json` for the admin ([Admin](../../apps/admin.md#localization)), ICU MessageFormat, nested keys per screen.
 - English is the source and defines the type of keys (the `use-intl` `AppConfig` augmentation in [`messages.ts`](../../../apps/web/src/i18n/messages.ts)).
 - The file name is the tag as spelled in `LOCALES`. It is case-sensitive on Linux: `pt-BR.json`.
 - The web server exits at start if a configured locale has no catalog ([`validate-env.ts`](../../../apps/web/src/server-plugins/validate-env.ts)).
@@ -90,7 +90,6 @@ Add strings (developer):
 - Translatable catalog and location content: PLT-16 (ADR-13).
 - URL locale: STF-01.
 - Customer locale: IAM-03.
-- Admin catalog: ADM-01.
 - The API returns error codes, not texts; frontends translate them. Documents in `docs/` stay English.
 
 Variables: [Configuration](configuration.md#variables). The staff locale endpoint: [Sign-in and sessions](../identity/sessions.md#api).

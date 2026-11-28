@@ -24,7 +24,7 @@ Before working on a module, read its `docs/modules/<module>/` folder, including 
 pnpm install
 pnpm infra:up                          # Docker: PostgreSQL :5433, pgAdmin :5051, Redis, S3, Prometheus, Grafana :3030, Jaeger :16686
 pnpm db:migrate                        # Drizzle migrations + outbox schema
-pnpm dev                               # api :3001 (with outbox relay) + web :3000
+pnpm dev                               # api :3001 (with outbox relay) + web :3000 + admin :3002
 
 pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm docs:check
 pnpm --filter @flower/api test:e2e     # real PostgreSQL, needs infra:up
@@ -56,7 +56,8 @@ apps/api/src/
 apps/api/test/            e2e tests
 apps/api/drizzle/         SQL migrations (generated)
 apps/api/openapi.json     API contract (generated)
-apps/web/src/             storefront, TanStack Start: routes/, env.server.ts, server-plugins/ (admin: separate app, ADR-14)
+apps/web/src/             storefront, TanStack Start: routes/, env.server.ts, server-plugins/ (admin and POS: apps/admin)
+apps/admin/src/           admin + future POS (ADR-14), TanStack Start SPA mode; server/ functions hold the session cookie
 packages/api-client/      @flower/api-client — typed client generated from openapi.json
 packages/i18n/            @flower/i18n — locales, Intl formatting, React glue, catalog check
 packages/shared/          @flower/shared — non-HTTP code shared by api and web

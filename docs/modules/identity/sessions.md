@@ -32,7 +32,11 @@ const authed = createApiClient(API_URL, {
 const { data: me } = await authed.GET('/auth/me');
 ```
 
-The browser never calls the API directly: TanStack Start server functions do, and keep the token in an httpOnly cookie on the web domain (ADM-01). No ambient cookie on the API means no CSRF exposure there; the POS and a mobile app use the same bearer scheme.
+The browser never calls the API directly: the admin's server functions do ([Admin](../../apps/admin.md#session)), and keep the token in a cookie on the admin domain. No ambient cookie on the API means no CSRF exposure there; the POS and a mobile app use the same bearer scheme.
+
+### Browser and cookie
+
+The admin stores the token from `POST /auth/login` in a cookie named `__Host-session` in production (`Secure`, `Path=/`) and `session` in development (no HTTPS). It is `httpOnly` (JavaScript never sees it) and `SameSite=Strict` (cross-site requests carry no session), lives 7 days at most (the absolute lifetime) and is deleted on a `401` and on logout. The API still decides validity.
 
 ## Protecting routes
 
@@ -75,11 +79,11 @@ Why not Argon2id: `crypto.argon2` exists since Node 24.7 but is still experiment
 - 5 failed logins for an email, or 20 from an IP, within 15 minutes → `429` until the window (started by the first failure) passes — even with the right password.
 - A successful login resets the email's counter. Email counters use a SHA-256 of the email as key: no personal data in key names.
 - Unknown email, wrong password and disabled user all answer the same `401 Invalid email or password` after the same amount of hashing work, so emails cannot be discovered.
-- `request.ip` is the client address; behind a reverse proxy, Express's `trust proxy` must be set when deploying (PLT-10).
+- `request.ip` is the client address. Behind the admin server (and any reverse proxy) it comes from `X-Forwarded-For` only through the proxies listed in `TRUST_PROXY` ([Configuration](../platform/configuration.md#trust_proxy)); a header from any other peer is ignored. Without the list every staff member would share the admin server's address and 20 typos network-wide would lock everyone out. The admin appends the address it received the request from to the header. In development every client is loopback, so all resolve to `::1`; production must list the addresses of the admin server and the reverse proxy.
 
 ## Creating users
 
-The first owner is made from the command line; after that the owner and admins manage staff through [`/staff`](roles.md#staff-api) (screens in ADM-01):
+The first owner is made from the command line; after that the owner and admins manage staff through [`/staff`](roles.md#staff-api) (screens: [Manage staff](../admin-ui/guides/staff.md)):
 
 ```bash
 pnpm --filter @flower/api user:create --email owner@example.com --name "Owner Name" --role owner

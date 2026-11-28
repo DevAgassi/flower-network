@@ -71,13 +71,18 @@ $env:DATABASE_URL="postgres://flower:flower@localhost:5433/flower"; $env:API_URL
 | `LOG_LEVEL`                   | api                | `info` (`silent` under Vitest)                                        | optional                        | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`                                                |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | api                | `http://localhost:4318` (Jaeger) in development; not set under Vitest | optional; not set = tracing off | OTLP/HTTP endpoint for traces, without `/v1/traces`                                                           |
 | `METRICS_PORT`                | api (worker)       | `9464`                                                                | optional                        | Port of the worker's `/metrics`; the API serves `/metrics` on `PORT`                                          |
-| `API_URL`                     | web                | `http://localhost:3001`                                               | **required**                    | API base URL used by server functions                                                                         |
-| `LOCALES`                     | api, web           | `en,uk`                                                               | optional                        | Supported locales: comma-separated BCP 47 tags, canonicalized, deduplicated ([Localization](localization.md)) |
-| `DEFAULT_LOCALE`              | api, web           | `en`                                                                  | optional                        | Fallback locale; must be one of `LOCALES`                                                                     |
-| `TIME_ZONE`                   | web                | `Europe/Kyiv`                                                         | optional                        | IANA time zone for displaying dates                                                                           |
+| `TRUST_PROXY`                 | api                | `loopback`                                                            | off                             | Proxies whose `X-Forwarded-For` the API believes for `request.ip`; see below                                  |
+| `API_URL`                     | web, admin         | `http://localhost:3001`                                               | **required**                    | API base URL used by server functions                                                                         |
+| `LOCALES`                     | api, web, admin    | `en,uk`                                                               | optional                        | Supported locales: comma-separated BCP 47 tags, canonicalized, deduplicated ([Localization](localization.md)) |
+| `DEFAULT_LOCALE`              | api, web, admin    | `en`                                                                  | optional                        | Fallback locale; must be one of `LOCALES`                                                                     |
+| `TIME_ZONE`                   | web, admin         | `Europe/Kyiv`                                                         | optional                        | IANA time zone for displaying dates                                                                           |
 | `PORT`                        | web (built server) | `3000`                                                                | optional                        | HTTP port of the built web server                                                                             |
 
-An empty value (`FOO=` in `.env`) counts as not set.
+An empty value (`FOO=` in `.env`) counts as not set. `apps/admin` reads `API_URL`, `LOCALES`, `DEFAULT_LOCALE` and `TIME_ZONE` with the same meaning as the storefront ([Admin](../../apps/admin.md)); its dev port is 3002.
+
+### `TRUST_PROXY`
+
+A comma-separated list of `loopback`, `linklocal`, `uniquelocal`, IP addresses, or CIDR subnets with a prefix of at least 1 (`10.0.0.0/8`), or `off`. The default is `loopback` outside production and `off` in production, where the admin server and reverse proxy must be listed explicitly. Rejected at startup, because they make a header any client can forge trusted: hop counts (`1`), `true`/`false`, `/0` subnets and IPv6 zone ids (`fe80::1%eth0`). Why it exists: [Sign-in and sessions](../identity/sessions.md#login-limits).
 
 ## How it works
 
