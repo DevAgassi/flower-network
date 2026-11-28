@@ -1,5 +1,5 @@
 // Uses the real PostgreSQL and Redis: run `pnpm infra:up` and `pnpm db:migrate`.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { eq, inArray } from 'drizzle-orm';
@@ -13,10 +13,14 @@ import {
   SESSION_ABSOLUTE_TTL_SECONDS,
   SessionStore,
 } from '../src/identity/session.store.js';
-import { UsersService } from '../src/identity/users.service.js';
+import { normalizeEmail, UsersService } from '../src/identity/users.service.js';
 import { REDIS } from '../src/redis/redis.module.js';
 
 const PASSWORD = 'Correct-Horse-7';
+/** Addresses supertest connects from; their failures count per IP. */
+const LOOPBACK = ['::1', '127.0.0.1', '::ffff:127.0.0.1'];
+const emailKey = (email: string) =>
+  `login-fail:email:${createHash('sha256').update(email).digest('hex')}`;
 
 describe('Staff authentication (e2e)', () => {
   let app: INestApplication<App>;
@@ -24,6 +28,7 @@ describe('Staff authentication (e2e)', () => {
   let redis: Redis;
   let usersService: UsersService;
   const createdIds: string[] = [];
+  const loginEmails = new Set<string>();
 
   /** A fresh user per test, so limits and sessions never leak between tests. */
   async function createUser(): Promise<{ id: string; email: string }> {
@@ -39,6 +44,7 @@ describe('Staff authentication (e2e)', () => {
   }
 
   function login(email: string, password = PASSWORD) {
+    loginEmails.add(normalizeEmail(email));
     return request(app.getHttpServer())
       .post('/auth/login')
       .send({ email, password });
@@ -59,8 +65,12 @@ describe('Staff authentication (e2e)', () => {
     for (const id of createdIds) await app.get(SessionStore).revokeAll(id);
     if (createdIds.length)
       await db.delete(users).where(inArray(users.id, createdIds));
-    const limiterKeys = await redis.keys('login-fail:*');
-    if (limiterKeys.length) await redis.del(...limiterKeys);
+    // Only this file's limiter keys: other e2e files run in parallel and
+    // count their own failures (trust-proxy.e2e-spec.ts).
+    await redis.del(
+      ...[...loginEmails].map(emailKey),
+      ...LOOPBACK.map((ip) => `login-fail:ip:${ip}`),
+    );
     await app.close();
   });
 

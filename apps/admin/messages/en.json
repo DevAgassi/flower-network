@@ -27,7 +27,8 @@
     "signOut": "Sign out",
     "products": "Products",
     "categories": "Categories",
-    "locations": "Locations"
+    "locations": "Locations",
+    "options": "Options"
   },
   "login": {
     "title": "Sign in",
@@ -51,7 +52,8 @@
       "products": "Products, their variants and categories.",
       "categories": "Category trees: what the products are grouped by.",
       "locations": "Stores and warehouses, their address and opening hours.",
-      "staff": "Add and manage the people who work in the network."
+      "staff": "Add and manage the people who work in the network.",
+      "options": "Option types such as size or color, and their values."
     }
   },
   "staff": {
@@ -129,7 +131,10 @@
     "slugOrSkuTaken": "This slug or SKU is already used.",
     "skuTaken": "This SKU is already used.",
     "slugTaken": "This slug is already used.",
-    "nameTaken": "A location with this name already exists."
+    "nameTaken": "A location with this name already exists.",
+    "optionInUse": "This option is still in use, so it cannot be deleted. Remove it from the products or variants that use it first.",
+    "optionTypesConflict": "The options cannot be changed: a product with variants cannot get a new option type, and removing one must not make two variants identical. Delete the variants first.",
+    "variantTaken": "This SKU or combination of options is already used by another variant of the product."
   },
   "products": {
     "title": "Products",
@@ -180,6 +185,13 @@
       "description": "Choose every category the product belongs to. Saving replaces the previous choice.",
       "none": "There are no categories yet. Create them in the Categories section.",
       "saved": "Categories saved."
+    },
+    "options": {
+      "title": "Options this product varies by",
+      "description": "Choose the option types (size, color, ...) that tell the variants apart. Each variant then picks one value of each. The order here is the order in the variant form.",
+      "none": "There are no option types yet. Create them in the Options section.",
+      "lockedHint": "Delete the variants first to add an option type.",
+      "saved": "Options saved."
     }
   },
   "variants": {
@@ -192,7 +204,8 @@
       "sku": "SKU",
       "position": "Position",
       "kind": "Kind",
-      "actions": "Actions"
+      "actions": "Actions",
+      "options": "Options"
     },
     "deleteTitle": "Delete the variant?",
     "deleteDescription": "Variant {sku} is removed from the product.",
@@ -202,7 +215,8 @@
       "sku": "SKU",
       "skuHint": "Letters, digits and . _ - ; stored in capitals.",
       "position": "Position",
-      "positionHint": "Variants are listed by position, lowest first (0-10000)."
+      "positionHint": "Variants are listed by position, lowest first (0-10000).",
+      "optionChoose": "Choose..."
     }
   },
   "categories": {
@@ -304,6 +318,33 @@
       "restore": "Restore",
       "archiveTitle": "Archive the location?",
       "archiveDescription": "{name} disappears from lists and pickers but stays in history. You can restore it later."
+    }
+  },
+  "options": {
+    "title": "Options",
+    "add": "Add option type",
+    "empty": "No option types yet.",
+    "noValues": "No values yet.",
+    "addValue": "Add value",
+    "columns": {
+      "name": "Name",
+      "slug": "Slug",
+      "position": "Position",
+      "actions": "Actions"
+    },
+    "deleteTitle": "Delete the option type?",
+    "deleteDescription": "{name} is deleted together with its values. It must not be used by any product.",
+    "deleteValueTitle": "Delete the value?",
+    "deleteValueDescription": "{name} is deleted. It must not be used by any variant.",
+    "typeForm": {
+      "createTitle": "Add option type",
+      "editTitle": "Edit option type",
+      "position": "Position"
+    },
+    "valueForm": {
+      "createTitle": "Add value",
+      "editTitle": "Edit value",
+      "position": "Position"
     }
   }
 }

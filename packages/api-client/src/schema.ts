@@ -243,6 +243,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/products/{id}/option-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the product's option types
+         * @description The order is kept. Adding is allowed only while the product has no variants besides the master; removing strips the values of the removed types from its variants.
+         */
+        put: operations["Products_setOptionTypes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products/{id}/variants": {
         parameters: {
             query?: never;
@@ -363,6 +383,86 @@ export interface paths {
          * @description A new slug or parent rewrites the paths of the whole subtree. Moving into its own subtree is rejected.
          */
         patch: operations["Taxons_update"];
+        trace?: never;
+    };
+    "/option-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All option types with their values (Length, Size, …)
+         * @description By position; the values of each type by position too.
+         */
+        get: operations["OptionTypes_list"];
+        put?: never;
+        /** Create an option type */
+        post: operations["OptionTypes_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/option-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an option type with its values (soft delete)
+         * @description Not allowed while a product uses the option type.
+         */
+        delete: operations["OptionTypes_remove"];
+        options?: never;
+        head?: never;
+        /** Change an option type */
+        patch: operations["OptionTypes_update"];
+        trace?: never;
+    };
+    "/option-types/{id}/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a value to an option type */
+        post: operations["OptionTypes_createValue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/option-values/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an option value (soft delete)
+         * @description Not allowed while a variant has the value.
+         */
+        delete: operations["OptionValues_remove"];
+        options?: never;
+        head?: never;
+        /** Change an option value */
+        patch: operations["OptionValues_update"];
         trace?: never;
     };
 }
@@ -583,6 +683,8 @@ export interface components {
             variants: components["schemas"]["Variant"][];
             /** @description Taxons the product is in, across all taxonomies */
             taxonIds: string[];
+            /** @description Option types the product varies by, in order */
+            optionTypeIds: string[];
             /** @description What can be sold: the non-master variants, or the master when there are none */
             sellableVariantIds: string[];
             /** Format: date-time */
@@ -596,6 +698,8 @@ export interface components {
             sku: string;
             isMaster: boolean;
             position: number;
+            /** @description One value per option type of the product, in the product order; empty for the master */
+            optionValueIds: string[];
             /** @description Data for the storefront and integrations */
             publicMetadata: {
                 [key: string]: unknown;
@@ -649,6 +753,10 @@ export interface components {
             /** @description Replaces the product's taxons (any taxonomies) */
             taxonIds: string[];
         };
+        SetProductOptionTypesRequest: {
+            /** @description Replaces the product's option types; the order is kept */
+            optionTypeIds: string[];
+        };
         CreateVariantRequest: {
             /**
              * @description Stored uppercase
@@ -657,6 +765,8 @@ export interface components {
             sku: string;
             /** @default 0 */
             position: number;
+            /** @description One value of each option type of the product; on update replaces the combination */
+            optionValueIds?: string[];
             /** @description Data for the storefront and integrations */
             publicMetadata?: {
                 [key: string]: unknown;
@@ -673,6 +783,8 @@ export interface components {
              */
             sku?: string;
             position?: number;
+            /** @description One value of each option type of the product; on update replaces the combination */
+            optionValueIds?: string[];
             /** @description Data for the storefront and integrations */
             publicMetadata?: {
                 [key: string]: unknown;
@@ -742,6 +854,52 @@ export interface components {
              * @description Move under another taxon of the same taxonomy; null = top level
              */
             parentId?: string | null;
+            position?: number;
+        };
+        /** @description An axis a product varies by */
+        OptionType: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            position: number;
+            /** @description By position */
+            values: components["schemas"]["OptionValue"][];
+        };
+        /** @description One choice: 60 cm, M */
+        OptionValue: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            optionTypeId: string;
+            name: string;
+            slug: string;
+            position: number;
+        };
+        CreateOptionTypeRequest: {
+            name: string;
+            /** @example roses */
+            slug: string;
+            /** @default 0 */
+            position: number;
+        };
+        UpdateOptionTypeRequest: {
+            name?: string;
+            /** @example roses */
+            slug?: string;
+            position?: number;
+        };
+        CreateOptionValueRequest: {
+            name: string;
+            /** @example roses */
+            slug: string;
+            /** @default 0 */
+            position: number;
+        };
+        UpdateOptionValueRequest: {
+            name?: string;
+            /** @example roses */
+            slug?: string;
             position?: number;
         };
     };
@@ -1725,7 +1883,7 @@ export interface operations {
             };
         };
     };
-    Products_addVariant: {
+    Products_setOptionTypes: {
         parameters: {
             query?: never;
             header?: never;
@@ -1736,18 +1894,19 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateVariantRequest"];
+                "application/json": components["schemas"]["SetProductOptionTypesRequest"];
             };
         };
         responses: {
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Variant"];
+                    "application/json": components["schemas"]["Product"];
                 };
             };
+            /** @description Unknown or duplicate option type, or invalid id */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1781,7 +1940,75 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description SKU already used */
+            /** @description Adding with variants present, or the remaining combinations would collide */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Products_addVariant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVariantRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Variant"];
+                };
+            };
+            /** @description Incomplete or foreign option values */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `catalog:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description SKU already used, or the options are taken */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1871,6 +2098,7 @@ export interface operations {
                     "application/json": components["schemas"]["Variant"];
                 };
             };
+            /** @description Incomplete or foreign option values */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1904,7 +2132,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description SKU already used */
+            /** @description SKU already used, or the options are taken */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2343,6 +2571,415 @@ export interface operations {
                 };
             };
             /** @description A sibling uses this slug */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    OptionTypes_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionType"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    OptionTypes_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOptionTypeRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionType"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `catalog:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Slug already used */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    OptionTypes_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `catalog:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Used by a product */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    OptionTypes_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOptionTypeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionType"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `catalog:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Slug already used */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    OptionTypes_createValue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOptionValueRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionValue"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `catalog:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Slug already used in the type */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    OptionValues_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `catalog:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Used by a variant */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    OptionValues_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOptionValueRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionValue"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `catalog:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Slug already used in the type */
             409: {
                 headers: {
                     [name: string]: unknown;

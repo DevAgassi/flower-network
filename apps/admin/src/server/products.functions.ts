@@ -53,6 +53,7 @@ const nameSchema = z.string().trim().min(1).max(200);
 const descriptionSchema = z.string().trim().max(10_000);
 const statusSchema = z.enum(['draft', 'active']);
 const positionSchema = z.number().int().min(0).max(10_000);
+const optionValueIdsSchema = z.array(idSchema).max(20);
 
 export const listProducts = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
@@ -157,6 +158,7 @@ export const createVariant = createServerFn({ method: 'POST' })
       productId: idSchema,
       sku: skuSchema,
       position: positionSchema,
+      optionValueIds: optionValueIdsSchema.optional(),
     }),
   )
   .handler(
@@ -168,7 +170,7 @@ export const createVariant = createServerFn({ method: 'POST' })
         '/products/{id}/variants',
         { params: { path: { id: productId } }, body },
       );
-      if (!data) return failure(response, 'skuTaken');
+      if (!data) return failure(response, 'variantTaken');
       return { ok: true, variant: toVariant(data) };
     },
   );
@@ -181,6 +183,7 @@ export const updateVariant = createServerFn({ method: 'POST' })
       variantId: idSchema,
       sku: skuSchema.optional(),
       position: positionSchema.optional(),
+      optionValueIds: optionValueIdsSchema.optional(),
     }),
   )
   .handler(
@@ -192,7 +195,7 @@ export const updateVariant = createServerFn({ method: 'POST' })
         '/products/{id}/variants/{variantId}',
         { params: { path: { id: productId, variantId } }, body },
       );
-      if (!data) return failure(response, 'skuTaken');
+      if (!data) return failure(response, 'variantTaken');
       return { ok: true, variant: toVariant(data) };
     },
   );
@@ -228,6 +231,26 @@ export const setProductTaxons = createServerFn({ method: 'POST' })
         { params: { path: { id } }, body: { taxonIds } },
       );
       if (!data) return failure(response);
+      return { ok: true, product: toProduct(data) };
+    },
+  );
+
+/** Replaces the product's option types; the order of the ids is their position. */
+export const setProductOptionTypes = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(
+    z.object({ id: idSchema, optionTypeIds: z.array(idSchema).max(20) }),
+  )
+  .handler(
+    async ({
+      context,
+      data: { id, optionTypeIds },
+    }): Promise<{ ok: true; product: Product } | Failure> => {
+      const { data, response } = await context.api.PUT(
+        '/products/{id}/option-types',
+        { params: { path: { id } }, body: { optionTypeIds } },
+      );
+      if (!data) return failure(response, 'optionTypesConflict');
       return { ok: true, product: toProduct(data) };
     },
   );

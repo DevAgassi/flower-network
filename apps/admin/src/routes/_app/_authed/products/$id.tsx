@@ -10,6 +10,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'use-intl';
 import { ConfirmDialog } from '#/components/confirm-dialog';
 import { ProductForm, type ProductFormValues } from '#/components/product-form';
+import { ProductOptionTypes } from '#/components/product-option-types';
 import { ProductTaxons } from '#/components/product-taxons';
 import { ProductVariants } from '#/components/product-variants';
 import { Alert, AlertDescription } from '#/components/ui/alert';
@@ -21,22 +22,24 @@ import {
   getProduct,
   updateProduct,
 } from '#/server/products.functions';
+import { listOptionTypes } from '#/server/option-types.functions';
 import { listCategoryTrees } from '#/server/taxonomies.functions';
 
 export const Route = createFileRoute('/_app/_authed/products/$id')({
   loader: async ({ params }) => {
-    const [product, trees] = await Promise.all([
+    const [product, trees, optionTypes] = await Promise.all([
       getProduct({ data: { id: params.id } }),
       listCategoryTrees(),
+      listOptionTypes(),
     ]);
     if (!product) throw notFound();
-    return { product, trees };
+    return { product, trees, optionTypes };
   },
   component: ProductDetail,
 });
 
 function ProductDetail() {
-  const { product, trees } = Route.useLoaderData();
+  const { product, trees, optionTypes } = Route.useLoaderData();
   const t = useTranslations('products.detail');
   const common = useTranslations('common');
   const router = useRouter();
@@ -137,7 +140,17 @@ function ProductDetail() {
           </div>
         </CardContent>
       </Card>
-      <ProductVariants product={product} onChanged={onChanged} />
+      <ProductOptionTypes
+        key={product.id}
+        product={product}
+        optionTypes={optionTypes}
+        onChanged={onChanged}
+      />
+      <ProductVariants
+        product={product}
+        optionTypes={optionTypes}
+        onChanged={onChanged}
+      />
       <ProductTaxons
         key={product.id}
         product={product}

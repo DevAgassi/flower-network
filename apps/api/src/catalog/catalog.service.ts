@@ -20,27 +20,45 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
-import { DATABASE, type Database } from '../database/database.module.js';
+import {
+  DATABASE,
+  type Database,
+  type Transaction,
+} from '../database/database.module.js';
 import { toPage } from '../openapi/pagination.contract.js';
 import {
+  optionTypes,
+  optionValues,
   type Product,
   type ProductStatus,
   type ProductVariant,
+  productOptionTypes,
   products,
   productTaxons,
   productVariants,
   taxons,
+  variantOptionValues,
 } from './catalog.schema.js';
+import {
+  assertValidCombination,
+  collidesWithout,
+  combinationKey,
+  type OptionValueRef,
+} from './option-combination.js';
 
 type Metadata = Record<string, unknown>;
 
+/** A variant with its option values, in the order of the product's option types. */
+export type VariantWithOptions = ProductVariant & { optionValueIds: string[] };
+
 /**
- * A product with its live (not deleted) variants, master first, and the
- * live taxons it is in.
+ * A product with its live (not deleted) variants, master first, the live
+ * taxons it is in and the option types it varies by, in order.
  */
 export type ProductWithVariants = Product & {
-  variants: ProductVariant[];
+  variants: VariantWithOptions[];
   taxonIds: string[];
+  optionTypeIds: string[];
 };
 
 export interface NewProduct {
@@ -66,6 +84,8 @@ export interface ProductChanges {
 export interface VariantInput {
   sku?: string;
   position?: number;
+  /** One value per option type of the product; on update replaces them. */
+  optionValueIds?: string[];
   publicMetadata?: Metadata;
   privateMetadata?: Metadata;
 }
@@ -74,7 +94,7 @@ export interface VariantInput {
  * The variants that can be sold: the non-master ones, or the master when the
  * product has no others (Spree's rule). Carts, prices and stock use these.
  */
-export function sellableVariants(variants: ProductVariant[]): ProductVariant[] {
+export function sellableVariants<T extends ProductVariant>(variants: T[]): T[] {
   const options = variants.filter((v) => !v.isMaster);
   return options.length ? options : variants.filter((v) => v.isMaster);
 }
@@ -98,6 +118,8 @@ function conflictOnDuplicate(error: unknown): never {
 
 const live = isNull(products.deletedAt);
 const liveVariant = isNull(productVariants.deletedAt);
+const liveOptionValue = isNull(optionValues.deletedAt);
+const liveOptionType = isNull(optionTypes.deletedAt);
 
 /**
  * Products and variants. The only code that reads or writes `products` and
@@ -166,7 +188,7 @@ export class CatalogService {
 
   async create(input: NewProduct): Promise<ProductWithVariants> {
     await this.assertSlugFree(input.slug);
-    await this.assertSkuFree(input.sku);
+    await this.assertSkuFree(this.db, input.sku);
     const product = await this.db
       .transaction(async (tx) => {
         const [row] = await tx
@@ -209,9 +231,10 @@ export class CatalogService {
 
   /** Soft-deletes the product and its variants; history keeps the rows. */
   async remove(id: string): Promise<void> {
-    await this.get(id);
     const now = new Date();
     await this.db.transaction(async (tx) => {
+      // Same lock as variant writes: a variant added meanwhile is deleted too.
+      await this.lockProduct(tx, id);
       await tx
         .update(productVariants)
         .set({ deletedAt: now })
@@ -224,54 +247,229 @@ export class CatalogService {
     this.logger.log(`Product ${id} deleted`);
   }
 
+  /**
+   * Locks the product row, then checks and writes the variant and its
+   * combination: concurrent writes to one product's variants are serialized.
+   */
   async addVariant(
     productId: string,
     input: VariantInput & { sku: string },
-  ): Promise<ProductVariant> {
-    await this.get(productId);
-    await this.assertSkuFree(input.sku);
-    const [variant] = await this.db
-      .insert(productVariants)
-      .values({ ...input, productId, isMaster: false })
-      .returning()
+  ): Promise<VariantWithOptions> {
+    const { optionValueIds = [], ...fields } = input;
+    const variant = await this.db
+      .transaction(async (tx) => {
+        await this.lockProduct(tx, productId);
+        await this.assertSkuFree(tx, fields.sku);
+        await this.checkCombination(
+          tx,
+          await this.productTypeIds(tx, productId),
+          productId,
+          optionValueIds,
+        );
+        const [row] = await tx
+          .insert(productVariants)
+          .values({ ...fields, productId, isMaster: false })
+          .returning();
+        if (optionValueIds.length) {
+          await tx.insert(variantOptionValues).values(
+            optionValueIds.map((optionValueId) => ({
+              variantId: row.id,
+              optionValueId,
+            })),
+          );
+        }
+        return row;
+      })
       .catch(conflictOnDuplicate);
-    return variant;
+    this.logger.log(`Variant ${variant.id} added to product ${productId}`);
+    return this.getVariant(productId, variant.id);
   }
 
   async updateVariant(
     productId: string,
     variantId: string,
     changes: VariantInput,
-  ): Promise<ProductVariant> {
-    await this.getVariant(productId, variantId);
-    if (changes.sku) await this.assertSkuFree(changes.sku, variantId);
-    const [variant] = await this.db
-      .update(productVariants)
-      .set(changes)
-      .where(eq(productVariants.id, variantId))
-      .returning()
+  ): Promise<VariantWithOptions> {
+    const { optionValueIds, ...fields } = changes;
+    await this.db
+      .transaction(async (tx) => {
+        await this.lockProduct(tx, productId);
+        const [variant] = await tx
+          .select()
+          .from(productVariants)
+          .where(
+            and(
+              eq(productVariants.id, variantId),
+              eq(productVariants.productId, productId),
+              liveVariant,
+            ),
+          );
+        if (!variant) throw new NotFoundException('Variant not found');
+        if (variant.isMaster && optionValueIds?.length) {
+          throw new BadRequestException('The master variant has no options');
+        }
+        if (fields.sku) await this.assertSkuFree(tx, fields.sku, variantId);
+        if (optionValueIds && !variant.isMaster) {
+          await this.checkCombination(
+            tx,
+            await this.productTypeIds(tx, productId),
+            productId,
+            optionValueIds,
+            variantId,
+          );
+          await tx
+            .delete(variantOptionValues)
+            .where(eq(variantOptionValues.variantId, variantId));
+          if (optionValueIds.length) {
+            await tx.insert(variantOptionValues).values(
+              optionValueIds.map((optionValueId) => ({
+                variantId,
+                optionValueId,
+              })),
+            );
+          }
+        }
+        await tx
+          .update(productVariants)
+          .set(Object.keys(fields).length ? fields : { updatedAt: new Date() })
+          .where(eq(productVariants.id, variantId));
+      })
       .catch(conflictOnDuplicate);
-    return variant;
+    return this.getVariant(productId, variantId);
+  }
+
+  /**
+   * Replaces the option types a product varies by (order = position).
+   * Adding is allowed only while the product has no non-master variants;
+   * removing strips the values of the removed types from its variants unless
+   * that would make two variants identical.
+   */
+  async setOptionTypes(
+    productId: string,
+    optionTypeIds: string[],
+  ): Promise<ProductWithVariants> {
+    if (new Set(optionTypeIds).size !== optionTypeIds.length) {
+      throw new BadRequestException('Duplicate option types');
+    }
+    await this.db.transaction(async (tx) => {
+      await this.lockProduct(tx, productId);
+      if (optionTypeIds.length) {
+        const types = await tx
+          .select({ id: optionTypes.id })
+          .from(optionTypes)
+          .where(and(inArray(optionTypes.id, optionTypeIds), liveOptionType))
+          .for('share');
+        if (types.length !== optionTypeIds.length) {
+          throw new BadRequestException('Unknown option type');
+        }
+      }
+      const current = await this.productTypeIds(tx, productId);
+      const added = optionTypeIds.filter((id) => !current.includes(id));
+      const removed = current.filter((id) => !optionTypeIds.includes(id));
+      const nonMaster = await tx
+        .select({ id: productVariants.id })
+        .from(productVariants)
+        .where(
+          and(
+            eq(productVariants.productId, productId),
+            liveVariant,
+            eq(productVariants.isMaster, false),
+          ),
+        );
+      if (added.length && nonMaster.length) {
+        throw new ConflictException(
+          'Option types can be added only while the product has no variants besides the master; delete its variants first',
+        );
+      }
+      if (removed.length && nonMaster.length) {
+        const ids = nonMaster.map((v) => v.id);
+        const rows = await tx
+          .select({
+            variantId: variantOptionValues.variantId,
+            id: optionValues.id,
+            optionTypeId: optionValues.optionTypeId,
+          })
+          .from(variantOptionValues)
+          .innerJoin(
+            optionValues,
+            eq(optionValues.id, variantOptionValues.optionValueId),
+          )
+          .where(inArray(variantOptionValues.variantId, ids));
+        const variants = ids.map((id) => ({
+          values: rows.filter((r) => r.variantId === id),
+        }));
+        // With no option types left, variants differ by SKU only (CAT-01).
+        if (
+          optionTypeIds.length &&
+          collidesWithout(variants, new Set(removed))
+        ) {
+          throw new ConflictException(
+            'Removing these option types would leave variants with the same options',
+          );
+        }
+        const stripped = rows
+          .filter((r) => removed.includes(r.optionTypeId))
+          .map((r) => r.id);
+        if (stripped.length) {
+          await tx
+            .delete(variantOptionValues)
+            .where(
+              and(
+                inArray(variantOptionValues.variantId, ids),
+                inArray(variantOptionValues.optionValueId, stripped),
+              ),
+            );
+        }
+      }
+      await tx
+        .delete(productOptionTypes)
+        .where(eq(productOptionTypes.productId, productId));
+      if (optionTypeIds.length) {
+        await tx.insert(productOptionTypes).values(
+          optionTypeIds.map((optionTypeId, position) => ({
+            productId,
+            optionTypeId,
+            position,
+          })),
+        );
+      }
+    });
+    this.logger.log(`Product ${productId} option types replaced`);
+    return this.get(productId);
   }
 
   /** The master goes only together with its product. */
   async removeVariant(productId: string, variantId: string): Promise<void> {
-    const variant = await this.getVariant(productId, variantId);
-    if (variant.isMaster) {
-      throw new BadRequestException(
-        'The master variant is deleted only together with its product',
-      );
-    }
-    await this.db
-      .update(productVariants)
-      .set({ deletedAt: new Date() })
-      .where(eq(productVariants.id, variantId));
+    await this.db.transaction(async (tx) => {
+      // Every write to a product's variants takes the product lock.
+      await this.lockProduct(tx, productId);
+      const [variant] = await tx
+        .select({ isMaster: productVariants.isMaster })
+        .from(productVariants)
+        .where(
+          and(
+            eq(productVariants.id, variantId),
+            eq(productVariants.productId, productId),
+            liveVariant,
+          ),
+        );
+      if (!variant) throw new NotFoundException('Variant not found');
+      if (variant.isMaster) {
+        throw new BadRequestException(
+          'The master variant is deleted only together with its product',
+        );
+      }
+      await tx
+        .update(productVariants)
+        .set({ deletedAt: new Date() })
+        .where(eq(productVariants.id, variantId));
+    });
   }
 
   private async getVariant(
     productId: string,
     variantId: string,
-  ): Promise<ProductVariant> {
+  ): Promise<VariantWithOptions> {
     const product = await this.get(productId);
     const variant = product.variants.find((v) => v.id === variantId);
     if (!variant) throw new NotFoundException('Variant not found');
@@ -292,8 +490,93 @@ export class CatalogService {
     if (taken) throw new ConflictException('This slug is already used');
   }
 
-  private async assertSkuFree(sku: string, exceptId?: string): Promise<void> {
-    const [taken] = await this.db
+  /** Locks the live product row until the end of the transaction. */
+  private async lockProduct(tx: Transaction, productId: string): Promise<void> {
+    const [row] = await tx
+      .select({ id: products.id })
+      .from(products)
+      .where(and(eq(products.id, productId), live))
+      .for('update');
+    if (!row) throw new NotFoundException('Product not found');
+  }
+
+  private async productTypeIds(
+    tx: Transaction,
+    productId: string,
+  ): Promise<string[]> {
+    const rows = await tx
+      .select({ id: productOptionTypes.optionTypeId })
+      .from(productOptionTypes)
+      .where(eq(productOptionTypes.productId, productId))
+      .orderBy(asc(productOptionTypes.position));
+    return rows.map((r) => r.id);
+  }
+
+  /**
+   * The combination must be complete and valid for the product (400) and,
+   * when the product has option types, not taken by another live non-master
+   * variant (409). Call it under the product lock.
+   */
+  private async checkCombination(
+    tx: Transaction,
+    productTypeIds: string[],
+    productId: string,
+    valueIds: string[],
+    exceptVariantId?: string,
+  ): Promise<void> {
+    const found: OptionValueRef[] = valueIds.length
+      ? await tx
+          .select({
+            id: optionValues.id,
+            optionTypeId: optionValues.optionTypeId,
+          })
+          .from(optionValues)
+          .where(and(inArray(optionValues.id, valueIds), liveOptionValue))
+          .for('share')
+      : [];
+    assertValidCombination(productTypeIds, valueIds, found);
+    if (!productTypeIds.length) return;
+    const rows = await tx
+      .select({
+        variantId: variantOptionValues.variantId,
+        valueId: variantOptionValues.optionValueId,
+      })
+      .from(variantOptionValues)
+      .innerJoin(
+        productVariants,
+        eq(productVariants.id, variantOptionValues.variantId),
+      )
+      .where(
+        and(
+          eq(productVariants.productId, productId),
+          liveVariant,
+          eq(productVariants.isMaster, false),
+          exceptVariantId ? ne(productVariants.id, exceptVariantId) : undefined,
+        ),
+      );
+    const byVariant = new Map<string, string[]>();
+    for (const row of rows) {
+      byVariant.set(row.variantId, [
+        ...(byVariant.get(row.variantId) ?? []),
+        row.valueId,
+      ]);
+    }
+    const key = combinationKey(valueIds);
+    for (const ids of byVariant.values()) {
+      if (combinationKey(ids) === key) {
+        throw new ConflictException(
+          'Another variant already has these options',
+        );
+      }
+    }
+  }
+
+  private async assertSkuFree(
+    executor: Pick<Database, 'select'>,
+    sku: string,
+    exceptId?: string,
+  ): Promise<void> {
+    const [taken] = await executor
       .select({ id: productVariants.id })
       .from(productVariants)
       .where(
@@ -352,12 +635,60 @@ export class CatalogService {
         asc(productVariants.position),
         asc(productVariants.id),
       );
-    return rows.map((row) => ({
-      ...row,
-      variants: variants.filter((v) => v.productId === row.id),
-      taxonIds: links
+    const typeLinks = await this.db
+      .select({
+        productId: productOptionTypes.productId,
+        optionTypeId: productOptionTypes.optionTypeId,
+      })
+      .from(productOptionTypes)
+      .where(inArray(productOptionTypes.productId, ids))
+      .orderBy(asc(productOptionTypes.position));
+    const valueLinks = variants.length
+      ? await this.db
+          .select({
+            variantId: variantOptionValues.variantId,
+            id: optionValues.id,
+            optionTypeId: optionValues.optionTypeId,
+          })
+          .from(variantOptionValues)
+          .innerJoin(
+            optionValues,
+            eq(optionValues.id, variantOptionValues.optionValueId),
+          )
+          .where(
+            and(
+              inArray(
+                variantOptionValues.variantId,
+                variants.map((v) => v.id),
+              ),
+              liveOptionValue,
+            ),
+          )
+      : [];
+    return rows.map((row) => {
+      const typeIds = typeLinks
         .filter((l) => l.productId === row.id)
-        .map((l) => l.taxonId),
-    }));
+        .map((l) => l.optionTypeId);
+      return {
+        ...row,
+        optionTypeIds: typeIds,
+        variants: variants
+          .filter((v) => v.productId === row.id)
+          .map((v) => ({
+            ...v,
+            optionValueIds: valueLinks
+              .filter((l) => l.variantId === v.id)
+              .sort(
+                (a, b) =>
+                  typeIds.indexOf(a.optionTypeId) -
+                  typeIds.indexOf(b.optionTypeId),
+              )
+              .map((l) => l.id),
+          })),
+        taxonIds: links
+          .filter((l) => l.productId === row.id)
+          .map((l) => l.taxonId),
+      };
+    });
   }
 }

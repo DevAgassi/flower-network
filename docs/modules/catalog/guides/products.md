@@ -37,7 +37,10 @@ A variant is the concrete form you sell, with its own SKU, for example "Ecuador 
 
 1. On the product page find **Variants** and press **Add variant**.
 2. Enter the SKU and a position. Variants are listed by position, lowest first (0-10000).
-3. Save. Use the edit and delete buttons in the row to change or remove a variant.
+3. If the product has option types, choose one value for each (see [Manage options](options.md)).
+4. Save. Use the edit and delete buttons in the row to change or remove a variant.
+
+If the product has options, the **Options** column of the variants table shows each variant's values, for example "60 cm".
 
 ## Put a product into categories
 
@@ -56,6 +59,7 @@ Press **Delete product** and confirm. The product and its variants leave the cat
 - **"This slug or SKU is already used."** Choose another slug or SKU.
 - **"This SKU is already used."** Choose another SKU.
 - **"This slug is already used."** Choose another slug.
+- **"This SKU or combination of options is already used by another variant of the product."** Change the SKU or pick other option values.
 - **"This item no longer exists."** Someone else deleted it. Go back to the list.
 - **"Check the form: some values are not accepted."** Fix the marked fields.
 - **"You are not allowed to do this."** Your role does not allow it. Ask the owner.
