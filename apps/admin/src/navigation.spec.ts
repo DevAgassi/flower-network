@@ -13,11 +13,12 @@ describe('visibleNavItems', () => {
     ]);
   });
 
-  it('shows Products and Categories with catalog:manage', () => {
+  it('shows Products, Categories and Options with catalog:manage', () => {
     expect(visibleNavItems(['catalog:manage']).map((item) => item.to)).toEqual([
       '/',
       '/products',
       '/taxonomies',
+      '/option-types',
     ]);
   });
 
@@ -27,12 +28,19 @@ describe('visibleNavItems', () => {
     ).toEqual(['/', '/locations']);
   });
 
-  it('keeps the order Home, Products, Categories, Locations, Staff', () => {
+  it('keeps the order Home, Products, Categories, Options, Locations, Staff', () => {
     expect(
       visibleNavItems(['staff:read', 'catalog:manage', 'locations:manage']).map(
         (item) => item.to,
       ),
-    ).toEqual(['/', '/products', '/taxonomies', '/locations', '/staff']);
+    ).toEqual([
+      '/',
+      '/products',
+      '/taxonomies',
+      '/option-types',
+      '/locations',
+      '/staff',
+    ]);
   });
 });
 

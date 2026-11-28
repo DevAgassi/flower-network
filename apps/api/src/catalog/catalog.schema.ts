@@ -187,8 +187,98 @@ export const productTaxons = pgTable(
   ],
 );
 
+/**
+ * An axis a product varies by ("Length", "Size"). Shared across the catalog:
+ * defined once, used by many products.
+ */
+export const optionTypes = pgTable(
+  'option_types',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    name: varchar('name', { length: 100 }).notNull(),
+    slug: varchar('slug', { length: 100 }).notNull(),
+    position: integer('position').notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('option_types_slug_unique')
+      .on(t.slug)
+      .where(sql`${t.deletedAt} is null`),
+    check(
+      'option_types_slug_format',
+      sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`,
+    ),
+  ],
+);
+
+/** One choice of an option type ("60 cm"). */
+export const optionValues = pgTable(
+  'option_values',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    optionTypeId: uuid('option_type_id')
+      .notNull()
+      .references(() => optionTypes.id),
+    name: varchar('name', { length: 100 }).notNull(),
+    slug: varchar('slug', { length: 100 }).notNull(),
+    position: integer('position').notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('option_values_type_slug_unique')
+      .on(t.optionTypeId, t.slug)
+      .where(sql`${t.deletedAt} is null`),
+    index('option_values_option_type_id_idx').on(t.optionTypeId),
+    check(
+      'option_values_slug_format',
+      sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`,
+    ),
+  ],
+);
+
+/** Which option types a product varies by, in the order of the choices. */
+export const productOptionTypes = pgTable(
+  'product_option_types',
+  {
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.id),
+    optionTypeId: uuid('option_type_id')
+      .notNull()
+      .references(() => optionTypes.id),
+    position: integer('position').notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.productId, t.optionTypeId] }),
+    index('product_option_types_option_type_id_idx').on(t.optionTypeId),
+  ],
+);
+
+/** The combination of a variant: one value of each option type of its product. */
+export const variantOptionValues = pgTable(
+  'variant_option_values',
+  {
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => productVariants.id),
+    optionValueId: uuid('option_value_id')
+      .notNull()
+      .references(() => optionValues.id),
+  },
+  (t) => [
+    primaryKey({ columns: [t.variantId, t.optionValueId] }),
+    index('variant_option_values_option_value_id_idx').on(t.optionValueId),
+  ],
+);
+
 export type Product = typeof products.$inferSelect;
 export type ProductVariant = typeof productVariants.$inferSelect;
 export type ProductStatus = (typeof productStatus.enumValues)[number];
 export type Taxonomy = typeof taxonomies.$inferSelect;
 export type Taxon = typeof taxons.$inferSelect;
+export type OptionType = typeof optionTypes.$inferSelect;
+export type OptionValue = typeof optionValues.$inferSelect;

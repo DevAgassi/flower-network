@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { useTranslations } from 'use-intl';
+import { variantOptionLabel } from '#/catalog/option-labels';
 import { ConfirmDialog } from '#/components/confirm-dialog';
 import { FormError } from '#/components/form-error';
 import { Badge } from '#/components/ui/badge';
@@ -30,6 +31,7 @@ import {
   TableRow,
 } from '#/components/ui/table';
 import type { ApiError } from '#/server/failure';
+import type { OptionType } from '#/server/option-types.functions';
 import {
   type Product,
   type Variant,
@@ -42,12 +44,18 @@ type Editing = { kind: 'add' } | { kind: 'edit'; variant: Variant } | null;
 
 interface ProductVariantsProps {
   product: Product;
+  /** All option types; the product's own are picked from them by `product.optionTypeIds`. */
+  optionTypes: OptionType[];
   /** Called after any change so the page reloads the product. */
   onChanged: () => Promise<void>;
 }
 
 /** Variants block of the product page: sellable marker, add, edit and delete (never the master). */
-export function ProductVariants({ product, onChanged }: ProductVariantsProps) {
+export function ProductVariants({
+  product,
+  optionTypes,
+  onChanged,
+}: ProductVariantsProps) {
   const t = useTranslations('variants');
   const common = useTranslations('common');
   const create = useServerFn(createVariant);
@@ -58,6 +66,11 @@ export function ProductVariants({ product, onChanged }: ProductVariantsProps) {
   const [error, setError] = useState<ApiError | null>(null);
   const [pending, setPending] = useState(false);
 
+  // The product's option types in its own order.
+  const productOptionTypes = product.optionTypeIds.flatMap(
+    (id) => optionTypes.find((type) => type.id === id) ?? [],
+  );
+
   const nextPosition = product.variants
     .filter((variant) => !variant.isMaster)
     .reduce((max, variant) => Math.max(max, variant.position + 1), 0);
@@ -67,7 +80,11 @@ export function ProductVariants({ product, onChanged }: ProductVariantsProps) {
     setEditing(next);
   }
 
-  async function onSave(values: { sku: string; position: number }) {
+  async function onSave(values: {
+    sku: string;
+    position: number;
+    optionValueIds?: string[];
+  }) {
     if (!editing) return;
     setPending(true);
     setError(null);
@@ -123,6 +140,7 @@ export function ProductVariants({ product, onChanged }: ProductVariantsProps) {
           <TableHeader>
             <TableRow>
               <TableHead>{t('columns.sku')}</TableHead>
+              <TableHead>{t('columns.options')}</TableHead>
               <TableHead>{t('columns.position')}</TableHead>
               <TableHead>{t('columns.kind')}</TableHead>
               <TableHead className="text-right">
@@ -134,6 +152,12 @@ export function ProductVariants({ product, onChanged }: ProductVariantsProps) {
             {product.variants.map((variant) => (
               <TableRow key={variant.id}>
                 <TableCell className="font-medium">{variant.sku}</TableCell>
+                <TableCell>
+                  {variantOptionLabel(
+                    variant.optionValueIds,
+                    productOptionTypes,
+                  ) || '—'}
+                </TableCell>
                 <TableCell>{variant.position}</TableCell>
                 <TableCell className="flex gap-1">
                   {variant.isMaster && (
@@ -187,6 +211,7 @@ export function ProductVariants({ product, onChanged }: ProductVariantsProps) {
               // A fresh form for every opening: values start from the variant, not from the last edit.
               key={editing.kind === 'edit' ? editing.variant.id : 'add'}
               variant={editing.kind === 'edit' ? editing.variant : undefined}
+              optionTypes={productOptionTypes}
               defaultPosition={nextPosition}
               error={error}
               pending={pending}
@@ -212,14 +237,21 @@ export function ProductVariants({ product, onChanged }: ProductVariantsProps) {
 
 interface VariantFormProps {
   variant?: Variant;
+  /** The product's option types; a non-master variant picks one value of each. */
+  optionTypes: OptionType[];
   defaultPosition: number;
   error: ApiError | null;
   pending: boolean;
-  onSubmit: (values: { sku: string; position: number }) => void;
+  onSubmit: (values: {
+    sku: string;
+    position: number;
+    optionValueIds?: string[];
+  }) => void;
 }
 
 function VariantForm({
   variant,
+  optionTypes,
   defaultPosition,
   error,
   pending,
@@ -232,9 +264,29 @@ function VariantForm({
     String(variant?.position ?? defaultPosition),
   );
 
+  // The master has no options; a new variant is not the master.
+  const hasOptions = variant?.isMaster !== true;
+  // The chosen value id per option type id.
+  const [chosen, setChosen] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      optionTypes.flatMap((type) => {
+        const value = type.values.find((v) =>
+          variant?.optionValueIds.includes(v.id),
+        );
+        return value ? [[type.id, value.id]] : [];
+      }),
+    ),
+  );
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    onSubmit({ sku: sku.trim(), position: Number(position) });
+    onSubmit({
+      sku: sku.trim(),
+      position: Number(position),
+      ...(hasOptions && {
+        optionValueIds: optionTypes.flatMap((type) => chosen[type.id] ?? []),
+      }),
+    });
   }
 
   return (
@@ -256,6 +308,33 @@ function VariantForm({
         />
         <p className="text-muted-foreground text-sm">{t('skuHint')}</p>
       </div>
+      {hasOptions &&
+        optionTypes.map((type) => (
+          <div key={type.id} className="flex flex-col gap-2">
+            <Label htmlFor={`variant-option-${type.id}`}>{type.name}</Label>
+            <select
+              id={`variant-option-${type.id}`}
+              className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+              value={chosen[type.id] ?? ''}
+              required
+              onChange={(event) =>
+                setChosen((current) => ({
+                  ...current,
+                  [type.id]: event.target.value,
+                }))
+              }
+            >
+              <option value="" disabled>
+                {t('optionChoose')}
+              </option>
+              {type.values.map((value) => (
+                <option key={value.id} value={value.id}>
+                  {value.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ))}
       <div className="flex flex-col gap-2">
         <Label htmlFor="variant-position">{t('position')}</Label>
         <Input

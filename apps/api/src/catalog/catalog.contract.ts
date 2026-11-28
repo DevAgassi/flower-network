@@ -34,12 +34,21 @@ const metadata = {
   }),
 };
 
+const optionValueIds = z.array(z.uuid()).max(20).meta({
+  description:
+    'One value of each option type of the product; on update replaces the combination',
+});
+
 export const variantSchema = z
   .object({
     id: z.uuid(),
     sku: z.string(),
     isMaster: z.boolean(),
     position: z.number().int(),
+    optionValueIds: z.array(z.uuid()).meta({
+      description:
+        'One value per option type of the product, in the product order; empty for the master',
+    }),
     ...metadata,
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
@@ -59,6 +68,9 @@ export const productSchema = z
     }),
     taxonIds: z.array(z.uuid()).meta({
       description: 'Taxons the product is in, across all taxonomies',
+    }),
+    optionTypeIds: z.array(z.uuid()).meta({
+      description: 'Option types the product varies by, in order',
     }),
     sellableVariantIds: z.array(z.uuid()).meta({
       description:
@@ -113,6 +125,7 @@ export const createVariantRequestSchema = z
   .object({
     sku,
     position: z.number().int().min(0).max(10_000).default(0),
+    optionValueIds: optionValueIds.optional(),
     publicMetadata: metadata.publicMetadata.optional(),
     privateMetadata: metadata.privateMetadata.optional(),
   })
@@ -122,6 +135,7 @@ export const updateVariantRequestSchema = z
   .object({
     sku,
     position: z.number().int().min(0).max(10_000),
+    optionValueIds,
     ...metadata,
   })
   .partial()
@@ -233,4 +247,91 @@ export type CreateTaxonRequest = z.infer<typeof createTaxonRequestSchema>;
 export type UpdateTaxonRequest = z.infer<typeof updateTaxonRequestSchema>;
 export type SetProductTaxonsRequest = z.infer<
   typeof setProductTaxonsRequestSchema
+>;
+
+// ---- Option types and values (CAT-03) ----
+
+export const optionValueSchema = z
+  .object({
+    id: z.uuid(),
+    optionTypeId: z.uuid(),
+    name: z.string(),
+    slug: z.string(),
+    position: z.number().int(),
+  })
+  .meta({ id: 'OptionValue', description: 'One choice: 60 cm, M' });
+
+export const optionTypeSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    slug: z.string(),
+    position: z.number().int(),
+    values: z.array(optionValueSchema).meta({ description: 'By position' }),
+  })
+  .meta({ id: 'OptionType', description: 'An axis a product varies by' });
+
+export const optionTypeIdSchema = z.uuid();
+export const optionValueIdSchema = z.uuid();
+
+export const createOptionTypeRequestSchema = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    slug: taxonSlug,
+    position: position.default(0),
+  })
+  .meta({ id: 'CreateOptionTypeRequest' });
+
+export const updateOptionTypeRequestSchema = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    slug: taxonSlug,
+    position,
+  })
+  .partial()
+  .refine((body) => Object.keys(body).length > 0, 'Nothing to change')
+  .meta({ id: 'UpdateOptionTypeRequest' });
+
+export const createOptionValueRequestSchema = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    slug: taxonSlug,
+    position: position.default(0),
+  })
+  .meta({ id: 'CreateOptionValueRequest' });
+
+export const updateOptionValueRequestSchema = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    slug: taxonSlug,
+    position,
+  })
+  .partial()
+  .refine((body) => Object.keys(body).length > 0, 'Nothing to change')
+  .meta({ id: 'UpdateOptionValueRequest' });
+
+export const setProductOptionTypesRequestSchema = z
+  .object({
+    optionTypeIds: z.array(z.uuid()).max(20).meta({
+      description: "Replaces the product's option types; the order is kept",
+    }),
+  })
+  .meta({ id: 'SetProductOptionTypesRequest' });
+
+export type OptionValueDto = z.infer<typeof optionValueSchema>;
+export type OptionTypeDto = z.infer<typeof optionTypeSchema>;
+export type CreateOptionTypeRequest = z.infer<
+  typeof createOptionTypeRequestSchema
+>;
+export type UpdateOptionTypeRequest = z.infer<
+  typeof updateOptionTypeRequestSchema
+>;
+export type CreateOptionValueRequest = z.infer<
+  typeof createOptionValueRequestSchema
+>;
+export type UpdateOptionValueRequest = z.infer<
+  typeof updateOptionValueRequestSchema
+>;
+export type SetProductOptionTypesRequest = z.infer<
+  typeof setProductOptionTypesRequestSchema
 >;

@@ -50,6 +50,13 @@
       "when": 1795866519982,
       "tag": "0006_empty_princess_powerful",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795874973445,
+      "tag": "0007_catalog_option_types",
+      "breakpoints": true
     }
   ]
 }

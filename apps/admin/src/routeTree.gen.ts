@@ -15,6 +15,7 @@ import { Route as AppLoginRouteImport } from './routes/_app/login'
 import { Route as AppAuthedIndexRouteImport } from './routes/_app/_authed/index'
 import { Route as AppAuthedSplatRouteImport } from './routes/_app/_authed/$'
 import { Route as AppAuthedLocationsRouteImport } from './routes/_app/_authed/locations'
+import { Route as AppAuthedOptionTypesRouteImport } from './routes/_app/_authed/option-types'
 import { Route as AppAuthedProductsRouteImport } from './routes/_app/_authed/products'
 import { Route as AppAuthedStaffRouteImport } from './routes/_app/_authed/staff'
 import { Route as AppAuthedTaxonomiesRouteImport } from './routes/_app/_authed/taxonomies'
@@ -56,6 +57,11 @@ const AppAuthedSplatRoute = AppAuthedSplatRouteImport.update({
 const AppAuthedLocationsRoute = AppAuthedLocationsRouteImport.update({
   id: '/locations',
   path: '/locations',
+  getParentRoute: () => AppAuthedRoute,
+} as any)
+const AppAuthedOptionTypesRoute = AppAuthedOptionTypesRouteImport.update({
+  id: '/option-types',
+  path: '/option-types',
   getParentRoute: () => AppAuthedRoute,
 } as any)
 const AppAuthedProductsRoute = AppAuthedProductsRouteImport.update({
@@ -135,6 +141,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof AppLoginRoute
   '/$': typeof AppAuthedSplatRoute
   '/locations': typeof AppAuthedLocationsRouteWithChildren
+  '/option-types': typeof AppAuthedOptionTypesRoute
   '/products': typeof AppAuthedProductsRouteWithChildren
   '/staff': typeof AppAuthedStaffRouteWithChildren
   '/taxonomies': typeof AppAuthedTaxonomiesRouteWithChildren
@@ -154,6 +161,7 @@ export interface FileRoutesByTo {
   '/': typeof AppAuthedIndexRoute
   '/login': typeof AppLoginRoute
   '/$': typeof AppAuthedSplatRoute
+  '/option-types': typeof AppAuthedOptionTypesRoute
   '/locations/$id': typeof AppAuthedLocationsIdRoute
   '/locations/new': typeof AppAuthedLocationsNewRoute
   '/products/$id': typeof AppAuthedProductsIdRoute
@@ -173,6 +181,7 @@ export interface FileRoutesById {
   '/_app/login': typeof AppLoginRoute
   '/_app/_authed/$': typeof AppAuthedSplatRoute
   '/_app/_authed/locations': typeof AppAuthedLocationsRouteWithChildren
+  '/_app/_authed/option-types': typeof AppAuthedOptionTypesRoute
   '/_app/_authed/products': typeof AppAuthedProductsRouteWithChildren
   '/_app/_authed/staff': typeof AppAuthedStaffRouteWithChildren
   '/_app/_authed/taxonomies': typeof AppAuthedTaxonomiesRouteWithChildren
@@ -196,6 +205,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/$'
     | '/locations'
+    | '/option-types'
     | '/products'
     | '/staff'
     | '/taxonomies'
@@ -215,6 +225,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/$'
+    | '/option-types'
     | '/locations/$id'
     | '/locations/new'
     | '/products/$id'
@@ -233,6 +244,7 @@ export interface FileRouteTypes {
     | '/_app/login'
     | '/_app/_authed/$'
     | '/_app/_authed/locations'
+    | '/_app/_authed/option-types'
     | '/_app/_authed/products'
     | '/_app/_authed/staff'
     | '/_app/_authed/taxonomies'
@@ -296,6 +308,13 @@ declare module '@tanstack/react-router' {
       path: '/locations'
       fullPath: '/locations'
       preLoaderRoute: typeof AppAuthedLocationsRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
+    '/_app/_authed/option-types': {
+      id: '/_app/_authed/option-types'
+      path: '/option-types'
+      fullPath: '/option-types'
+      preLoaderRoute: typeof AppAuthedOptionTypesRouteImport
       parentRoute: typeof AppAuthedRoute
     }
     '/_app/_authed/products': {
@@ -461,6 +480,7 @@ const AppAuthedTaxonomiesRouteWithChildren =
 interface AppAuthedRouteChildren {
   AppAuthedSplatRoute: typeof AppAuthedSplatRoute
   AppAuthedLocationsRoute: typeof AppAuthedLocationsRouteWithChildren
+  AppAuthedOptionTypesRoute: typeof AppAuthedOptionTypesRoute
   AppAuthedProductsRoute: typeof AppAuthedProductsRouteWithChildren
   AppAuthedStaffRoute: typeof AppAuthedStaffRouteWithChildren
   AppAuthedTaxonomiesRoute: typeof AppAuthedTaxonomiesRouteWithChildren
@@ -470,6 +490,7 @@ interface AppAuthedRouteChildren {
 const AppAuthedRouteChildren: AppAuthedRouteChildren = {
   AppAuthedSplatRoute: AppAuthedSplatRoute,
   AppAuthedLocationsRoute: AppAuthedLocationsRouteWithChildren,
+  AppAuthedOptionTypesRoute: AppAuthedOptionTypesRoute,
   AppAuthedProductsRoute: AppAuthedProductsRouteWithChildren,
   AppAuthedStaffRoute: AppAuthedStaffRouteWithChildren,
   AppAuthedTaxonomiesRoute: AppAuthedTaxonomiesRouteWithChildren,

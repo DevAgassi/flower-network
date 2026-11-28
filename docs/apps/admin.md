@@ -25,6 +25,7 @@ src/
     _app/_authed/index.tsx  home: sections the user may open
     _app/_authed/staff.tsx, staff/index.tsx, staff/new.tsx, staff/$id.tsx   staff screens
     _app/_authed/products.tsx, products/index.tsx, new.tsx, $id.tsx         products and variants (layout: catalog:manage)
+    _app/_authed/option-types.tsx                                           option types and values (layout: catalog:manage)
     _app/_authed/taxonomies.tsx, taxonomies/index.tsx, $id.tsx              category trees and categories (layout: catalog:manage)
     _app/_authed/locations.tsx, locations/index.tsx, new.tsx, $id.tsx       stores and warehouses (layout: locations:manage)
     _app/_authed/$.tsx      splat: unknown URL inside the layout -> "page not found"
@@ -35,7 +36,8 @@ src/
     auth-middleware.ts      authMiddleware: no cookie -> redirect to /login; else context.api
     auth.functions.ts       getSession, login, logout, setLocale
     staff.functions.ts      list, get, create, update, reset password, location options
-    products.functions.ts   products, variants, product categories
+    products.functions.ts   products, variants, product categories, product option types
+    option-types.functions.ts option types and values
     taxonomies.functions.ts taxonomies and taxons
     locations.functions.ts  locations, archive and restore
     failure.ts              shared mapping of API 400/403/404/409 to a typed failure
@@ -44,11 +46,12 @@ src/
   staff/permissions.ts      client mirror of the staff rules (hides what the API would refuse)
   lib/slugify.ts            name to slug, Ukrainian transliteration (KMU 2010)
   catalog/tree.ts           nestTaxons (flat list to tree), subtreeIds
+  catalog/option-labels.ts  option values of a variant as a label ("60 cm")
   locations/hours.ts        opening hours: form rows to and from the API (00:00 close = 24:00)
   locations/coordinates.ts  coordinate parsing and validation per location kind
   session.ts                sessionQuery (TanStack Query)
   components/               shared UI (ui/ = shadcn), language switcher, dialogs, forms (staff, product,
-                            variants, product categories, taxonomy, taxon, location), hours editor
+                            variants, product categories, product option types, option type and value dialog, taxonomy, taxon, location), hours editor
   i18n/                     catalog loading, key types, catalog tests
   env.server.ts             server-only environment schema
   server-plugins/           validate-env.ts runs at server start

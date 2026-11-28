@@ -35,7 +35,7 @@ sellableVariants(product.variants);
 // with variants     → [50 cm, 60 cm]    the master is not sold
 ```
 
-The API returns the result as `sellableVariantIds`. Stock, prices and carts must use this function instead of re-implementing the rule. Until option types arrive (CAT-03), variants differ only by SKU and position.
+The API returns the result as `sellableVariantIds`. Stock, prices and carts must use this function instead of re-implementing the rule. A non-master variant also carries one value of each option type of its product, and the master carries none ([options](options.md)). A product without option types has variants that differ by SKU and position only.
 
 ## Soft delete
 
@@ -54,12 +54,14 @@ The API returns the result as `sellableVariantIds`. Stock, prices and carts must
 | `POST /products`                           | `catalog:manage` | `201 Product`; `409` slug or SKU taken |
 | `PATCH /products/:id`                      | `catalog:manage` | `200 Product`; `404`, `409`            |
 | `DELETE /products/:id`                     | `catalog:manage` | `204`                                  |
-| `POST /products/:id/variants`              | `catalog:manage` | `201 Variant`; `409`                   |
-| `PATCH /products/:id/variants/:variantId`  | `catalog:manage` | `200 Variant`; `404`, `409`            |
+| `PUT /products/:id/option-types`           | `catalog:manage` | `200 Product`; `400`, `404`, `409`     |
+| `POST /products/:id/variants`              | `catalog:manage` | `201 Variant`; `400`, `409`            |
+| `PATCH /products/:id/variants/:variantId`  | `catalog:manage` | `200 Variant`; `400`, `404`, `409`     |
 | `DELETE /products/:id/variants/:variantId` | `catalog:manage` | `204`; `400` for the master            |
 
 - `GET /products` — newest first, [cursor pagination](../platform/api-contract.md#pagination) (`limit` 1–200, default 50; `cursor`), `status` filter, `q` searches names and SKUs (case-insensitive, `%` and `_` are literal), `taxonId` returns products in that taxon or any of its descendants ([taxonomies](taxonomies.md)).
 - Every product carries `taxonIds`; `PUT /products/:id/taxons { taxonIds }` replaces them.
+- Every product carries `optionTypeIds` (in product order); `PUT /products/:id/option-types { optionTypeIds }` replaces them. Every variant carries `optionValueIds` (empty for the master). Variant requests accept `optionValueIds`. Rules, errors and locking: [Option types and values](options.md).
 - Every staff member reads the catalog (florists sell from it); owner and admin manage it ([roles](../identity/roles.md#permission-matrix)).
 - `409` comes from the pre-check with a readable message, or from the unique index when two requests race.
 
@@ -71,4 +73,4 @@ POST /products
 
 ## Not yet
 
-Option types (CAT-03), prices (CAT-04), photos (CAT-05), bouquet recipes and `kit_type` (CAT-06), barcodes (POS), the public storefront API (STF-01). The admin screens for options, prices, photos and bouquet recipes come with CAT-03…CAT-06, each in its own feature.
+Prices (CAT-04), photos (CAT-05), bouquet recipes and `kit_type` (CAT-06), barcodes (POS), the public storefront API (STF-01). The admin screens for prices, photos and bouquet recipes come with CAT-03…CAT-06, each in its own feature.

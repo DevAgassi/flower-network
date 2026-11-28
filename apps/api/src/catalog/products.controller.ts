@@ -34,6 +34,8 @@ import {
   productPageSchema,
   productSchema,
   productStatusSchema,
+  type SetProductOptionTypesRequest,
+  setProductOptionTypesRequestSchema,
   type SetProductTaxonsRequest,
   setProductTaxonsRequestSchema,
   type UpdateProductRequest,
@@ -44,11 +46,11 @@ import {
   variantIdSchema,
   variantSchema,
 } from './catalog.contract.js';
-import type { ProductVariant } from './catalog.schema.js';
 import {
   CatalogService,
   type ProductWithVariants,
   sellableVariants,
+  type VariantWithOptions,
 } from './catalog.service.js';
 import { TaxonomyService } from './taxonomy.service.js';
 
@@ -187,13 +189,48 @@ export class ProductsController {
     );
   }
 
+  @Put(':id/option-types')
+  @RequirePermission('catalog:manage')
+  @ApiOperation({
+    summary: "Replace the product's option types",
+    description:
+      'The order is kept. Adding is allowed only while the product has no variants besides the master; removing strips the values of the removed types from its variants.',
+  })
+  @ApiResponse({ status: HttpStatus.OK, standardSchema: productSchema })
+  @ApiResponse(
+    error(
+      HttpStatus.BAD_REQUEST,
+      'Unknown or duplicate option type, or invalid id',
+    ),
+  )
+  @ApiResponse(error(HttpStatus.NOT_FOUND))
+  @ApiResponse(
+    error(
+      HttpStatus.CONFLICT,
+      'Adding with variants present, or the remaining combinations would collide',
+    ),
+  )
+  async setOptionTypes(
+    @Param('id', { schema: productIdSchema }) id: string,
+    @Body({ schema: setProductOptionTypesRequestSchema })
+    body: SetProductOptionTypesRequest,
+  ): Promise<ProductDto> {
+    return toProductDto(
+      await this.catalog.setOptionTypes(id, body.optionTypeIds),
+    );
+  }
+
   @Post(':id/variants')
   @RequirePermission('catalog:manage')
   @ApiOperation({ summary: 'Add a variant to a product' })
   @ApiResponse({ status: HttpStatus.CREATED, standardSchema: variantSchema })
-  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(
+    error(HttpStatus.BAD_REQUEST, 'Incomplete or foreign option values'),
+  )
   @ApiResponse(error(HttpStatus.NOT_FOUND))
-  @ApiResponse(error(HttpStatus.CONFLICT, 'SKU already used'))
+  @ApiResponse(
+    error(HttpStatus.CONFLICT, 'SKU already used, or the options are taken'),
+  )
   async addVariant(
     @Param('id', { schema: productIdSchema }) id: string,
     @Body({ schema: createVariantRequestSchema }) body: CreateVariantRequest,
@@ -205,9 +242,13 @@ export class ProductsController {
   @RequirePermission('catalog:manage')
   @ApiOperation({ summary: 'Change a variant' })
   @ApiResponse({ status: HttpStatus.OK, standardSchema: variantSchema })
-  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(
+    error(HttpStatus.BAD_REQUEST, 'Incomplete or foreign option values'),
+  )
   @ApiResponse(error(HttpStatus.NOT_FOUND))
-  @ApiResponse(error(HttpStatus.CONFLICT, 'SKU already used'))
+  @ApiResponse(
+    error(HttpStatus.CONFLICT, 'SKU already used, or the options are taken'),
+  )
   async updateVariant(
     @Param('id', { schema: productIdSchema }) id: string,
     @Param('variantId', { schema: variantIdSchema }) variantId: string,
@@ -234,12 +275,13 @@ export class ProductsController {
   }
 }
 
-function toVariantDto(variant: ProductVariant): VariantDto {
+function toVariantDto(variant: VariantWithOptions): VariantDto {
   return {
     id: variant.id,
     sku: variant.sku,
     isMaster: variant.isMaster,
     position: variant.position,
+    optionValueIds: variant.optionValueIds,
     publicMetadata: variant.publicMetadata,
     privateMetadata: variant.privateMetadata,
     createdAt: variant.createdAt.toISOString(),
@@ -258,6 +300,7 @@ function toProductDto(product: ProductWithVariants): ProductDto {
     privateMetadata: product.privateMetadata,
     variants: product.variants.map(toVariantDto),
     taxonIds: product.taxonIds,
+    optionTypeIds: product.optionTypeIds,
     sellableVariantIds: sellableVariants(product.variants).map((v) => v.id),
     createdAt: product.createdAt.toISOString(),
     updatedAt: product.updatedAt.toISOString(),

@@ -2,6 +2,7 @@ import type { ApiSchemas } from '@flower/api-client';
 import {
   FolderTree,
   House,
+  SlidersHorizontal,
   Package,
   Store,
   Users,
@@ -11,13 +12,21 @@ import {
 export type Permission = ApiSchemas['Permission'];
 
 export interface NavItem {
-  to: '/' | '/products' | '/taxonomies' | '/locations' | '/staff';
+  to:
+    | '/'
+    | '/products'
+    | '/taxonomies'
+    | '/option-types'
+    | '/locations'
+    | '/staff';
   /** Key inside the `nav` namespace of the catalog. */
-  labelKey: 'home' | 'products' | 'categories' | 'locations' | 'staff';
+  labelKey:
+    'home' | 'products' | 'categories' | 'options' | 'locations' | 'staff';
   /** Key inside the `home` namespace: the card description of the section. Not set for Home itself. */
   descriptionKey?:
     | 'descriptions.products'
     | 'descriptions.categories'
+    | 'descriptions.options'
     | 'descriptions.locations'
     | 'descriptions.staff';
   icon: LucideIcon;
@@ -39,6 +48,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
     labelKey: 'categories',
     descriptionKey: 'descriptions.categories',
     icon: FolderTree,
+    permission: 'catalog:manage',
+  },
+  {
+    to: '/option-types',
+    labelKey: 'options',
+    descriptionKey: 'descriptions.options',
+    icon: SlidersHorizontal,
     permission: 'catalog:manage',
   },
   {
