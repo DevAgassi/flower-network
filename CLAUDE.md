@@ -34,6 +34,7 @@ pnpm --filter @flower/api db:check
 pnpm api:generate                      # after changing a controller/contract: openapi.json + client types (commit both)
 pnpm --filter @flower/api user:create --email <e> --name "<n>" --role owner  # first owner, prints its password once
 gh roadmap sync --dry-run              # after editing ROADMAP.md; without --dry-run it writes to GitHub
+                                       # a ROADMAP description becomes the issue title: keep it short, details go in the issue body
 ```
 
 oxlint prints nothing when there are no problems.

@@ -222,12 +222,12 @@ The `Issue` column is filled in once the issue is created.
 | INV-04 | E_INV_S2 | Stock transfers: `draft → shipped → received → closed`, in-transit, losses | INV-01 | todo | [#45](https://github.com/DevAgassi/flower-network/issues/45) |
 | INV-05 | E_INV_S2 | Inventory counts and `count_adjustment` | INV-01 | todo | [#46](https://github.com/DevAgassi/flower-network/issues/46) |
 | INV-06 | E_INV_S2 | Bouquet assembly (`assembly_consume` / `assembly_produce`) | INV-02, CAT-06 | todo | [#47](https://github.com/DevAgassi/flower-network/issues/47) |
-| ADM-01 | E_ADM_S2 | Admin app `apps/admin` (ADR-14): separate TanStack Start process, login with the session in an httpOnly cookie, layout, role-based navigation | IAM-02, PLT-15 | todo | [#48](https://github.com/DevAgassi/flower-network/issues/48) |
+| ADM-01 | E_ADM_S2 | Admin app `apps/admin` (ADR-14): login, layout, role-based navigation | IAM-02, PLT-15 | todo | [#48](https://github.com/DevAgassi/flower-network/issues/48) |
 | ADM-02 | E_ADM_S2 | Catalog management screens | ADM-01, CAT-01…CAT-06 | todo | [#49](https://github.com/DevAgassi/flower-network/issues/49) |
 | ADM-03 | E_ADM_S2 | Inventory & procurement screens (receipts, transfers, counts, write-offs) | ADM-01, INV-01…INV-06, PRC-02 | todo | [#50](https://github.com/DevAgassi/flower-network/issues/50) |
 | ADM-04 | E_ADM_S2 | Documentation section: `docs/` rendered in the admin, filtered by role on the server | ADM-01, PLT-12 | todo | [#95](https://github.com/DevAgassi/flower-network/issues/95) |
 | PLT-08 | E_PLT_S2 | Seed data generator (locations, catalog, stock at volume) | LOC-01, CAT-01, INV-01 | todo | [#30](https://github.com/DevAgassi/flower-network/issues/30) |
-| PLT-15 | E_PLT_S2 | Localization foundation: supported and default locales in config, locale resolution (user setting → cookie → `Accept-Language`), UI message catalogs in the web apps (storefront and admin; English is the default; Ukrainian as the second language, translated during development by the `translator` subagent to measure the cost; adopters add their own languages), money and dates through `Intl` | PLT-02 | todo | [#112](https://github.com/DevAgassi/flower-network/issues/112) |
+| PLT-15 | E_PLT_S2 | Localization foundation: locales, UI message catalogs, `Intl` formatting | PLT-02 | todo | [#112](https://github.com/DevAgassi/flower-network/issues/112) |
 
 ### Stage 3 · Storefront, Checkout, Payments, Delivery
 
@@ -254,7 +254,7 @@ The `Issue` column is filled in once the issue is created.
 | NTF-01 | E_NTF_S3 | ADR-5: `NotificationChannel` interface, templates | PLT-04 | todo | [#65](https://github.com/DevAgassi/flower-network/issues/65) |
 | NTF-02 | E_NTF_S3 | Order & shipment status triggers | NTF-01, ORD-02 | todo | [#66](https://github.com/DevAgassi/flower-network/issues/66) |
 | IAM-03 | E_IAM_S3 | ADR-3: guest checkout by phone, optional customer account | IAM-01 | todo | [#67](https://github.com/DevAgassi/flower-network/issues/67) |
-| PLT-16 | E_PLT_S3 | Translatable content (ADR-13): translations of catalog texts (products, options, taxons) and locations; the API answers in the requested locale with fallback to the default | PLT-15, CAT-01, CAT-02, CAT-03, LOC-01 | todo | [#113](https://github.com/DevAgassi/flower-network/issues/113) |
+| PLT-16 | E_PLT_S3 | Translatable catalog and location content (ADR-13) | PLT-15, CAT-01, CAT-02, CAT-03, LOC-01 | todo | [#113](https://github.com/DevAgassi/flower-network/issues/113) |
 
 ### Stage 4 · POS, Analytics, Hardening
 
@@ -277,7 +277,7 @@ The `Issue` column is filled in once the issue is created.
 | PLT-13 | E_PLT_S4 | NestJS spans: add `@opentelemetry/instrumentation-nestjs-core` once it supports Nest 12 (blocked upstream) | PLT-05 | todo | [#98](https://github.com/DevAgassi/flower-network/issues/98) |
 | PLT-14 | E_PLT_S4 | Retire `init.md`: migrate spec, rules and ADRs into `docs/` and `CLAUDE.md`, then delete it | — | todo | [#99](https://github.com/DevAgassi/flower-network/issues/99) |
 | ADM-05 | E_ADM_S4 | Edit documentation in the admin: saving a page opens a GitHub pull request with the change | ADM-04 | todo | [#114](https://github.com/DevAgassi/flower-network/issues/114) |
-| AI-01 | E_AI_S4 | AI foundation and tools: provider settings (off by default, enabled only when an AI provider is configured), read-only assistant tools (product search, product details, availability in a store, stores and hours, delivery info, order status by order token) and an MCP server exposing them | STF-01, INV-07, CAT-04 | todo | [#115](https://github.com/DevAgassi/flower-network/issues/115) |
-| AI-02 | E_AI_S4 | Storefront AI chat (hidden while AI is off): streaming answers in the customer's language, rate limits, token cap per conversation, token and cost metrics | AI-01, PLT-15 | todo | [#116](https://github.com/DevAgassi/flower-network/issues/116) |
+| AI-01 | E_AI_S4 | AI foundation: provider settings, assistant tools, MCP server | STF-01, INV-07, CAT-04 | todo | [#115](https://github.com/DevAgassi/flower-network/issues/115) |
+| AI-02 | E_AI_S4 | Storefront AI chat (hidden while AI is off) | AI-01, PLT-15 | todo | [#116](https://github.com/DevAgassi/flower-network/issues/116) |
 | AI-03 | E_AI_S4 | Assistant eval set: choose model and settings by measured quality and cost | AI-02 | todo | [#117](https://github.com/DevAgassi/flower-network/issues/117) |
 | AI-04 | E_AI_S4 | Staff assistant in the admin: answers from `docs/` filtered by the user's role, with links | AI-01, ADM-04 | todo | [#118](https://github.com/DevAgassi/flower-network/issues/118) |
