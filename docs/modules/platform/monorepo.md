@@ -14,7 +14,8 @@ pnpm 12 workspaces with Turborepo 2 (ADR-10 in [init.md](../../../init.md)). Eve
 ```
 apps/
   api/                    NestJS 12 backend: HTTP API (src/main.ts) and worker (src/worker.ts), port 3001
-  web/                    TanStack Start frontend: storefront, /admin, /pos; port 3000
+  web/                    TanStack Start frontend: storefront; port 3000
+  admin/                  TanStack Start admin panel and future POS (ADR-14), SPA mode; port 3002
 packages/
   api-client/             Typed API client generated from apps/api/openapi.json (@flower/api-client)
   i18n/                   @flower/i18n — locales, Intl formatting, React glue, catalog check

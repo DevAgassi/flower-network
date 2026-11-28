@@ -6,6 +6,7 @@ dist
 .tanstack
 coverage
 apps/web/src/routeTree.gen.ts
+apps/admin/src/routeTree.gen.ts
 
 # Parsed by gh roadmap; table alignment would break parsing
 ROADMAP.md

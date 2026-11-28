@@ -19,6 +19,7 @@ describe('parseEnv', () => {
       METRICS_PORT: 9464,
       LOCALES: ['en', 'uk'],
       DEFAULT_LOCALE: 'en',
+      TRUST_PROXY: ['loopback'],
     });
   });
 
@@ -66,6 +67,7 @@ describe('parseEnv', () => {
       METRICS_PORT: 9100,
       LOCALES: ['uk', 'pl'],
       DEFAULT_LOCALE: 'uk',
+      TRUST_PROXY: false,
     });
   });
 
@@ -109,5 +111,93 @@ describe('parseEnv', () => {
       /DEFAULT_LOCALE: must be one of LOCALES/,
     );
     expect(() => parseEnv({ LOCALES: 'en,not a tag' })).toThrow(/not a tag/);
+  });
+
+  describe('TRUST_PROXY', () => {
+    const production = {
+      NODE_ENV: 'production',
+      DATABASE_URL: DEVELOPMENT_DATABASE_URL,
+      REDIS_URL: DEVELOPMENT_REDIS_URL,
+    };
+
+    it('defaults to loopback outside production and to off in production', () => {
+      expect(parseEnv({}).TRUST_PROXY).toEqual(['loopback']);
+      expect(parseEnv({ NODE_ENV: 'test' }).TRUST_PROXY).toEqual(['loopback']);
+      expect(parseEnv(production).TRUST_PROXY).toBe(false);
+      expect(parseEnv({ ...production, TRUST_PROXY: '' }).TRUST_PROXY).toBe(
+        false,
+      );
+    });
+
+    it('parses a list of keywords, addresses and subnets', () => {
+      expect(
+        parseEnv({
+          TRUST_PROXY: 'loopback, 10.0.0.1 ,::1, 192.168.0.0/16, 2001:db8::/32',
+        }).TRUST_PROXY,
+      ).toEqual([
+        'loopback',
+        '10.0.0.1',
+        '::1',
+        '192.168.0.0/16',
+        '2001:db8::/32',
+      ]);
+      expect(
+        parseEnv({ TRUST_PROXY: 'uniquelocal,linklocal' }).TRUST_PROXY,
+      ).toEqual(['uniquelocal', 'linklocal']);
+    });
+
+    it('accepts the minimal and maximal prefixes', () => {
+      expect(
+        parseEnv({ TRUST_PROXY: '10.0.0.0/1,10.0.0.1/32,::/128' }).TRUST_PROXY,
+      ).toEqual(['10.0.0.0/1', '10.0.0.1/32', '::/128']);
+    });
+
+    it('rejects /0, which would trust every client', () => {
+      expect(() => parseEnv({ TRUST_PROXY: '0.0.0.0/0' })).toThrow(
+        /would trust every client/,
+      );
+      expect(() => parseEnv({ TRUST_PROXY: '::/0' })).toThrow(
+        /would trust every client/,
+      );
+    });
+
+    it('rejects an IPv6 zone id', () => {
+      expect(() => parseEnv({ TRUST_PROXY: 'fe80::1%eth0' })).toThrow(
+        /zone ids are not accepted/,
+      );
+    });
+
+    it('rejects a prefix out of range', () => {
+      expect(() => parseEnv({ TRUST_PROXY: '10.0.0.0/33' })).toThrow(
+        /TRUST_PROXY: "10.0.0.0\/33": the prefix of an IPv4 subnet must be 1-32/,
+      );
+      expect(() => parseEnv({ TRUST_PROXY: '2001:db8::/129' })).toThrow(
+        /must be 1-128/,
+      );
+      expect(() => parseEnv({ TRUST_PROXY: '10.0.0.0/-1' })).toThrow(
+        /TRUST_PROXY/,
+      );
+    });
+
+    it('rejects hop counts and true, which trust a forgeable header', () => {
+      expect(() => parseEnv({ TRUST_PROXY: '1' })).toThrow(/hop counts/);
+      expect(() => parseEnv({ TRUST_PROXY: 'true' })).toThrow(/hop counts/);
+      expect(() => parseEnv({ TRUST_PROXY: 'loopback,2' })).toThrow(
+        /hop counts/,
+      );
+    });
+
+    it('rejects names that are not an address', () => {
+      expect(() => parseEnv({ TRUST_PROXY: 'proxy.internal' })).toThrow(
+        /TRUST_PROXY: "proxy.internal": expected/,
+      );
+    });
+
+    it('turns off with "off" alone', () => {
+      expect(parseEnv({ TRUST_PROXY: 'off' }).TRUST_PROXY).toBe(false);
+      expect(() => parseEnv({ TRUST_PROXY: 'off,loopback' })).toThrow(
+        /cannot be combined/,
+      );
+    });
   });
 });

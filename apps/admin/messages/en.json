@@ -1,0 +1,115 @@
+{
+  "meta": {
+    "title": "Flower Network Admin"
+  },
+  "common": {
+    "language": "Language",
+    "cancel": "Cancel",
+    "save": "Save changes",
+    "retry": "Try again",
+    "back": "Back",
+    "copy": "Copy",
+    "copied": "Copied",
+    "done": "Done"
+  },
+  "nav": {
+    "menu": "Main navigation",
+    "home": "Home",
+    "staff": "Staff",
+    "account": "Account",
+    "signOut": "Sign out"
+  },
+  "login": {
+    "title": "Sign in",
+    "description": "Use your staff account to open the admin.",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in...",
+    "errors": {
+      "invalidCredentials": "Wrong email or password.",
+      "tooManyAttempts": "Too many failed attempts. Try again in 15 minutes.",
+      "unavailable": "The service is unavailable. Try again in a moment."
+    }
+  },
+  "home": {
+    "greeting": "Hello, {name}",
+    "signedInAs": "You are signed in as {role}.",
+    "sections": "Sections you can open",
+    "staffDescription": "Add and manage the people who work in the network.",
+    "empty": "There are no sections for your role yet."
+  },
+  "staff": {
+    "title": "Staff",
+    "add": "Add staff member",
+    "empty": "No staff members yet.",
+    "columns": {
+      "name": "Name",
+      "email": "Email",
+      "role": "Role",
+      "status": "Status",
+      "locations": "Locations",
+      "lastSignIn": "Last sign-in"
+    },
+    "locationsAll": "All",
+    "locationsCount": "{count, plural, one {# location} other {# locations}}",
+    "neverSignedIn": "Never",
+    "form": {
+      "name": "Name",
+      "email": "Email",
+      "role": "Role",
+      "status": "Status",
+      "locations": "Locations",
+      "locationsHint": "Choose where this person works.",
+      "noLocations": "There are no active locations yet.",
+      "rolePlaceholder": "Choose a role"
+    },
+    "create": {
+      "title": "Add staff member",
+      "description": "A password is generated and shown once after saving.",
+      "submit": "Create"
+    },
+    "detail": {
+      "title": "Staff member",
+      "readOnly": "You cannot change this person.",
+      "ownAccount": "This is your account: you cannot change your own role or status, or reset your own password.",
+      "saved": "Changes saved.",
+      "resetPassword": "Reset password",
+      "resetTitle": "Reset the password?",
+      "resetDescription": "{name} is signed out everywhere and gets a new generated password.",
+      "resetConfirm": "Reset password"
+    },
+    "password": {
+      "createdTitle": "Staff member created",
+      "resetTitle": "New password",
+      "description": "Give this password to {name}. It is shown only now.",
+      "warning": "It will not be shown again. Copy it before you close this window.",
+      "label": "Password"
+    }
+  },
+  "roles": {
+    "owner": "Owner",
+    "admin": "Administrator",
+    "florist": "Florist",
+    "courier": "Courier"
+  },
+  "statuses": {
+    "active": "Active",
+    "disabled": "Disabled"
+  },
+  "errors": {
+    "noAccessTitle": "No access",
+    "noAccessDescription": "Your role does not allow opening this page.",
+    "notFoundTitle": "Page not found",
+    "notFoundDescription": "There is nothing at this address.",
+    "apiUnreachableTitle": "The API is unreachable",
+    "apiUnreachableDescription": "The admin cannot reach the server. Check the connection and try again.",
+    "genericTitle": "Something went wrong",
+    "genericDescription": "The request failed. Try again.",
+    "forbidden": "You are not allowed to do this.",
+    "invalid": "Check the form: some values are not accepted.",
+    "emailTaken": "A staff member with this email already exists.",
+    "lastOwner": "There must always be at least one active owner.",
+    "notFound": "This staff member no longer exists."
+  }
+}

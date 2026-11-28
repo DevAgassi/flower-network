@@ -48,7 +48,7 @@ flowchart LR
 
 ## Guides
 
-None yet — the login screen and staff management screens arrive with ADM-01.
+The screens are in [Admin UI](../admin-ui/README.md): [Sign in and out](../admin-ui/guides/sign-in.md), [Manage staff](../admin-ui/guides/staff.md).
 
 ## Journal
 

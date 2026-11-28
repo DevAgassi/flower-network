@@ -30,7 +30,8 @@
         "METRICS_PORT",
         "LOCALES",
         "DEFAULT_LOCALE",
-        "TIME_ZONE"
+        "TIME_ZONE",
+        "TRUST_PROXY"
       ]
     },
     "start": {
@@ -50,7 +51,8 @@
         "METRICS_PORT",
         "LOCALES",
         "DEFAULT_LOCALE",
-        "TIME_ZONE"
+        "TIME_ZONE",
+        "TRUST_PROXY"
       ]
     }
   }

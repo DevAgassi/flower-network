@@ -35,7 +35,7 @@ flowchart LR
 
 ## Guides
 
-None yet — location screens arrive with the admin (ADM-01 and later).
+None yet — location screens arrive in the admin with ADM-02.
 
 ## Journal
 

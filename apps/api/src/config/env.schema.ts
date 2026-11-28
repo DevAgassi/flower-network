@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { exactLocale, parseLocaleList } from '@flower/i18n';
 import { z } from 'zod';
 
@@ -24,6 +25,65 @@ export const LOG_LEVELS = [
 /** Empty values (`FOO=` in .env) count as "not set". */
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
+
+/** Express `trust proxy` keywords accepted in TRUST_PROXY. */
+const TRUST_PROXY_KEYWORDS = ['loopback', 'linklocal', 'uniquelocal'];
+
+/** Why a TRUST_PROXY item is invalid, or undefined when it is fine. */
+function trustProxyItemProblem(item: string): string | undefined {
+  // Node accepts IPv6 zone ids (fe80::1%eth0); Express' proxy-addr does not.
+  if (item.includes('%')) {
+    return `"${item}": IPv6 zone ids are not accepted`;
+  }
+  if (TRUST_PROXY_KEYWORDS.includes(item) || isIP(item)) return undefined;
+  const [address, prefix, ...rest] = item.split('/');
+  const family = isIP(address ?? '');
+  if (family && prefix !== undefined && rest.length === 0) {
+    const max = family === 4 ? 32 : 128;
+    // /0 trusts every address, so any client could forge X-Forwarded-For.
+    if (
+      /^\d{1,3}$/.test(prefix) &&
+      Number(prefix) >= 1 &&
+      Number(prefix) <= max
+    ) {
+      return undefined;
+    }
+    return `"${item}": the prefix of an IPv${family} subnet must be 1-${max} (/0 would trust every client)`;
+  }
+  if (/^\d+$/.test(item) || item === 'true' || item === 'false') {
+    return `"${item}": hop counts and true/false are not accepted because they trust a header any client can forge; list proxy addresses, subnets or loopback/linklocal/uniquelocal`;
+  }
+  return `"${item}": expected loopback, linklocal, uniquelocal, an IP address or a subnet like 10.0.0.0/8`;
+}
+
+/**
+ * TRUST_PROXY: `off`, or a comma-separated list of proxies whose
+ * X-Forwarded-For the API believes. Returns undefined when not set.
+ */
+function parseTrustProxy(
+  value: string | undefined,
+  ctx: z.RefinementCtx,
+): string[] | false | undefined {
+  if (value === undefined) return undefined;
+  const items = value
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (items.length === 0) return undefined;
+  if (items.length === 1 && items[0] === 'off') return false;
+  const problems = items
+    .map((item) =>
+      item === 'off'
+        ? '"off" cannot be combined with other values'
+        : trustProxyItemProblem(item),
+    )
+    .filter((problem) => problem !== undefined);
+  if (problems.length) {
+    for (const message of problems) ctx.addIssue({ code: 'custom', message });
+    return z.NEVER;
+  }
+  return [...new Set(items)];
+}
 
 /**
  * Environment of the API. Every variable the app reads is declared here;
@@ -67,6 +127,9 @@ export const envSchema = z
       }
     }),
     DEFAULT_LOCALE: optional(z.string()).transform((v) => v ?? 'en'),
+    // Proxies whose X-Forwarded-For is trusted for request.ip (login limits).
+    // Default: loopback outside production, none in production.
+    TRUST_PROXY: optional(z.string()).transform(parseTrustProxy),
   })
   .superRefine((env, ctx) => {
     if (!exactLocale(env.DEFAULT_LOCALE, env.LOCALES)) {
@@ -93,6 +156,9 @@ export const envSchema = z
       exactLocale(env.DEFAULT_LOCALE, env.LOCALES) ?? env.DEFAULT_LOCALE,
     DATABASE_URL: env.DATABASE_URL ?? DEVELOPMENT_DATABASE_URL,
     REDIS_URL: env.REDIS_URL ?? DEVELOPMENT_REDIS_URL,
+    TRUST_PROXY:
+      env.TRUST_PROXY ??
+      (env.NODE_ENV === 'production' ? (false as const) : ['loopback']),
     LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === 'test' ? 'silent' : 'info'),
     OTEL_EXPORTER_OTLP_ENDPOINT:
       env.OTEL_EXPORTER_OTLP_ENDPOINT ??

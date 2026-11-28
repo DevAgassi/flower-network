@@ -1,0 +1,66 @@
+---
+title: Admin UI journal
+module: admin-ui
+kind: journal
+audience: [developer]
+---
+
+# Admin UI journal
+
+Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
+
+### A second copy of the TanStack Start graph in the lockfile
+
+- **When:** 2026-11-28 · ADM-01 (#48)
+- **Symptom:** adding `apps/admin` added about 2000 lines to `pnpm-lock.yaml`.
+- **Cause:** `apps/admin` resolves `@tanstack/react-start` with the optional peer `supports-color@10.2.2`, while `apps/web` gets `7.2.0`, so pnpm keeps a second copy of the whole TanStack Start dependency graph. `pnpm dedupe` does not merge it.
+- **Fix:** none; it is harmless (a larger lockfile and install, no behaviour change).
+- **Lesson:** a big lockfile diff after adding an app can be a peer-resolution split, not a mistake. Check it before trying to "fix" it.
+
+### Login limit per IP would lock every staff member out
+
+- **When:** 2026-11-28 · ADM-01 (#48)
+- **Symptom:** found in design: the API allows 20 failed logins per IP in 15 minutes. Behind the admin server every staff member has the admin server's IP, so 20 typos across the network would block everyone.
+- **Cause:** `request.ip` was the socket peer, which is the admin server for every request.
+- **Fix:** the admin appends the address it received the request from to `X-Forwarded-For` ([`session.ts`](../../../apps/admin/src/server/session.ts)). The API has `TRUST_PROXY` (Express `trust proxy`, see [`trust-proxy.ts`](../../../apps/api/src/http/trust-proxy.ts) and [Configuration](../platform/configuration.md#variables)), so `request.ip` is the browser's address only through listed proxies. Hop counts, `true`/`false` and `/0` subnets are rejected, because they make a forged header trusted.
+- **Lesson:** a limit keyed by IP needs the real client address; trust a forwarded header only from named proxies. In development everything is loopback, so every client resolves to `::1`; production must list the admin server's (and any reverse proxy's) addresses.
+
+### Deleting a `__Host-` cookie did nothing
+
+- **When:** 2026-11-28 · ADM-01 (#48)
+- **Symptom:** after sign-out or a 401 in production the browser kept the session cookie.
+- **Cause:** a `__Host-` cookie is accepted, and so deleted, only with `Secure` and `Path=/`. A delete without those attributes is ignored.
+- **Fix:** `clearSessionToken` in [`api.ts`](../../../apps/admin/src/server/api.ts) passes the same attributes as when the cookie was set (without `maxAge`).
+- **Lesson:** delete a cookie with the attributes it was set with.
+
+### Possible redirect loop between `/login` and `/`
+
+- **When:** 2026-11-28 · ADM-01 (#48)
+- **Symptom:** found in design: a server function gets 401 and redirects to `/login` while the cached session still says "signed in"; `/login` then sends a signed-in user to `/`, which loads data, gets 401 again, and so on.
+- **Cause:** the cached session (5 minutes) outlives the real one.
+- **Fix:** `/login` always fetches the session with `staleTime: 0`; sign-out removes the cached query ([`login.tsx`](../../../apps/admin/src/routes/_app/login.tsx), [`_authed.tsx`](../../../apps/admin/src/routes/_app/_authed.tsx)).
+- **Lesson:** a page that redirects on "already signed in" must check the real state, not a cache.
+
+### Login or a language change did not refresh the session
+
+- **When:** 2026-11-28 · ADM-01 (#48)
+- **Symptom:** after signing in or changing the language, the old session and texts stayed.
+- **Cause:** `queryClient.ensureQueryData` returns cached data even after `invalidateQueries`.
+- **Fix:** [`_app.tsx`](../../../apps/admin/src/routes/_app.tsx) uses `fetchQuery`, which refetches an invalidated or stale query and reuses a fresh one.
+- **Lesson:** use `fetchQuery` in a route's `beforeLoad` or `loader` when the data can be invalidated.
+
+### `vite build` failed with "API_URL is required in production"
+
+- **When:** 2026-11-28 · ADM-01 (#48)
+- **Symptom:** the build exited at the prerender step with `API_URL is required in production`.
+- **Cause:** the prerender runs an in-process preview server in production mode, which runs `validate-env`.
+- **Fix:** [`vite.config.ts`](../../../apps/admin/vite.config.ts) sets `process.env.API_URL ??= 'http://localhost:3001'` only when `command === 'build'`. The value is not baked into the output; the running server reads its own `API_URL`.
+- **Lesson:** a build step that starts the server needs its environment; set a placeholder for the build only.
+
+### The root loader ran at build time
+
+- **When:** 2026-11-28 · ADM-01 (#48)
+- **Symptom:** a loader in the root route that called the server or the API would have run during `vite build`.
+- **Cause:** the SPA shell prerender runs the **root** route's `loader`, `beforeLoad` and `head` (in router-core `load-server`, in shell mode only the root route loads).
+- **Fix:** [`__root.tsx`](../../../apps/admin/src/routes/__root.tsx) has no loader. The session and i18n load in the pathless `_app` route, whose `head` handles a missing session.
+- **Lesson:** keep the root route of an SPA-mode app free of data loading; put it in a child layout.
