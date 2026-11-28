@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### The trusted-proxy login limit test failed in CI now and then
+
+- **When:** 2026-11-28 · found on the CAT-03 PR (#127)
+- **Symptom:** `trust-proxy.e2e-spec.ts` › "counts failed logins per forwarded address…" got `401` where the 21st failed login should get `429`. The test passed locally and on earlier runs.
+- **Cause:** `identity.e2e-spec.ts` deleted **every** `login-fail:*` key in its `afterAll`. Vitest runs e2e files in parallel. When that cleanup landed in the middle of the 20 failed logins (about 7 s on a CI runner, because of scrypt), the counter of the other file started over.
+- **Fix:** the identity e2e deletes only its own keys: the emails it logged in with and the loopback addresses.
+- **Lesson:** e2e files share PostgreSQL and Redis while running at the same time, so cleanup removes only what the file created, never a whole key pattern or table.
+
 ### Two owners demoting each other could deadlock instead of getting 409
 
 - **When:** 2026-11-21 · IAM-02 (#32)
