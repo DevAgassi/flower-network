@@ -1,0 +1,139 @@
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
+import { v7 as uuidv7 } from 'uuid';
+import { productVariants } from '../catalog/catalog.schema.js';
+import { users } from '../identity/identity.schema.js';
+import { locations } from '../locations/locations.schema.js';
+
+/** Why physical stock changed (init.md §4.3). The sign of `qty` follows the type. */
+export const stockMovementType = pgEnum('stock_movement_type', [
+  'receipt',
+  'sale_online',
+  'sale_pos',
+  'return',
+  'write_off',
+  'transfer_out',
+  'transfer_in',
+  'transfer_loss',
+  'assembly_consume',
+  'assembly_produce',
+  'count_adjustment',
+]);
+
+/** The kind of business document a movement comes from. */
+export const stockSourceType = pgEnum('stock_source_type', [
+  'goods_receipt',
+  'order',
+  'stock_transfer',
+  'stock_count',
+  'return',
+  'write_off',
+  'assembly',
+]);
+
+/**
+ * Stock of one variant at one location: a cache derived from the ledger,
+ * written only together with a `stock_movements` row (`StockLedger`).
+ * Quantities are whole pieces. No soft delete: a zero row is harmless.
+ */
+export const locationStocks = pgTable(
+  'location_stocks',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => productVariants.id),
+    /** Pieces at the location; changed only by movements. */
+    physicalQty: integer('physical_qty').notNull().default(0),
+    /** Pieces promised to unfinished orders (reservations, ORD-03). */
+    reservedQty: integer('reserved_qty').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex('location_stocks_location_variant_unique').on(
+      t.locationId,
+      t.variantId,
+    ),
+    index('location_stocks_variant_id_idx').on(t.variantId),
+    check('location_stocks_physical_qty', sql`${t.physicalQty} >= 0`),
+    check('location_stocks_reserved_qty', sql`${t.reservedQty} >= 0`),
+  ],
+);
+
+/**
+ * The ledger: one immutable row per change of physical stock, the source of
+ * truth for `location_stocks.physical_qty` (init.md §2.5). Never updated or
+ * deleted.
+ */
+export const stockMovements = pgTable(
+  'stock_movements',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => productVariants.id),
+    type: stockMovementType('type').notNull(),
+    /** Signed change in pieces: positive in, negative out, never 0. */
+    qty: integer('qty').notNull(),
+    /** `physical_qty` right after this movement. */
+    qtyAfter: integer('qty_after').notNull(),
+    sourceType: stockSourceType('source_type').notNull(),
+    /** Id of the source document; no FK, the document feature checks it. */
+    sourceId: uuid('source_id').notNull(),
+    reason: varchar('reason', { length: 500 }),
+    /** Staff member who caused it; null for system jobs. */
+    userId: uuid('user_id').references(() => users.id),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('stock_movements_location_variant_idx').on(
+      t.locationId,
+      t.variantId,
+      t.id,
+    ),
+    index('stock_movements_location_id_idx').on(t.locationId, t.id),
+    index('stock_movements_source_idx').on(t.sourceType, t.sourceId),
+    check('stock_movements_qty_after', sql`${t.qtyAfter} >= 0`),
+    check(
+      'stock_movements_qty_sign',
+      sql`case
+        when ${t.type} in ('receipt', 'return', 'transfer_in', 'assembly_produce') then ${t.qty} > 0
+        when ${t.type} = 'count_adjustment' then ${t.qty} <> 0
+        else ${t.qty} < 0
+      end`,
+    ),
+  ],
+);
+
+export type LocationStock = typeof locationStocks.$inferSelect;
+export type StockMovement = typeof stockMovements.$inferSelect;
+export type StockMovementType = (typeof stockMovementType.enumValues)[number];
+export type StockSourceType = (typeof stockSourceType.enumValues)[number];

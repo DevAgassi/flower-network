@@ -1,0 +1,166 @@
+import { ConflictException } from '@nestjs/common';
+import type { StockMovementType, StockSourceType } from './inventory.schema.js';
+
+/** One change requested by a document: a signed number of pieces. */
+export interface StockMovementLine {
+  locationId: string;
+  variantId: string;
+  type: StockMovementType;
+  /** Signed pieces: positive in, negative out, never 0. */
+  qty: number;
+  reason?: string | null;
+}
+
+/** The document a set of movements comes from. */
+export interface StockSource {
+  type: StockSourceType;
+  id: string;
+}
+
+/** A line with the physical quantity it leaves behind. */
+export interface PlannedMovement extends StockMovementLine {
+  qtyAfter: number;
+}
+
+/** `location_id` + `variant_id`: the identity of a `location_stocks` row. */
+export interface StockKey {
+  locationId: string;
+  variantId: string;
+}
+
+const INCOMING: ReadonlySet<StockMovementType> = new Set([
+  'receipt',
+  'return',
+  'transfer_in',
+  'assembly_produce',
+]);
+
+/** Which documents may cause which movement types (init.md §4.3). */
+const SOURCES: Record<StockMovementType, readonly StockSourceType[]> = {
+  receipt: ['goods_receipt'],
+  sale_online: ['order'],
+  sale_pos: ['order'],
+  return: ['return'],
+  // A write-off document, or a returned item that is thrown away.
+  write_off: ['write_off', 'return'],
+  transfer_out: ['stock_transfer'],
+  transfer_in: ['stock_transfer'],
+  transfer_loss: ['stock_transfer'],
+  assembly_consume: ['assembly'],
+  assembly_produce: ['assembly'],
+  count_adjustment: ['stock_count'],
+};
+
+/** Upper bound of a PostgreSQL `integer`. */
+const MAX_QTY = 2_147_483_647;
+
+export function stockKey(key: StockKey): string {
+  return `${key.locationId}/${key.variantId}`;
+}
+
+/**
+ * Distinct keys of the lines in the one order every writer of
+ * `location_stocks` locks them in, so two transactions never deadlock.
+ * Lowercase UUID strings compare the way PostgreSQL compares `uuid`.
+ */
+export function lockOrder(keys: readonly StockKey[]): StockKey[] {
+  const unique = new Map<string, StockKey>();
+  for (const k of keys) {
+    const key = {
+      locationId: k.locationId.toLowerCase(),
+      variantId: k.variantId.toLowerCase(),
+    };
+    unique.set(stockKey(key), key);
+  }
+  return [...unique.values()].sort((a, b) =>
+    a.locationId === b.locationId
+      ? compare(a.variantId, b.variantId)
+      : compare(a.locationId, b.locationId),
+  );
+}
+
+function compare(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * Checks the lines of one document. A failure here is a bug in the calling
+ * document, not a user mistake, so it throws a plain `Error` (500).
+ */
+export function assertValidLines(
+  source: StockSource,
+  lines: readonly StockMovementLine[],
+): void {
+  if (!lines.length)
+    throw new Error('A stock document needs at least one line');
+  for (const line of lines) {
+    const { type, qty } = line;
+    if (!Number.isInteger(qty) || qty === 0 || Math.abs(qty) > MAX_QTY) {
+      throw new Error(`Invalid quantity ${qty} for a ${type} movement`);
+    }
+    if (type !== 'count_adjustment' && INCOMING.has(type) !== qty > 0) {
+      throw new Error(`A ${type} movement cannot have quantity ${qty}`);
+    }
+    if (!SOURCES[type].includes(source.type)) {
+      throw new Error(`A ${type} movement cannot come from a ${source.type}`);
+    }
+  }
+}
+
+/**
+ * Applies the lines, in the given order, to the current physical quantities
+ * (keyed by `stockKey`, missing = 0). Every intermediate quantity must stay
+ * `>= 0`; otherwise `409` naming every short item, and nothing is written.
+ */
+export function planMovements(
+  current: ReadonlyMap<string, number>,
+  lines: readonly StockMovementLine[],
+): { movements: PlannedMovement[]; balances: Map<string, number> } {
+  const balances = new Map<string, number>();
+  const short = new Map<
+    string,
+    StockKey & { available: number; requested: number }
+  >();
+  const movements = lines.map((line) => {
+    const key = stockKey(normalized(line));
+    const before = balances.get(key) ?? current.get(key) ?? 0;
+    const after = before + line.qty;
+    if (after < 0 && !short.has(key)) {
+      short.set(key, {
+        locationId: line.locationId,
+        variantId: line.variantId,
+        available: before,
+        requested: -line.qty,
+      });
+    }
+    if (after > MAX_QTY) {
+      throw new ConflictException('Stock quantity is too large');
+    }
+    balances.set(key, after);
+    return { ...line, qtyAfter: after };
+  });
+  if (short.size) throw new InsufficientStockException([...short.values()]);
+  return { movements, balances };
+}
+
+function normalized(key: StockKey): StockKey {
+  return {
+    locationId: key.locationId.toLowerCase(),
+    variantId: key.variantId.toLowerCase(),
+  };
+}
+
+/** `409`: a movement would take physical stock below zero. */
+export class InsufficientStockException extends ConflictException {
+  constructor(
+    readonly items: (StockKey & { available: number; requested: number })[],
+  ) {
+    super({
+      statusCode: 409,
+      error: 'Conflict',
+      message: 'Insufficient stock',
+      code: 'insufficient_stock',
+      items,
+    });
+  }
+}

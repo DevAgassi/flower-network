@@ -1,0 +1,503 @@
+// Uses the real PostgreSQL and Redis: run `pnpm infra:up` and `pnpm db:migrate`.
+import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { and, eq, inArray, like } from 'drizzle-orm';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { AppModule } from '../src/app.module.js';
+import { products, productVariants } from '../src/catalog/catalog.schema.js';
+import { DATABASE, type Database } from '../src/database/database.module.js';
+import { type StaffRole, users } from '../src/identity/identity.schema.js';
+import { SessionStore } from '../src/identity/session.store.js';
+import { UsersService } from '../src/identity/users.service.js';
+import {
+  locationStocks,
+  stockMovements,
+} from '../src/inventory/inventory.schema.js';
+import { StockLedger } from '../src/inventory/stock-ledger.service.js';
+import type { StockMovementLine } from '../src/inventory/stock-plan.js';
+import { InsufficientStockException } from '../src/inventory/stock-plan.js';
+import { locations } from '../src/locations/locations.schema.js';
+import { LocationsService } from '../src/locations/locations.service.js';
+
+/** Every slug, SKU and location name made here starts with the run's tag. */
+const TAG = `e2e${randomUUID().slice(0, 8)}`;
+
+describe('Inventory: stock ledger (e2e)', () => {
+  let app: INestApplication<App>;
+  let db: Database;
+  let ledger: StockLedger;
+  let SHOP_A: string;
+  let SHOP_B: string;
+  let ARCHIVED: string;
+  const userIds: string[] = [];
+  const tokens = {} as Record<string, string>;
+  let counter = 0;
+
+  const unique = () => `${TAG}-${++counter}`;
+  const as = (who: string) => ({
+    get: (url: string) =>
+      request(app.getHttpServer())
+        .get(url)
+        .set('Authorization', `Bearer ${tokens[who]}`),
+    post: (url: string, body: object) =>
+      request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', `Bearer ${tokens[who]}`)
+        .send(body),
+    delete: (url: string) =>
+      request(app.getHttpServer())
+        .delete(url)
+        .set('Authorization', `Bearer ${tokens[who]}`),
+  });
+
+  const staff = async (who: string, role: StaffRole, locationIds: string[]) => {
+    const user = await app.get(UsersService).create({
+      email: `e2e-inv-${who}-${randomUUID()}@example.com`,
+      name: `E2E ${who}`,
+      password: randomUUID(),
+      role,
+      locationIds,
+    });
+    userIds.push(user.id);
+    tokens[who] = (await app.get(SessionStore).create(user.id)).token;
+    return user.id;
+  };
+
+  /** A product with its master variant; returns the variant. */
+  const newVariant = async () => {
+    const id = unique();
+    const { body } = await as('owner')
+      .post('/products', {
+        name: `Rose ${id}`,
+        slug: id,
+        sku: id.toUpperCase(),
+      })
+      .expect(201);
+    return {
+      id: body.variants[0].id as string,
+      productId: body.id as string,
+      sku: id.toUpperCase(),
+      name: `Rose ${id}`,
+    };
+  };
+
+  const receipt = (
+    variantId: string,
+    qty: number,
+    locationId = SHOP_A,
+  ): StockMovementLine => ({ locationId, variantId, type: 'receipt', qty });
+  const sale = (
+    variantId: string,
+    qty: number,
+    locationId = SHOP_A,
+  ): StockMovementLine => ({
+    locationId,
+    variantId,
+    type: 'sale_pos',
+    qty: -qty,
+  });
+
+  const apply = (
+    lines: StockMovementLine[],
+    source: { type: 'goods_receipt' | 'order'; id: string } = {
+      type: lines[0].type === 'receipt' ? 'goods_receipt' : 'order',
+      id: randomUUID(),
+    },
+    userId: string | null = null,
+  ) => db.transaction((tx) => ledger.applyMovements(tx, source, userId, lines));
+
+  const physical = async (variantId: string, locationId = SHOP_A) => {
+    const [row] = await db
+      .select()
+      .from(locationStocks)
+      .where(
+        and(
+          eq(locationStocks.variantId, variantId),
+          eq(locationStocks.locationId, locationId),
+        ),
+      );
+    return row?.physicalQty;
+  };
+  const movementsOf = (variantId: string) =>
+    db
+      .select()
+      .from(stockMovements)
+      .where(eq(stockMovements.variantId, variantId))
+      .orderBy(stockMovements.id);
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+    db = app.get(DATABASE);
+    ledger = app.get(StockLedger);
+
+    const directory = app.get(LocationsService);
+    const shop = (suffix: string) =>
+      directory.create({
+        name: `${TAG} ${suffix}`,
+        kind: 'store',
+        address: 'Test street 1',
+        latitude: 50.45,
+        longitude: 30.52,
+        hours: [],
+      });
+    [SHOP_A, SHOP_B, ARCHIVED] = (
+      await Promise.all([shop('A'), shop('B'), shop('archived')])
+    ).map((l) => l.id);
+    await directory.update(ARCHIVED, { status: 'archived' });
+
+    await staff('owner', 'owner', []);
+    await staff('florist', 'florist', [SHOP_A, ARCHIVED]);
+    await staff('courier', 'courier', [SHOP_A]);
+  });
+
+  afterAll(async () => {
+    const locationIds = [SHOP_A, SHOP_B, ARCHIVED];
+    await db
+      .delete(stockMovements)
+      .where(inArray(stockMovements.locationId, locationIds));
+    await db
+      .delete(locationStocks)
+      .where(inArray(locationStocks.locationId, locationIds));
+    for (const id of userIds) await app.get(SessionStore).revokeAll(id);
+    await db.delete(users).where(inArray(users.id, userIds));
+    await db.delete(locations).where(inArray(locations.id, locationIds));
+    const ours = await db
+      .select({ id: products.id })
+      .from(products)
+      .where(like(products.slug, `${TAG}%`));
+    if (ours.length) {
+      const ids = ours.map((p) => p.id);
+      await db
+        .delete(productVariants)
+        .where(inArray(productVariants.productId, ids));
+      await db.delete(products).where(inArray(products.id, ids));
+    }
+    await app.close();
+  });
+
+  it('applies a receipt and a sale: stock and ledger move together', async () => {
+    const v = await newVariant();
+    const userId = userIds[0];
+
+    const [in10] = await apply([receipt(v.id, 10)], undefined, userId);
+    expect(in10).toMatchObject({ qty: 10, qtyAfter: 10, userId });
+    expect(await physical(v.id)).toBe(10);
+
+    await apply([sale(v.id, 3)]);
+    expect(await physical(v.id)).toBe(7);
+
+    const rows = await movementsOf(v.id);
+    expect(rows.map((r) => [r.type, r.qty, r.qtyAfter])).toEqual([
+      ['receipt', 10, 10],
+      ['sale_pos', -3, 7],
+    ]);
+  });
+
+  it('refuses a sale below zero with 409 and writes nothing', async () => {
+    const v = await newVariant();
+    await apply([receipt(v.id, 7)]);
+
+    const error = await apply([sale(v.id, 8)]).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(InsufficientStockException);
+    const { items } = error as InsufficientStockException;
+    expect(items).toEqual([
+      expect.objectContaining({ variantId: v.id, available: 7, requested: 8 }),
+    ]);
+    expect((error as InsufficientStockException).getStatus()).toBe(409);
+    expect(await physical(v.id)).toBe(7);
+    expect(await movementsOf(v.id)).toHaveLength(1);
+  });
+
+  it('leaves nothing from other lines of a failed document', async () => {
+    const a = await newVariant();
+    const b = await newVariant();
+    await apply([receipt(a.id, 1)]);
+
+    await expect(
+      db.transaction((tx) =>
+        ledger.applyMovements(tx, { type: 'order', id: randomUUID() }, null, [
+          { locationId: SHOP_A, variantId: b.id, type: 'return', qty: 5 },
+          sale(a.id, 100),
+        ]),
+      ),
+    ).rejects.toBeInstanceOf(Error);
+
+    expect(await physical(b.id)).toBeUndefined();
+    expect(await movementsOf(b.id)).toHaveLength(0);
+    expect(await physical(a.id)).toBe(1);
+  });
+
+  it('rejects a wrong sign and a foreign source in the ledger', async () => {
+    const v = await newVariant();
+
+    await expect(apply([{ ...receipt(v.id, 1), qty: -1 }])).rejects.toThrow(
+      'cannot have quantity',
+    );
+    await expect(
+      apply([receipt(v.id, 1)], { type: 'order', id: randomUUID() }),
+    ).rejects.toThrow('cannot come from');
+  });
+
+  it('rolls back the ledger when the document fails afterwards', async () => {
+    const v = await newVariant();
+
+    await expect(
+      db.transaction(async (tx) => {
+        await ledger.applyMovements(
+          tx,
+          { type: 'goods_receipt', id: randomUUID() },
+          null,
+          [receipt(v.id, 5)],
+        );
+        throw new Error('document failed');
+      }),
+    ).rejects.toThrow('document failed');
+
+    expect(await physical(v.id)).toBeUndefined();
+    expect(await movementsOf(v.id)).toHaveLength(0);
+  });
+
+  it('backs the rules up in the database', async () => {
+    const v = await newVariant();
+    await apply([receipt(v.id, 1)]);
+
+    await expect(
+      db.insert(stockMovements).values({
+        locationId: SHOP_A,
+        variantId: v.id,
+        type: 'receipt',
+        qty: -1,
+        qtyAfter: 0,
+        sourceType: 'goods_receipt',
+        sourceId: randomUUID(),
+      }),
+    ).rejects.toMatchObject({
+      cause: { constraint: 'stock_movements_qty_sign' },
+    });
+    await expect(
+      db
+        .update(locationStocks)
+        .set({ physicalQty: -1 })
+        .where(eq(locationStocks.variantId, v.id)),
+    ).rejects.toMatchObject({
+      cause: { constraint: 'location_stocks_physical_qty' },
+    });
+    expect(await physical(v.id)).toBe(1);
+  });
+
+  it('lets exactly one of two concurrent sales of the last piece succeed', async () => {
+    const v = await newVariant();
+    await apply([receipt(v.id, 1)]);
+
+    const results = await Promise.allSettled([
+      apply([sale(v.id, 1)]),
+      apply([sale(v.id, 1)]),
+    ]);
+
+    expect(results.map((r) => r.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
+    const rejected = results.find((r) => r.status === 'rejected');
+    expect((rejected as PromiseRejectedResult).reason).toBeInstanceOf(
+      InsufficientStockException,
+    );
+    expect(await physical(v.id)).toBe(0);
+    expect(
+      (await movementsOf(v.id)).filter((m) => m.type === 'sale_pos'),
+    ).toHaveLength(1);
+  });
+
+  it('does not deadlock documents with the same items in opposite order', async () => {
+    const a = await newVariant();
+    const b = await newVariant();
+    await apply([receipt(a.id, 1), receipt(b.id, 1)]);
+
+    const runs = 10;
+    const results = await Promise.allSettled(
+      Array.from({ length: runs }, () => [
+        apply([receipt(a.id, 1), receipt(b.id, 1)]),
+        apply([receipt(b.id, 1), receipt(a.id, 1)]),
+      ]).flat(),
+    );
+
+    expect(results.filter((r) => r.status === 'rejected')).toEqual([]);
+    expect(await physical(a.id)).toBe(1 + runs * 2);
+    expect(await physical(b.id)).toBe(1 + runs * 2);
+    expect(await movementsOf(a.id)).toHaveLength(1 + runs * 2);
+  });
+
+  it('does not deadlock when two documents create the same rows first', async () => {
+    for (let round = 0; round < 5; round++) {
+      const a = await newVariant();
+      const b = await newVariant();
+
+      const results = await Promise.allSettled([
+        apply([receipt(a.id, 2), receipt(b.id, 2)]),
+        apply([receipt(b.id, 3), receipt(a.id, 3)]),
+      ]);
+
+      expect(results.map((r) => r.status)).toEqual(['fulfilled', 'fulfilled']);
+      expect(await physical(a.id)).toBe(5);
+      expect(await physical(b.id)).toBe(5);
+    }
+  });
+
+  describe('read API', () => {
+    it('lists stock and the ledger with SKU and product name, newest first', async () => {
+      const first = await newVariant();
+      const second = await newVariant();
+      await apply([receipt(first.id, 4)]);
+      await apply([receipt(second.id, 6)]);
+      await apply([sale(first.id, 1)]);
+
+      const stock = await as('owner')
+        .get(`/locations/${SHOP_A}/stock?limit=200`)
+        .expect(200);
+      expect(stock.body.items).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            variantId: first.id,
+            sku: first.sku,
+            productId: first.productId,
+            productName: first.name,
+            physicalQty: 3,
+            reservedQty: 0,
+            availableQty: 3,
+          }),
+          expect.objectContaining({ variantId: second.id, physicalQty: 6 }),
+        ]),
+      );
+
+      const ledgerPage = await as('owner')
+        .get(`/locations/${SHOP_A}/stock/movements?limit=200`)
+        .expect(200);
+      const ours = ledgerPage.body.items.filter(
+        (m: { variantId: string }) =>
+          m.variantId === first.id || m.variantId === second.id,
+      );
+      expect(
+        ours.map((m: { sku: string; qty: number }) => [m.sku, m.qty]),
+      ).toEqual([
+        [first.sku, -1],
+        [second.sku, 6],
+        [first.sku, 4],
+      ]);
+      expect(ours[0]).toMatchObject({
+        productName: first.name,
+        type: 'sale_pos',
+        qtyAfter: 3,
+        sourceType: 'order',
+        userId: null,
+      });
+
+      const filtered = await as('owner')
+        .get(`/locations/${SHOP_A}/stock/movements?variantId=${first.id}`)
+        .expect(200);
+      expect(filtered.body.items.map((m: { qty: number }) => m.qty)).toEqual([
+        -1, 4,
+      ]);
+    });
+
+    it('pages with a cursor', async () => {
+      const v = await newVariant();
+      for (const qty of [1, 2, 3]) await apply([receipt(v.id, qty)]);
+      const url = `/locations/${SHOP_A}/stock/movements?variantId=${v.id}`;
+
+      const page1 = await as('owner').get(`${url}&limit=2`).expect(200);
+      expect(page1.body.items.map((m: { qty: number }) => m.qty)).toEqual([
+        3, 2,
+      ]);
+      expect(page1.body.nextCursor).toEqual(expect.any(String));
+      const page2 = await as('owner')
+        .get(`${url}&limit=2&cursor=${page1.body.nextCursor}`)
+        .expect(200);
+      expect(page2.body.items.map((m: { qty: number }) => m.qty)).toEqual([1]);
+      expect(page2.body.nextCursor).toBeNull();
+
+      const stockUrl = `/locations/${SHOP_A}/stock`;
+      const seen = new Set<string>();
+      let cursor: string | null = null;
+      do {
+        const {
+          body,
+        }: {
+          body: { items: { variantId: string }[]; nextCursor: string | null };
+        } = await as('owner')
+          .get(`${stockUrl}?limit=2${cursor ? `&cursor=${cursor}` : ''}`)
+          .expect(200);
+        for (const item of body.items) {
+          expect(seen.has(item.variantId)).toBe(false);
+          seen.add(item.variantId);
+        }
+        cursor = body.nextCursor;
+      } while (cursor);
+      expect(seen.has(v.id)).toBe(true);
+    });
+
+    it('lets a florist read an own location only; courier and unknown ids fail', async () => {
+      await as('florist').get(`/locations/${SHOP_A}/stock`).expect(200);
+      await as('florist')
+        .get(`/locations/${SHOP_A}/stock/movements`)
+        .expect(200);
+      await as('florist').get(`/locations/${SHOP_B}/stock`).expect(403);
+      await as('florist')
+        .get(`/locations/${SHOP_B}/stock/movements`)
+        .expect(403);
+      await as('courier').get(`/locations/${SHOP_A}/stock`).expect(403);
+      await as('courier')
+        .get(`/locations/${SHOP_A}/stock/movements`)
+        .expect(403);
+      await as('owner').get(`/locations/${randomUUID()}/stock`).expect(404);
+      await as('owner')
+        .get(`/locations/${randomUUID()}/stock/movements`)
+        .expect(404);
+      await as('owner').get(`/locations/${ARCHIVED}/stock`).expect(200);
+      await request(app.getHttpServer())
+        .get(`/locations/${SHOP_A}/stock`)
+        .expect(401);
+    });
+
+    it('rejects malformed ids and paging', async () => {
+      await as('owner').get('/locations/not-a-uuid/stock').expect(400);
+      await as('owner')
+        .get(`/locations/${SHOP_A}/stock/movements?variantId=nope`)
+        .expect(400);
+      await as('owner').get(`/locations/${SHOP_A}/stock?limit=0`).expect(400);
+      await as('owner')
+        .get(`/locations/${SHOP_A}/stock?cursor=nope`)
+        .expect(400);
+    });
+
+    it('still shows a deleted variant with its SKU', async () => {
+      const v = await newVariant();
+      await apply([receipt(v.id, 2)]);
+      await as('owner').delete(`/products/${v.productId}`).expect(204);
+
+      const stock = await as('owner')
+        .get(`/locations/${SHOP_A}/stock?limit=200`)
+        .expect(200);
+      expect(stock.body.items).toContainEqual(
+        expect.objectContaining({
+          variantId: v.id,
+          sku: v.sku,
+          productName: v.name,
+        }),
+      );
+      const moves = await as('owner')
+        .get(`/locations/${SHOP_A}/stock/movements?variantId=${v.id}`)
+        .expect(200);
+      expect(moves.body.items[0]).toMatchObject({
+        sku: v.sku,
+        productName: v.name,
+      });
+    });
+  });
+});

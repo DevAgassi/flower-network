@@ -61,6 +61,17 @@ export type ProductWithVariants = Product & {
   optionTypeIds: string[];
 };
 
+/** What other modules show about a variant (stock, documents). */
+export interface VariantSummary {
+  id: string;
+  sku: string;
+  productId: string;
+  productName: string;
+  isMaster: boolean;
+  /** The variant or its product is soft-deleted; history still shows it. */
+  deleted: boolean;
+}
+
 export interface NewProduct {
   name: string;
   slug: string;
@@ -227,6 +238,35 @@ export class CatalogService {
       `Product ${id} changed: ${Object.keys(changes).join(', ')}`,
     );
     return this.get(id);
+  }
+
+  /**
+   * SKU and product name of the given variants in one query. Includes
+   * soft-deleted variants and products: ledgers reference them forever.
+   */
+  async variantSummaries(
+    ids: readonly string[],
+  ): Promise<Map<string, VariantSummary>> {
+    if (!ids.length) return new Map();
+    const rows = await this.db
+      .select({
+        id: productVariants.id,
+        sku: productVariants.sku,
+        productId: productVariants.productId,
+        productName: products.name,
+        isMaster: productVariants.isMaster,
+        variantDeletedAt: productVariants.deletedAt,
+        productDeletedAt: products.deletedAt,
+      })
+      .from(productVariants)
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .where(inArray(productVariants.id, [...ids]));
+    return new Map(
+      rows.map(({ variantDeletedAt, productDeletedAt, ...row }) => [
+        row.id,
+        { ...row, deleted: !!(variantDeletedAt ?? productDeletedAt) },
+      ]),
+    );
   }
 
   /** Soft-deletes the product and its variants; history keeps the rows. */

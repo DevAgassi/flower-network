@@ -33,7 +33,7 @@ flowchart LR
   inv[inventory, INV-01] -. variant ids .-> svc
 ```
 
-- Data: `products`, `product_variants`, `taxonomies`, `taxons`, `product_taxons`, `option_types`, `option_values`, `product_option_types`, `variant_option_values`. Only this module reads or writes them; other modules call `CatalogService` (methods are added with their first consumer).
+- Data: `products`, `product_variants`, `taxonomies`, `taxons`, `product_taxons`, `option_types`, `option_values`, `product_option_types`, `variant_option_values`. Only this module reads or writes them; other modules call `CatalogService` (methods are added with their first consumer: `variantSummaries` — SKU and product name by variant id, soft-deleted included — for inventory).
 - Events: none yet.
 
 ## Guides

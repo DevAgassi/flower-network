@@ -57,6 +57,13 @@
       "when": 1795874973445,
       "tag": "0007_catalog_option_types",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795877494309,
+      "tag": "0008_inventory_stock_ledger",
+      "breakpoints": true
     }
   ]
 }
