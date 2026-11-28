@@ -14,7 +14,7 @@ Flower Network — omnichannel e-commerce for a city network of flower shops. Mo
 | Processes (API, worker, web)                    | [docs/apps/](docs/apps/)                                               |
 | Issue → branch → PR → merge                     | [docs/process/workflow.md](docs/process/workflow.md)                   |
 | What CI checks and how to run it locally        | [docs/process/ci.md](docs/process/ci.md)                               |
-| Subagents for routine subtasks (cheaper models) | [docs/process/agents.md](docs/process/agents.md)                       |
+| Subagents, token budget of a session            | [docs/process/agents.md](docs/process/agents.md)                       |
 
 Before working on a module, read its `docs/modules/<module>/` folder, including the journal.
 
@@ -86,6 +86,7 @@ docs/                     documentation (rules: docs/README.md)
 3. One PR per feature with `Closes #N`; the same PR sets the feature to `done` in ROADMAP.md and updates `docs/`. CI (`checks`, `database`) must be green before merge — [docs/process/ci.md](docs/process/ci.md). Never hide a command's exit code (`cmd | tail` returns tail's status).
 4. Board: move the started issue (and its epic) to **In Progress**; implement, report, wait for review. Only on the owner's "commit and push": commit, push, open the PR, move the issue to **Done**. Board chores can go to the `github-ops` subagent; never bulk-edit the board.
 5. Stacked PRs: merge one at a time, retarget to `main` before deleting a base branch, never in a loop.
+6. Token budget ([details](docs/process/agents.md#token-budget-of-a-feature-session)): one feature per session. Read with `grep -n` and line ranges, not whole files; ask `Explore` when a question spans many files. For the full diff use `git diff --stat` and the `reviewer`. Browser smoke goes to `smoke-tester`, CI fixes to `ci-investigator` + `implementer`. **Exception:** L3 code and the design of a feature are read in full, because quality comes before tokens.
 
 ## Documentation duty
 
