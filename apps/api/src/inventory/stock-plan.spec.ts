@@ -16,8 +16,11 @@ const V2 = '0190b000-0000-7000-8000-00000000000b';
 const receipt = { type: 'goods_receipt', id: L1 } as const;
 const order = { type: 'order', id: L1 } as const;
 
+/** A line; one that adds stock gets a batch unless `batch` is given. */
 function line(over: Partial<StockMovementLine>): StockMovementLine {
-  return { locationId: L1, variantId: V1, type: 'receipt', qty: 1, ...over };
+  const l = { locationId: L1, variantId: V1, type: 'receipt', qty: 1, ...over };
+  if (l.qty > 0 && !('batch' in over)) l.batch = { unitCost: 100n };
+  return l as StockMovementLine;
 }
 
 describe('assertValidLines', () => {
@@ -59,6 +62,48 @@ describe('assertValidLines', () => {
     expect(() =>
       assertValidLines(order, [line({ type: 'receipt', qty: 1 })]),
     ).toThrow(/cannot come from a order/);
+  });
+});
+
+describe('assertValidLines: batches', () => {
+  it('requires a batch on a line adding stock', () => {
+    expect(() =>
+      assertValidLines(receipt, [line({ qty: 2, batch: undefined })]),
+    ).toThrow(/needs a batch/);
+    expect(() =>
+      assertValidLines({ type: 'stock_count', id: L1 }, [
+        line({ type: 'count_adjustment', qty: 1, batch: undefined }),
+      ]),
+    ).toThrow(/needs a batch/);
+  });
+
+  it('forbids a batch on a line removing stock', () => {
+    expect(() =>
+      assertValidLines(order, [
+        line({ type: 'sale_pos', qty: -1, batch: { unitCost: 1n } }),
+      ]),
+    ).toThrow(/cannot create a batch/);
+  });
+
+  it('rejects a negative, non-bigint or too large unit cost', () => {
+    for (const unitCost of [-1n, 5 as unknown as bigint, 2n ** 63n]) {
+      expect(() =>
+        assertValidLines(receipt, [line({ qty: 1, batch: { unitCost } })]),
+      ).toThrow(/Invalid unit cost/);
+    }
+  });
+
+  it('rejects an invalid received date and accepts a zero cost', () => {
+    expect(() =>
+      assertValidLines(receipt, [
+        line({ batch: { unitCost: 1n, receivedAt: new Date('nope') } }),
+      ]),
+    ).toThrow(/Invalid received date/);
+    expect(() =>
+      assertValidLines(receipt, [
+        line({ batch: { unitCost: 0n, receivedAt: new Date() } }),
+      ]),
+    ).not.toThrow();
   });
 });
 

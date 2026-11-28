@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   check,
   index,
   integer,
@@ -133,7 +134,100 @@ export const stockMovements = pgTable(
   ],
 );
 
+/**
+ * Pieces of one variant that entered one location by one incoming movement,
+ * at one unit cost (init.md §4.3). Outgoing movements take pieces from the
+ * open batches of their key in FIFO order `(received_at, id)`. Written only by
+ * `StockLedger`, under the `location_stocks` row lock of the same key, so
+ * batches need no locks of their own. Invariant per key:
+ * `sum(qty_remaining) = location_stocks.physical_qty`.
+ */
+export const stockBatches = pgTable(
+  'stock_batches',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => productVariants.id),
+    /** The incoming movement that created the batch; its source is the document. */
+    movementId: uuid('movement_id')
+      .notNull()
+      .references(() => stockMovements.id),
+    /**
+     * When the pieces first arrived in the network: the FIFO key and the age
+     * of the flowers. A transfer keeps the sender's date.
+     */
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull(),
+    qtyReceived: integer('qty_received').notNull(),
+    qtyRemaining: integer('qty_remaining').notNull(),
+    /** Kopecks per piece. */
+    unitCost: bigint('unit_cost', { mode: 'bigint' }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex('stock_batches_movement_id_unique').on(t.movementId),
+    index('stock_batches_fifo_idx')
+      .on(t.locationId, t.variantId, t.receivedAt, t.id)
+      .where(sql`${t.qtyRemaining} > 0`),
+    index('stock_batches_location_open_idx')
+      .on(t.locationId, t.receivedAt, t.id)
+      .where(sql`${t.qtyRemaining} > 0`),
+    index('stock_batches_variant_id_idx').on(t.variantId),
+    check('stock_batches_qty_received', sql`${t.qtyReceived} > 0`),
+    check(
+      'stock_batches_qty_remaining',
+      sql`${t.qtyRemaining} >= 0 and ${t.qtyRemaining} <= ${t.qtyReceived}`,
+    ),
+    check('stock_batches_unit_cost', sql`${t.unitCost} >= 0`),
+  ],
+);
+
+/**
+ * Which batches an outgoing movement took its pieces from: one row per
+ * movement and batch. Immutable, like the ledger. Gives the cost of a sale
+ * or write-off and the age of the flowers at that moment.
+ */
+export const stockBatchConsumptions = pgTable(
+  'stock_batch_consumptions',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    movementId: uuid('movement_id')
+      .notNull()
+      .references(() => stockMovements.id),
+    batchId: uuid('batch_id')
+      .notNull()
+      .references(() => stockBatches.id),
+    /** Pieces taken from the batch, always positive. */
+    qty: integer('qty').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('stock_batch_consumptions_movement_batch_unique').on(
+      t.movementId,
+      t.batchId,
+    ),
+    index('stock_batch_consumptions_batch_id_idx').on(t.batchId),
+    check('stock_batch_consumptions_qty', sql`${t.qty} > 0`),
+  ],
+);
+
 export type LocationStock = typeof locationStocks.$inferSelect;
 export type StockMovement = typeof stockMovements.$inferSelect;
 export type StockMovementType = (typeof stockMovementType.enumValues)[number];
 export type StockSourceType = (typeof stockSourceType.enumValues)[number];
+export type StockBatch = typeof stockBatches.$inferSelect;

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { moneyAmount } from '../openapi/money.contract.js';
 import { pageSchema, paginationQuery } from '../openapi/pagination.contract.js';
 import { stockMovementType, stockSourceType } from './inventory.schema.js';
 
@@ -56,10 +57,41 @@ export const stockMovementSchema = z
   })
   .meta({ id: 'StockMovement' });
 
+export const stockBatchSchema = z
+  .object({
+    id: z.uuid(),
+    variantId: z.uuid(),
+    sku: z.string(),
+    productName: z.string(),
+    receivedAt: z.iso.datetime().meta({
+      description: 'When the pieces first arrived in the network (FIFO key)',
+    }),
+    qtyReceived: z.number().int().min(1),
+    qtyRemaining: z
+      .number()
+      .int()
+      .min(1)
+      .meta({ description: 'Always above 0' }),
+    unitCost: moneyAmount.nullable().meta({
+      description:
+        'Cost per piece in kopecks. Null unless the caller has the `inventory:costs` permission',
+    }),
+    source: z
+      .object({ type: stockSourceTypeSchema, id: z.uuid() })
+      .meta({ id: 'StockBatchSource' })
+      .meta({ description: 'The document that brought the pieces' }),
+  })
+  .meta({ id: 'StockBatch' });
+
 export const stockPageSchema = pageSchema(stockItemSchema, 'StockPage');
 export const stockMovementPageSchema = pageSchema(
   stockMovementSchema,
   'StockMovementPage',
+);
+
+export const stockBatchPageSchema = pageSchema(
+  stockBatchSchema,
+  'StockBatchPage',
 );
 
 export const locationIdParamSchema = z.uuid();
@@ -70,6 +102,11 @@ export const listMovementsQuerySchema = z.object({
   variantId: z.uuid().optional().meta({ description: 'Only this variant' }),
 });
 
+export const listBatchesQuerySchema = listMovementsQuerySchema;
+
+export type StockBatchDto = z.infer<typeof stockBatchSchema>;
+export type StockBatchPageDto = z.infer<typeof stockBatchPageSchema>;
+export type ListBatchesQuery = z.infer<typeof listBatchesQuerySchema>;
 export type StockItemDto = z.infer<typeof stockItemSchema>;
 export type StockMovementDto = z.infer<typeof stockMovementSchema>;
 export type StockPageDto = z.infer<typeof stockPageSchema>;

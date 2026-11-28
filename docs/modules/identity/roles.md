@@ -31,6 +31,7 @@ Defined in one place, [`permissions.ts`](../../../apps/api/src/identity/permissi
 | `locations:manage` | ✓     | ✓                              | –       | –       |
 | `catalog:manage`   | ✓     | ✓                              | –       | –       |
 | `inventory:read`   | ✓     | ✓                              | ✓       | –       |
+| `inventory:costs`  | ✓     | ✓                              | –       | –       |
 
 The owner always has every permission.
 

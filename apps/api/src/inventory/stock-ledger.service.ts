@@ -1,9 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, sql } from 'drizzle-orm';
+import { v7 as uuidv7 } from 'uuid';
 import type { Transaction } from '../database/database.module.js';
+import { type BatchShare, planBatches } from './batch-plan.js';
 import {
   type LocationStock,
   locationStocks,
+  stockBatchConsumptions,
+  stockBatches,
   type StockMovement,
   stockMovements,
 } from './inventory.schema.js';
@@ -17,6 +21,11 @@ import {
   type StockSource,
 } from './stock-plan.js';
 
+/** An inserted movement with the batch it created or the batches it took from. */
+export interface AppliedMovement extends StockMovement {
+  batches: BatchShare[];
+}
+
 /**
  * The only writer of physical stock (init.md §2.5, §8.3). Document services
  * (receipts, transfers, counts, sales…) call it inside their own transaction;
@@ -27,7 +36,11 @@ export class StockLedger {
   /**
    * Applies all lines of one document: locks the affected `location_stocks`
    * rows in `lockOrder`, checks that no quantity drops below zero (`409`
-   * otherwise) and writes one `stock_movements` row per line.
+   * otherwise) and writes one `stock_movements` row per line. A line adding
+   * stock creates a batch (`line.batch` gives its cost); a line removing
+   * stock takes pieces from the oldest open batches of its key (FIFO) and
+   * records a consumption per batch. Batches are guarded by the same
+   * `location_stocks` locks, so they take none of their own.
    *
    * Call it once per transaction with every line of the document: a second
    * call in the same transaction would lock rows out of the global order.
@@ -42,11 +55,28 @@ export class StockLedger {
     source: StockSource,
     userId: string | null,
     lines: readonly StockMovementLine[],
-  ): Promise<StockMovement[]> {
+  ): Promise<AppliedMovement[]> {
     assertValidLines(source, lines);
     const rows = await this.lockStocks(tx, lines);
     const current = new Map(rows.map((r) => [stockKey(r), r.physicalQty]));
     const { movements, balances } = planMovements(current, lines);
+    const open = await tx
+      .select({
+        id: stockBatches.id,
+        locationId: stockBatches.locationId,
+        variantId: stockBatches.variantId,
+        receivedAt: stockBatches.receivedAt,
+        qtyRemaining: stockBatches.qtyRemaining,
+        unitCost: stockBatches.unitCost,
+      })
+      .from(stockBatches)
+      .where(
+        and(
+          sql`(${stockBatches.locationId}, ${stockBatches.variantId}) in (${keyPairs(rows)})`,
+          gt(stockBatches.qtyRemaining, 0),
+        ),
+      );
+    const batches = planBatches(current, open, lines, new Date(), uuidv7);
 
     for (const row of rows) {
       const after = balances.get(stockKey(row));
@@ -57,10 +87,14 @@ export class StockLedger {
         .where(eq(locationStocks.id, row.id));
     }
 
-    return tx
+    // Ids are made here, in line order, so batches and consumptions can
+    // point at their movement in the same round trip.
+    const movementIds = movements.map(() => uuidv7());
+    const inserted = await tx
       .insert(stockMovements)
       .values(
-        movements.map((m) => ({
+        movements.map((m, i) => ({
+          id: movementIds[i],
           locationId: m.locationId,
           variantId: m.variantId,
           type: m.type,
@@ -73,6 +107,43 @@ export class StockLedger {
         })),
       )
       .returning();
+
+    if (batches.created.length) {
+      await tx.insert(stockBatches).values(
+        batches.created.map((b) => ({
+          id: b.id,
+          locationId: b.locationId,
+          variantId: b.variantId,
+          movementId: movementIds[b.lineIndex],
+          receivedAt: b.receivedAt,
+          qtyReceived: b.qtyReceived,
+          qtyRemaining: b.qtyRemaining,
+          unitCost: b.unitCost,
+        })),
+      );
+    }
+    for (const [id, qtyRemaining] of batches.remaining) {
+      await tx
+        .update(stockBatches)
+        .set({ qtyRemaining })
+        .where(eq(stockBatches.id, id));
+    }
+    if (batches.consumed.length) {
+      await tx.insert(stockBatchConsumptions).values(
+        batches.consumed.map((c) => ({
+          movementId: movementIds[c.lineIndex],
+          batchId: c.batchId,
+          qty: c.qty,
+        })),
+      );
+    }
+
+    const byId = new Map(inserted.map((m) => [m.id, m]));
+    return movementIds.map((id, i) => {
+      const movement = byId.get(id);
+      if (!movement) throw new Error('Inserted movement not returned');
+      return { ...movement, batches: batches.shares[i] };
+    });
   }
 
   /**
@@ -96,10 +167,7 @@ export class StockLedger {
       .onConflictDoNothing({
         target: [locationStocks.locationId, locationStocks.variantId],
       });
-    const pairs = sql.join(
-      ordered.map((k) => sql`(${k.locationId}::uuid, ${k.variantId}::uuid)`),
-      sql`, `,
-    );
+    const pairs = keyPairs(ordered);
     const rows = await tx
       .select()
       .from(locationStocks)
@@ -115,4 +183,12 @@ export class StockLedger {
     }
     return rows;
   }
+}
+
+/** `(location_id, variant_id)` tuples for an `in (…)` filter. */
+function keyPairs(keys: readonly StockKey[]) {
+  return sql.join(
+    keys.map((k) => sql`(${k.locationId}::uuid, ${k.variantId}::uuid)`),
+    sql`, `,
+  );
 }

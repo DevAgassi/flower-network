@@ -217,7 +217,7 @@ The `Issue` column is filled in once the issue is created.
 | PRC-01 | E_PRC_S2 | Suppliers | PLT-03 | todo | [#40](https://github.com/DevAgassi/flower-network/issues/40) |
 | PRC-02 | E_PRC_S2 | Goods receipts with unit cost → `receipt` movement + batch | PRC-01, INV-01, INV-02 | todo | [#43](https://github.com/DevAgassi/flower-network/issues/43) |
 | INV-01 | E_INV_S2 | Stock ledger core: `location_stocks` + `stock_movements` in one transaction | LOC-01, CAT-01, PLT-04 | done | [#41](https://github.com/DevAgassi/flower-network/issues/41) |
-| INV-02 | E_INV_S2 | Stock batches with FIFO consumption | INV-01 | todo | [#42](https://github.com/DevAgassi/flower-network/issues/42) |
+| INV-02 | E_INV_S2 | Stock batches with FIFO consumption | INV-01 | done | [#42](https://github.com/DevAgassi/flower-network/issues/42) |
 | INV-03 | E_INV_S2 | Write-offs with reasons, linked to batches | INV-02 | todo | [#44](https://github.com/DevAgassi/flower-network/issues/44) |
 | INV-04 | E_INV_S2 | Stock transfers: `draft → shipped → received → closed`, in-transit, losses | INV-01 | todo | [#45](https://github.com/DevAgassi/flower-network/issues/45) |
 | INV-05 | E_INV_S2 | Inventory counts and `count_adjustment` | INV-01 | todo | [#46](https://github.com/DevAgassi/flower-network/issues/46) |

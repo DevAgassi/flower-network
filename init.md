@@ -120,9 +120,11 @@
    * Кожен рух має посилання на документ-джерело (`source_type` + `source_id`): `goods_receipt`, `order`, `stock_transfer`, `stock_count`, `return`, `write_off`, `assembly`. Від будь-якого руху можна перейти до документа, що його створив.
    * Резерви не змінюють фізичний залишок, тому живуть у `stock_reservations` (з власною історією станів), а не в журналі рухів.
 3. **Партії (`stock_batches`):**
-   * `location_id`, `variant_id`, `received_at`, `qty_remaining`, `unit_cost`, `receipt_id`.
-   * Списання та продажі зменшують партії за принципом **FIFO** (спершу старіші квіти).
-   * Рух `write_off` посилається на партію → аналітика «вік квітів на момент списання» та вартість втрат у гривнях.
+   * `location_id`, `variant_id`, `movement_id` (вхідний рух, що створив партію; унікальний), `received_at`, `qty_received`, `qty_remaining`, `unit_cost` (копійки).
+   * `received_at` — перше надходження в мережу: ключ FIFO і вік квітів. Переміщення зберігає дату відправника.
+   * Усі вихідні рухи (продаж, списання, `transfer_out`, `transfer_loss`, `assembly_consume`, від'ємна `count_adjustment`) зменшують партії за принципом **FIFO** (спершу старіші квіти).
+   * Таблиця `stock_batch_consumptions` (`movement_id`, `batch_id`, `qty`; незмінна) фіксує, з яких партій списано кожен рух → аналітика «вік квітів на момент списання» та вартість втрат у гривнях.
+   * Собівартість партії бачать лише ролі з правом `inventory:costs` (власник, адміністратор).
 4. **Збірка букетів (`assembly`):** одна транзакція створює рухи `assembly_consume` (по кожному компоненту) та `assembly_produce` (готовий букет `stocked`).
 5. **Переміщення (`stock_transfers`, `stock_transfer_items`):**
    * Статуси: `draft` → `shipped` → `received` → `closed`.

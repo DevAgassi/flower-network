@@ -499,6 +499,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/locations/{locationId}/stock/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open stock batches of a location, oldest first (FIFO), one page at a time */
+        get: operations["Inventory_batches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -566,7 +583,7 @@ export interface components {
          */
         StaffRole: "owner" | "admin" | "florist" | "courier";
         /** @enum {string} */
-        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read";
+        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs";
         ApiError: {
             /** @example 401 */
             statusCode: number;
@@ -1002,6 +1019,41 @@ export interface components {
          * @enum {string}
          */
         StockSourceType: "goods_receipt" | "order" | "stock_transfer" | "stock_count" | "return" | "write_off" | "assembly";
+        StockBatchPage: {
+            items: components["schemas"]["StockBatch"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        StockBatch: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            variantId: string;
+            sku: string;
+            productName: string;
+            /**
+             * Format: date-time
+             * @description When the pieces first arrived in the network (FIFO key)
+             */
+            receivedAt: string;
+            qtyReceived: number;
+            /** @description Always above 0 */
+            qtyRemaining: number;
+            /** @description Cost per piece in kopecks. Null unless the caller has the `inventory:costs` permission */
+            unitCost: components["schemas"]["MoneyAmount"] | null;
+            /** @description The document that brought the pieces */
+            source: components["schemas"]["StockBatchSource"];
+        };
+        /** @description Integer amount in minor units (kopecks for UAH), as a string so it never passes through a JS number */
+        MoneyAmount: string;
+        StockBatchSource: {
+            type: components["schemas"]["StockSourceType"];
+            /** Format: uuid */
+            id: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -3173,6 +3225,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockMovementPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `inventory:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Inventory_batches: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+                /** @description Only batches of this variant */
+                variantId?: string;
+            };
+            header?: never;
+            path: {
+                locationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockBatchPage"];
                 };
             };
             400: {

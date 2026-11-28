@@ -1,0 +1,70 @@
+---
+title: Stock batches
+module: inventory
+kind: reference
+audience: [developer]
+---
+
+# Stock batches
+
+Issue: [#42](https://github.com/DevAgassi/flower-network/issues/42). Batches answer two questions the ledger cannot: how old is the stock, and what did it cost. They are written by [`StockLedger.applyMovements`](ledger.md#applymovements) in the same transaction as the movement.
+
+## Data
+
+**`stock_batches`** — one row per incoming movement: `id` (UUIDv7), `location_id`, `variant_id`, `movement_id` (unique, foreign key to the incoming movement that created the batch), `received_at`, `qty_received`, `qty_remaining`, `unit_cost`, `created_at`.
+
+- `received_at` is when the pieces first arrived **in the network**. It is the FIFO key and the age of the flowers. A transfer keeps the sender's date, so moving stock does not make it look fresh.
+- `unit_cost` is `bigint` kopecks, `>= 0`.
+- CHECK: `qty_received > 0`, `0 <= qty_remaining <= qty_received`.
+- Partial indexes `WHERE qty_remaining > 0`: `(location_id, variant_id, received_at, id)` for FIFO consumption and `(location_id, received_at, id)` for the read API. Closed batches stay in the table but out of the indexes.
+
+**`stock_batch_consumptions`** — which batch gave how many pieces to which outgoing movement: `movement_id`, `batch_id`, `qty > 0`. Unique `(movement_id, batch_id)`. Immutable, like the ledger.
+
+Schema: [`inventory.schema.ts`](../../../apps/api/src/inventory/inventory.schema.ts).
+
+### Invariants
+
+For every `(location, variant)`:
+
+- the sum of `qty_remaining` of open batches equals `location_stocks.physical_qty`;
+- `qty_remaining = qty_received - sum(consumptions of the batch)`.
+
+## FIFO rules
+
+The planner is [`batch-plan.ts`](../../../apps/api/src/inventory/batch-plan.ts) (pure, unit-tested); the service reads and writes the rows.
+
+- A line that adds stock (`receipt`, `return`, `transfer_in`, `assembly_produce`, a positive `count_adjustment`) creates exactly one batch.
+- A line that removes stock takes pieces from open batches ordered by `(received_at, id)`, writing one consumption per batch it touched.
+- Lines are processed **in the given order**, so one document may add and consume in a single call. A newly created batch with an older `received_at` is consumed before younger ones.
+- Any removing movement is FIFO: sales, write-offs, `transfer_out`, `transfer_loss`, `assembly_consume`, a negative `count_adjustment`. Choosing a specific batch is not supported.
+
+## `applyMovements` and batches
+
+- An adding line **must** carry `batch: { unitCost: bigint, receivedAt?: Date }`; `receivedAt` defaults to now. A removing line **must not** carry `batch`. A violation is a bug of the calling document: a plain `Error`, so `500`.
+- Batches have no locks of their own. They are read and written only under the `location_stocks` row lock taken by `lockStocks` ([Locking](ledger.md#locking)).
+- Before planning, the open batches of every locked key are summed and compared with `physical_qty`. A mismatch throws `Error('stock batches out of sync …')` (`500`) instead of consuming from a wrong base.
+- A shortage is still `409 insufficient_stock` and writes nothing.
+- The result is `AppliedMovement[]`: the inserted movement plus `batches: { batchId, qty, unitCost, receivedAt }[]`. For an incoming line it is the one created batch; for an outgoing line, the consumed shares. Callers use it to mirror batches at the receiver (INV-04), sum the cost (INV-06) and snapshot the cost of a sold item (ORD-01).
+
+No backfill migration: INV-01 had no write path, so no stock exists without batches. No outbox event and no metrics, for the same reasons as the ledger.
+
+## Read API
+
+`GET /locations/:locationId/stock/batches?variantId=&cursor=&limit=` — open batches only, in FIFO order `(received_at, id)`.
+
+- Permissions: `inventory:read` and access to the location ([roles](../identity/roles.md)); `403` comes before `404`. Answers `200`, `400`, `401`, `403`, `404`.
+- Item: `id`, `variantId`, `sku`, `productName`, `receivedAt`, `qtyReceived`, `qtyRemaining`, `unitCost`, `source { type, id }` (that of the incoming movement). SKU and product name come from `CatalogService.variantSummaries`.
+- `unitCost` is `null` unless the caller has `inventory:costs` (owner and admin; not florist, not courier). It is a [`MoneyAmount`](../platform/api-contract.md#money): a string of kopecks.
+- Cursor pagination, `cursor` is the id of the last batch. Its position is looked up without the `qty_remaining > 0` filter, so a batch that closed between two pages does not break the next request.
+
+Contract: [`inventory.contract.ts`](../../../apps/api/src/inventory/inventory.contract.ts).
+
+## Not done yet
+
+- Choosing a specific batch for a write-off (INV-03, if needed).
+- Cost of pieces found in a count (INV-05).
+- Mirroring batches at the receiver of a transfer (INV-04).
+- Cost of an assembled bouquet (INV-06).
+- Batch shares in the movements list.
+- Batch screens (ADM-03); expiry dates.
+- Reconciliation (INV-08) will also check batches against `physical_qty`.

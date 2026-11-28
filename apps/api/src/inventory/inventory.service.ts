@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, gt, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, lt, sql } from 'drizzle-orm';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { DATABASE, type Database } from '../database/database.module.js';
 import { toPage } from '../openapi/pagination.contract.js';
@@ -7,7 +7,9 @@ import {
   type LocationStock,
   locationStocks,
   type StockMovement,
+  stockBatches,
   stockMovements,
+  type StockSourceType,
 } from './inventory.schema.js';
 
 export interface StockRow extends LocationStock {
@@ -19,6 +21,19 @@ export interface StockRow extends LocationStock {
 export interface MovementRow extends StockMovement {
   sku: string;
   productName: string;
+}
+
+export interface BatchRow {
+  id: string;
+  variantId: string;
+  sku: string;
+  productName: string;
+  receivedAt: Date;
+  qtyReceived: number;
+  qtyRemaining: number;
+  unitCost: bigint;
+  sourceType: StockSourceType;
+  sourceId: string;
 }
 
 /**
@@ -93,6 +108,56 @@ export class InventoryService {
         ),
       )
       .orderBy(desc(stockMovements.id))
+      .limit(query.limit + 1);
+    const page = toPage(rows, query.limit);
+    const variants = await this.catalog.variantSummaries(
+      page.items.map((r) => r.variantId),
+    );
+    return {
+      items: page.items.map((row) => {
+        const v = variants.get(row.variantId);
+        return { ...row, sku: v?.sku ?? '', productName: v?.productName ?? '' };
+      }),
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  /**
+   * Open batches (`qty_remaining > 0`) of a location in FIFO order,
+   * `received_at, id`. The cursor is the last batch id; its position is
+   * looked up without a quantity filter, so a batch closed between pages
+   * still works as a cursor.
+   */
+  async listBatches(
+    locationId: string,
+    query: { variantId?: string; cursor?: string; limit: number },
+  ): Promise<{ items: BatchRow[]; nextCursor: string | null }> {
+    const rows = await this.db
+      .select({
+        id: stockBatches.id,
+        variantId: stockBatches.variantId,
+        receivedAt: stockBatches.receivedAt,
+        qtyReceived: stockBatches.qtyReceived,
+        qtyRemaining: stockBatches.qtyRemaining,
+        unitCost: stockBatches.unitCost,
+        sourceType: stockMovements.sourceType,
+        sourceId: stockMovements.sourceId,
+      })
+      .from(stockBatches)
+      .innerJoin(stockMovements, eq(stockMovements.id, stockBatches.movementId))
+      .where(
+        and(
+          eq(stockBatches.locationId, locationId),
+          gt(stockBatches.qtyRemaining, 0),
+          query.variantId
+            ? eq(stockBatches.variantId, query.variantId)
+            : undefined,
+          query.cursor
+            ? sql`(${stockBatches.receivedAt}, ${stockBatches.id}) > (select b.received_at, b.id from ${stockBatches} b where b.id = ${query.cursor})`
+            : undefined,
+        ),
+      )
+      .orderBy(asc(stockBatches.receivedAt), asc(stockBatches.id))
       .limit(query.limit + 1);
     const page = toPage(rows, query.limit);
     const variants = await this.catalog.variantSummaries(
