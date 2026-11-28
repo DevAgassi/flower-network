@@ -7,7 +7,7 @@ audience: [developer]
 
 # Stock ledger
 
-Issue: [#41](https://github.com/DevAgassi/flower-network/issues/41).
+Issue: [#41](https://github.com/DevAgassi/flower-network/issues/41). Batches added by INV-02: [Stock batches](batches.md).
 
 ## Data
 
@@ -43,7 +43,7 @@ The sign is checked in code and by a database CHECK; the type and source pairing
 
 ## `applyMovements`
 
-`StockLedger.applyMovements(tx, source, userId, lines)` in [`stock-ledger.service.ts`](../../../apps/api/src/inventory/stock-ledger.service.ts). `source` is `{ type, id }` of the document; a line is `{ locationId, variantId, type, qty, reason? }`. It returns the inserted `stock_movements` rows.
+`StockLedger.applyMovements(tx, source, userId, lines)` in [`stock-ledger.service.ts`](../../../apps/api/src/inventory/stock-ledger.service.ts). `source` is `{ type, id }` of the document; a line is `{ locationId, variantId, type, qty, reason?, batch? }`. A line that adds stock must carry `batch: { unitCost, receivedAt? }`, a removing line must not; the call creates and consumes batches FIFO ([Stock batches](batches.md#applymovements-and-batches)). It returns the inserted `stock_movements` rows, each with the `batches` it created or consumed.
 
 - **One call per transaction**, with all lines of the document. A second call could lock rows out of the global order.
 - It runs inside the document's own transaction: stock, ledger and document commit or roll back together.
@@ -85,5 +85,5 @@ Both answer `400`, `401`, `403`, `404` (unknown location). Both use cursor pagin
 
 - No write endpoint; tests and the seed generator (PLT-08) call the service.
 - No outbox event (`inventory.stock_changed` comes with INV-07).
-- No batches or FIFO (INV-02), reservations (ORD-03) or reconciliation (INV-08).
+- No reservations (ORD-03) or reconciliation (INV-08). Batches and FIFO: [Stock batches](batches.md).
 - No metrics: a counter inside the caller's transaction would count rolled-back movements.

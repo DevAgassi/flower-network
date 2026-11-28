@@ -64,6 +64,13 @@
       "when": 1795877494309,
       "tag": "0008_inventory_stock_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795906541918,
+      "tag": "0009_stock_batches",
+      "breakpoints": true
     }
   ]
 }

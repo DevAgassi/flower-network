@@ -28,6 +28,13 @@ describe('permission matrix', () => {
     expect(permissionsOf('courier')).not.toContain('inventory:read');
   });
 
+  it('shows costs to owner and admin, not florist or courier', () => {
+    expect(permissionsOf('owner')).toContain('inventory:costs');
+    expect(permissionsOf('admin')).toContain('inventory:costs');
+    expect(permissionsOf('florist')).not.toContain('inventory:costs');
+    expect(permissionsOf('courier')).not.toContain('inventory:costs');
+  });
+
   it('lets an admin manage only florists and couriers', () => {
     expect(canManageRole('owner', 'owner')).toBe(true);
     expect(canManageRole('owner', 'admin')).toBe(true);

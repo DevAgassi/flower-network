@@ -13,6 +13,8 @@ import { SessionStore } from '../src/identity/session.store.js';
 import { UsersService } from '../src/identity/users.service.js';
 import {
   locationStocks,
+  stockBatchConsumptions,
+  stockBatches,
   stockMovements,
 } from '../src/inventory/inventory.schema.js';
 import { StockLedger } from '../src/inventory/stock-ledger.service.js';
@@ -87,7 +89,15 @@ describe('Inventory: stock ledger (e2e)', () => {
     variantId: string,
     qty: number,
     locationId = SHOP_A,
-  ): StockMovementLine => ({ locationId, variantId, type: 'receipt', qty });
+    unitCost = 100n,
+    receivedAt?: Date,
+  ): StockMovementLine => ({
+    locationId,
+    variantId,
+    type: 'receipt',
+    qty,
+    batch: { unitCost, receivedAt },
+  });
   const sale = (
     variantId: string,
     qty: number,
@@ -101,7 +111,10 @@ describe('Inventory: stock ledger (e2e)', () => {
 
   const apply = (
     lines: StockMovementLine[],
-    source: { type: 'goods_receipt' | 'order'; id: string } = {
+    source: {
+      type: 'goods_receipt' | 'order' | 'stock_transfer' | 'return';
+      id: string;
+    } = {
       type: lines[0].type === 'receipt' ? 'goods_receipt' : 'order',
       id: randomUUID(),
     },
@@ -120,6 +133,22 @@ describe('Inventory: stock ledger (e2e)', () => {
       );
     return row?.physicalQty;
   };
+  const batchesOf = (variantId: string) =>
+    db
+      .select()
+      .from(stockBatches)
+      .where(eq(stockBatches.variantId, variantId))
+      .orderBy(stockBatches.receivedAt, stockBatches.id);
+  const consumptionsOf = (variantId: string) =>
+    db
+      .select({ c: stockBatchConsumptions })
+      .from(stockBatchConsumptions)
+      .innerJoin(
+        stockBatches,
+        eq(stockBatches.id, stockBatchConsumptions.batchId),
+      )
+      .where(eq(stockBatches.variantId, variantId))
+      .then((rows) => rows.map((r) => r.c));
   const movementsOf = (variantId: string) =>
     db
       .select()
@@ -153,11 +182,26 @@ describe('Inventory: stock ledger (e2e)', () => {
 
     await staff('owner', 'owner', []);
     await staff('florist', 'florist', [SHOP_A, ARCHIVED]);
+    await staff('admin', 'admin', []);
     await staff('courier', 'courier', [SHOP_A]);
   });
 
   afterAll(async () => {
     const locationIds = [SHOP_A, SHOP_B, ARCHIVED];
+    const batchIds = (
+      await db
+        .select({ id: stockBatches.id })
+        .from(stockBatches)
+        .where(inArray(stockBatches.locationId, locationIds))
+    ).map((b) => b.id);
+    if (batchIds.length) {
+      await db
+        .delete(stockBatchConsumptions)
+        .where(inArray(stockBatchConsumptions.batchId, batchIds));
+    }
+    await db
+      .delete(stockBatches)
+      .where(inArray(stockBatches.locationId, locationIds));
     await db
       .delete(stockMovements)
       .where(inArray(stockMovements.locationId, locationIds));
@@ -223,7 +267,13 @@ describe('Inventory: stock ledger (e2e)', () => {
     await expect(
       db.transaction((tx) =>
         ledger.applyMovements(tx, { type: 'order', id: randomUUID() }, null, [
-          { locationId: SHOP_A, variantId: b.id, type: 'return', qty: 5 },
+          {
+            locationId: SHOP_A,
+            variantId: b.id,
+            type: 'return',
+            qty: 5,
+            batch: { unitCost: 1n },
+          },
           sale(a.id, 100),
         ]),
       ),
@@ -313,6 +363,9 @@ describe('Inventory: stock ledger (e2e)', () => {
     expect(
       (await movementsOf(v.id)).filter((m) => m.type === 'sale_pos'),
     ).toHaveLength(1);
+    const rows = await batchesOf(v.id);
+    expect(rows.reduce((sum, b) => sum + b.qtyRemaining, 0)).toBe(0);
+    expect(rows.every((b) => b.qtyRemaining >= 0)).toBe(true);
   });
 
   it('does not deadlock documents with the same items in opposite order', async () => {
@@ -348,6 +401,131 @@ describe('Inventory: stock ledger (e2e)', () => {
       expect(await physical(a.id)).toBe(5);
       expect(await physical(b.id)).toBe(5);
     }
+  });
+
+  describe('cost batches', () => {
+    const day = (n: number) => new Date(Date.UTC(2026, 0, n));
+    const shares = (batches: { qty: number; unitCost: bigint }[]) =>
+      batches.map((b) => [b.qty, b.unitCost]);
+
+    it('creates one batch per receipt with its cost', async () => {
+      const v = await newVariant();
+      const [m] = await apply([receipt(v.id, 10, SHOP_A, 250n)]);
+
+      const rows = await batchesOf(v.id);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        qtyReceived: 10,
+        qtyRemaining: 10,
+        unitCost: 250n,
+        movementId: m.id,
+        locationId: SHOP_A,
+      });
+      expect(shares(m.batches)).toEqual([[10, 250n]]);
+    });
+
+    it('consumes the oldest batch first and records a share per batch', async () => {
+      const v = await newVariant();
+      await apply([receipt(v.id, 3, SHOP_A, 100n, day(1))]);
+      await apply([receipt(v.id, 5, SHOP_A, 200n, day(2))]);
+
+      const [out] = await apply([sale(v.id, 5)]);
+
+      expect(shares(out.batches)).toEqual([
+        [3, 100n],
+        [2, 200n],
+      ]);
+      const rows = await batchesOf(v.id);
+      expect(rows.map((b) => b.qtyRemaining)).toEqual([0, 3]);
+      const consumptions = await consumptionsOf(v.id);
+      expect(consumptions).toHaveLength(2);
+      expect(consumptions.every((c) => c.movementId === out.id)).toBe(true);
+      expect(consumptions.map((c) => c.qty).sort((x, y) => x - y)).toEqual([
+        2, 3,
+      ]);
+    });
+
+    it('consumes a transfer_in with an older date before a younger receipt', async () => {
+      const v = await newVariant();
+      await apply([receipt(v.id, 2, SHOP_A, 300n, day(10))]);
+      await apply(
+        [
+          {
+            locationId: SHOP_A,
+            variantId: v.id,
+            type: 'transfer_in',
+            qty: 2,
+            batch: { unitCost: 50n, receivedAt: day(1) },
+          },
+        ],
+        { type: 'stock_transfer', id: randomUUID() },
+      );
+
+      const [out] = await apply([sale(v.id, 3)]);
+
+      expect(shares(out.batches)).toEqual([
+        [2, 50n],
+        [1, 300n],
+      ]);
+    });
+
+    it('adds and consumes in one call', async () => {
+      const v = await newVariant();
+      await apply([receipt(v.id, 1, SHOP_A, 100n, day(1))]);
+
+      const result = await apply(
+        [
+          {
+            locationId: SHOP_A,
+            variantId: v.id,
+            type: 'return',
+            qty: 2,
+            batch: { unitCost: 70n, receivedAt: day(5) },
+          },
+          {
+            locationId: SHOP_A,
+            variantId: v.id,
+            type: 'write_off',
+            qty: -2,
+          },
+        ],
+        { type: 'return', id: randomUUID() },
+      );
+
+      expect(shares(result[1].batches)).toEqual([
+        [1, 100n],
+        [1, 70n],
+      ]);
+      expect(await physical(v.id)).toBe(1);
+      const rows = await batchesOf(v.id);
+      expect(rows.map((b) => b.qtyRemaining)).toEqual([0, 1]);
+    });
+
+    it('leaves batches untouched when a sale is refused', async () => {
+      const v = await newVariant();
+      await apply([receipt(v.id, 2)]);
+
+      await expect(apply([sale(v.id, 3)])).rejects.toBeInstanceOf(
+        InsufficientStockException,
+      );
+
+      expect((await batchesOf(v.id)).map((b) => b.qtyRemaining)).toEqual([2]);
+      expect(await consumptionsOf(v.id)).toHaveLength(0);
+    });
+
+    it('rejects an incoming line without a batch and writes nothing', async () => {
+      const v = await newVariant();
+
+      await expect(
+        apply([
+          { locationId: SHOP_A, variantId: v.id, type: 'receipt', qty: 1 },
+        ]),
+      ).rejects.toBeInstanceOf(Error);
+
+      expect(await batchesOf(v.id)).toHaveLength(0);
+      expect(await movementsOf(v.id)).toHaveLength(0);
+      expect(await physical(v.id)).toBeUndefined();
+    });
   });
 
   describe('read API', () => {
@@ -497,6 +675,124 @@ describe('Inventory: stock ledger (e2e)', () => {
       expect(moves.body.items[0]).toMatchObject({
         sku: v.sku,
         productName: v.name,
+      });
+    });
+
+    describe('GET /locations/:id/stock/batches', () => {
+      type Item = {
+        id: string;
+        variantId: string;
+        unitCost: string | null;
+      };
+      const day = (n: number) => new Date(Date.UTC(2026, 0, n));
+      const url = () => `/locations/${SHOP_A}/stock/batches`;
+      const walk = async (query: string) => {
+        const ids: string[] = [];
+        let cursor: string | null = null;
+        do {
+          const {
+            body,
+          }: { body: { items: Item[]; nextCursor: string | null } } = await as(
+            'owner',
+          )
+            .get(`${url()}?${query}${cursor ? `&cursor=${cursor}` : ''}`)
+            .expect(200);
+          ids.push(...body.items.map((i) => i.id));
+          cursor = body.nextCursor;
+        } while (cursor);
+        return ids;
+      };
+
+      it('lists open batches oldest first across variants', async () => {
+        const a = await newVariant();
+        const b = await newVariant();
+        const src = { type: 'goods_receipt' as const, id: randomUUID() };
+        await apply([receipt(a.id, 4, SHOP_A, 125n, day(3))], src);
+        await apply([receipt(b.id, 2, SHOP_A, 999n, day(2))]);
+
+        const { body } = await as('owner')
+          .get(`${url()}?limit=200`)
+          .expect(200);
+        const mine = body.items.filter(
+          (i: Item) => i.variantId === a.id || i.variantId === b.id,
+        );
+        expect(mine.map((i: Item) => i.variantId)).toEqual([b.id, a.id]);
+        expect(mine[1]).toMatchObject({
+          sku: a.sku,
+          productName: a.name,
+          receivedAt: day(3).toISOString(),
+          qtyReceived: 4,
+          qtyRemaining: 4,
+          unitCost: '125',
+          source: src,
+        });
+      });
+
+      it('pages through every open batch, filters by variant, hides closed ones', async () => {
+        const a = await newVariant();
+        const b = await newVariant();
+        await apply([receipt(a.id, 1, SHOP_A, 10n, day(1))]);
+        await apply([receipt(b.id, 1, SHOP_A, 10n, day(2))]);
+        await apply([receipt(a.id, 3, SHOP_A, 10n, day(3))]);
+        await apply([sale(a.id, 1)]);
+        const open = [...(await batchesOf(a.id)), ...(await batchesOf(b.id))];
+        const openIds = open.filter((x) => x.qtyRemaining > 0).map((x) => x.id);
+        const closedIds = open
+          .filter((x) => x.qtyRemaining === 0)
+          .map((x) => x.id);
+        expect(closedIds).toHaveLength(1);
+
+        const all = await walk('limit=1');
+        expect(all).toEqual(expect.arrayContaining(openIds));
+        expect(all).not.toContain(closedIds[0]);
+        expect(new Set(all).size).toBe(all.length);
+
+        const onlyA = await walk(`limit=1&variantId=${a.id}`);
+        expect(onlyA).toEqual([open[1].id]);
+      });
+
+      it('accepts a batch closed between pages as a cursor', async () => {
+        const v = await newVariant();
+        await apply([receipt(v.id, 1, SHOP_A, 10n, day(1))]);
+        await apply([receipt(v.id, 1, SHOP_A, 10n, day(2))]);
+        const first = await as('owner')
+          .get(`${url()}?variantId=${v.id}&limit=1`)
+          .expect(200);
+        await apply([sale(v.id, 1)]);
+
+        const second = await as('owner')
+          .get(
+            `${url()}?variantId=${v.id}&limit=1&cursor=${first.body.nextCursor ?? first.body.items[0].id}`,
+          )
+          .expect(200);
+        expect(second.body.items).toHaveLength(1);
+        expect(second.body.items[0].id).not.toBe(first.body.items[0].id);
+      });
+
+      it('shows unit cost to owner and admin, null to florist', async () => {
+        const v = await newVariant();
+        await apply([receipt(v.id, 1, SHOP_A, 4200n)]);
+        const q = `${url()}?variantId=${v.id}`;
+
+        for (const who of ['owner', 'admin']) {
+          const { body } = await as(who).get(q).expect(200);
+          expect(body.items[0].unitCost).toBe('4200');
+        }
+        const { body } = await as('florist').get(q).expect(200);
+        expect(body.items).toHaveLength(1);
+        expect(body.items[0].unitCost).toBeNull();
+      });
+
+      it('guards access', async () => {
+        await as('florist')
+          .get(`/locations/${SHOP_B}/stock/batches`)
+          .expect(403);
+        await as('courier').get(url()).expect(403);
+        await as('owner')
+          .get(`/locations/${randomUUID()}/stock/batches`)
+          .expect(404);
+        await request(app.getHttpServer()).get(url()).expect(401);
+        await as('owner').get(`${url()}?variantId=nope`).expect(400);
       });
     });
   });

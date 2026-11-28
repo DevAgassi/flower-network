@@ -9,6 +9,19 @@ export interface StockMovementLine {
   /** Signed pieces: positive in, negative out, never 0. */
   qty: number;
   reason?: string | null;
+  /**
+   * The batch a line that adds stock creates (required then, forbidden on a
+   * line that removes stock): its unit cost and, for a transfer, the date
+   * the pieces first arrived (defaults to now).
+   */
+  batch?: BatchInput;
+}
+
+/** What an incoming line knows about the batch it creates. */
+export interface BatchInput {
+  /** Kopecks per piece, `>= 0`. */
+  unitCost: bigint;
+  receivedAt?: Date;
 }
 
 /** The document a set of movements comes from. */
@@ -53,6 +66,9 @@ const SOURCES: Record<StockMovementType, readonly StockSourceType[]> = {
 
 /** Upper bound of a PostgreSQL `integer`. */
 const MAX_QTY = 2_147_483_647;
+
+/** Upper bound of a PostgreSQL `bigint`. */
+const MAX_BIGINT = 9_223_372_036_854_775_807n;
 
 export function stockKey(key: StockKey): string {
   return `${key.locationId}/${key.variantId}`;
@@ -104,6 +120,35 @@ export function assertValidLines(
     if (!SOURCES[type].includes(source.type)) {
       throw new Error(`A ${type} movement cannot come from a ${source.type}`);
     }
+    assertValidBatch(line);
+  }
+}
+
+/** A line that adds stock creates a batch; one that removes stock does not. */
+function assertValidBatch(line: StockMovementLine): void {
+  const { type, qty, batch } = line;
+  if (qty < 0) {
+    if (batch !== undefined) {
+      throw new Error(
+        `A ${type} movement removing stock cannot create a batch`,
+      );
+    }
+    return;
+  }
+  if (batch === undefined) {
+    throw new Error(`A ${type} movement adding stock needs a batch`);
+  }
+  const { unitCost, receivedAt } = batch;
+  if (typeof unitCost !== 'bigint' || unitCost < 0n || unitCost > MAX_BIGINT) {
+    throw new Error(
+      `Invalid unit cost ${String(unitCost)} for a ${type} batch`,
+    );
+  }
+  if (
+    receivedAt !== undefined &&
+    !(receivedAt instanceof Date && Number.isFinite(receivedAt.getTime()))
+  ) {
+    throw new Error(`Invalid received date for a ${type} batch`);
   }
 }
 
@@ -143,7 +188,7 @@ export function planMovements(
   return { movements, balances };
 }
 
-function normalized(key: StockKey): StockKey {
+export function normalized(key: StockKey): StockKey {
   return {
     locationId: key.locationId.toLowerCase(),
     variantId: key.variantId.toLowerCase(),

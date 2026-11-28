@@ -1,0 +1,178 @@
+import {
+  normalized,
+  stockKey,
+  type StockKey,
+  type StockMovementLine,
+} from './stock-plan.js';
+
+/** An open batch (`qty_remaining > 0`) as loaded under the stock lock. */
+export interface OpenBatch extends StockKey {
+  id: string;
+  receivedAt: Date;
+  qtyRemaining: number;
+  unitCost: bigint;
+}
+
+/** The part of one batch a movement created or took. */
+export interface BatchShare {
+  batchId: string;
+  qty: number;
+  unitCost: bigint;
+  receivedAt: Date;
+}
+
+/** A batch to insert, created by the incoming line `lineIndex`. */
+export interface NewBatch extends StockKey {
+  id: string;
+  lineIndex: number;
+  receivedAt: Date;
+  qtyReceived: number;
+  /** After every line of the document, so possibly below `qtyReceived`. */
+  qtyRemaining: number;
+  unitCost: bigint;
+}
+
+/** Pieces the outgoing line `lineIndex` took from `batchId`. */
+export interface Consumption {
+  lineIndex: number;
+  batchId: string;
+  qty: number;
+}
+
+export interface BatchPlan {
+  created: NewBatch[];
+  consumed: Consumption[];
+  /** New `qty_remaining` of every existing batch the lines took from. */
+  remaining: Map<string, number>;
+  /** Per line, in line order: the batch it created or the batches it took from. */
+  shares: BatchShare[][];
+}
+
+interface QueuedBatch {
+  id: string;
+  receivedAt: Date;
+  qtyRemaining: number;
+  unitCost: bigint;
+  isNew: boolean;
+}
+
+/**
+ * FIFO over batches for one document, applied after `planMovements` has
+ * accepted the lines (so no key runs short). Lines go in the given order: an
+ * incoming line creates one batch, placed in its key's queue by
+ * `(received_at, id)`, so a transfer with an older date leaves first; an
+ * outgoing line takes pieces from the head of the queue, across batches.
+ *
+ * `physical` holds the locked `physical_qty` per `stockKey` and `open` every
+ * open batch of those keys. Batches that do not add up to the physical
+ * quantity, or run dry under an accepted line, mean the ledger and the
+ * batches diverged: a bug, so a plain `Error`.
+ */
+export function planBatches(
+  physical: ReadonlyMap<string, number>,
+  open: readonly OpenBatch[],
+  lines: readonly StockMovementLine[],
+  now: Date,
+  newId: () => string,
+): BatchPlan {
+  const queues = new Map<string, QueuedBatch[]>();
+  for (const b of open) {
+    const key = stockKey(normalized(b));
+    const queue = queues.get(key) ?? [];
+    queue.push({
+      id: b.id,
+      receivedAt: b.receivedAt,
+      qtyRemaining: b.qtyRemaining,
+      unitCost: b.unitCost,
+      isNew: false,
+    });
+    queues.set(key, queue);
+  }
+  for (const [key, qty] of physical) {
+    const queue = queues.get(key) ?? [];
+    const sum = queue.reduce((n, b) => n + b.qtyRemaining, 0);
+    if (sum !== qty) throw outOfSync(key, `batches hold ${sum}, stock ${qty}`);
+    queue.sort(fifo);
+    queues.set(key, queue);
+  }
+  for (const key of queues.keys()) {
+    if (!physical.has(key)) throw outOfSync(key, 'batch of an unlocked key');
+  }
+
+  const created: NewBatch[] = [];
+  const consumed: Consumption[] = [];
+  const touched = new Map<string, QueuedBatch>();
+  const shares = lines.map((line, lineIndex): BatchShare[] => {
+    const key = stockKey(normalized(line));
+    const queue = queues.get(key) ?? [];
+    queues.set(key, queue);
+
+    if (line.qty > 0) {
+      if (!line.batch) throw new Error(`A ${line.type} line needs a batch`);
+      const batch: QueuedBatch = {
+        id: newId(),
+        receivedAt: line.batch.receivedAt ?? now,
+        qtyRemaining: line.qty,
+        unitCost: line.batch.unitCost,
+        isNew: true,
+      };
+      const at = queue.findIndex((b) => fifo(batch, b) < 0);
+      queue.splice(at === -1 ? queue.length : at, 0, batch);
+      created.push({
+        id: batch.id,
+        lineIndex,
+        locationId: line.locationId,
+        variantId: line.variantId,
+        receivedAt: batch.receivedAt,
+        qtyReceived: line.qty,
+        qtyRemaining: line.qty,
+        unitCost: batch.unitCost,
+      });
+      return [share(batch, line.qty)];
+    }
+
+    const taken: BatchShare[] = [];
+    let need = -line.qty;
+    while (need > 0) {
+      const head = queue[0];
+      if (!head) throw outOfSync(key, `no batch left for line ${lineIndex}`);
+      const qty = Math.min(need, head.qtyRemaining);
+      head.qtyRemaining -= qty;
+      need -= qty;
+      if (head.qtyRemaining === 0) queue.shift();
+      if (!head.isNew) touched.set(head.id, head);
+      consumed.push({ lineIndex, batchId: head.id, qty });
+      taken.push(share(head, qty));
+    }
+    return taken;
+  });
+
+  const finalNew = new Map<string, number>();
+  for (const queue of queues.values()) {
+    for (const b of queue) if (b.isNew) finalNew.set(b.id, b.qtyRemaining);
+  }
+  for (const b of created) b.qtyRemaining = finalNew.get(b.id) ?? 0;
+
+  const remaining = new Map(
+    [...touched.values()].map((b) => [b.id, b.qtyRemaining]),
+  );
+  return { created, consumed, remaining, shares };
+}
+
+/** FIFO order: oldest `received_at` first, then id. */
+function fifo(
+  a: { receivedAt: Date; id: string },
+  b: { receivedAt: Date; id: string },
+): number {
+  const byDate = a.receivedAt.getTime() - b.receivedAt.getTime();
+  if (byDate !== 0) return byDate;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+function share(b: QueuedBatch, qty: number): BatchShare {
+  return { batchId: b.id, qty, unitCost: b.unitCost, receivedAt: b.receivedAt };
+}
+
+function outOfSync(key: string, detail: string): Error {
+  return new Error(`stock batches out of sync for ${key}: ${detail}`);
+}
