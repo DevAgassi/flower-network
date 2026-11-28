@@ -1,6 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { type ApiSchemas, createApiClient } from '@flower/api-client';
+import { useFormatter, useTranslations } from 'use-intl';
+import { LanguageSwitcher } from '#/components/language-switcher';
 import { getServerEnv } from '#/env.server';
 
 type HealthResponse = ApiSchemas['HealthResponse'];
@@ -29,20 +31,30 @@ export const Route = createFileRoute('/')({
 
 function Home() {
   const health = Route.useLoaderData();
+  const t = useTranslations('home');
+  const format = useFormatter();
 
   return (
     <main className="p-8">
-      <h1 className="text-4xl font-bold">Flower Network</h1>
+      <LanguageSwitcher />
+      <h1 className="mt-4 text-4xl font-bold">{t('title')}</h1>
       <p className="mt-4 text-lg">
-        API status:{' '}
+        {t('apiStatus')}{' '}
         {health ? (
           <span
             className={`font-semibold ${health.status === 'ok' ? 'text-green-700' : 'text-red-700'}`}
           >
-            {health.status} ({health.service}, {health.timestamp})
+            {t('apiStatusDetails', {
+              status: health.status,
+              service: health.service,
+              timestamp: format.dateTime(new Date(health.timestamp), {
+                dateStyle: 'medium',
+                timeStyle: 'medium',
+              }),
+            })}
           </span>
         ) : (
-          <span className="font-semibold text-red-700">unreachable</span>
+          <span className="font-semibold text-red-700">{t('unreachable')}</span>
         )}
       </p>
       {health && (

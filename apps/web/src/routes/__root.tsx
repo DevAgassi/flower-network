@@ -5,6 +5,10 @@ import {
 } from '@tanstack/react-router';
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
 import { TanStackDevtools } from '@tanstack/react-devtools';
+import { I18nProvider } from '@flower/i18n/react';
+import { createTranslator } from 'use-intl/core';
+import { getI18n } from '../i18n/i18n.functions';
+import '../i18n/messages';
 
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools';
 
@@ -17,7 +21,10 @@ interface MyRouterContext {
 }
 
 export const Route = createRootRouteWithContext<MyRouterContext>()({
-  head: () => ({
+  // The locale is decided once per navigation on the server (cookie, then Accept-Language).
+  loader: () => getI18n(),
+  staleTime: Infinity,
+  head: ({ loaderData }) => ({
     meta: [
       {
         charSet: 'utf-8',
@@ -27,7 +34,13 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
         content: 'width=device-width, initial-scale=1',
       },
       {
-        title: 'Flower Network',
+        title: loaderData
+          ? createTranslator({
+              locale: loaderData.locale,
+              messages: loaderData.messages,
+              namespace: 'meta',
+            })('title')
+          : 'Flower Network',
       },
     ],
     links: [
@@ -41,13 +54,25 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 });
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+  const i18n = Route.useLoaderData();
   return (
-    <html lang="en">
+    <html lang={i18n?.locale ?? 'en'}>
       <head>
         <HeadContent />
       </head>
       <body>
-        {children}
+        {i18n ? (
+          <I18nProvider
+            locale={i18n.locale}
+            messages={i18n.messages}
+            timeZone={i18n.timeZone}
+            now={i18n.now}
+          >
+            {children}
+          </I18nProvider>
+        ) : (
+          children
+        )}
         <TanStackDevtools
           config={{
             position: 'bottom-right',

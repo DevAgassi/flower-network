@@ -16,6 +16,8 @@ export interface AuthenticatedUser {
   role: StaffRole;
   permissions: readonly Permission[];
   locations: LocationScope;
+  /** The chosen UI language; null when the user has not chosen one. */
+  locale: string | null;
 }
 
 export function toAuthenticatedUser(
@@ -29,6 +31,7 @@ export function toAuthenticatedUser(
     role: user.role,
     permissions: permissionsOf(user.role),
     locations: isLocationScoped(user.role) ? locationIds : 'all',
+    locale: user.locale,
   };
 }
 

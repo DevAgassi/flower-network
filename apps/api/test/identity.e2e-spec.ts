@@ -90,6 +90,7 @@ describe('Staff authentication (e2e)', () => {
       role: 'florist',
       permissions: [],
       locations: [],
+      locale: null,
     });
     expect(Date.parse(expiresAt)).toBeGreaterThan(Date.now());
 
@@ -173,5 +174,67 @@ describe('Staff authentication (e2e)', () => {
 
     expect(await sessions.resolve(token)).toBeNull();
     expect(await redis.exists(`session:${hash}`)).toBe(0);
+  });
+
+  describe('PATCH /auth/me (own UI language)', () => {
+    async function signIn(): Promise<{ id: string; token: string }> {
+      const { id, email } = await createUser();
+      const { token } = (await login(email).expect(201)).body as {
+        token: string;
+      };
+      return { id, token };
+    }
+
+    const patch = (token: string, body: unknown) =>
+      request(app.getHttpServer())
+        .patch('/auth/me')
+        .set('Authorization', `Bearer ${token}`)
+        .send(body as object);
+
+    it('requires a session', async () => {
+      await request(app.getHttpServer())
+        .patch('/auth/me')
+        .send({ locale: 'uk' })
+        .expect(401);
+    });
+
+    it('starts with no locale, saves a supported one and returns it from GET', async () => {
+      const { id, token } = await signIn();
+      const get = () =>
+        request(app.getHttpServer())
+          .get('/auth/me')
+          .set('Authorization', `Bearer ${token}`);
+      expect(
+        ((await get().expect(200)).body as { locale: unknown }).locale,
+      ).toBe(null);
+
+      const response = await patch(token, { locale: 'UK' }).expect(200);
+      expect((response.body as { locale: unknown }).locale).toBe('uk');
+      expect(
+        ((await get().expect(200)).body as { locale: unknown }).locale,
+      ).toBe('uk');
+      const [row] = await db.select().from(users).where(eq(users.id, id));
+      expect(row.locale).toBe('uk');
+    });
+
+    it('rejects a locale that is not configured', async () => {
+      const { id, token } = await signIn();
+      await patch(token, { locale: 'pl' }).expect(400);
+      await patch(token, { locale: 'uk-UA' }).expect(400); // no base-language matching
+      await patch(token, { locale: 'not a tag' }).expect(400);
+      await patch(token, { locale: 42 }).expect(400);
+      await patch(token, {}).expect(400);
+      const [row] = await db.select().from(users).where(eq(users.id, id));
+      expect(row.locale).toBeNull();
+    });
+
+    it('clears the locale with null', async () => {
+      const { id, token } = await signIn();
+      await patch(token, { locale: 'en' }).expect(200);
+      const response = await patch(token, { locale: null }).expect(200);
+      expect((response.body as { locale: unknown }).locale).toBeNull();
+      const [row] = await db.select().from(users).where(eq(users.id, id));
+      expect(row.locale).toBeNull();
+    });
   });
 });

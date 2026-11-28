@@ -32,8 +32,21 @@ export const staffUserSchema = z
       description:
         "`all` for owner and admin; a florist's or courier's location ids",
     }),
+    locale: z.string().nullable().meta({
+      description:
+        'The UI language the user chose (one of the configured locales); null when not chosen',
+    }),
   })
   .meta({ id: 'StaffUser', description: 'The signed-in staff user' });
+
+export const updateMeRequestSchema = z
+  .object({
+    locale: z.string().max(35).nullable().meta({
+      description:
+        'One of the configured locales (LOCALES), compared case-insensitively; null clears the choice',
+    }),
+  })
+  .meta({ id: 'UpdateMeRequest' });
 
 export const loginResponseSchema = z
   .object({
@@ -108,6 +121,7 @@ export const passwordResetResponseSchema = z
   .meta({ id: 'PasswordResetResponse' });
 
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
+export type UpdateMeRequest = z.infer<typeof updateMeRequestSchema>;
 export type StaffUser = z.infer<typeof staffUserSchema>;
 export type LoginResponse = z.infer<typeof loginResponseSchema>;
 export type StaffMemberDto = z.infer<typeof staffMemberSchema>;

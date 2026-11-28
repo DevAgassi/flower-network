@@ -201,6 +201,11 @@ export class UsersService {
     await this.sessions.revokeAll(id);
   }
 
+  /** Sets or clears (null) the user's UI language; the caller validates it. */
+  async setLocale(id: string, locale: string | null): Promise<void> {
+    await this.db.update(users).set({ locale }).where(eq(users.id, id));
+  }
+
   async recordLogin(id: string): Promise<void> {
     await this.db
       .update(users)

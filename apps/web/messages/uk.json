@@ -1,0 +1,14 @@
+{
+  "meta": {
+    "title": "Flower Network"
+  },
+  "common": {
+    "language": "Мова"
+  },
+  "home": {
+    "title": "Flower Network",
+    "apiStatus": "Статус API:",
+    "apiStatusDetails": "{status} ({service}, {timestamp})",
+    "unreachable": "недоступний"
+  }
+}

@@ -70,14 +70,15 @@ A florist with no locations yet sees nothing location-bound. `staff_locations.lo
 
 ## Staff API
 
-| Endpoint                   | Permission     | Response                                                |
-| -------------------------- | -------------- | ------------------------------------------------------- |
-| `GET /staff`               | `staff:read`   | `200 StaffMember[]`                                     |
-| `GET /staff/:id`           | `staff:read`   | `200 StaffMember`, `404`                                |
-| `POST /staff`              | `staff:manage` | `201 { member, password }`, `409` email taken           |
-| `PATCH /staff/:id`         | `staff:manage` | `200 StaffMember`, `404`, `409` last owner              |
-| `POST /staff/:id/password` | `staff:manage` | `200 { password }`; all sessions of that user end       |
-| `GET /auth/me`             | session        | `200 { id, email, name, role, permissions, locations }` |
+| Endpoint                   | Permission     | Response                                                        |
+| -------------------------- | -------------- | --------------------------------------------------------------- |
+| `GET /staff`               | `staff:read`   | `200 StaffMember[]`                                             |
+| `GET /staff/:id`           | `staff:read`   | `200 StaffMember`, `404`                                        |
+| `POST /staff`              | `staff:manage` | `201 { member, password }`, `409` email taken                   |
+| `PATCH /staff/:id`         | `staff:manage` | `200 StaffMember`, `404`, `409` last owner                      |
+| `POST /staff/:id/password` | `staff:manage` | `200 { password }`; all sessions of that user end               |
+| `GET /auth/me`             | session        | `200 { id, email, name, role, permissions, locations, locale }` |
+| `PATCH /auth/me`           | session        | `200` same shape; own `locale` only                             |
 
 Passwords are generated (16 URL-safe characters) and returned once; nobody chooses another user's password.
 

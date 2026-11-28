@@ -17,6 +17,8 @@ describe('parseEnv', () => {
       LOG_LEVEL: 'info',
       OTEL_EXPORTER_OTLP_ENDPOINT: DEVELOPMENT_OTLP_ENDPOINT,
       METRICS_PORT: 9464,
+      LOCALES: ['en', 'uk'],
+      DEFAULT_LOCALE: 'en',
     });
   });
 
@@ -48,6 +50,8 @@ describe('parseEnv', () => {
       LOG_LEVEL: 'debug',
       OTEL_EXPORTER_OTLP_ENDPOINT: 'http://otel-collector:4318',
       METRICS_PORT: '9100',
+      LOCALES: 'uk,pl',
+      DEFAULT_LOCALE: 'UK',
       UNRELATED: 'ignored',
     });
     expect(env).toEqual({
@@ -60,6 +64,8 @@ describe('parseEnv', () => {
       LOG_LEVEL: 'debug',
       OTEL_EXPORTER_OTLP_ENDPOINT: 'http://otel-collector:4318',
       METRICS_PORT: 9100,
+      LOCALES: ['uk', 'pl'],
+      DEFAULT_LOCALE: 'uk',
     });
   });
 
@@ -93,5 +99,15 @@ describe('parseEnv', () => {
         ),
       }),
     );
+  });
+
+  it('parses locales and requires DEFAULT_LOCALE to be one of them', () => {
+    expect(parseEnv({ LOCALES: 'pl, UK', DEFAULT_LOCALE: 'uk' })).toMatchObject(
+      { LOCALES: ['pl', 'uk'], DEFAULT_LOCALE: 'uk' },
+    );
+    expect(() => parseEnv({ LOCALES: 'en,uk', DEFAULT_LOCALE: 'pl' })).toThrow(
+      /DEFAULT_LOCALE: must be one of LOCALES/,
+    );
+    expect(() => parseEnv({ LOCALES: 'en,not a tag' })).toThrow(/not a tag/);
   });
 });

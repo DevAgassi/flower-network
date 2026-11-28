@@ -17,6 +17,7 @@ apps/
   web/                    TanStack Start frontend: storefront, /admin, /pos; port 3000
 packages/
   api-client/             Typed API client generated from apps/api/openapi.json (@flower/api-client)
+  i18n/                   @flower/i18n — locales, Intl formatting, React glue, catalog check
   shared/                 Non-HTTP code shared between apps (@flower/shared; empty for now)
   typescript-config/      Shared tsconfig presets (@flower/typescript-config)
 infra/                    Config for local infrastructure (Prometheus, Grafana)

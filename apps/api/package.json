@@ -26,6 +26,7 @@
     "user:create": "nest build && node dist/identity/create-user.js"
   },
   "dependencies": {
+    "@flower/i18n": "workspace:*",
     "@nestjs/common": "^12.0.1",
     "@nestjs/config": "12.1.1",
     "@nestjs/core": "^12.0.1",

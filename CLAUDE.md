@@ -58,6 +58,7 @@ apps/api/drizzle/         SQL migrations (generated)
 apps/api/openapi.json     API contract (generated)
 apps/web/src/             storefront, TanStack Start: routes/, env.server.ts, server-plugins/ (admin: separate app, ADR-14)
 packages/api-client/      @flower/api-client — typed client generated from openapi.json
+packages/i18n/            @flower/i18n — locales, Intl formatting, React glue, catalog check
 packages/shared/          @flower/shared — non-HTTP code shared by api and web
 docs/                     documentation (rules: docs/README.md)
 ```

@@ -27,7 +27,10 @@
         "OUTBOX_RELAY",
         "LOG_LEVEL",
         "OTEL_EXPORTER_OTLP_ENDPOINT",
-        "METRICS_PORT"
+        "METRICS_PORT",
+        "LOCALES",
+        "DEFAULT_LOCALE",
+        "TIME_ZONE"
       ]
     },
     "start": {
@@ -44,7 +47,10 @@
         "OUTBOX_RELAY",
         "LOG_LEVEL",
         "OTEL_EXPORTER_OTLP_ENDPOINT",
-        "METRICS_PORT"
+        "METRICS_PORT",
+        "LOCALES",
+        "DEFAULT_LOCALE",
+        "TIME_ZONE"
       ]
     }
   }

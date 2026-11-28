@@ -16,6 +16,8 @@ src/
   routes/                 file-based routes; routeTree.gen.ts is generated — do not edit
   integrations/           TanStack Query provider and devtools
   lib/                    helpers (cn() for class names)
+  components/             shared UI components (language switcher)
+  i18n/                   server function getI18n/setLocale, catalog loading, key types, catalog tests
   env.server.ts           server-only environment schema
   server-plugins/         Nitro plugins (validate-env.ts runs at server start)
   router.tsx              router setup
@@ -40,5 +42,12 @@ Server functions (`createServerFn`) call the API through the typed client from `
 | `build`                                | Builds to `.output/`                          |
 | `start`                                | Runs `.output/server/index.mjs` in production |
 | `lint` / `typecheck`                   | oxlint / tsc                                  |
+| `test`                                 | Vitest (catalog tests)                        |
+
+`vitest.config.ts` is separate from `vite.config.ts`: it loads no Start or Nitro plugins.
+
+## Localization
+
+UI texts live in `messages/<locale>.json` (repository root of the app, next to `src/`); the locale, catalogs, money and dates are described in [Localization](../modules/platform/localization.md).
 
 Environment variables: [Configuration](../modules/platform/configuration.md#variables).

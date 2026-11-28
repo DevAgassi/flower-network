@@ -11,11 +11,14 @@ Staff sign in with email and password and get an opaque session token. Every req
 
 ## API
 
-| Endpoint                                 | Auth    | Response                                                       |
-| ---------------------------------------- | ------- | -------------------------------------------------------------- |
-| `POST /auth/login` `{ email, password }` | public  | `201 { token, expiresAt, user }`; `400`, `401`, `429`          |
-| `POST /auth/logout`                      | session | `204`                                                          |
-| `GET /auth/me`                           | session | `200 { id, email, name, role, permissions, locations }`; `401` |
+| Endpoint                                 | Auth    | Response                                                               |
+| ---------------------------------------- | ------- | ---------------------------------------------------------------------- |
+| `POST /auth/login` `{ email, password }` | public  | `201 { token, expiresAt, user }`; `400`, `401`, `429`                  |
+| `POST /auth/logout`                      | session | `204`                                                                  |
+| `GET /auth/me`                           | session | `200 { id, email, name, role, permissions, locations, locale }`; `401` |
+| `PATCH /auth/me` `{ locale }`            | session | `200` the same user; `400`, `401`                                      |
+
+`locale` is `string | null`. `PATCH /auth/me` changes only the caller's own profile and needs no permission beyond a session. The value must be exactly one of `LOCALES` (case-insensitive, stored as spelled there), otherwise `400`; `null` clears the setting. It is stored in `users.locale` (`varchar(35)`, nullable) and comes first when the web chooses a language ([Localization](../platform/localization.md#choosing-the-locale)).
 
 ```ts
 import { createApiClient } from '@flower/api-client';

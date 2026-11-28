@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Patch,
   Post,
   Req,
 } from '@nestjs/common';
@@ -25,6 +26,8 @@ import {
   loginResponseSchema,
   type StaffUser,
   staffUserSchema,
+  type UpdateMeRequest,
+  updateMeRequestSchema,
 } from './identity.contract.js';
 
 @ApiTags('auth')
@@ -96,6 +99,30 @@ export class AuthController {
   me(@CurrentUser() user: AuthenticatedUser): StaffUser {
     return toStaffUser(user);
   }
+
+  @Patch('me')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Update the signed-in user (own UI language)',
+    description:
+      'Any signed-in user edits only their own profile, so no permission is required.',
+  })
+  @ApiResponse({ status: HttpStatus.OK, standardSchema: staffUserSchema })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description: 'The locale is not one of the configured locales',
+    standardSchema: apiErrorSchema,
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    standardSchema: apiErrorSchema,
+  })
+  async updateMe(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body({ schema: updateMeRequestSchema }) body: UpdateMeRequest,
+  ): Promise<StaffUser> {
+    return toStaffUser(await this.auth.updateLocale(user, body.locale));
+  }
 }
 
 function toStaffUser(user: AuthenticatedUser): StaffUser {
@@ -106,5 +133,6 @@ function toStaffUser(user: AuthenticatedUser): StaffUser {
     role: user.role,
     permissions: [...user.permissions],
     locations: user.locations === 'all' ? 'all' : [...user.locations],
+    locale: user.locale,
   };
 }
