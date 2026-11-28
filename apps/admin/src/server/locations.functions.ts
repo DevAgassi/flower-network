@@ -1,0 +1,114 @@
+import type { ApiSchemas } from '@flower/api-client';
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { onUnauthorized } from './api';
+import { authMiddleware } from './auth-middleware';
+import { type Failure, failure } from './failure';
+
+export type Location = ApiSchemas['Location'];
+
+// Validators mirror apps/api/src/locations/locations.contract.ts.
+const idSchema = z.uuid();
+const nameSchema = z.string().trim().min(1).max(200);
+const kindSchema = z.enum(['store', 'warehouse']);
+const statusSchema = z.enum(['active', 'archived']);
+const addressSchema = z.string().trim().min(1).max(500);
+const latitudeSchema = z.number().min(-90).max(90);
+const longitudeSchema = z.number().min(-180).max(180);
+const phoneSchema = z
+  .string()
+  .trim()
+  .regex(/^\+?[0-9 ()-]{5,31}$/);
+const hoursSchema = z
+  .array(
+    z.object({
+      weekday: z.number().int().min(1).max(7),
+      opens: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+      closes: z.string().regex(/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/),
+    }),
+  )
+  .max(7);
+
+export const listLocations = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .validator(z.object({ includeArchived: z.boolean() }))
+  .handler(
+    async ({ context, data: { includeArchived } }): Promise<Location[]> => {
+      const { data, response } = await context.api.GET('/locations', {
+        params: {
+          query: { includeArchived: includeArchived ? 'true' : 'false' },
+        },
+      });
+      if (data) return data;
+      onUnauthorized(response);
+      throw new Error(`API responded ${response.status}`);
+    },
+  );
+
+/** One location, or null when the API answers 404. */
+export const getLocation = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .validator(z.object({ id: idSchema }))
+  .handler(async ({ context, data: { id } }): Promise<Location | null> => {
+    const { data, response } = await context.api.GET('/locations/{id}', {
+      params: { path: { id } },
+    });
+    if (data) return data;
+    onUnauthorized(response);
+    if (response.status === 404) return null;
+    throw new Error(`API responded ${response.status}`);
+  });
+
+export const createLocation = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(
+    z.object({
+      name: nameSchema,
+      kind: kindSchema,
+      address: addressSchema,
+      latitude: latitudeSchema.optional(),
+      longitude: longitudeSchema.optional(),
+      phone: phoneSchema.optional(),
+      hours: hoursSchema,
+    }),
+  )
+  .handler(
+    async ({
+      context,
+      data: body,
+    }): Promise<{ ok: true; location: Location } | Failure> => {
+      const { data, response } = await context.api.POST('/locations', { body });
+      if (!data) return failure(response, 'nameTaken');
+      return { ok: true, location: data };
+    },
+  );
+
+/** Archive and restore are a change of `status`. `null` clears coordinates or phone. */
+export const updateLocation = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(
+    z.object({
+      id: idSchema,
+      name: nameSchema.optional(),
+      kind: kindSchema.optional(),
+      status: statusSchema.optional(),
+      address: addressSchema.optional(),
+      latitude: latitudeSchema.nullable().optional(),
+      longitude: longitudeSchema.nullable().optional(),
+      phone: phoneSchema.nullable().optional(),
+      hours: hoursSchema.optional(),
+    }),
+  )
+  .handler(
+    async ({
+      context,
+      data: { id, ...body },
+    }): Promise<{ ok: true; location: Location } | Failure> => {
+      const { data, response } = await context.api.PATCH('/locations/{id}', {
+        params: { path: { id } },
+        body,
+      });
+      if (!data) return failure(response, 'nameTaken');
+      return { ok: true, location: data };
+    },
+  );

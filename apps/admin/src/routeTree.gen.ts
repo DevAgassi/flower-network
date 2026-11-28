@@ -14,10 +14,21 @@ import { Route as AppAuthedRouteImport } from './routes/_app/_authed'
 import { Route as AppLoginRouteImport } from './routes/_app/login'
 import { Route as AppAuthedIndexRouteImport } from './routes/_app/_authed/index'
 import { Route as AppAuthedSplatRouteImport } from './routes/_app/_authed/$'
+import { Route as AppAuthedLocationsRouteImport } from './routes/_app/_authed/locations'
+import { Route as AppAuthedProductsRouteImport } from './routes/_app/_authed/products'
 import { Route as AppAuthedStaffRouteImport } from './routes/_app/_authed/staff'
+import { Route as AppAuthedTaxonomiesRouteImport } from './routes/_app/_authed/taxonomies'
+import { Route as AppAuthedLocationsIndexRouteImport } from './routes/_app/_authed/locations/index'
+import { Route as AppAuthedLocationsIdRouteImport } from './routes/_app/_authed/locations/$id'
+import { Route as AppAuthedLocationsNewRouteImport } from './routes/_app/_authed/locations/new'
+import { Route as AppAuthedProductsIndexRouteImport } from './routes/_app/_authed/products/index'
+import { Route as AppAuthedProductsIdRouteImport } from './routes/_app/_authed/products/$id'
+import { Route as AppAuthedProductsNewRouteImport } from './routes/_app/_authed/products/new'
 import { Route as AppAuthedStaffIndexRouteImport } from './routes/_app/_authed/staff/index'
 import { Route as AppAuthedStaffIdRouteImport } from './routes/_app/_authed/staff/$id'
 import { Route as AppAuthedStaffNewRouteImport } from './routes/_app/_authed/staff/new'
+import { Route as AppAuthedTaxonomiesIndexRouteImport } from './routes/_app/_authed/taxonomies/index'
+import { Route as AppAuthedTaxonomiesIdRouteImport } from './routes/_app/_authed/taxonomies/$id'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -42,10 +53,55 @@ const AppAuthedSplatRoute = AppAuthedSplatRouteImport.update({
   path: '/$',
   getParentRoute: () => AppAuthedRoute,
 } as any)
+const AppAuthedLocationsRoute = AppAuthedLocationsRouteImport.update({
+  id: '/locations',
+  path: '/locations',
+  getParentRoute: () => AppAuthedRoute,
+} as any)
+const AppAuthedProductsRoute = AppAuthedProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
+  getParentRoute: () => AppAuthedRoute,
+} as any)
 const AppAuthedStaffRoute = AppAuthedStaffRouteImport.update({
   id: '/staff',
   path: '/staff',
   getParentRoute: () => AppAuthedRoute,
+} as any)
+const AppAuthedTaxonomiesRoute = AppAuthedTaxonomiesRouteImport.update({
+  id: '/taxonomies',
+  path: '/taxonomies',
+  getParentRoute: () => AppAuthedRoute,
+} as any)
+const AppAuthedLocationsIndexRoute = AppAuthedLocationsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppAuthedLocationsRoute,
+} as any)
+const AppAuthedLocationsIdRoute = AppAuthedLocationsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AppAuthedLocationsRoute,
+} as any)
+const AppAuthedLocationsNewRoute = AppAuthedLocationsNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppAuthedLocationsRoute,
+} as any)
+const AppAuthedProductsIndexRoute = AppAuthedProductsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppAuthedProductsRoute,
+} as any)
+const AppAuthedProductsIdRoute = AppAuthedProductsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AppAuthedProductsRoute,
+} as any)
+const AppAuthedProductsNewRoute = AppAuthedProductsNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppAuthedProductsRoute,
 } as any)
 const AppAuthedStaffIndexRoute = AppAuthedStaffIndexRouteImport.update({
   id: '/',
@@ -62,23 +118,53 @@ const AppAuthedStaffNewRoute = AppAuthedStaffNewRouteImport.update({
   path: '/new',
   getParentRoute: () => AppAuthedStaffRoute,
 } as any)
+const AppAuthedTaxonomiesIndexRoute =
+  AppAuthedTaxonomiesIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AppAuthedTaxonomiesRoute,
+  } as any)
+const AppAuthedTaxonomiesIdRoute = AppAuthedTaxonomiesIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AppAuthedTaxonomiesRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppAuthedIndexRoute
   '/login': typeof AppLoginRoute
   '/$': typeof AppAuthedSplatRoute
+  '/locations': typeof AppAuthedLocationsRouteWithChildren
+  '/products': typeof AppAuthedProductsRouteWithChildren
   '/staff': typeof AppAuthedStaffRouteWithChildren
+  '/taxonomies': typeof AppAuthedTaxonomiesRouteWithChildren
+  '/locations/$id': typeof AppAuthedLocationsIdRoute
+  '/locations/new': typeof AppAuthedLocationsNewRoute
+  '/products/$id': typeof AppAuthedProductsIdRoute
+  '/products/new': typeof AppAuthedProductsNewRoute
   '/staff/$id': typeof AppAuthedStaffIdRoute
   '/staff/new': typeof AppAuthedStaffNewRoute
+  '/taxonomies/$id': typeof AppAuthedTaxonomiesIdRoute
+  '/locations/': typeof AppAuthedLocationsIndexRoute
+  '/products/': typeof AppAuthedProductsIndexRoute
   '/staff/': typeof AppAuthedStaffIndexRoute
+  '/taxonomies/': typeof AppAuthedTaxonomiesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AppAuthedIndexRoute
   '/login': typeof AppLoginRoute
   '/$': typeof AppAuthedSplatRoute
+  '/locations/$id': typeof AppAuthedLocationsIdRoute
+  '/locations/new': typeof AppAuthedLocationsNewRoute
+  '/products/$id': typeof AppAuthedProductsIdRoute
+  '/products/new': typeof AppAuthedProductsNewRoute
   '/staff/$id': typeof AppAuthedStaffIdRoute
   '/staff/new': typeof AppAuthedStaffNewRoute
+  '/taxonomies/$id': typeof AppAuthedTaxonomiesIdRoute
+  '/locations': typeof AppAuthedLocationsIndexRoute
+  '/products': typeof AppAuthedProductsIndexRoute
   '/staff': typeof AppAuthedStaffIndexRoute
+  '/taxonomies': typeof AppAuthedTaxonomiesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -86,29 +172,82 @@ export interface FileRoutesById {
   '/_app/_authed': typeof AppAuthedRouteWithChildren
   '/_app/login': typeof AppLoginRoute
   '/_app/_authed/$': typeof AppAuthedSplatRoute
+  '/_app/_authed/locations': typeof AppAuthedLocationsRouteWithChildren
+  '/_app/_authed/products': typeof AppAuthedProductsRouteWithChildren
   '/_app/_authed/staff': typeof AppAuthedStaffRouteWithChildren
+  '/_app/_authed/taxonomies': typeof AppAuthedTaxonomiesRouteWithChildren
   '/_app/_authed/': typeof AppAuthedIndexRoute
+  '/_app/_authed/locations/$id': typeof AppAuthedLocationsIdRoute
+  '/_app/_authed/locations/new': typeof AppAuthedLocationsNewRoute
+  '/_app/_authed/products/$id': typeof AppAuthedProductsIdRoute
+  '/_app/_authed/products/new': typeof AppAuthedProductsNewRoute
   '/_app/_authed/staff/$id': typeof AppAuthedStaffIdRoute
   '/_app/_authed/staff/new': typeof AppAuthedStaffNewRoute
+  '/_app/_authed/taxonomies/$id': typeof AppAuthedTaxonomiesIdRoute
+  '/_app/_authed/locations/': typeof AppAuthedLocationsIndexRoute
+  '/_app/_authed/products/': typeof AppAuthedProductsIndexRoute
   '/_app/_authed/staff/': typeof AppAuthedStaffIndexRoute
+  '/_app/_authed/taxonomies/': typeof AppAuthedTaxonomiesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/login' | '/$' | '/staff' | '/staff/$id' | '/staff/new' | '/staff/'
+    | '/'
+    | '/login'
+    | '/$'
+    | '/locations'
+    | '/products'
+    | '/staff'
+    | '/taxonomies'
+    | '/locations/$id'
+    | '/locations/new'
+    | '/products/$id'
+    | '/products/new'
+    | '/staff/$id'
+    | '/staff/new'
+    | '/taxonomies/$id'
+    | '/locations/'
+    | '/products/'
+    | '/staff/'
+    | '/taxonomies/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/$' | '/staff/$id' | '/staff/new' | '/staff'
+  to:
+    | '/'
+    | '/login'
+    | '/$'
+    | '/locations/$id'
+    | '/locations/new'
+    | '/products/$id'
+    | '/products/new'
+    | '/staff/$id'
+    | '/staff/new'
+    | '/taxonomies/$id'
+    | '/locations'
+    | '/products'
+    | '/staff'
+    | '/taxonomies'
   id:
     | '__root__'
     | '/_app'
     | '/_app/_authed'
     | '/_app/login'
     | '/_app/_authed/$'
+    | '/_app/_authed/locations'
+    | '/_app/_authed/products'
     | '/_app/_authed/staff'
+    | '/_app/_authed/taxonomies'
     | '/_app/_authed/'
+    | '/_app/_authed/locations/$id'
+    | '/_app/_authed/locations/new'
+    | '/_app/_authed/products/$id'
+    | '/_app/_authed/products/new'
     | '/_app/_authed/staff/$id'
     | '/_app/_authed/staff/new'
+    | '/_app/_authed/taxonomies/$id'
+    | '/_app/_authed/locations/'
+    | '/_app/_authed/products/'
     | '/_app/_authed/staff/'
+    | '/_app/_authed/taxonomies/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -152,12 +291,75 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuthedSplatRouteImport
       parentRoute: typeof AppAuthedRoute
     }
+    '/_app/_authed/locations': {
+      id: '/_app/_authed/locations'
+      path: '/locations'
+      fullPath: '/locations'
+      preLoaderRoute: typeof AppAuthedLocationsRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
+    '/_app/_authed/products': {
+      id: '/_app/_authed/products'
+      path: '/products'
+      fullPath: '/products'
+      preLoaderRoute: typeof AppAuthedProductsRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
     '/_app/_authed/staff': {
       id: '/_app/_authed/staff'
       path: '/staff'
       fullPath: '/staff'
       preLoaderRoute: typeof AppAuthedStaffRouteImport
       parentRoute: typeof AppAuthedRoute
+    }
+    '/_app/_authed/taxonomies': {
+      id: '/_app/_authed/taxonomies'
+      path: '/taxonomies'
+      fullPath: '/taxonomies'
+      preLoaderRoute: typeof AppAuthedTaxonomiesRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
+    '/_app/_authed/locations/': {
+      id: '/_app/_authed/locations/'
+      path: '/'
+      fullPath: '/locations/'
+      preLoaderRoute: typeof AppAuthedLocationsIndexRouteImport
+      parentRoute: typeof AppAuthedLocationsRoute
+    }
+    '/_app/_authed/locations/$id': {
+      id: '/_app/_authed/locations/$id'
+      path: '/$id'
+      fullPath: '/locations/$id'
+      preLoaderRoute: typeof AppAuthedLocationsIdRouteImport
+      parentRoute: typeof AppAuthedLocationsRoute
+    }
+    '/_app/_authed/locations/new': {
+      id: '/_app/_authed/locations/new'
+      path: '/new'
+      fullPath: '/locations/new'
+      preLoaderRoute: typeof AppAuthedLocationsNewRouteImport
+      parentRoute: typeof AppAuthedLocationsRoute
+    }
+    '/_app/_authed/products/': {
+      id: '/_app/_authed/products/'
+      path: '/'
+      fullPath: '/products/'
+      preLoaderRoute: typeof AppAuthedProductsIndexRouteImport
+      parentRoute: typeof AppAuthedProductsRoute
+    }
+    '/_app/_authed/products/$id': {
+      id: '/_app/_authed/products/$id'
+      path: '/$id'
+      fullPath: '/products/$id'
+      preLoaderRoute: typeof AppAuthedProductsIdRouteImport
+      parentRoute: typeof AppAuthedProductsRoute
+    }
+    '/_app/_authed/products/new': {
+      id: '/_app/_authed/products/new'
+      path: '/new'
+      fullPath: '/products/new'
+      preLoaderRoute: typeof AppAuthedProductsNewRouteImport
+      parentRoute: typeof AppAuthedProductsRoute
     }
     '/_app/_authed/staff/': {
       id: '/_app/_authed/staff/'
@@ -180,8 +382,52 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuthedStaffNewRouteImport
       parentRoute: typeof AppAuthedStaffRoute
     }
+    '/_app/_authed/taxonomies/': {
+      id: '/_app/_authed/taxonomies/'
+      path: '/'
+      fullPath: '/taxonomies/'
+      preLoaderRoute: typeof AppAuthedTaxonomiesIndexRouteImport
+      parentRoute: typeof AppAuthedTaxonomiesRoute
+    }
+    '/_app/_authed/taxonomies/$id': {
+      id: '/_app/_authed/taxonomies/$id'
+      path: '/$id'
+      fullPath: '/taxonomies/$id'
+      preLoaderRoute: typeof AppAuthedTaxonomiesIdRouteImport
+      parentRoute: typeof AppAuthedTaxonomiesRoute
+    }
   }
 }
+
+interface AppAuthedLocationsRouteChildren {
+  AppAuthedLocationsIdRoute: typeof AppAuthedLocationsIdRoute
+  AppAuthedLocationsNewRoute: typeof AppAuthedLocationsNewRoute
+  AppAuthedLocationsIndexRoute: typeof AppAuthedLocationsIndexRoute
+}
+
+const AppAuthedLocationsRouteChildren: AppAuthedLocationsRouteChildren = {
+  AppAuthedLocationsIdRoute: AppAuthedLocationsIdRoute,
+  AppAuthedLocationsNewRoute: AppAuthedLocationsNewRoute,
+  AppAuthedLocationsIndexRoute: AppAuthedLocationsIndexRoute,
+}
+
+const AppAuthedLocationsRouteWithChildren =
+  AppAuthedLocationsRoute._addFileChildren(AppAuthedLocationsRouteChildren)
+
+interface AppAuthedProductsRouteChildren {
+  AppAuthedProductsIdRoute: typeof AppAuthedProductsIdRoute
+  AppAuthedProductsNewRoute: typeof AppAuthedProductsNewRoute
+  AppAuthedProductsIndexRoute: typeof AppAuthedProductsIndexRoute
+}
+
+const AppAuthedProductsRouteChildren: AppAuthedProductsRouteChildren = {
+  AppAuthedProductsIdRoute: AppAuthedProductsIdRoute,
+  AppAuthedProductsNewRoute: AppAuthedProductsNewRoute,
+  AppAuthedProductsIndexRoute: AppAuthedProductsIndexRoute,
+}
+
+const AppAuthedProductsRouteWithChildren =
+  AppAuthedProductsRoute._addFileChildren(AppAuthedProductsRouteChildren)
 
 interface AppAuthedStaffRouteChildren {
   AppAuthedStaffIdRoute: typeof AppAuthedStaffIdRoute
@@ -199,15 +445,34 @@ const AppAuthedStaffRouteWithChildren = AppAuthedStaffRoute._addFileChildren(
   AppAuthedStaffRouteChildren,
 )
 
+interface AppAuthedTaxonomiesRouteChildren {
+  AppAuthedTaxonomiesIdRoute: typeof AppAuthedTaxonomiesIdRoute
+  AppAuthedTaxonomiesIndexRoute: typeof AppAuthedTaxonomiesIndexRoute
+}
+
+const AppAuthedTaxonomiesRouteChildren: AppAuthedTaxonomiesRouteChildren = {
+  AppAuthedTaxonomiesIdRoute: AppAuthedTaxonomiesIdRoute,
+  AppAuthedTaxonomiesIndexRoute: AppAuthedTaxonomiesIndexRoute,
+}
+
+const AppAuthedTaxonomiesRouteWithChildren =
+  AppAuthedTaxonomiesRoute._addFileChildren(AppAuthedTaxonomiesRouteChildren)
+
 interface AppAuthedRouteChildren {
   AppAuthedSplatRoute: typeof AppAuthedSplatRoute
+  AppAuthedLocationsRoute: typeof AppAuthedLocationsRouteWithChildren
+  AppAuthedProductsRoute: typeof AppAuthedProductsRouteWithChildren
   AppAuthedStaffRoute: typeof AppAuthedStaffRouteWithChildren
+  AppAuthedTaxonomiesRoute: typeof AppAuthedTaxonomiesRouteWithChildren
   AppAuthedIndexRoute: typeof AppAuthedIndexRoute
 }
 
 const AppAuthedRouteChildren: AppAuthedRouteChildren = {
   AppAuthedSplatRoute: AppAuthedSplatRoute,
+  AppAuthedLocationsRoute: AppAuthedLocationsRouteWithChildren,
+  AppAuthedProductsRoute: AppAuthedProductsRouteWithChildren,
   AppAuthedStaffRoute: AppAuthedStaffRouteWithChildren,
+  AppAuthedTaxonomiesRoute: AppAuthedTaxonomiesRouteWithChildren,
   AppAuthedIndexRoute: AppAuthedIndexRoute,
 }
 

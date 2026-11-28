@@ -24,6 +24,9 @@ src/
     _app/_authed.tsx        pathless layout: needs a session; sidebar, account menu, sign-out
     _app/_authed/index.tsx  home: sections the user may open
     _app/_authed/staff.tsx, staff/index.tsx, staff/new.tsx, staff/$id.tsx   staff screens
+    _app/_authed/products.tsx, products/index.tsx, new.tsx, $id.tsx         products and variants (layout: catalog:manage)
+    _app/_authed/taxonomies.tsx, taxonomies/index.tsx, $id.tsx              category trees and categories (layout: catalog:manage)
+    _app/_authed/locations.tsx, locations/index.tsx, new.tsx, $id.tsx       stores and warehouses (layout: locations:manage)
     _app/_authed/$.tsx      splat: unknown URL inside the layout -> "page not found"
     routeTree.gen.ts        generated; do not edit
   server/                   server only; imported from server functions, never from components
@@ -32,11 +35,20 @@ src/
     auth-middleware.ts      authMiddleware: no cookie -> redirect to /login; else context.api
     auth.functions.ts       getSession, login, logout, setLocale
     staff.functions.ts      list, get, create, update, reset password, location options
+    products.functions.ts   products, variants, product categories
+    taxonomies.functions.ts taxonomies and taxons
+    locations.functions.ts  locations, archive and restore
+    failure.ts              shared mapping of API 400/403/404/409 to a typed failure
   navigation.ts             navigation items and the permission each needs
   lib/require-permission.ts route guard
   staff/permissions.ts      client mirror of the staff rules (hides what the API would refuse)
+  lib/slugify.ts            name to slug, Ukrainian transliteration (KMU 2010)
+  catalog/tree.ts           nestTaxons (flat list to tree), subtreeIds
+  locations/hours.ts        opening hours: form rows to and from the API (00:00 close = 24:00)
+  locations/coordinates.ts  coordinate parsing and validation per location kind
   session.ts                sessionQuery (TanStack Query)
-  components/               shared UI (ui/ = shadcn), language switcher, password dialog
+  components/               shared UI (ui/ = shadcn), language switcher, dialogs, forms (staff, product,
+                            variants, product categories, taxonomy, taxon, location), hours editor
   i18n/                     catalog loading, key types, catalog tests
   env.server.ts             server-only environment schema
   server-plugins/           validate-env.ts runs at server start
@@ -57,7 +69,7 @@ messages/<locale>.json      UI catalogs
 [`navigation.ts`](../../apps/admin/src/navigation.ts) lists the items; `GET /auth/me` returns `permissions`, and items whose permission the user lacks are not shown. To add a screen:
 
 1. Create the route under `routes/_app/_authed/`.
-2. Add an entry to `NAV_ITEMS` with `to`, `labelKey` (a key in the `nav` namespace), `icon` and `permission` (no permission = every signed-in user). Extend the `to` and `labelKey` unions.
+2. Add an entry to `NAV_ITEMS` with `to`, `labelKey` (a key in the `nav` namespace), `icon` and `permission` (no permission = every signed-in user). Extend the `to` and `labelKey` unions. Add `descriptionKey` (`descriptions.<section>` in the `home` namespace) for the card text on the home page; Home itself has none.
 3. In the route add `beforeLoad: ({ context }) => requirePermission(context, '<area:action>')`. Without the permission the user sees a "no access" page at the **same URL** (a `notFound` with a reason, rendered by `RouteNotFound`).
 4. Add the label to the catalogs.
 
@@ -67,6 +79,7 @@ This is convenience only: the API enforces every permission itself ([Roles](../m
 
 - `server/*` and `env.server.ts` are never imported from client code; components call server functions only.
 - A server function maps expected API failures to typed results (`{ ok: false, error }`); anything unexpected throws and the route shows an error screen.
+- Server functions of the catalog drop `publicMetadata` and `privateMetadata` from products and variants. TanStack server-function serialization rejects `Record<string, unknown>`, and it keeps private data out of the browser; the admin does not edit metadata.
 - Imports inside the app use the `#/` alias for `src/`.
 - Frontends call the API only through `@flower/api-client` ([API contract](../modules/platform/api-contract.md)).
 

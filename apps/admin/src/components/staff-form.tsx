@@ -59,6 +59,7 @@ export function StaffForm({
   const rolesT = useTranslations('roles');
   const statusesT = useTranslations('statuses');
   const errors = useTranslations('errors');
+  const common = useTranslations('common');
   const [values, setValues] = useState<StaffFormValues>({
     name: member?.name ?? '',
     email: member?.email ?? '',
@@ -115,6 +116,8 @@ export function StaffForm({
           value={values.name}
           maxLength={200}
           required
+          pattern=".*\S.*"
+          title={common('notBlank')}
           disabled={!actions.edit}
           onChange={(event) => patch({ name: event.target.value })}
         />

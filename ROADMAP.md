@@ -223,7 +223,7 @@ The `Issue` column is filled in once the issue is created.
 | INV-05 | E_INV_S2 | Inventory counts and `count_adjustment` | INV-01 | todo | [#46](https://github.com/DevAgassi/flower-network/issues/46) |
 | INV-06 | E_INV_S2 | Bouquet assembly (`assembly_consume` / `assembly_produce`) | INV-02, CAT-06 | todo | [#47](https://github.com/DevAgassi/flower-network/issues/47) |
 | ADM-01 | E_ADM_S2 | Admin app `apps/admin` (ADR-14): login, layout, role-based navigation | IAM-02, PLT-15 | done | [#48](https://github.com/DevAgassi/flower-network/issues/48) |
-| ADM-02 | E_ADM_S2 | Catalog management screens | ADM-01, CAT-01…CAT-06 | todo | [#49](https://github.com/DevAgassi/flower-network/issues/49) |
+| ADM-02 | E_ADM_S2 | Catalog and locations screens | ADM-01, CAT-01, CAT-02, LOC-01 | done | [#49](https://github.com/DevAgassi/flower-network/issues/49) |
 | ADM-03 | E_ADM_S2 | Inventory & procurement screens (receipts, transfers, counts, write-offs) | ADM-01, INV-01…INV-06, PRC-02 | todo | [#50](https://github.com/DevAgassi/flower-network/issues/50) |
 | ADM-04 | E_ADM_S2 | Documentation section: `docs/` rendered in the admin, filtered by role on the server | ADM-01, PLT-12 | todo | [#95](https://github.com/DevAgassi/flower-network/issues/95) |
 | PLT-08 | E_PLT_S2 | Seed data generator (locations, catalog, stock at volume) | LOC-01, CAT-01, INV-01 | todo | [#30](https://github.com/DevAgassi/flower-network/issues/30) |

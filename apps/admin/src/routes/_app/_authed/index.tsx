@@ -48,7 +48,11 @@ function Home() {
                       <item.icon className="size-4" />
                       {nav(item.labelKey)}
                     </CardTitle>
-                    <CardDescription>{t('staffDescription')}</CardDescription>
+                    {item.descriptionKey && (
+                      <CardDescription>
+                        {t(item.descriptionKey)}
+                      </CardDescription>
+                    )}
                   </CardHeader>
                 </Card>
               </Link>

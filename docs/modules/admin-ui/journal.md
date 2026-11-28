@@ -9,6 +9,22 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### A midnight closing time showed an empty field
+
+- **When:** 2026-11-28 · ADM-02 (#49)
+- **Symptom:** a location stored with Monday 10:00–24:00 showed an empty closing field and could not be saved without retyping it.
+- **Cause:** `<input type="time">` accepts 00:00–23:59 only and blanks `24:00`.
+- **Fix:** the hours form writes a midnight close as `00:00` and converts it to and from the API's `24:00` ([`hours.ts`](../../../apps/admin/src/locations/hours.ts)); the hint says "Closing at 00:00 means midnight".
+- **Lesson:** check that a native input can display every value the API stores.
+
+### Typecheck failed on a server function returning a product
+
+- **When:** 2026-11-28 · ADM-02 (#49)
+- **Symptom:** `tsc` failed on a server function that returned `Product`.
+- **Cause:** TanStack Start server functions require serializable return types; `Record<string, unknown>` (the metadata fields) is rejected.
+- **Fix:** [`products.functions.ts`](../../../apps/admin/src/server/products.functions.ts) maps API objects to admin types without `publicMetadata` and `privateMetadata`.
+- **Lesson:** shape server-function results to what the screen needs.
+
 ### A second copy of the TanStack Start graph in the lockfile
 
 - **When:** 2026-11-28 · ADM-01 (#48)

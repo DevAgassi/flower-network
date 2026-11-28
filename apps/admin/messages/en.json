@@ -10,14 +10,24 @@
     "back": "Back",
     "copy": "Copy",
     "copied": "Copied",
-    "done": "Done"
+    "done": "Done",
+    "edit": "Edit",
+    "delete": "Delete",
+    "showMore": "Show more",
+    "name": "Name",
+    "slug": "Slug",
+    "slugHint": "Lowercase letters a-z, digits and single hyphens, for example ecuador-rose.",
+    "notBlank": "Enter more than spaces."
   },
   "nav": {
     "menu": "Main navigation",
     "home": "Home",
     "staff": "Staff",
     "account": "Account",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "products": "Products",
+    "categories": "Categories",
+    "locations": "Locations"
   },
   "login": {
     "title": "Sign in",
@@ -36,8 +46,13 @@
     "greeting": "Hello, {name}",
     "signedInAs": "You are signed in as {role}.",
     "sections": "Sections you can open",
-    "staffDescription": "Add and manage the people who work in the network.",
-    "empty": "There are no sections for your role yet."
+    "empty": "There are no sections for your role yet.",
+    "descriptions": {
+      "products": "Products, their variants and categories.",
+      "categories": "Category trees: what the products are grouped by.",
+      "locations": "Stores and warehouses, their address and opening hours.",
+      "staff": "Add and manage the people who work in the network."
+    }
   },
   "staff": {
     "title": "Staff",
@@ -110,6 +125,185 @@
     "invalid": "Check the form: some values are not accepted.",
     "emailTaken": "A staff member with this email already exists.",
     "lastOwner": "There must always be at least one active owner.",
-    "notFound": "This staff member no longer exists."
+    "notFound": "This item no longer exists.",
+    "slugOrSkuTaken": "This slug or SKU is already used.",
+    "skuTaken": "This SKU is already used.",
+    "slugTaken": "This slug is already used.",
+    "nameTaken": "A location with this name already exists."
+  },
+  "products": {
+    "title": "Products",
+    "add": "Add product",
+    "empty": "No products yet.",
+    "emptyFiltered": "No products match these filters.",
+    "loadFailed": "The products could not be loaded.",
+    "variantsCount": "{count, plural, one {# variant} other {# variants}}",
+    "filters": {
+      "search": "Search by name or SKU",
+      "status": "Status",
+      "anyStatus": "Any status",
+      "category": "Category",
+      "anyCategory": "Any category",
+      "clear": "Clear filters"
+    },
+    "columns": {
+      "name": "Name",
+      "sku": "SKU",
+      "status": "Status",
+      "variants": "Variants"
+    },
+    "statuses": {
+      "draft": "Draft",
+      "active": "Active"
+    },
+    "form": {
+      "description": "Description",
+      "status": "Status",
+      "statusHint": "A draft is being prepared and is not shown to customers.",
+      "sku": "SKU of the master variant",
+      "skuHint": "Letters, digits and . _ - ; stored in capitals."
+    },
+    "create": {
+      "title": "Add product",
+      "description": "The product starts with a master variant that has the SKU below.",
+      "submit": "Create"
+    },
+    "detail": {
+      "details": "Product",
+      "saved": "Changes saved.",
+      "delete": "Delete product",
+      "deleteTitle": "Delete the product?",
+      "deleteDescription": "{name} and its variants are removed from the catalog. Orders and stock history keep pointing at it, and its slug and SKUs become free."
+    },
+    "categories": {
+      "title": "Categories",
+      "description": "Choose every category the product belongs to. Saving replaces the previous choice.",
+      "none": "There are no categories yet. Create them in the Categories section.",
+      "saved": "Categories saved."
+    }
+  },
+  "variants": {
+    "title": "Variants",
+    "masterRule": "Every product has a master variant. While it is the only one, the master is sold; once you add other variants, only those are sold and the master stays as a placeholder. The master cannot be deleted.",
+    "add": "Add variant",
+    "master": "Master",
+    "sellable": "Sellable",
+    "columns": {
+      "sku": "SKU",
+      "position": "Position",
+      "kind": "Kind",
+      "actions": "Actions"
+    },
+    "deleteTitle": "Delete the variant?",
+    "deleteDescription": "Variant {sku} is removed from the product.",
+    "form": {
+      "addTitle": "Add variant",
+      "editTitle": "Edit variant",
+      "sku": "SKU",
+      "skuHint": "Letters, digits and . _ - ; stored in capitals.",
+      "position": "Position",
+      "positionHint": "Variants are listed by position, lowest first (0-10000)."
+    }
+  },
+  "categories": {
+    "title": "Categories",
+    "add": "Add category tree",
+    "empty": "No category trees yet.",
+    "columns": {
+      "name": "Name",
+      "slug": "Slug",
+      "position": "Position",
+      "actions": "Actions"
+    },
+    "deleteTitle": "Delete the category tree?",
+    "deleteDescription": "{name} is deleted together with all its categories and the links between them and products. The products themselves stay.",
+    "taxonomyForm": {
+      "createTitle": "Add category tree",
+      "editTitle": "Edit category tree",
+      "position": "Position"
+    },
+    "taxonForm": {
+      "createTitle": "Add category",
+      "editTitle": "Edit category",
+      "parent": "Parent",
+      "topLevel": "(top level)",
+      "position": "Position"
+    },
+    "detail": {
+      "addTopLevel": "Add top-level category",
+      "addChild": "Add subcategory",
+      "empty": "No categories in this tree yet.",
+      "deleteTitle": "Delete the category?",
+      "deleteDescription": "{count, plural, =0 {{name} is deleted and removed from the products that use it.} one {{name} and its # subcategory are deleted and removed from the products that use them.} other {{name} and its # subcategories are deleted and removed from the products that use them.}}"
+    }
+  },
+  "locations": {
+    "title": "Locations",
+    "add": "Add location",
+    "showArchived": "Show archived",
+    "empty": "No locations yet.",
+    "columns": {
+      "name": "Name",
+      "kind": "Kind",
+      "status": "Status",
+      "address": "Address",
+      "phone": "Phone"
+    },
+    "kinds": {
+      "store": "Store",
+      "warehouse": "Warehouse"
+    },
+    "statuses": {
+      "active": "Active",
+      "archived": "Archived"
+    },
+    "form": {
+      "name": "Name",
+      "kind": "Kind",
+      "address": "Address",
+      "coordinates": "Coordinates",
+      "coordinatesStore": "A store needs both latitude and longitude.",
+      "coordinatesOptional": "Optional: fill in both or leave both empty.",
+      "latitude": "Latitude",
+      "longitude": "Longitude",
+      "coordinateProblems": {
+        "storeNeedsCoordinates": "A store needs latitude and longitude.",
+        "bothOrNeither": "Fill in both latitude and longitude, or leave both empty.",
+        "notANumber": "Coordinates must be numbers, for example 50.4501.",
+        "latitudeRange": "Latitude must be between -90 and 90.",
+        "longitudeRange": "Longitude must be between -180 and 180."
+      },
+      "phone": "Phone",
+      "phoneHint": "Digits, spaces, (), - and a leading +.",
+      "fixProblems": "Fix the marked fields and save again."
+    },
+    "hours": {
+      "title": "Opening hours",
+      "hint": "Times are in the Kyiv time zone. Closing at 00:00 means midnight.",
+      "modes": {
+        "closed": "Closed",
+        "open": "Open",
+        "allDay": "24 hours"
+      },
+      "opens": "Opens, {day}",
+      "closes": "Closes, {day}",
+      "problems": {
+        "format": "{day}: enter both times.",
+        "order": "{day}: opening must be earlier than closing."
+      }
+    },
+    "create": {
+      "title": "Add location",
+      "description": "A store needs coordinates; a warehouse can do without.",
+      "submit": "Create"
+    },
+    "detail": {
+      "archivedNote": "This location is archived: it is hidden from pickers and kept for history.",
+      "saved": "Changes saved.",
+      "archive": "Archive",
+      "restore": "Restore",
+      "archiveTitle": "Archive the location?",
+      "archiveDescription": "{name} disappears from lists and pickers but stays in history. You can restore it later."
+    }
   }
 }
