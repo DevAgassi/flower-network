@@ -24,3 +24,10 @@ coverage/
 *.log
 .DS_Store
 Thumbs.db
+
+# Temporary plans as Markdown in the repository root; docs/ and other folders stay tracked
+/*.md
+!/README.md
+!/CLAUDE.md
+!/ROADMAP.md
+!/init.md
