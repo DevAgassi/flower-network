@@ -1,3 +1,4 @@
+import { exactLocale, parseLocaleList } from '@flower/i18n';
 import { z } from 'zod';
 
 /** Matches the PostgreSQL service in compose.yaml (development only). */
@@ -53,8 +54,28 @@ export const envSchema = z
     METRICS_PORT: optional(z.coerce.number().int().min(1).max(65535)).transform(
       (v) => v ?? 9464,
     ),
+    // Supported UI locales (BCP 47, comma-separated) and the fallback one.
+    LOCALES: optional(z.string()).transform((value, ctx) => {
+      try {
+        return parseLocaleList(value ?? 'en,uk');
+      } catch (error) {
+        ctx.addIssue({
+          code: 'custom',
+          message: error instanceof Error ? error.message : String(error),
+        });
+        return z.NEVER;
+      }
+    }),
+    DEFAULT_LOCALE: optional(z.string()).transform((v) => v ?? 'en'),
   })
   .superRefine((env, ctx) => {
+    if (!exactLocale(env.DEFAULT_LOCALE, env.LOCALES)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DEFAULT_LOCALE'],
+        message: `must be one of LOCALES (${env.LOCALES.join(', ')})`,
+      });
+    }
     if (env.NODE_ENV !== 'production') return;
     for (const key of ['DATABASE_URL', 'REDIS_URL'] as const) {
       if (!env[key]) {
@@ -68,6 +89,8 @@ export const envSchema = z
   })
   .transform((env) => ({
     ...env,
+    DEFAULT_LOCALE:
+      exactLocale(env.DEFAULT_LOCALE, env.LOCALES) ?? env.DEFAULT_LOCALE,
     DATABASE_URL: env.DATABASE_URL ?? DEVELOPMENT_DATABASE_URL,
     REDIS_URL: env.REDIS_URL ?? DEVELOPMENT_REDIS_URL,
     LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === 'test' ? 'silent' : 'info'),

@@ -1,0 +1,9 @@
+{
+  "extends": "@flower/typescript-config/node-library.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "jsx": "react-jsx"
+  },
+  "include": ["src"]
+}

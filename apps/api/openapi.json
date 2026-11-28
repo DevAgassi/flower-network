@@ -160,6 +160,62 @@
         "tags": [
           "auth"
         ]
+      },
+      "patch": {
+        "description": "Any signed-in user edits only their own profile, so no permission is required.",
+        "operationId": "Auth_updateMe",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The locale is not one of the configured locales",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update the signed-in user (own UI language)",
+        "tags": [
+          "auth"
+        ]
       }
     },
     "/staff": {
@@ -2435,6 +2491,11 @@
               }
             ],
             "description": "`all` for owner and admin; a florist's or courier's location ids"
+          },
+          "locale": {
+            "nullable": true,
+            "description": "The UI language the user chose (one of the configured locales); null when not chosen",
+            "type": "string"
           }
         },
         "required": [
@@ -2443,7 +2504,8 @@
           "name",
           "role",
           "permissions",
-          "locations"
+          "locations",
+          "locale"
         ],
         "additionalProperties": false,
         "description": "The signed-in staff user"
@@ -2500,6 +2562,20 @@
           "message"
         ],
         "additionalProperties": false
+      },
+      "UpdateMeRequest": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "nullable": true,
+            "description": "One of the configured locales (LOCALES), compared case-insensitively; null clears the choice",
+            "type": "string",
+            "maxLength": 35
+          }
+        },
+        "required": [
+          "locale"
+        ]
       },
       "StaffMember": {
         "type": "object",

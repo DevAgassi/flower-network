@@ -19,6 +19,7 @@ function actor(role: StaffRole, id = `${role}-id`): AuthenticatedUser {
     role,
     permissions: [],
     locations: 'all',
+    locale: null,
   };
 }
 

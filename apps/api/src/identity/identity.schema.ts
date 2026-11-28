@@ -42,6 +42,11 @@ export const users = pgTable(
     passwordHash: text('password_hash').notNull(),
     role: staffRole('role').notNull(),
     status: userStatus('status').notNull().default('active'),
+    /**
+     * The user's chosen UI language (BCP 47 tag from LOCALES). Null = not
+     * chosen: resolved from the cookie, then Accept-Language, then the default.
+     */
+    locale: varchar('locale', { length: 35 }),
     publicMetadata: jsonb('public_metadata').notNull().default({}),
     privateMetadata: jsonb('private_metadata').notNull().default({}),
     lastLoginAt: timestamp('last_login_at', { withTimezone: true }),

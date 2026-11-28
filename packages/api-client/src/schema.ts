@@ -69,7 +69,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update the signed-in user (own UI language)
+         * @description Any signed-in user edits only their own profile, so no permission is required.
+         */
+        patch: operations["Auth_updateMe"];
         trace?: never;
     };
     "/staff": {
@@ -419,6 +423,8 @@ export interface components {
             permissions: components["schemas"]["Permission"][];
             /** @description `all` for owner and admin; a florist's or courier's location ids */
             locations: "all" | string[];
+            /** @description The UI language the user chose (one of the configured locales); null when not chosen */
+            locale: string | null;
         };
         /**
          * @description What a staff member does
@@ -434,6 +440,10 @@ export interface components {
             message: string | string[];
             /** @example Unauthorized */
             error?: string;
+        };
+        UpdateMeRequest: {
+            /** @description One of the configured locales (LOCALES), compared case-insensitively; null clears the choice */
+            locale: string | null;
         };
         StaffMember: {
             /** Format: uuid */
@@ -862,6 +872,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffUser"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Auth_updateMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUser"];
+                };
+            };
+            /** @description The locale is not one of the configured locales */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             401: {
