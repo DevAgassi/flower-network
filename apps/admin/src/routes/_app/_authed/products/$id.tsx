@@ -11,6 +11,7 @@ import { useTranslations } from 'use-intl';
 import { ConfirmDialog } from '#/components/confirm-dialog';
 import { ProductForm, type ProductFormValues } from '#/components/product-form';
 import { ProductComposition } from '#/components/product-composition';
+import { ProductPhotos } from '#/components/product-photos';
 import { ProductOptionTypes } from '#/components/product-option-types';
 import { ProductTaxons } from '#/components/product-taxons';
 import { ProductVariants } from '#/components/product-variants';
@@ -151,6 +152,11 @@ function ProductDetail() {
       <ProductVariants
         product={product}
         optionTypes={optionTypes}
+        onChanged={onChanged}
+      />
+      <ProductPhotos
+        key={`photos:${product.id}`}
+        product={product}
         onChanged={onChanged}
       />
       <ProductComposition

@@ -94,6 +94,22 @@ export const variantSchema = z
   })
   .meta({ id: 'Variant' });
 
+export const productMediaSchema = z
+  .object({
+    id: z.uuid(),
+    url: z.url().meta({
+      description: 'Anonymous public URL of the WebP image',
+    }),
+    width: z.number().int(),
+    height: z.number().int(),
+    alt: z.string().nullable(),
+    variantId: z.uuid().nullable().meta({
+      description: 'Variant the photo belongs to; null for the whole product',
+    }),
+    position: z.number().int().meta({ description: 'Display order, from 0' }),
+  })
+  .meta({ id: 'ProductMedia' });
+
 export const productSchema = z
   .object({
     id: z.uuid(),
@@ -110,6 +126,9 @@ export const productSchema = z
     }),
     optionTypeIds: z.array(z.uuid()).meta({
       description: 'Option types the product varies by, in order',
+    }),
+    media: z.array(productMediaSchema).meta({
+      description: 'Photos in display order',
     }),
     sellableVariantIds: z.array(z.uuid()).meta({
       description:
@@ -138,6 +157,7 @@ export const listProductsQuerySchema = z.object({
 });
 
 export const productIdSchema = z.uuid();
+export const mediaIdSchema = z.uuid();
 export const variantIdSchema = z.uuid();
 
 export const createProductRequestSchema = z
@@ -213,6 +233,7 @@ export const setCompositionRequestSchema = z
   .meta({ id: 'SetCompositionRequest' });
 
 export type ProductDto = z.infer<typeof productSchema>;
+export type ProductMediaDto = z.infer<typeof productMediaSchema>;
 export type VariantDto = z.infer<typeof variantSchema>;
 export type ProductPageDto = z.infer<typeof productPageSchema>;
 export type ListProductsQuery = z.infer<typeof listProductsQuerySchema>;
@@ -406,3 +427,45 @@ export type UpdateOptionValueRequest = z.infer<
 export type SetProductOptionTypesRequest = z.infer<
   typeof setProductOptionTypesRequestSchema
 >;
+
+/** Text fields of the multipart upload; an empty string means "not given". */
+export const uploadMediaFieldsSchema = z.object({
+  alt: z
+    .string()
+    .max(300)
+    .transform((v) => v.trim() || undefined)
+    .optional(),
+  variantId: z
+    .union([z.literal('').transform(() => undefined), z.uuid()])
+    .optional(),
+});
+export type UploadMediaFields = z.infer<typeof uploadMediaFieldsSchema>;
+
+export const updateMediaRequestSchema = z
+  .object({
+    alt: z.string().max(300).nullable().optional().meta({
+      description: 'Alt text; null or empty clears it',
+    }),
+    variantId: z.uuid().nullable().optional().meta({
+      description:
+        'A live variant of the product, or null for the whole product',
+    }),
+  })
+  .refine((v) => v.alt !== undefined || v.variantId !== undefined, {
+    message: 'Give at least one of alt, variantId',
+  })
+  .meta({ id: 'UpdateProductMediaRequest' });
+export type UpdateMediaRequest = z.infer<typeof updateMediaRequestSchema>;
+
+export const setMediaOrderRequestSchema = z
+  .object({
+    mediaIds: z
+      .array(z.uuid())
+      .max(20)
+      .refine((ids) => new Set(ids).size === ids.length, {
+        message: 'mediaIds must be unique',
+      })
+      .meta({ description: 'Every photo of the product, in the new order' }),
+  })
+  .meta({ id: 'SetProductMediaOrderRequest' });
+export type SetMediaOrderRequest = z.infer<typeof setMediaOrderRequestSchema>;

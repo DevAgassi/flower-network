@@ -7,10 +7,15 @@ import { sql, type SQL } from 'drizzle-orm';
 import { loadEnv } from '../src/config/env-files.js';
 import { DATABASE, type Database } from '../src/database/database.module.js';
 import { checkInvariants } from '../src/seed/invariants.js';
-import { nonEmptyTables, resetBusinessData } from '../src/seed/reset.js';
+import {
+  mediaStorageKeys,
+  nonEmptyTables,
+  resetBusinessData,
+} from '../src/seed/reset.js';
 import { runSeed, type SeedSummary } from '../src/seed/seed-runner.js';
 import { SeedModule } from '../src/seed/seed.module.js';
 import { dropDatabase, prepareDatabase } from '../src/seed/target-database.js';
+import { ObjectStorage } from '../src/storage/object-storage.js';
 
 const SEED = 7;
 const DATABASE_NAME = `flower_seed_e2e_${randomUUID().slice(0, 8).replace(/-/g, '')}`;
@@ -91,6 +96,42 @@ describe('Seed generator (e2e)', () => {
     expect(withoutTime(second)).toEqual(withoutTime(first));
     const failed = (await checkInvariants(db)).filter((r) => r.violations > 0);
     expect(failed).toEqual([]);
+  }, 180_000);
+
+  it('gives every product one photo whose URL serves', async () => {
+    const result = await db.execute<{ id: string; photos: string }>(sql`
+      select p.id, count(m.id) as photos from products p
+      left join product_media m on m.product_id = p.id
+      group by p.id
+    `);
+    expect(result.rows.length).toBeGreaterThan(10);
+    expect(result.rows.filter((r) => Number(r.photos) !== 1)).toEqual([]);
+
+    const keys = await mediaStorageKeys(db);
+    const storage = app.get(ObjectStorage, { strict: false });
+    const sample = [keys[0], keys[keys.length - 1]];
+    for (const key of sample) {
+      const response = await fetch(storage.publicUrl(key));
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-type')).toBe('image/webp');
+    }
+  });
+
+  it('removes the objects of the old rows on a reset', async () => {
+    const keys = await mediaStorageKeys(db);
+    const storage = app.get(ObjectStorage, { strict: false });
+    expect(keys.length).toBeGreaterThan(0);
+
+    // The steps of `db:seed --reset`: objects first, then the rows.
+    await storage.deleteMany(keys);
+    await resetBusinessData(db);
+
+    for (const key of [keys[0], keys[keys.length - 1]]) {
+      expect((await fetch(storage.publicUrl(key))).status).not.toBe(200);
+    }
+    // Seed again so the tests below (and the cleanup) find the data.
+    await runSeed(app, db, { profile: 'tiny', seed: SEED, today: TODAY });
+    expect((await mediaStorageKeys(db)).length).toBeGreaterThan(0);
   }, 180_000);
 
   it('posts a count at a warehouse (the 1st of the month)', async () => {

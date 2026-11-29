@@ -12,6 +12,14 @@ export const DEVELOPMENT_REDIS_URL = 'redis://localhost:6379';
 /** OTLP/HTTP endpoint of Jaeger in compose.yaml (development only). */
 export const DEVELOPMENT_OTLP_ENDPOINT = 'http://localhost:4318';
 
+/** The S3 service in compose.yaml (development and tests only). */
+export const DEVELOPMENT_S3 = {
+  endpoint: 'http://localhost:9000',
+  bucket: 'flower-media',
+  accessKey: 'flower',
+  secretKey: 'flower-secret',
+} as const;
+
 export const LOG_LEVELS = [
   'fatal',
   'error',
@@ -130,6 +138,18 @@ export const envSchema = z
     // Proxies whose X-Forwarded-For is trusted for request.ip (login limits).
     // Default: loopback outside production, none in production.
     TRUST_PROXY: optional(z.string()).transform(parseTrustProxy),
+    // Object storage for media (any S3-compatible service). Not set outside
+    // production = the S3 service of compose.yaml.
+    S3_ENDPOINT: optional(z.url({ protocol: /^https?$/ })),
+    S3_REGION: optional(z.string().min(1)).transform((v) => v ?? 'us-east-1'),
+    S3_BUCKET: optional(z.string().min(3).max(63)),
+    S3_ACCESS_KEY: optional(z.string().min(1)),
+    S3_SECRET_KEY: optional(z.string().min(1)),
+    // Bucket in the path (http://host/bucket/key) instead of the host name;
+    // RustFS and MinIO need it. Default: on when S3_ENDPOINT is set.
+    S3_FORCE_PATH_STYLE: optional(z.enum(['true', 'false'])),
+    // Base URL that serves media objects anonymously (bucket URL or a CDN).
+    S3_PUBLIC_URL: optional(z.url({ protocol: /^https?$/ })),
   })
   .superRefine((env, ctx) => {
     if (!exactLocale(env.DEFAULT_LOCALE, env.LOCALES)) {
@@ -140,7 +160,14 @@ export const envSchema = z
       });
     }
     if (env.NODE_ENV !== 'production') return;
-    for (const key of ['DATABASE_URL', 'REDIS_URL'] as const) {
+    for (const key of [
+      'DATABASE_URL',
+      'REDIS_URL',
+      'S3_BUCKET',
+      'S3_ACCESS_KEY',
+      'S3_SECRET_KEY',
+      'S3_PUBLIC_URL',
+    ] as const) {
       if (!env[key]) {
         ctx.addIssue({
           code: 'custom',
@@ -150,20 +177,40 @@ export const envSchema = z
       }
     }
   })
-  .transform((env) => ({
-    ...env,
-    DEFAULT_LOCALE:
-      exactLocale(env.DEFAULT_LOCALE, env.LOCALES) ?? env.DEFAULT_LOCALE,
-    DATABASE_URL: env.DATABASE_URL ?? DEVELOPMENT_DATABASE_URL,
-    REDIS_URL: env.REDIS_URL ?? DEVELOPMENT_REDIS_URL,
-    TRUST_PROXY:
-      env.TRUST_PROXY ??
-      (env.NODE_ENV === 'production' ? (false as const) : ['loopback']),
-    LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === 'test' ? 'silent' : 'info'),
-    OTEL_EXPORTER_OTLP_ENDPOINT:
-      env.OTEL_EXPORTER_OTLP_ENDPOINT ??
-      (env.NODE_ENV === 'development' ? DEVELOPMENT_OTLP_ENDPOINT : undefined),
-  }));
+  .transform((env) => {
+    const dev = env.NODE_ENV !== 'production';
+    const s3Endpoint =
+      env.S3_ENDPOINT ?? (dev ? DEVELOPMENT_S3.endpoint : undefined);
+    const s3Bucket = env.S3_BUCKET ?? DEVELOPMENT_S3.bucket;
+    return {
+      ...env,
+      DEFAULT_LOCALE:
+        exactLocale(env.DEFAULT_LOCALE, env.LOCALES) ?? env.DEFAULT_LOCALE,
+      DATABASE_URL: env.DATABASE_URL ?? DEVELOPMENT_DATABASE_URL,
+      REDIS_URL: env.REDIS_URL ?? DEVELOPMENT_REDIS_URL,
+      TRUST_PROXY:
+        env.TRUST_PROXY ??
+        (env.NODE_ENV === 'production' ? (false as const) : ['loopback']),
+      LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === 'test' ? 'silent' : 'info'),
+      OTEL_EXPORTER_OTLP_ENDPOINT:
+        env.OTEL_EXPORTER_OTLP_ENDPOINT ??
+        (env.NODE_ENV === 'development'
+          ? DEVELOPMENT_OTLP_ENDPOINT
+          : undefined),
+      S3_ENDPOINT: s3Endpoint,
+      S3_BUCKET: s3Bucket,
+      S3_ACCESS_KEY: env.S3_ACCESS_KEY ?? DEVELOPMENT_S3.accessKey,
+      S3_SECRET_KEY: env.S3_SECRET_KEY ?? DEVELOPMENT_S3.secretKey,
+      S3_FORCE_PATH_STYLE: env.S3_FORCE_PATH_STYLE
+        ? env.S3_FORCE_PATH_STYLE === 'true'
+        : s3Endpoint !== undefined,
+      // Required in production (superRefine), so the fallback is development only.
+      S3_PUBLIC_URL: (
+        env.S3_PUBLIC_URL ??
+        `${s3Endpoint ?? DEVELOPMENT_S3.endpoint}/${s3Bucket}`
+      ).replace(/\/+$/, ''),
+    };
+  });
 
 export type Env = z.output<typeof envSchema>;
 

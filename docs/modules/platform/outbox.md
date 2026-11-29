@@ -57,6 +57,19 @@ async addRevenue(payload: { orderId: string }, ctx: OutboxHandlerContext<Transac
 }
 ```
 
+### Example: first business handler
+
+[`ProductMediaService`](../../../apps/api/src/catalog/media.service.ts) (CAT-05) deletes the S3 object of a deleted photo. `remove()` deletes the row and adds `catalog.media.deleted` in one transaction; the handler runs afterwards:
+
+```ts
+@OnOutboxMessage(MEDIA_DELETED_TOPIC, { consumer: 'catalog-media-object-cleanup' })
+async deleteObject(payload: MediaDeletedPayload, ctx: OutboxHandlerContext<Transaction>) {
+  await this.storage.delete(payload.storageKey, ctx.signal);
+}
+```
+
+It writes nothing to the database, and deleting a missing S3 key succeeds, so it is idempotent without `processInTransaction` or an inbox record. A failing S3 makes it throw and the relay retries. The handler is a provider of the catalog module, so it needs no registration. The seed has no relay: it gets a stub `Outbox` ([`seed.module.ts`](../../../apps/api/src/seed/seed.module.ts)) that throws on `add`.
+
 ## Guarantees
 
 | Situation                                                   | Result                                                                           |

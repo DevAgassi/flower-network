@@ -91,6 +91,14 @@ flowchart LR
 - **Operation ids** are `<Controller>_<method>` (`Health_check`).
 - **Docs UI.** Outside production the API serves Swagger UI at http://localhost:3001/docs and the JSON at `/docs/openapi.json`. `/metrics` is excluded from the contract.
 
+## Multipart uploads
+
+An endpoint that takes a file ([`ProductMediaController`](../../../apps/api/src/catalog/product-media.controller.ts)) declares the body by hand: `@UseInterceptors(FileInterceptor('file', { limits }))` (memory storage), `@ApiConsumes('multipart/form-data')` and `@ApiBody({ schema })` with the file as `{ type: 'string', format: 'binary' }`.
+
+- **Text fields are validated by the pipe, by hand.** `@Body({ schema })` would replace the multipart description of `@ApiBody` with the text fields alone, so the handler takes `@Body() raw: unknown` and calls `StandardSchemaValidationPipe.transform(raw, { type: 'body', schema })` with the zod schema from the contract. Form fields arrive as strings; an empty string means "not given" (handle it in the schema).
+- **Limits:** multer limits (`fileSize`, `files`, `fields`) are set on the interceptor. An oversized file is a `413` from multer; map it to the documented `400` if the clients expect one.
+- **Typed client:** the generated body type has the file as a string. A caller (the admin server function) passes a placeholder and a `bodySerializer` that builds the real `FormData`.
+
 ## Query parameters
 
 - **`@ApiQuery` for every query parameter.** `@nestjs/swagger` turns a `@Query('name', { schema })` into a parameter but always marks it required, and does not expand a whole-object `@Query({ schema })` at all. Validate with the zod schema and document each parameter with `@ApiQuery({ name, required: false, … })` next to it ([locations journal](../locations/journal.md)). Check `required` in the `openapi.json` diff.
@@ -130,8 +138,8 @@ Every route requires a session unless marked `@Public()` ([Sign-in and sessions]
 
 ## Commands
 
-| Command                                     | What it does                                      |
-| ------------------------------------------- | ------------------------------------------------- |
-| `pnpm api:generate`                         | Regenerates `openapi.json` and the client types   |
-| `pnpm --filter @flower/api openapi`         | Only `openapi.json`                               |
-| `pnpm --filter @flower/api-client generate` | Only the client types, from the existing document |
+| Command                                     | What it does                                                                                        |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `pnpm api:generate`                         | Regenerates `openapi.json` and the client types                                                     |
+| `pnpm --filter @flower/api openapi`         | Only `openapi.json` (builds into `.openapi-build`, not `dist`, so it is safe while `pnpm dev` runs) |
+| `pnpm --filter @flower/api-client generate` | Only the client types, from the existing document                                                   |

@@ -134,6 +134,13 @@
       "when": 1795974021123,
       "tag": "0018_catalog_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795981985522,
+      "tag": "0019_catalog_media",
+      "breakpoints": true
     }
   ]
 }

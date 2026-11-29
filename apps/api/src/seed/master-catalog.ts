@@ -21,6 +21,7 @@ import {
   OPTION_TYPES,
   type OptionKey,
 } from './catalog-species.js';
+import { placeholderPhoto } from './placeholder-photo.js';
 import type { ProfileName } from './profiles.js';
 import type { Random } from './random.js';
 import type { StockableVariant } from './seed-types.js';
@@ -139,6 +140,16 @@ export async function createCatalog(
       variantIds,
     );
     productIds.set(draft.sku, productId);
+    // One placeholder photo per product; volume skips it (thousands of uploads).
+    if (size !== 'volume') {
+      await services.media.upload(
+        productId,
+        await placeholderPhoto(draft.slug),
+        {
+          alt: draft.name,
+        },
+      );
+    }
     // Kits hold no stock until assembly exists (INV-06); drafts are not in sale.
     if (draft.status !== 'active' || draft.group === 'bouquets') continue;
     for (const variant of draft.variants) {
