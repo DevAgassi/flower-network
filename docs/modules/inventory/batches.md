@@ -36,7 +36,20 @@ The planner is [`batch-plan.ts`](../../../apps/api/src/inventory/batch-plan.ts) 
 - A line that adds stock (`receipt` — [goods receipts](../procurement/goods-receipts.md) pass the line's unit cost and the receipt's `received_at` — `return`, `transfer_in`, `assembly_produce`, a positive `count_adjustment`) creates exactly one batch.
 - A line that removes stock takes pieces from open batches ordered by `(received_at, id)`, writing one consumption per batch it touched.
 - Lines are processed **in the given order**, so one document may add and consume in a single call. A newly created batch with an older `received_at` is consumed before younger ones.
-- Any removing movement is FIFO: sales, write-offs, `transfer_out`, `transfer_loss`, `assembly_consume`, a negative `count_adjustment`. Choosing a specific batch is not supported.
+- Any removing movement is FIFO by default: sales, write-offs, `transfer_out`, `transfer_loss`, `assembly_consume`, a negative `count_adjustment`. A removing line may name a batch instead (next point).
+- **Batch choice:** a removing line may carry `batchId`; the pieces then come from that batch only, wherever it sits in the queue ([write-offs](write-offs.md#batch-choice) use it for a damaged fresh delivery). Before any line runs, every pinned batch is checked: it must be open, of the line's location and variant, and hold enough pieces (requests for one batch are summed). Otherwise `409`, nothing written, every short batch listed once:
+
+```json
+{
+  "statusCode": 409,
+  "error": "Conflict",
+  "message": "Insufficient stock in batch",
+  "code": "insufficient_batch_stock",
+  "items": [{ "batchId": "…", "available": 2, "requested": 5 }]
+}
+```
+
+- **Order of lines:** callers pass pinned lines before FIFO lines, or a FIFO line of the same key may eat the chosen batch. If it did, `planBatches` throws a plain `Error` (`500`). `batchId` on an adding line, and pinning a batch created by the same call, are bugs of the caller too (plain `Error` / `insufficient_batch_stock`).
 
 ## `applyMovements` and batches
 
@@ -61,7 +74,6 @@ Contract: [`inventory.contract.ts`](../../../apps/api/src/inventory/inventory.co
 
 ## Not done yet
 
-- Choosing a specific batch for a write-off (INV-03, if needed).
 - Cost of pieces found in a count (INV-05).
 - Mirroring batches at the receiver of a transfer (INV-04).
 - Cost of an assembled bouquet (INV-06).

@@ -246,9 +246,10 @@ export class CatalogService {
    */
   async variantSummaries(
     ids: readonly string[],
+    db: Database | Transaction = this.db,
   ): Promise<Map<string, VariantSummary>> {
     if (!ids.length) return new Map();
-    const rows = await this.db
+    const rows = await db
       .select({
         id: productVariants.id,
         sku: productVariants.sku,

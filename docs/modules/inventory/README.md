@@ -9,16 +9,17 @@ audience: [developer]
 
 How many pieces of each variant every location holds, and why that number changed. The **ledger** (`stock_movements`) is the source of truth; `location_stocks.physical_qty` is a cache updated in the same transaction as the movement.
 
-Roadmap: INV-01 ([#41](https://github.com/DevAgassi/flower-network/issues/41)), INV-02 ([#42](https://github.com/DevAgassi/flower-network/issues/42)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §2.5, §4.3, §8.3](../../../init.md)
+Roadmap: INV-01 ([#41](https://github.com/DevAgassi/flower-network/issues/41)), INV-02 ([#42](https://github.com/DevAgassi/flower-network/issues/42)), INV-03 ([#44](https://github.com/DevAgassi/flower-network/issues/44)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §2.5, §4.3, §8.3](../../../init.md)
 
 ## Pieces
 
-| Piece                                             | Code                                                                                                                                                                   | Reference                                |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `location_stocks`, `stock_movements`              | [`inventory.schema.ts`](../../../apps/api/src/inventory/inventory.schema.ts)                                                                                           | [Stock ledger](ledger.md#data)           |
-| `StockLedger` for other modules                   | [`stock-ledger.service.ts`](../../../apps/api/src/inventory/stock-ledger.service.ts), [`stock-plan.ts`](../../../apps/api/src/inventory/stock-plan.ts)                 | [Stock ledger](ledger.md#applymovements) |
-| `stock_batches`, `stock_batch_consumptions`, FIFO | [`inventory.schema.ts`](../../../apps/api/src/inventory/inventory.schema.ts), [`batch-plan.ts`](../../../apps/api/src/inventory/batch-plan.ts)                         | [Stock batches](batches.md#data)         |
-| `GET /locations/:locationId/stock` etc.           | [`inventory.controller.ts`](../../../apps/api/src/inventory/inventory.controller.ts), [`inventory.contract.ts`](../../../apps/api/src/inventory/inventory.contract.ts) | [Stock ledger](ledger.md#read-api)       |
+| Piece                                             | Code                                                                                                                                                                                                                                                         | Reference                                |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| `location_stocks`, `stock_movements`              | [`inventory.schema.ts`](../../../apps/api/src/inventory/inventory.schema.ts)                                                                                                                                                                                 | [Stock ledger](ledger.md#data)           |
+| `StockLedger` for other modules                   | [`stock-ledger.service.ts`](../../../apps/api/src/inventory/stock-ledger.service.ts), [`stock-plan.ts`](../../../apps/api/src/inventory/stock-plan.ts)                                                                                                       | [Stock ledger](ledger.md#applymovements) |
+| `stock_batches`, `stock_batch_consumptions`, FIFO | [`inventory.schema.ts`](../../../apps/api/src/inventory/inventory.schema.ts), [`batch-plan.ts`](../../../apps/api/src/inventory/batch-plan.ts)                                                                                                               | [Stock batches](batches.md#data)         |
+| `write_offs`, `write_off_items`, `/write-offs`    | [`write-offs.service.ts`](../../../apps/api/src/inventory/write-offs.service.ts), [`write-offs.controller.ts`](../../../apps/api/src/inventory/write-offs.controller.ts), [`write-offs.contract.ts`](../../../apps/api/src/inventory/write-offs.contract.ts) | [Write-offs](write-offs.md#data)         |
+| `GET /locations/:locationId/stock` etc.           | [`inventory.controller.ts`](../../../apps/api/src/inventory/inventory.controller.ts), [`inventory.contract.ts`](../../../apps/api/src/inventory/inventory.contract.ts)                                                                                       | [Stock ledger](ledger.md#read-api)       |
 
 ## How it fits together
 
@@ -32,14 +33,13 @@ flowchart LR
 
 - Data: `location_stocks` and `stock_movements`. Only this module reads or writes them. Other modules never update stock directly; they call `StockLedger.applyMovements` inside their own transaction.
 - Every adding movement creates a batch (age, unit cost); every removing one consumes batches FIFO: [Stock batches](batches.md).
-- There is no write endpoint: every movement comes from a document. The first one is the [goods receipt](../procurement/goods-receipts.md).
+- There is no free-form write endpoint: every movement comes from a document. The first is the [goods receipt](../procurement/goods-receipts.md) (adds stock); the first inventory document is the [write-off](write-offs.md) (removes it).
 - Events: none yet. The first consumer (availability, INV-07) adds `inventory.stock_changed`.
 
 ## Planned
 
 | ID     | What                                                        |
 | ------ | ----------------------------------------------------------- |
-| INV-03 | Write-offs                                                  |
 | INV-04 | Stock transfers (in transit, losses)                        |
 | INV-05 | Inventory counts and `count_adjustment`                     |
 | INV-06 | Bouquet assembly                                            |

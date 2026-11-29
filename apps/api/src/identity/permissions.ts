@@ -14,6 +14,7 @@ export const PERMISSIONS = [
   'catalog:manage',
   'inventory:read',
   'inventory:costs',
+  'inventory:write_off',
   'procurement:read',
   'procurement:manage',
 ] as const;
@@ -30,10 +31,11 @@ const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'catalog:manage',
     'inventory:read',
     'inventory:costs',
+    'inventory:write_off',
     'procurement:read',
     'procurement:manage',
   ],
-  florist: ['inventory:read'],
+  florist: ['inventory:read', 'inventory:write_off'],
   courier: [],
 };
 

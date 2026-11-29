@@ -4,6 +4,8 @@ import { LocationsModule } from '../locations/locations.module.js';
 import { InventoryController } from './inventory.controller.js';
 import { InventoryService } from './inventory.service.js';
 import { StockLedger } from './stock-ledger.service.js';
+import { WriteOffsController } from './write-offs.controller.js';
+import { WriteOffsService } from './write-offs.service.js';
 
 /**
  * Stock per location and its ledger (INV-01). Document features (receipts,
@@ -12,8 +14,8 @@ import { StockLedger } from './stock-ledger.service.js';
  */
 @Module({
   imports: [CatalogModule, LocationsModule],
-  controllers: [InventoryController],
-  providers: [StockLedger, InventoryService],
+  controllers: [InventoryController, WriteOffsController],
+  providers: [StockLedger, InventoryService, WriteOffsService],
   exports: [StockLedger],
 })
 export class InventoryModule {}

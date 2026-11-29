@@ -6,6 +6,7 @@ import {
   integer,
   pgEnum,
   pgTable,
+  text,
   timestamp,
   uniqueIndex,
   uuid,
@@ -226,8 +227,112 @@ export const stockBatchConsumptions = pgTable(
   ],
 );
 
+export const writeOffStatus = pgEnum('write_off_status', [
+  'draft',
+  'posted',
+  'cancelled',
+]);
+
+/** Why pieces were written off; copied to `stock_movements.reason`. */
+export const writeOffReason = pgEnum('write_off_reason', [
+  'wilted',
+  'damaged',
+  'supplier_defect',
+  'lost',
+  'internal_use',
+  'other',
+]);
+
+/**
+ * A document that removes unsellable pieces from a location's stock. A draft
+ * is edited freely; posting turns it into `write_off` movements and makes it
+ * immutable.
+ */
+export const writeOffs = pgTable(
+  'write_offs',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    /** Human-readable number, shown as `WO-<n>`. */
+    number: integer('number').notNull().generatedAlwaysAsIdentity(),
+    status: writeOffStatus('status').notNull().default('draft'),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    /** Required when any line has the reason `other`. */
+    note: text('note'),
+    /** Cost of the consumed batch shares, kopecks; set at posting. */
+    totalCost: bigint('total_cost', { mode: 'bigint' }),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    postedBy: uuid('posted_by').references(() => users.id),
+    postedAt: timestamp('posted_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex('write_offs_number_unique').on(t.number),
+    index('write_offs_location_id_idx').on(t.locationId, t.id),
+    index('write_offs_status_id_idx').on(t.status, t.id),
+    check('write_offs_total_cost', sql`${t.totalCost} >= 0`),
+    check(
+      'write_offs_posted_fields',
+      sql`(${t.status} = 'posted') = (${t.totalCost} is not null) and (${t.status} = 'posted') = (${t.postedAt} is not null) and (${t.postedAt} is null) = (${t.postedBy} is null)`,
+    ),
+    check(
+      'write_offs_cancelled_at',
+      sql`(${t.status} = 'cancelled') = (${t.cancelledAt} is not null)`,
+    ),
+  ],
+);
+
+/** One line per variant, reason and batch; `movement_id` and `cost` are set at posting. */
+export const writeOffItems = pgTable(
+  'write_off_items',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    writeOffId: uuid('write_off_id')
+      .notNull()
+      .references(() => writeOffs.id, { onDelete: 'cascade' }),
+    /** Order of the line on the document. */
+    position: integer('position').notNull(),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => productVariants.id),
+    qty: integer('qty').notNull(),
+    reason: writeOffReason('reason').notNull(),
+    /** The batch the pieces come from; null = FIFO. */
+    batchId: uuid('batch_id').references(() => stockBatches.id),
+    movementId: uuid('movement_id').references(() => stockMovements.id),
+    /** Cost of the consumed shares, kopecks; set at posting. */
+    cost: bigint('cost', { mode: 'bigint' }),
+  },
+  (t) => [
+    index('write_off_items_write_off_id_idx').on(t.writeOffId, t.position),
+    index('write_off_items_variant_id_idx').on(t.variantId),
+    index('write_off_items_batch_id_idx').on(t.batchId),
+    uniqueIndex('write_off_items_movement_id_unique').on(t.movementId),
+    check('write_off_items_qty', sql`${t.qty} > 0`),
+    check('write_off_items_cost', sql`${t.cost} >= 0`),
+  ],
+);
+
 export type LocationStock = typeof locationStocks.$inferSelect;
 export type StockMovement = typeof stockMovements.$inferSelect;
 export type StockMovementType = (typeof stockMovementType.enumValues)[number];
 export type StockSourceType = (typeof stockSourceType.enumValues)[number];
 export type StockBatch = typeof stockBatches.$inferSelect;
+export type WriteOff = typeof writeOffs.$inferSelect;
+export type WriteOffItem = typeof writeOffItems.$inferSelect;
+export type WriteOffStatus = (typeof writeOffStatus.enumValues)[number];
+export type WriteOffReason = (typeof writeOffReason.enumValues)[number];

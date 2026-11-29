@@ -516,6 +516,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/write-offs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Write-offs, newest first
+         * @description Cursor page without lines (`itemCount`, `totalCost`); limited to the locations the user works with.
+         */
+        get: operations["WriteOffs_list"];
+        put?: never;
+        /**
+         * Draft a write-off
+         * @description Moves no stock; post the draft to take the pieces off.
+         */
+        post: operations["WriteOffs_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/write-offs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One write-off with its lines */
+        get: operations["WriteOffs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a draft
+         * @description `items` replaces the whole list of lines. Set `note` to `null` to clear it.
+         */
+        patch: operations["WriteOffs_update"];
+        trace?: never;
+    };
+    "/write-offs/{id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a draft: take the pieces off the stock
+         * @description Writes one `write_off` movement per line; pieces come from the batches FIFO, or from the chosen batch. Posting a posted write-off returns it unchanged.
+         */
+        post: operations["WriteOffs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/write-offs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a draft */
+        post: operations["WriteOffs_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/suppliers": {
         parameters: {
             query?: never;
@@ -707,7 +789,7 @@ export interface components {
          */
         StaffRole: "owner" | "admin" | "florist" | "courier";
         /** @enum {string} */
-        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "procurement:read" | "procurement:manage";
+        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "procurement:read" | "procurement:manage";
         ApiError: {
             /** @example 401 */
             statusCode: number;
@@ -1177,6 +1259,120 @@ export interface components {
             type: components["schemas"]["StockSourceType"];
             /** Format: uuid */
             id: string;
+        };
+        /**
+         * @description draft: editable, no stock moved; posted: stock written off, final; cancelled: dropped draft
+         * @enum {string}
+         */
+        WriteOffStatus: "draft" | "posted" | "cancelled";
+        WriteOffPage: {
+            items: components["schemas"]["WriteOffSummary"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        WriteOffSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @example WO-42 */
+            number: string;
+            status: components["schemas"]["WriteOffStatus"];
+            /** Format: uuid */
+            locationId: string;
+            note: string | null;
+            totalCost: components["schemas"]["MoneyAmount"] | null;
+            /** Format: uuid */
+            createdBy: string;
+            /** Format: uuid */
+            postedBy: string | null;
+            /** Format: date-time */
+            postedAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            itemCount: number;
+        };
+        WriteOff: {
+            /** Format: uuid */
+            id: string;
+            /** @example WO-42 */
+            number: string;
+            status: components["schemas"]["WriteOffStatus"];
+            /** Format: uuid */
+            locationId: string;
+            note: string | null;
+            totalCost: components["schemas"]["MoneyAmount"] | null;
+            /** Format: uuid */
+            createdBy: string;
+            /** Format: uuid */
+            postedBy: string | null;
+            /** Format: date-time */
+            postedAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            items: components["schemas"]["WriteOffItem"][];
+        };
+        WriteOffItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            variantId: string;
+            sku: string;
+            productName: string;
+            qty: number;
+            reason: components["schemas"]["WriteOffReason"];
+            /** Format: uuid */
+            batchId: string | null;
+            /** Format: uuid */
+            movementId: string | null;
+            cost: components["schemas"]["MoneyAmount"] | null;
+            batches: components["schemas"]["WriteOffBatchShare"][];
+        };
+        /**
+         * @description wilted: natural spoilage; damaged: broken or crushed; supplier_defect: arrived unfit; lost: missing pieces; internal_use: display, samples, gifts, staff; other: anything else, needs the document note
+         * @enum {string}
+         */
+        WriteOffReason: "wilted" | "damaged" | "supplier_defect" | "lost" | "internal_use" | "other";
+        WriteOffBatchShare: {
+            /** Format: uuid */
+            batchId: string;
+            qty: number;
+            /** Format: date-time */
+            receivedAt: string;
+            unitCost: components["schemas"]["MoneyAmount"] | null;
+        };
+        CreateWriteOffRequest: {
+            /** Format: uuid */
+            locationId: string;
+            note?: string;
+            items: components["schemas"]["WriteOffItemInput"][];
+        };
+        WriteOffItemInput: {
+            /** Format: uuid */
+            variantId: string;
+            qty: number;
+            reason: components["schemas"]["WriteOffReason"];
+            /**
+             * Format: uuid
+             * @description Take the pieces from this batch; omit for FIFO
+             */
+            batchId?: string;
+        };
+        /** @description `items` replaces the whole list of lines */
+        UpdateWriteOffRequest: {
+            /** Format: uuid */
+            locationId?: string;
+            note?: string | null;
+            items?: components["schemas"]["WriteOffItemInput"][];
         };
         SupplierPage: {
             items: components["schemas"]["Supplier"][];
@@ -3618,6 +3814,356 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    WriteOffs_list: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+                /** @description Only write-offs in this status */
+                status?: "draft" | "posted" | "cancelled";
+                /** @description Only write-offs of this location */
+                locationId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WriteOffPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `inventory:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    WriteOffs_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWriteOffRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WriteOff"];
+                };
+            };
+            /** @description Invalid body, archived location, unknown variant, batch of another location or variant or closed, reason other without a note */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `inventory:write_off` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    WriteOffs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WriteOff"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `inventory:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    WriteOffs_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWriteOffRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WriteOff"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `inventory:write_off` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The write-off is not a draft */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    WriteOffs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WriteOff"];
+                };
+            };
+            /** @description Location, a variant or a batch became invalid after the draft was saved */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `inventory:write_off` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The write-off is cancelled, or there is not enough stock (insufficient_stock) or not enough in the chosen batch (insufficient_batch_stock) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    WriteOffs_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WriteOff"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `inventory:write_off` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The write-off is posted */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

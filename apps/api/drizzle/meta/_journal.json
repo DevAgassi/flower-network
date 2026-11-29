@@ -85,6 +85,13 @@
       "when": 1795911634633,
       "tag": "0011_procurement_goods_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795915568856,
+      "tag": "0012_inventory_write_offs",
+      "breakpoints": true
     }
   ]
 }

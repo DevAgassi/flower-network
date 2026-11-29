@@ -1,4 +1,5 @@
 import {
+  InsufficientBatchStockException,
   normalized,
   stockKey,
   type StockKey,
@@ -61,7 +62,10 @@ interface QueuedBatch {
  * accepted the lines (so no key runs short). Lines go in the given order: an
  * incoming line creates one batch, placed in its key's queue by
  * `(received_at, id)`, so a transfer with an older date leaves first; an
- * outgoing line takes pieces from the head of the queue, across batches.
+ * outgoing line takes pieces from the head of the queue, across batches, or,
+ * with `batchId`, only from that batch wherever it sits in the queue. Pinned
+ * lines that name a batch of another key, a closed batch or one with too few
+ * pieces fail with `409 insufficient_batch_stock` listing every short batch.
  *
  * `physical` holds the locked `physical_qty` per `stockKey` and `open` every
  * open batch of those keys. Batches that do not add up to the physical
@@ -99,6 +103,8 @@ export function planBatches(
     if (!physical.has(key)) throw outOfSync(key, 'batch of an unlocked key');
   }
 
+  assertPinnedBatches(queues, lines);
+
   const created: NewBatch[] = [];
   const consumed: Consumption[] = [];
   const touched = new Map<string, QueuedBatch>();
@@ -133,6 +139,23 @@ export function planBatches(
 
     const taken: BatchShare[] = [];
     let need = -line.qty;
+    if (line.batchId !== undefined) {
+      const at = queue.findIndex((b) => b.id === line.batchId);
+      const pinned = queue[at];
+      // `assertPinnedBatches` checked the batch before any line ran; it can
+      // only be short now if an earlier FIFO line of this document took from
+      // it, which is a bug of the caller (pinned lines go first).
+      if (!pinned || pinned.qtyRemaining < need) {
+        throw new Error(
+          `Pinned batch ${line.batchId} was consumed by an earlier line (line ${lineIndex}): pass pinned lines before FIFO lines`,
+        );
+      }
+      pinned.qtyRemaining -= need;
+      if (pinned.qtyRemaining === 0) queue.splice(at, 1);
+      if (!pinned.isNew) touched.set(pinned.id, pinned);
+      consumed.push({ lineIndex, batchId: pinned.id, qty: need });
+      return [share(pinned, need)];
+    }
     while (need > 0) {
       const head = queue[0];
       if (!head) throw outOfSync(key, `no batch left for line ${lineIndex}`);
@@ -157,6 +180,34 @@ export function planBatches(
     [...touched.values()].map((b) => [b.id, b.qtyRemaining]),
   );
   return { created, consumed, remaining, shares };
+}
+
+/**
+ * Every pinned line must find its batch in its key's queue with enough pieces.
+ * Requests for one batch are summed; all short batches are reported at once.
+ * Only batches open before the document count: a batch created by the same
+ * document cannot be pinned.
+ */
+function assertPinnedBatches(
+  queues: ReadonlyMap<string, QueuedBatch[]>,
+  lines: readonly StockMovementLine[],
+): void {
+  const wanted = new Map<string, { available: number; requested: number }>();
+  for (const line of lines) {
+    if (line.qty > 0 || line.batchId === undefined) continue;
+    const { batchId } = line;
+    const queue = queues.get(stockKey(normalized(line))) ?? [];
+    const item = wanted.get(batchId) ?? {
+      available: queue.find((b) => b.id === batchId)?.qtyRemaining ?? 0,
+      requested: 0,
+    };
+    item.requested -= line.qty;
+    wanted.set(batchId, item);
+  }
+  const short = [...wanted]
+    .filter(([, w]) => w.available < w.requested)
+    .map(([batchId, w]) => ({ batchId, ...w }));
+  if (short.length) throw new InsufficientBatchStockException(short);
 }
 
 /** FIFO order: oldest `received_at` first, then id. */
