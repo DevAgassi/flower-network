@@ -5,6 +5,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  type OnModuleInit,
 } from '@nestjs/common';
 import {
   and,
@@ -26,10 +27,12 @@ import {
   type Transaction,
 } from '../database/database.module.js';
 import { toPage } from '../openapi/pagination.contract.js';
+import { MoneySourceRegistry } from '../settings/money-source.registry.js';
 import {
   type KitType,
   optionTypes,
   optionValues,
+  prices,
   type Product,
   type ProductStatus,
   type ProductVariant,
@@ -61,11 +64,13 @@ export interface VariantComponentView {
 
 /**
  * A variant with its option values, in the order of the product's option
- * types, and its recipe in position order (empty unless it is a kit).
+ * types, its recipe in position order (empty unless it is a kit) and its
+ * selling price in minor units (null when not priced).
  */
 export type VariantWithOptions = ProductVariant & {
   optionValueIds: string[];
   components: VariantComponentView[];
+  price: bigint | null;
 };
 
 /**
@@ -96,6 +101,8 @@ export interface NewProduct {
   status: ProductStatus;
   /** SKU of the master variant. */
   sku: string;
+  /** Selling price of the master, minor units. */
+  price?: bigint;
   publicMetadata?: Metadata;
   privateMetadata?: Metadata;
 }
@@ -114,6 +121,8 @@ export interface VariantInput {
   position?: number;
   /** One value per option type of the product; on update replaces them. */
   optionValueIds?: string[];
+  /** Selling price in minor units; null on update removes it. */
+  price?: bigint | null;
   publicMetadata?: Metadata;
   privateMetadata?: Metadata;
 }
@@ -158,10 +167,24 @@ const liveOptionType = isNull(optionTypes.deletedAt);
  * `product_variants`; other modules will call it (INV-01 adds what it needs).
  */
 @Injectable()
-export class CatalogService {
+export class CatalogService implements OnModuleInit {
   private readonly logger = new Logger(CatalogService.name);
 
-  constructor(@Inject(DATABASE) private readonly db: Database) {}
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    private readonly moneySources: MoneySourceRegistry,
+  ) {}
+
+  onModuleInit(): void {
+    // Selling prices are amounts in the network currency: any price locks it.
+    this.moneySources.register('catalog', async () => {
+      const rows = await this.db
+        .select({ one: sql<number>`1` })
+        .from(prices)
+        .limit(1);
+      return rows.length > 0;
+    });
+  }
 
   async list(query: {
     limit: number;
@@ -234,9 +257,14 @@ export class CatalogService {
             privateMetadata: input.privateMetadata,
           })
           .returning();
-        await tx
+        const [master] = await tx
           .insert(productVariants)
-          .values({ productId: row.id, sku: input.sku, isMaster: true });
+          .values({ productId: row.id, sku: input.sku, isMaster: true })
+          .returning({ id: productVariants.id });
+        // A new product has only its master, so the master is sellable.
+        if (input.price !== undefined) {
+          await this.setPrice(tx, master.id, input.price);
+        }
         return row;
       })
       .catch(conflictOnDuplicate);
@@ -523,7 +551,7 @@ export class CatalogService {
     productId: string,
     input: VariantInput & { sku: string },
   ): Promise<VariantWithOptions> {
-    const { optionValueIds = [], ...fields } = input;
+    const { optionValueIds = [], price, ...fields } = input;
     const variant = await this.db
       .transaction(async (tx) => {
         await this.lockProduct(tx, productId);
@@ -565,6 +593,10 @@ export class CatalogService {
             })),
           );
         }
+        // With a non-master variant the master is no longer sold: its price
+        // goes now, so it cannot come back if the variants are deleted later.
+        if (master) await this.setPrice(tx, master.id, null);
+        if (price != null) await this.setPrice(tx, row.id, price);
         return row;
       })
       .catch(conflictOnDuplicate);
@@ -577,7 +609,7 @@ export class CatalogService {
     variantId: string,
     changes: VariantInput,
   ): Promise<VariantWithOptions> {
-    const { optionValueIds, ...fields } = changes;
+    const { optionValueIds, price, ...fields } = changes;
     await this.db
       .transaction(async (tx) => {
         await this.lockProduct(tx, productId);
@@ -596,6 +628,26 @@ export class CatalogService {
           throw new BadRequestException('The master variant has no options');
         }
         if (fields.sku) await this.assertSkuFree(tx, fields.sku, variantId);
+        if (price != null && variant.isMaster) {
+          // Under the product lock: no variant can be added meanwhile.
+          const [other] = await tx
+            .select({ id: productVariants.id })
+            .from(productVariants)
+            .where(
+              and(
+                eq(productVariants.productId, productId),
+                eq(productVariants.isMaster, false),
+                liveVariant,
+              ),
+            )
+            .limit(1);
+          if (other) {
+            throw new BadRequestException(
+              'The master variant is not sold while the product has other variants; price those instead',
+            );
+          }
+        }
+        if (price !== undefined) await this.setPrice(tx, variantId, price);
         if (optionValueIds && !variant.isMaster) {
           await this.checkCombination(
             tx,
@@ -850,6 +902,28 @@ export class CatalogService {
     if (taken) throw new ConflictException('This slug is already used');
   }
 
+  /**
+   * Sets (upserts) or, with null, removes the price of a variant. Call it under
+   * the product lock, after checking that the variant is sellable.
+   */
+  private async setPrice(
+    tx: Transaction,
+    variantId: string,
+    amount: bigint | null,
+  ): Promise<void> {
+    if (amount === null) {
+      await tx.delete(prices).where(eq(prices.variantId, variantId));
+      return;
+    }
+    await tx
+      .insert(prices)
+      .values({ variantId, amount })
+      .onConflictDoUpdate({
+        target: prices.variantId,
+        set: { amount, updatedAt: new Date() },
+      });
+  }
+
   /** Locks the live product row until the end of the transaction. */
   private async lockProduct(tx: Transaction, productId: string): Promise<void> {
     const [row] = await tx
@@ -1048,6 +1122,18 @@ export class CatalogService {
           )
           .orderBy(asc(variantComponents.position))
       : [];
+    const priceRows = variants.length
+      ? await this.db
+          .select({ variantId: prices.variantId, amount: prices.amount })
+          .from(prices)
+          .where(
+            inArray(
+              prices.variantId,
+              variants.map((v) => v.id),
+            ),
+          )
+      : [];
+    const priceOf = new Map(priceRows.map((p) => [p.variantId, p.amount]));
     return rows.map((row) => {
       const typeIds = typeLinks
         .filter((l) => l.productId === row.id)
@@ -1070,6 +1156,7 @@ export class CatalogService {
             components: componentRows
               .filter((c) => c.kitVariantId === v.id)
               .map(({ kitVariantId: _kit, ...c }) => c),
+            price: priceOf.get(v.id) ?? null,
           })),
         taxonIds: links
           .filter((l) => l.productId === row.id)

@@ -180,7 +180,9 @@
       "status": "Status",
       "statusHint": "A draft is being prepared and is not shown to customers.",
       "sku": "SKU of the master variant",
-      "skuHint": "Letters, digits and . _ - ; stored in capitals."
+      "skuHint": "Letters, digits and . _ - ; stored in capitals.",
+      "price": "Price of the master variant ({currency})",
+      "priceHint": "Optional. Can be set or changed later on the product page."
     },
     "create": {
       "title": "Add product",
@@ -219,7 +221,8 @@
       "position": "Position",
       "kind": "Kind",
       "actions": "Actions",
-      "options": "Options"
+      "options": "Options",
+      "price": "Price"
     },
     "deleteTitle": "Delete the variant?",
     "deleteDescription": "Variant {sku} is removed from the product.",
@@ -230,8 +233,12 @@
       "skuHint": "Letters, digits and . _ - ; stored in capitals.",
       "position": "Position",
       "positionHint": "Variants are listed by position, lowest first (0-10000).",
-      "optionChoose": "Choose..."
-    }
+      "optionChoose": "Choose...",
+      "price": "Price ({currency})",
+      "priceHint": "Optional. Leave empty for no price; a variant without a price is not for sale yet.",
+      "priceZero": "A price must be greater than zero."
+    },
+    "notSold": "Not sold"
   },
   "composition": {
     "title": "Composition",
@@ -404,7 +411,7 @@
     },
     "money": {
       "invalid": "Enter an amount like 12 or 12,50.",
-      "tooLarge": "The amount is too large (at most 100 000 000 UAH)."
+      "tooLarge": "The amount is too large."
     },
     "variantPicker": {
       "title": "Add product",

@@ -20,6 +20,8 @@ export interface VariantDraft {
   options: Partial<Record<OptionKey, string>>;
   /** Kopecks per piece; 0 for kits (they hold no stock yet). */
   baseCost: bigint;
+  /** Selling price in kopecks (a multiple of 100); null leaves the variant unpriced. */
+  price: bigint | null;
   /** Relative demand: drives the level a store keeps. */
   popularity: number;
 }
@@ -210,9 +212,10 @@ function buildProducts(
           sku: `${sku}-${c.suffix}`,
           options: c.options,
           baseCost: costOf(base, c.factor),
+          price: null,
           popularity: popularity / (1 + 0.25 * i),
         }))
-      : [{ sku, options: {}, baseCost: base, popularity }];
+      : [{ sku, options: {}, baseCost: base, price: null, popularity }];
     return {
       name: `${s.name} ${cultivar}${series ? ` №${series + 1}` : ''}`,
       slug: `${s.slug}-${cultivarSlug}${tag}`,
@@ -264,6 +267,7 @@ function buildBouquets(
         sku: `${sku}-${size.toUpperCase()}`,
         options: { size },
         baseCost: 0n,
+        price: null,
         popularity: 1,
       })),
       bouquet: {
@@ -275,6 +279,55 @@ function buildBouquets(
       },
     };
   });
+}
+
+/** Share of variants left without a price, to show that state. */
+const UNPRICED_SHARE = 0.03;
+/** Selling price = purchase cost times a markup in this range. */
+const MARKUP: [number, number] = [1.8, 2.5];
+/** A kit costs more than the sum of its components, by a factor in this range. */
+const KIT_MARKUP: [number, number] = [1.15, 1.4];
+
+/** Rounds up to whole currency units (100 kopecks), at least one unit. */
+function wholeUnits(kopecks: number): bigint {
+  return BigInt(Math.max(1, Math.ceil(kopecks / 100)) * 100);
+}
+
+/**
+ * Sets `price` of every variant: ingredients get a markup over the cost, kits
+ * a price above the sum of their components' prices; about 3 % stay unpriced.
+ * Uses its own fork of the random generator, so it shifts nothing else.
+ */
+function assignPrices(products: ProductDraft[], random: Random): void {
+  const priced = random.fork('prices');
+  const reference = new Map<string, bigint>();
+  for (const product of products) {
+    if (product.bouquet) continue;
+    for (const variant of product.variants) {
+      const price = wholeUnits(
+        Number(variant.baseCost) * priced.float(MARKUP[0], MARKUP[1]),
+      );
+      // Kits are built from the nominal price even when the variant stays unpriced.
+      reference.set(variant.sku, price);
+      variant.price = priced.chance(UNPRICED_SHARE) ? null : price;
+    }
+  }
+  for (const product of products) {
+    if (!product.bouquet) continue;
+    const { components } = product.bouquet;
+    for (const variant of product.variants) {
+      const kitSize = variant.options.size as BouquetSize;
+      const sum = components.reduce(
+        (total, c) =>
+          total + Number(reference.get(c.sku) ?? 0n) * scaleQty(c.qty, kitSize),
+        0,
+      );
+      const price = wholeUnits(
+        sum * priced.float(KIT_MARKUP[0], KIT_MARKUP[1]) + 1,
+      );
+      variant.price = priced.chance(UNPRICED_SHARE) ? null : price;
+    }
+  }
 }
 
 /** Every product of a catalog size, bouquets last (they use the other SKUs). */
@@ -302,7 +355,7 @@ export function buildCatalog(
     greenery: skus(greenery),
     packaging: skus(packaging),
   });
-  return [
+  const products = [
     ...flowers,
     ...greenery,
     ...packaging,
@@ -310,4 +363,6 @@ export function buildCatalog(
     ...plants,
     ...bouquets,
   ];
+  assignPrices(products, random);
+  return products;
 }

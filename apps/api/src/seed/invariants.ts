@@ -333,6 +333,23 @@ export const INVARIANTS: readonly Invariant[] = [
     `,
   },
   {
+    name: 'prices_only_on_sellable',
+    description:
+      'no price on the live master of a live product that has live non-master variants (the master is not sold)',
+    query: sql`
+      select p.variant_id, v.product_id
+      from prices p
+      join product_variants v on v.id = p.variant_id
+      join products pr on pr.id = v.product_id
+      where v.is_master and v.deleted_at is null and pr.deleted_at is null
+        and exists (
+          select 1 from product_variants o
+          where o.product_id = v.product_id and not o.is_master
+            and o.deleted_at is null
+        )
+    `,
+  },
+  {
     name: 'no_future_timestamps',
     description: 'documents and movements are not dated in the future',
     query: sql`

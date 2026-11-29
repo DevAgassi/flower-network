@@ -13,8 +13,8 @@ import {
 import { TaxonomyService } from './taxonomy.service.js';
 
 /**
- * Products and variants (CAT-01), taxonomies and taxons (CAT-02), option types (CAT-03);
- * prices, media and bouquet recipes join here (CAT-03…06). Other modules use `CatalogService`.
+ * Products and variants (CAT-01), taxonomies and taxons (CAT-02), option types (CAT-03),
+ * prices (CAT-04), bouquet recipes (CAT-06); media joins here (CAT-05). Other modules use `CatalogService`.
  */
 @Module({
   controllers: [

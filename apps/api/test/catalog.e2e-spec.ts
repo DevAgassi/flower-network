@@ -6,7 +6,11 @@ import { inArray, like } from 'drizzle-orm';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
-import { products, productVariants } from '../src/catalog/catalog.schema.js';
+import {
+  prices,
+  products,
+  productVariants,
+} from '../src/catalog/catalog.schema.js';
 import { DATABASE, type Database } from '../src/database/database.module.js';
 import { type StaffRole, users } from '../src/identity/identity.schema.js';
 import { SessionStore } from '../src/identity/session.store.js';
@@ -18,7 +22,12 @@ const TAG = `e2e${randomUUID().slice(0, 8)}`;
 interface Product {
   id: string;
   slug: string;
-  variants: { id: string; sku: string; isMaster: boolean }[];
+  variants: {
+    id: string;
+    sku: string;
+    isMaster: boolean;
+    price: string | null;
+  }[];
   sellableVariantIds: string[];
 }
 
@@ -84,6 +93,16 @@ describe('Catalog: products and variants (e2e)', () => {
       .where(like(products.slug, `${TAG}%`));
     if (ours.length) {
       const ids = ours.map((p) => p.id);
+      const variantRows = await db
+        .select({ id: productVariants.id })
+        .from(productVariants)
+        .where(inArray(productVariants.productId, ids));
+      await db.delete(prices).where(
+        inArray(
+          prices.variantId,
+          variantRows.map((v) => v.id),
+        ),
+      );
       await db
         .delete(productVariants)
         .where(inArray(productVariants.productId, ids));
@@ -127,6 +146,134 @@ describe('Catalog: products and variants (e2e)', () => {
       (v50 as { id: string }).id,
       (v60 as { id: string }).id,
     ]);
+  });
+
+  describe('selling prices', () => {
+    const getProduct = async (
+      id: string,
+      role: 'admin' | 'florist' = 'admin',
+    ) => (await as(role).get(`/products/${id}`).expect(200)).body as Product;
+    const variantUrl = (product: Product, variantId: string) =>
+      `/products/${product.id}/variants/${variantId}`;
+
+    it('sets, changes and removes the price of a master that is sold', async () => {
+      const product = await newProduct({ price: '12500' });
+      const master = product.variants[0];
+      expect(master.price).toBe('12500');
+
+      const changed = await as('admin')
+        .patch(variantUrl(product, master.id), { price: '9900' })
+        .expect(200);
+      expect((changed.body as { price: string }).price).toBe('9900');
+      expect((await getProduct(product.id)).variants[0].price).toBe('9900');
+
+      const removed = await as('admin')
+        .patch(variantUrl(product, master.id), { price: null })
+        .expect(200);
+      expect((removed.body as { price: string | null }).price).toBeNull();
+      expect((await getProduct(product.id)).variants[0].price).toBeNull();
+    });
+
+    it('leaves a variant without a price when none is given', async () => {
+      const product = await newProduct();
+      expect(product.variants[0].price).toBeNull();
+    });
+
+    it('rejects a zero, negative or malformed price', async () => {
+      const product = await newProduct();
+      const url = variantUrl(product, product.variants[0].id);
+      for (const price of ['0', '-1', '1.5', 'abc', '10000000001']) {
+        await as('admin').patch(url, { price }).expect(400);
+      }
+      const id = unique();
+      await as('admin')
+        .post('/products', {
+          name: id,
+          slug: id,
+          sku: id.toUpperCase(),
+          price: '0',
+        })
+        .expect(400);
+      await as('admin')
+        .post(`/products/${product.id}/variants`, {
+          sku: unique(),
+          price: '0',
+        })
+        .expect(400);
+    });
+
+    it('prices a new variant and drops the price of the master', async () => {
+      const product = await newProduct({ price: '5000' });
+      const master = product.variants[0];
+
+      const { body } = await as('admin')
+        .post(`/products/${product.id}/variants`, {
+          sku: unique(),
+          position: 1,
+          price: '7000',
+        })
+        .expect(201);
+      const added = body as { id: string; price: string };
+      expect(added.price).toBe('7000');
+
+      const read = await getProduct(product.id);
+      expect(read.variants.find((v) => v.id === master.id)?.price).toBeNull();
+      expect(read.variants.find((v) => v.id === added.id)?.price).toBe('7000');
+    });
+
+    it('refuses a price on a master that is not sold', async () => {
+      const product = await newProduct();
+      await as('admin')
+        .post(`/products/${product.id}/variants`, {
+          sku: unique(),
+          position: 1,
+        })
+        .expect(201);
+
+      await as('admin')
+        .patch(variantUrl(product, product.variants[0].id), { price: '100' })
+        .expect(400);
+      // Removing a price that is not there is fine.
+      await as('admin')
+        .patch(variantUrl(product, product.variants[0].id), { price: null })
+        .expect(200);
+    });
+
+    it('does not bring the master price back when its last variant is deleted', async () => {
+      const product = await newProduct({ price: '5000' });
+      const { body } = await as('admin')
+        .post(`/products/${product.id}/variants`, {
+          sku: unique(),
+          position: 1,
+          price: '7000',
+        })
+        .expect(201);
+      await as('admin')
+        .delete(variantUrl(product, (body as { id: string }).id))
+        .expect(204);
+
+      const read = await getProduct(product.id);
+      expect(read.variants).toHaveLength(1);
+      expect(read.variants[0].price).toBeNull();
+      expect(read.sellableVariantIds).toEqual([read.variants[0].id]);
+    });
+
+    it('lets a florist read prices but not change them', async () => {
+      const product = await newProduct({ price: '3000' });
+      await as('florist')
+        .patch(variantUrl(product, product.variants[0].id), { price: '1' })
+        .expect(403);
+      const read = await getProduct(product.id, 'florist');
+      expect(read.variants[0].price).toBe('3000');
+    });
+
+    it('locks the network currency while a price exists', async () => {
+      await newProduct({ price: '1000' });
+      const { body } = await request(app.getHttpServer())
+        .get('/settings')
+        .expect(200);
+      expect((body as { currencyLocked: boolean }).currencyLocked).toBe(true);
+    });
   });
 
   it('lets the database hold only one master per product', async () => {

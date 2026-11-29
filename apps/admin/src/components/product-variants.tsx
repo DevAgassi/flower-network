@@ -1,4 +1,6 @@
 import { type FormEvent, useState } from 'react';
+import { currencyFractionDigits, minorToDecimal } from '@flower/i18n';
+import { useFormatMoney } from '@flower/i18n/react';
 import { useServerFn } from '@tanstack/react-start';
 import { useTranslations } from 'use-intl';
 import { variantOptionLabel } from '#/catalog/option-labels';
@@ -30,6 +32,8 @@ import {
   TableHeader,
   TableRow,
 } from '#/components/ui/table';
+import { useCurrency } from '#/documents/currency';
+import { parsePrice } from '#/documents/money';
 import type { ApiError } from '#/server/failure';
 import type { OptionType } from '#/server/option-types.functions';
 import {
@@ -59,6 +63,8 @@ export function ProductVariants({
   const t = useTranslations('variants');
   const common = useTranslations('common');
   const composition = useTranslations('composition');
+  const formatMoney = useFormatMoney();
+  const currency = useCurrency();
   const create = useServerFn(createVariant);
   const update = useServerFn(updateVariant);
   const remove = useServerFn(deleteVariant);
@@ -85,6 +91,7 @@ export function ProductVariants({
     sku: string;
     position: number;
     optionValueIds?: string[];
+    price?: string | null;
   }) {
     if (!editing) return;
     setPending(true);
@@ -92,7 +99,14 @@ export function ProductVariants({
     try {
       const result =
         editing.kind === 'add'
-          ? await create({ data: { productId: product.id, ...values } })
+          ? await create({
+              data: {
+                productId: product.id,
+                ...values,
+                // A new variant has no price to remove.
+                price: values.price ?? undefined,
+              },
+            })
           : await update({
               data: {
                 productId: product.id,
@@ -143,6 +157,7 @@ export function ProductVariants({
               <TableHead>{t('columns.sku')}</TableHead>
               <TableHead>{t('columns.options')}</TableHead>
               <TableHead>{t('columns.position')}</TableHead>
+              <TableHead>{t('columns.price')}</TableHead>
               <TableHead>{t('columns.kind')}</TableHead>
               <TableHead className="text-right">
                 <span className="sr-only">{t('columns.actions')}</span>
@@ -160,6 +175,17 @@ export function ProductVariants({
                   ) || '—'}
                 </TableCell>
                 <TableCell>{variant.position}</TableCell>
+                <TableCell>
+                  {!product.sellableVariantIds.includes(variant.id) ? (
+                    <span className="text-muted-foreground">
+                      {t('notSold')}
+                    </span>
+                  ) : variant.price === null ? (
+                    '—'
+                  ) : (
+                    formatMoney(variant.price, currency)
+                  )}
+                </TableCell>
                 <TableCell className="flex gap-1">
                   {variant.isMaster && (
                     <Badge variant="outline">{t('master')}</Badge>
@@ -217,6 +243,11 @@ export function ProductVariants({
               // A fresh form for every opening: values start from the variant, not from the last edit.
               key={editing.kind === 'edit' ? editing.variant.id : 'add'}
               variant={editing.kind === 'edit' ? editing.variant : undefined}
+              // A master of a product with other variants is not sold: no price.
+              priced={
+                editing.kind === 'add' ||
+                product.sellableVariantIds.includes(editing.variant.id)
+              }
               optionTypes={productOptionTypes}
               defaultPosition={nextPosition}
               error={error}
@@ -243,6 +274,8 @@ export function ProductVariants({
 
 interface VariantFormProps {
   variant?: Variant;
+  /** Whether the variant is sold, so it can have a price. */
+  priced: boolean;
   /** The product's option types; a non-master variant picks one value of each. */
   optionTypes: OptionType[];
   defaultPosition: number;
@@ -252,11 +285,13 @@ interface VariantFormProps {
     sku: string;
     position: number;
     optionValueIds?: string[];
+    price?: string | null;
   }) => void;
 }
 
 function VariantForm({
   variant,
+  priced,
   optionTypes,
   defaultPosition,
   error,
@@ -265,6 +300,16 @@ function VariantForm({
 }: VariantFormProps) {
   const t = useTranslations('variants.form');
   const common = useTranslations('common');
+  const money = useTranslations('documents.money');
+  const currency = useCurrency();
+  const [price, setPrice] = useState(
+    variant?.price == null
+      ? ''
+      : minorToDecimal(BigInt(variant.price), currencyFractionDigits(currency)),
+  );
+  const [priceProblem, setPriceProblem] = useState<
+    'invalid' | 'tooLarge' | 'zero' | null
+  >(null);
   const [sku, setSku] = useState(variant?.sku ?? '');
   const [position, setPosition] = useState(
     String(variant?.position ?? defaultPosition),
@@ -286,7 +331,23 @@ function VariantForm({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const parsed = parsePrice(price, currency);
+    if (priced && !parsed.ok) {
+      setPriceProblem(parsed.problem);
+      return;
+    }
+    setPriceProblem(null);
+    // Empty: nothing to send, except removing a price that existed.
+    let priceChange: { price?: string | null } = {};
+    if (priced && parsed.ok) {
+      if (parsed.amount !== null) {
+        priceChange = { price: parsed.amount.toString() };
+      } else if (variant?.price != null) {
+        priceChange = { price: null };
+      }
+    }
     onSubmit({
+      ...priceChange,
       sku: sku.trim(),
       position: Number(position),
       ...(hasOptions && {
@@ -356,6 +417,24 @@ function VariantForm({
         />
         <p className="text-muted-foreground text-sm">{t('positionHint')}</p>
       </div>
+      {priced && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="variant-price">{t('price', { currency })}</Label>
+          <Input
+            id="variant-price"
+            inputMode="decimal"
+            value={price}
+            aria-invalid={priceProblem !== null}
+            onChange={(event) => setPrice(event.target.value)}
+          />
+          {priceProblem !== null && (
+            <p role="alert" className="text-destructive text-sm">
+              {priceProblem === 'zero' ? t('priceZero') : money(priceProblem)}
+            </p>
+          )}
+          <p className="text-muted-foreground text-sm">{t('priceHint')}</p>
+        </div>
+      )}
       <DialogFooter>
         <Button type="submit" disabled={pending}>
           {common('save')}

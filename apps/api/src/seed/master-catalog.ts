@@ -189,6 +189,10 @@ async function createProduct(
       slug: draft.slug,
       status: draft.status,
       sku: draft.sku,
+      // A simple product sells its master; with options only the variants are priced.
+      price: draft.optionKeys.length
+        ? undefined
+        : draft.variants[0].price?.toString(),
     }),
   );
   if (!draft.optionKeys.length) {
@@ -209,6 +213,7 @@ async function createProduct(
           optionValueIds: draft.optionKeys.map((k) =>
             options.values.get(`${k}:${variant.options[k]}`),
           ),
+          price: variant.price?.toString(),
         }),
       );
       variantIds.set(variant.sku, added.id);

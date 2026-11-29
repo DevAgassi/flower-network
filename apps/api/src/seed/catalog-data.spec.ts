@@ -55,6 +55,38 @@ describe('buildCatalog', () => {
           }
         }
       });
+
+      it('prices variants in whole units above cost; kits above their components', () => {
+        const byOwn = new Map(variants.map((v) => [v.sku, v]));
+        for (const product of products.filter((p) => !p.bouquet)) {
+          for (const v of product.variants) {
+            if (v.price === null) continue;
+            expect(v.price % 100n).toBe(0n);
+            expect(v.price).toBeGreaterThan((v.baseCost * 115n) / 100n);
+          }
+        }
+        for (const kit of products.filter((p) => p.bouquet)) {
+          for (const v of kit.variants) {
+            if (v.price === null) continue;
+            expect(v.price % 100n).toBe(0n);
+            const size = v.options.size as 's' | 'm' | 'l';
+            const sum = (kit.bouquet?.components ?? []).reduce(
+              (total, c) =>
+                total +
+                (byOwn.get(c.sku)?.baseCost ?? 0n) *
+                  BigInt(scaleQty(c.qty, size)),
+              0n,
+            );
+            expect(v.price).toBeGreaterThan(sum);
+          }
+        }
+      });
+
+      it('leaves a few variants unpriced', () => {
+        const unpriced = variants.filter((v) => v.price === null).length;
+        expect(unpriced / variants.length).toBeLessThan(0.1);
+        if (name !== 'tiny') expect(unpriced).toBeGreaterThan(0);
+      });
     });
   }
 

@@ -185,6 +185,23 @@ describe('Seed generator (e2e)', () => {
       ).toContain('document_times_ordered');
     });
 
+    it('a price on a master that is not sold', async () => {
+      expect(
+        await violatedBy(sql`
+          insert into prices (id, variant_id, amount)
+          select gen_random_uuid(), v.id, 1000
+          from product_variants v
+          where v.is_master and v.deleted_at is null
+            and exists (
+              select 1 from product_variants o
+              where o.product_id = v.product_id and not o.is_master
+                and o.deleted_at is null
+            )
+          limit 1
+        `),
+      ).toContain('prices_only_on_sellable');
+    });
+
     it('leaves the data valid after the rollbacks', async () => {
       const failed = (await checkInvariants(db)).filter(
         (r) => r.violations > 0,

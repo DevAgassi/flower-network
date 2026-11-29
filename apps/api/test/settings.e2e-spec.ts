@@ -141,6 +141,34 @@ describe('Network settings (e2e)', () => {
     }
   });
 
+  it('locks the currency while a selling price exists', async () => {
+    const product = (
+      await as('owner')
+        .post('/products', {
+          name: 'Settings e2e priced rose',
+          slug: 'settings-e2e-priced-rose',
+          sku: 'SETTINGS-E2E-PRICED',
+          price: '1500',
+        })
+        .expect(201)
+    ).body as { id: string; variants: { id: string }[] };
+
+    const locked = await as('owner')
+      .patch('/settings', { currency: 'EUR' })
+      .expect(409);
+    expect(locked.body).toMatchObject({ code: 'currency_locked' });
+    expect(await publicRead()).toMatchObject({ currencyLocked: true });
+
+    // Removing the only price releases the lock.
+    await as('owner')
+      .patch(`/products/${product.id}/variants/${product.variants[0].id}`, {
+        price: null,
+      })
+      .expect(200);
+    expect(await publicRead()).toMatchObject({ currencyLocked: false });
+    await as('owner').patch('/settings', { currency: 'EUR' }).expect(200);
+  });
+
   it('locks the currency after a goods receipt, other fields still change', async () => {
     await as('owner').patch('/settings', { currency: 'UAH' }).expect(200);
 
