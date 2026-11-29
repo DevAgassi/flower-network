@@ -1,0 +1,107 @@
+---
+title: Seed data and invariants
+module: platform
+kind: reference
+audience: [developer]
+---
+
+# Seed data and invariants
+
+A development tool that fills an empty database with a whole network and a simulated history, and a checker that proves the data is consistent. Code: [`apps/api/src/seed/`](../../../apps/api/src/seed/). Roadmap: PLT-08 ([#30](https://github.com/DevAgassi/flower-network/issues/30)).
+
+Why: screens, reports and imports need realistic data, and the invariants catch bugs that single-feature tests miss (stock that no longer equals its ledger, a document dated before it was created).
+
+## Commands
+
+```bash
+pnpm db:seed --profile tiny|demo|volume [--seed N] [--days N] [--reset] [--database <name>]
+pnpm db:verify [--database <name>]
+```
+
+| Option       | Meaning                                                                                    |
+| ------------ | ------------------------------------------------------------------------------------------ |
+| `--profile`  | Size of the network, default `demo`                                                        |
+| `--seed`     | Integer for the random generator, default 42; the same seed gives the same data            |
+| `--days`     | Days of history ending yesterday; overrides the profile                                    |
+| `--reset`    | Empties the business tables first (see [Guards](#guards))                                  |
+| `--database` | Seeds a separate database on the same server (see [Separate database](#separate-database)) |
+
+## Profiles
+
+| Profile  | Warehouses | Stores | Suppliers | Staff per store / couriers | Days | Catalog (flowers, greenery, packaging, gifts, plants, bouquets) | Time                                 |
+| -------- | ---------- | ------ | --------- | -------------------------- | ---- | --------------------------------------------------------------- | ------------------------------------ |
+| `tiny`   | 1          | 2      | 3         | 1 florist / 1              | 14   | 6, 2, 2, 2, 1, 3                                                | about 7 s                            |
+| `demo`   | 1          | 5      | 6         | 2 florists / 2             | 90   | 40, 8, 8, 10, 8, 16                                             | about 5.5 min (about 1650 documents) |
+| `volume` | 3          | 40     | 20        | 2 florists / 10            | 365  | 360, 30, 30, 50, 50, 80                                         | about 2.5 h (estimate, see below)    |
+
+`volume` takes much longer than `demo` and writes a lot of data: seed it into its own database (`--database flower_volume`), not into the one you develop in. A measured run with `--days 14` took about 7.5 min: 1.5 min of master data (600 products, 3552 variants, 2715 stockable, 240 kits; each store carries 250–400 variants) and about 130 documents a day at about 5 documents/s, with about 60,000 stock batches. A full year extrapolates to about 47,000 documents and 2.5 h. The progress line prints documents/s and an ETA every 10 days. Try `--days 30` first. Sizes come from [`profiles.ts`](../../../apps/api/src/seed/profiles.ts) and [`catalog-data.ts`](../../../apps/api/src/seed/catalog-data.ts).
+
+## What is generated
+
+- **Network:** warehouses and stores.
+- **Staff:** an admin, florists per store and couriers, all with one random password printed once at the end of the run (`admin@seed.flower.test`, `florist.<n>@…`, `courier.<n>@…`).
+- **Suppliers, taxonomies and option types.**
+- **Catalog:** products with variants and bouquets; kits are `stocked` or `made_to_order`. A small share of products stays draft.
+- **History**, played day by day in chronological order:
+  - goods receipts at warehouses;
+  - transfers to stores, including transfers that arrive short (a loss) and transfers still in transit;
+  - write-offs for wilted and damaged goods;
+  - weekly counts at stores and monthly counts at warehouses;
+  - some drafts and cancelled documents.
+
+## Guards
+
+- `NODE_ENV=production` is refused.
+- A database that holds business data is refused unless `--reset` is given. The message names the filled tables.
+- `--reset` truncates every table of the `public` schema **except `users`** (the list comes from the catalog, so new modules are included automatically), restarts identities (document numbers start from 1 again) and deletes staff whose email ends in `@seed.flower.test`. The owner and all other staff are kept. The `drizzle` and `nest_outbox` schemas are not touched. Sessions of deleted staff stay in Redis and fail authentication.
+
+Code: [`guards.ts`](../../../apps/api/src/seed/guards.ts), [`reset.ts`](../../../apps/api/src/seed/reset.ts).
+
+## Separate database
+
+`--database <name>` creates the database on the configured server if it does not exist, applies the Drizzle migrations and the outbox schema (the same as `pnpm db:migrate`) and seeds it. The name must be lower case letters, digits and `_`; `postgres` and names starting with `template` are refused. `pnpm db:verify --database <name>` checks it. Code: [`target-database.ts`](../../../apps/api/src/seed/target-database.ts).
+
+## How it works
+
+- **Services, not SQL.** The seed starts a Nest application context and calls the same services as the API, so every rule of a module applies.
+- **Inputs parsed by the contract.** Services skip the HTTP validation (duplicates, bounds), so the seed parses every input with the zod schema of the module's `<module>.contract.ts` before the call. See the [journal](journal.md).
+- **The database is the simulation state.** Each day starts from the stock the database holds (read-only reads of the inventory tables). This is the one place where a tool reads other modules' tables; modules themselves never do.
+- **Backdating.** Services stamp `now()`. After each step (one service call) [`backdateStep`](../../../apps/api/src/seed/backdate.ts) moves the document columns, the movements it wrote, and their batches and consumptions to the simulated business time. Rows are found by keys (document id, `source_type` + `source_id`, `movement_id`), never by comparing timestamps: clock skew between Node and PostgreSQL cannot leave a row behind and the cost does not grow with the ledger.
+- **Not atomic.** The backdating is a separate statement after the service call. A crash in between leaves a row with the real time; rerun with `--reset`.
+
+## Limitations
+
+There are no sales or orders yet, so stores lose stock only by wilting. Wilted lines are therefore very high until orders exist.
+
+## Invariants (`pnpm db:verify`)
+
+[`invariants.ts`](../../../apps/api/src/seed/invariants.ts) holds a list of SQL queries, each selecting the rows that break a rule. The command is read-only, prints a tick or a cross per check with up to five sample rows, and exits with code 1 if any check fails.
+
+| Name                                  | Rule                                                                                                                          |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `stock_equals_ledger`                 | `physical_qty` equals the sum of the key's movements; every key with movements has a stock row                                |
+| `qty_after_chain`                     | each movement's `qty_after` is the previous one (id order) plus its `qty`                                                     |
+| `batches_equal_stock`                 | open batches of a key add up to its `physical_qty`                                                                            |
+| `batch_remaining_equals_consumptions` | `qty_remaining` equals `qty_received` minus the batch's consumptions                                                          |
+| `movements_match_batches`             | an adding movement creates one batch of its qty; a removing one consumes exactly its qty                                      |
+| `batch_location_matches_movement`     | a batch and its consumptions share location and variant with their movements                                                  |
+| `movement_source_state`               | a movement has the matching type and comes from a document that moved stock                                                   |
+| `document_lines_match_movements`      | lines of posted, shipped or received documents point to a movement of their variant and qty; draft and cancelled ones to none |
+| `transfer_received_balances`          | per line, `transfer_in` is `qty_sent` and `transfer_loss` is the shortfall; a shipped transfer has neither                    |
+| `kits_not_nested`                     | a kit component is not itself a kit                                                                                           |
+| `components_only_on_kits`             | only kit variants have components                                                                                             |
+| `made_to_order_has_no_stock`          | made-to-order variants have no movements                                                                                      |
+| `no_future_timestamps`                | documents, movements and batches are not dated in the future                                                                  |
+| `ledger_times_match_documents`        | a movement is stamped at the step of its document; its batch and consumptions at the movement time                            |
+| `ledger_time_follows_order`           | within a stock key, movement time does not go backwards in id order                                                           |
+| `document_times_ordered`              | document steps happen in order: created, counted, posted or shipped, received, closed                                         |
+
+The time checks tolerate 60 seconds of clock skew: PostgreSQL's `now()` and Node's clock differ by milliseconds and concurrent transactions may commit out of start order, while a forgotten backdating step is off by hours or days.
+
+## Extension rule
+
+Every feature that adds data extends the seed and the checker in the same pull request:
+
+1. Add the data to the seed: master data in [`master-data.ts`](../../../apps/api/src/seed/master-data.ts), or a simulated document type in `simulation/` with a `backdateStep` after each step.
+2. Add its invariants to `INVARIANTS`.
+3. Add a negative case to [`seed.e2e-spec.ts`](../../../apps/api/test/seed.e2e-spec.ts): corrupt the data in a transaction and check that the invariant names it.

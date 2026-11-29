@@ -20,6 +20,8 @@
     "infra:down": "docker compose down",
     "infra:logs": "docker compose logs -f",
     "db:migrate": "turbo run build --filter=@flower/api^... && pnpm --filter @flower/api db:migrate",
+    "db:seed": "turbo run build --filter=@flower/api^... && pnpm --filter @flower/api db:seed",
+    "db:verify": "turbo run build --filter=@flower/api^... && pnpm --filter @flower/api db:verify",
     "db:studio": "pnpm --filter @flower/api db:studio",
     "api:generate": "pnpm --filter @flower/api openapi && pnpm --filter @flower/api-client generate",
     "github:sync": "gh roadmap sync"

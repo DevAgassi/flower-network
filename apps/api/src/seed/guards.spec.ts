@@ -1,0 +1,35 @@
+import { assertCanSeed } from './guards.js';
+
+describe('assertCanSeed', () => {
+  it('always refuses production, even with --reset and an empty database', () => {
+    expect(() =>
+      assertCanSeed({ nodeEnv: 'production', filledTables: [], reset: true }),
+    ).toThrow(/NODE_ENV=production/);
+  });
+
+  it('refuses a non-empty database without --reset and says what to do', () => {
+    expect(() =>
+      assertCanSeed({
+        nodeEnv: 'development',
+        filledTables: ['locations', 'products'],
+        reset: false,
+      }),
+    ).toThrow(/locations, products[\s\S]*--reset[\s\S]*--database/);
+  });
+
+  it('allows a non-empty database with --reset', () => {
+    expect(() =>
+      assertCanSeed({
+        nodeEnv: 'development',
+        filledTables: ['locations'],
+        reset: true,
+      }),
+    ).not.toThrow();
+  });
+
+  it('allows an empty database', () => {
+    expect(() =>
+      assertCanSeed({ nodeEnv: undefined, filledTables: [], reset: false }),
+    ).not.toThrow();
+  });
+});

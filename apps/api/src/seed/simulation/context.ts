@@ -1,0 +1,46 @@
+import type { Database } from '../../database/database.module.js';
+import type { SeedProfile } from '../profiles.js';
+import type { Random } from '../random.js';
+import type { MasterData, StockableVariant } from '../seed-types.js';
+import type { SeedServices } from '../services.js';
+
+/** One simulated day. */
+export interface DayInfo {
+  index: number;
+  /** UTC midnight standing for the calendar date. */
+  date: Date;
+  /** 1 = Monday … 7 = Sunday. */
+  weekday: number;
+  /** Days left after this one; 0 on yesterday, the last simulated day. */
+  daysLeft: number;
+}
+
+/** A received transfer with a loss, closed by the admin the next morning. */
+export interface PendingClose {
+  id: string;
+}
+
+/** Everything the day steps share. */
+export interface SimContext {
+  services: SeedServices;
+  db: Database;
+  master: MasterData;
+  profile: SeedProfile;
+  random: Random;
+  variantById: Map<string, StockableVariant>;
+  /** Store -> variant -> level the store keeps. */
+  storeTargets: Map<string, Map<string, number>>;
+  /** Warehouse -> variant -> level it keeps (the served stores' levels x 1.5). */
+  warehouseTargets: Map<string, Map<string, number>>;
+  pendingCloses: PendingClose[];
+  /** Documents created so far, for the progress line. */
+  documents: number;
+}
+
+export function chunk<T>(items: readonly T[], size: number): T[][] {
+  const parts: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    parts.push(items.slice(i, i + size));
+  }
+  return parts;
+}
