@@ -317,6 +317,76 @@ export class CatalogService {
   }
 
   /**
+   * Kit type and recipe (components in recipe order) of the given variants,
+   * soft-deleted ones included; two queries. Ids that are not variants are
+   * absent from the result. Does not lock: a recipe changed meanwhile is a
+   * valid outcome.
+   */
+  async kitRecipes(
+    ids: readonly string[],
+    db: Database | Transaction = this.db,
+  ): Promise<
+    Map<
+      string,
+      { kitType: KitType; components: { variantId: string; qty: number }[] }
+    >
+  > {
+    const unique = [...new Set(ids)];
+    const result = new Map<
+      string,
+      { kitType: KitType; components: { variantId: string; qty: number }[] }
+    >();
+    if (!unique.length) return result;
+    const [variants, components] = await Promise.all([
+      db
+        .select({ id: productVariants.id, kitType: productVariants.kitType })
+        .from(productVariants)
+        .where(inArray(productVariants.id, unique)),
+      db
+        .select({
+          kitVariantId: variantComponents.kitVariantId,
+          variantId: variantComponents.componentVariantId,
+          qty: variantComponents.qty,
+        })
+        .from(variantComponents)
+        .where(inArray(variantComponents.kitVariantId, unique))
+        .orderBy(asc(variantComponents.position)),
+    ]);
+    for (const v of variants) {
+      result.set(v.id, { kitType: v.kitType, components: [] });
+    }
+    for (const c of components) {
+      result
+        .get(c.kitVariantId)
+        ?.components.push({ variantId: c.variantId, qty: c.qty });
+    }
+    return result;
+  }
+
+  /**
+   * For assemblies: every id must be a live, sellable variant that is a
+   * stocked kit, otherwise `400` listing the ids.
+   */
+  async assertAssemblable(
+    ids: readonly string[],
+    db: Database | Transaction = this.db,
+  ): Promise<void> {
+    const unique = [...new Set(ids)];
+    if (!unique.length) return;
+    const ok = new Set(
+      (await this.sellableRows(unique, db))
+        .filter((r) => r.kitType === 'stocked')
+        .map((r) => r.id),
+    );
+    const bad = unique.filter((id) => !ok.has(id));
+    if (bad.length) {
+      throw new BadRequestException(
+        `Variants that cannot be assembled (unknown, deleted, not sellable or not a stocked kit): ${bad.join(', ')}`,
+      );
+    }
+  }
+
+  /**
    * Replaces the kit type and the recipe of a variant. Locks the kit's
    * product and the components' products in id order, so concurrent recipe
    * writes and deletes serialize without deadlocks.

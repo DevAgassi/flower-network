@@ -6,6 +6,7 @@ import type { MasterData } from '../seed-types.js';
 import type { SeedServices } from '../services.js';
 import { addDays, isoWeekday, utcDay } from './clock.js';
 import type { DayInfo, SimContext } from './context.js';
+import { readStockedKits, runAssemblies } from './assemblies.js';
 import { runCounts } from './counts.js';
 import { receiptGroups, runReceipts } from './receipts.js';
 import { readStocks } from './state.js';
@@ -52,6 +53,7 @@ export async function simulateHistory(
     ...master.warehouses.map((w) => w.id),
     ...master.stores.map((s) => s.id),
   ];
+  const stockedKits = await readStockedKits(db);
   const today = utcDay(options.today);
   const started = Date.now();
 
@@ -70,6 +72,7 @@ export async function simulateHistory(
       stocks = await readStocks(db, locationIds);
     }
     await runTransfers(ctx, day, stocks);
+    await runAssemblies(ctx, day, stockedKits);
     await runWriteOffs(ctx, day);
     await runCounts(ctx, day);
     if ((index + 1) % PROGRESS_EVERY_DAYS === 0 || day.daysLeft === 0) {

@@ -221,7 +221,7 @@ The `Issue` column is filled in once the issue is created.
 | INV-03 | E_INV_S2 | Write-offs with reasons, linked to batches | INV-02 | done | [#44](https://github.com/DevAgassi/flower-network/issues/44) |
 | INV-04 | E_INV_S2 | Stock transfers: `draft → shipped → received → closed`, in-transit, losses | INV-01 | done | [#45](https://github.com/DevAgassi/flower-network/issues/45) |
 | INV-05 | E_INV_S2 | Inventory counts and `count_adjustment` | INV-01 | done | [#46](https://github.com/DevAgassi/flower-network/issues/46) |
-| INV-06 | E_INV_S2 | Bouquet assembly (`assembly_consume` / `assembly_produce`) | INV-02, CAT-06 | todo | [#47](https://github.com/DevAgassi/flower-network/issues/47) |
+| INV-06 | E_INV_S2 | Bouquet assembly (`assembly_consume` / `assembly_produce`) | INV-02, CAT-06 | done | [#47](https://github.com/DevAgassi/flower-network/issues/47) |
 | ADM-01 | E_ADM_S2 | Admin app `apps/admin` (ADR-14): login, layout, role-based navigation | IAM-02, PLT-15 | done | [#48](https://github.com/DevAgassi/flower-network/issues/48) |
 | ADM-02 | E_ADM_S2 | Catalog and locations screens | ADM-01, CAT-01, CAT-02, LOC-01 | done | [#49](https://github.com/DevAgassi/flower-network/issues/49) |
 | ADM-03 | E_ADM_S2 | Inventory & procurement screens (receipts, transfers, counts, write-offs) | ADM-01, INV-01…INV-06, PRC-02 | todo | [#50](https://github.com/DevAgassi/flower-network/issues/50) |

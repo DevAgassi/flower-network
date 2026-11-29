@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### A bouquet's cost is only known inside the ledger call
+
+- **When:** 2026-11-29 · INV-06 (#47)
+- **Symptom:** the `assembly_produce` line needs a unit cost, but which component batches FIFO consumes (and what they cost) is decided inside the same `applyMovements` call, and only one call per transaction is allowed.
+- **Cause:** `batch.unitCost` had to be fixed before the call.
+- **Fix:** `batch.costOfLines` in [`stock-plan.ts`](../../../apps/api/src/inventory/stock-plan.ts) and [`batch-plan.ts`](../../../apps/api/src/inventory/batch-plan.ts): the planner derives the unit cost from the shares of earlier lines. See [Stock batches](batches.md#fifo-rules).
+- **Lesson:** when a document's output value depends on what the ledger picks, derive it inside the planner, not before or after the call.
+
 ### A transfer loss must remove the pieces the same call just added
 
 - **When:** 2026-11-29 · INV-04 (#45)

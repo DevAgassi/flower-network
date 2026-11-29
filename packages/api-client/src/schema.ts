@@ -618,6 +618,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assemblies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Assemblies, newest first
+         * @description Cursor page without lines (`itemCount`, `totalCost`); limited to the locations the user works with.
+         */
+        get: operations["Assemblies_list"];
+        put?: never;
+        /**
+         * Draft an assembly
+         * @description Moves no stock; post the draft to assemble the bouquets.
+         */
+        post: operations["Assemblies_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assemblies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One assembly with its lines and components
+         * @description A posted assembly shows what was consumed; a draft shows a preview of what the current recipes would consume.
+         */
+        get: operations["Assemblies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a draft
+         * @description `items` replaces the whole list of lines. Set `note` to `null` to clear it.
+         */
+        patch: operations["Assemblies_update"];
+        trace?: never;
+    };
+    "/assemblies/{id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a draft: consume the components, produce the bouquets
+         * @description Reads the recipes now and writes one `assembly_consume` movement per component (FIFO) and one `assembly_produce` per kit; the produced batch costs what the components cost. Posting a posted assembly returns it unchanged.
+         */
+        post: operations["Assemblies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assemblies/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a draft */
+        post: operations["Assemblies_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stock-transfers": {
         parameters: {
             query?: never;
@@ -1013,7 +1098,7 @@ export interface components {
          */
         StaffRole: "owner" | "admin" | "florist" | "courier";
         /** @enum {string} */
-        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage";
+        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage";
         ApiError: {
             /** @example 401 */
             statusCode: number;
@@ -1622,6 +1707,129 @@ export interface components {
             locationId?: string;
             note?: string | null;
             items?: components["schemas"]["WriteOffItemInput"][];
+        };
+        /**
+         * @description draft: editable, no stock moved; posted: components consumed and bouquets produced, final; cancelled: dropped draft
+         * @enum {string}
+         */
+        AssemblyStatus: "draft" | "posted" | "cancelled";
+        AssemblyPage: {
+            items: components["schemas"]["AssemblySummary"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        AssemblySummary: {
+            /** Format: uuid */
+            id: string;
+            /** @example AS-12 */
+            number: string;
+            status: components["schemas"]["AssemblyStatus"];
+            /** Format: uuid */
+            locationId: string;
+            note: string | null;
+            totalCost: components["schemas"]["MoneyAmount"] | null;
+            /** Format: uuid */
+            createdBy: string;
+            /** Format: uuid */
+            postedBy: string | null;
+            /** Format: date-time */
+            postedAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            itemCount: number;
+        };
+        Assembly: {
+            /** Format: uuid */
+            id: string;
+            /** @example AS-12 */
+            number: string;
+            status: components["schemas"]["AssemblyStatus"];
+            /** Format: uuid */
+            locationId: string;
+            note: string | null;
+            totalCost: components["schemas"]["MoneyAmount"] | null;
+            /** Format: uuid */
+            createdBy: string;
+            /** Format: uuid */
+            postedBy: string | null;
+            /** Format: date-time */
+            postedAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            items: components["schemas"]["AssemblyItem"][];
+        };
+        AssemblyItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            variantId: string;
+            sku: string;
+            productName: string;
+            qty: number;
+            /** Format: uuid */
+            movementId: string | null;
+            /**
+             * Format: uuid
+             * @description The batch of produced bouquets
+             */
+            batchId: string | null;
+            unitCost: components["schemas"]["MoneyAmount"] | null;
+            cost: components["schemas"]["MoneyAmount"] | null;
+            components: components["schemas"]["AssemblyComponent"][];
+        };
+        /** @description Posted: what was consumed. Draft or cancelled: a preview of the current recipe, without movement, cost and batches */
+        AssemblyComponent: {
+            /** Format: uuid */
+            variantId: string;
+            sku: string;
+            productName: string;
+            qtyPerKit: number;
+            qty: number;
+            /** Format: uuid */
+            movementId: string | null;
+            cost: components["schemas"]["MoneyAmount"] | null;
+            batches: components["schemas"]["AssemblyBatchShare"][];
+        };
+        AssemblyBatchShare: {
+            /** Format: uuid */
+            batchId: string;
+            qty: number;
+            /** Format: date-time */
+            receivedAt: string;
+            unitCost: components["schemas"]["MoneyAmount"] | null;
+        };
+        CreateAssemblyRequest: {
+            /** Format: uuid */
+            locationId: string;
+            note?: string;
+            items: components["schemas"]["AssemblyItemInput"][];
+        };
+        AssemblyItemInput: {
+            /**
+             * Format: uuid
+             * @description A stocked kit
+             */
+            variantId: string;
+            /** @description Bouquets to assemble */
+            qty: number;
+        };
+        /** @description `items` replaces the whole list of lines */
+        UpdateAssemblyRequest: {
+            /** Format: uuid */
+            locationId?: string;
+            note?: string | null;
+            items?: components["schemas"]["AssemblyItemInput"][];
         };
         /**
          * @description draft: editable, no stock moved; shipped: in transit, in no location stock; received: arrived with a shortfall, waits for review; closed: final; cancelled: dropped draft
@@ -4751,6 +4959,356 @@ export interface operations {
                 };
             };
             /** @description The write-off is posted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Assemblies_list: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+                /** @description Only assemblies in this status */
+                status?: "draft" | "posted" | "cancelled";
+                /** @description Only assemblies of this location */
+                locationId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssemblyPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `inventory:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Assemblies_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAssemblyRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assembly"];
+                };
+            };
+            /** @description Invalid body, archived location, a kit that is unknown, deleted, not sellable or not stocked */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `inventory:assemble` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Assemblies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assembly"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `inventory:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Assemblies_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAssemblyRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assembly"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `inventory:assemble` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The assembly is not a draft */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Assemblies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assembly"];
+                };
+            };
+            /** @description The location or a kit became invalid after the draft was saved */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `inventory:assemble` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The assembly is cancelled, or there is not enough stock of a component (insufficient_stock) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Assemblies_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assembly"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `inventory:assemble` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The assembly is posted */
             409: {
                 headers: {
                     [name: string]: unknown;

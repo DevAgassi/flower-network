@@ -334,6 +334,133 @@ export const writeOffItems = pgTable(
   ],
 );
 
+export const assemblyStatus = pgEnum('assembly_status', [
+  'draft',
+  'posted',
+  'cancelled',
+]);
+
+/**
+ * A document that turns component pieces into stocked kits (bouquets) at one
+ * location. A draft is edited freely; posting writes `assembly_consume` and
+ * `assembly_produce` movements and makes it immutable.
+ */
+export const assemblies = pgTable(
+  'assemblies',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    /** Human-readable number, shown as `AS-<n>`. */
+    number: integer('number').notNull().generatedAlwaysAsIdentity(),
+    status: assemblyStatus('status').notNull().default('draft'),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    note: text('note'),
+    /** Cost of the consumed component shares, kopecks; set at posting. */
+    totalCost: bigint('total_cost', { mode: 'bigint' }),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    postedBy: uuid('posted_by').references(() => users.id),
+    postedAt: timestamp('posted_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex('assemblies_number_unique').on(t.number),
+    index('assemblies_location_id_idx').on(t.locationId, t.id),
+    index('assemblies_status_id_idx').on(t.status, t.id),
+    check('assemblies_total_cost', sql`${t.totalCost} >= 0`),
+    check(
+      'assemblies_posted_fields',
+      sql`(${t.status} = 'posted') = (${t.totalCost} is not null) and (${t.status} = 'posted') = (${t.postedAt} is not null) and (${t.postedAt} is null) = (${t.postedBy} is null)`,
+    ),
+    check(
+      'assemblies_cancelled_at',
+      sql`(${t.status} = 'cancelled') = (${t.cancelledAt} is not null)`,
+    ),
+  ],
+);
+
+/** One line per kit; `movement_id`, `unit_cost` and `cost` are set at posting. */
+export const assemblyItems = pgTable(
+  'assembly_items',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    assemblyId: uuid('assembly_id')
+      .notNull()
+      .references(() => assemblies.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    /** The stocked kit to assemble. */
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => productVariants.id),
+    /** Bouquets. */
+    qty: integer('qty').notNull(),
+    /** The `assembly_produce` movement. */
+    movementId: uuid('movement_id').references(() => stockMovements.id),
+    /** Kopecks per bouquet (the produced batch's unit cost). */
+    unitCost: bigint('unit_cost', { mode: 'bigint' }),
+    /** Exact cost of the consumed components, kopecks. */
+    cost: bigint('cost', { mode: 'bigint' }),
+  },
+  (t) => [
+    uniqueIndex('assembly_items_assembly_variant_unique').on(
+      t.assemblyId,
+      t.variantId,
+    ),
+    index('assembly_items_variant_id_idx').on(t.variantId),
+    uniqueIndex('assembly_items_movement_id_unique').on(t.movementId),
+    check('assembly_items_qty', sql`${t.qty} > 0`),
+    check('assembly_items_unit_cost', sql`${t.unitCost} >= 0`),
+    check('assembly_items_cost', sql`${t.cost} >= 0`),
+  ],
+);
+
+/** The recipe snapshot consumed by an item; written only at posting. */
+export const assemblyComponents = pgTable(
+  'assembly_components',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    assemblyItemId: uuid('assembly_item_id')
+      .notNull()
+      .references(() => assemblyItems.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => productVariants.id),
+    /** Pieces per bouquet in the recipe at posting. */
+    qtyPerKit: integer('qty_per_kit').notNull(),
+    /** Total pieces consumed. */
+    qty: integer('qty').notNull(),
+    /** The `assembly_consume` movement. */
+    movementId: uuid('movement_id')
+      .notNull()
+      .references(() => stockMovements.id),
+    cost: bigint('cost', { mode: 'bigint' }).notNull(),
+  },
+  (t) => [
+    index('assembly_components_item_id_idx').on(t.assemblyItemId, t.position),
+    index('assembly_components_variant_id_idx').on(t.variantId),
+    uniqueIndex('assembly_components_movement_id_unique').on(t.movementId),
+    check('assembly_components_qty_per_kit', sql`${t.qtyPerKit} > 0`),
+    check('assembly_components_qty', sql`${t.qty} > 0`),
+    check('assembly_components_cost', sql`${t.cost} >= 0`),
+  ],
+);
+
 export const stockTransferStatus = pgEnum('stock_transfer_status', [
   'draft',
   'shipped',
@@ -569,6 +696,10 @@ export type StockMovement = typeof stockMovements.$inferSelect;
 export type StockMovementType = (typeof stockMovementType.enumValues)[number];
 export type StockSourceType = (typeof stockSourceType.enumValues)[number];
 export type StockBatch = typeof stockBatches.$inferSelect;
+export type Assembly = typeof assemblies.$inferSelect;
+export type AssemblyItem = typeof assemblyItems.$inferSelect;
+export type AssemblyComponent = typeof assemblyComponents.$inferSelect;
+export type AssemblyStatus = (typeof assemblyStatus.enumValues)[number];
 export type WriteOff = typeof writeOffs.$inferSelect;
 export type WriteOffItem = typeof writeOffItems.$inferSelect;
 export type WriteOffStatus = (typeof writeOffStatus.enumValues)[number];

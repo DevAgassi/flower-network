@@ -11,8 +11,7 @@ export interface StockMovementLine {
   reason?: string | null;
   /**
    * The batch a line that adds stock creates (required then, forbidden on a
-   * line that removes stock): its unit cost and, for a transfer, the date
-   * the pieces first arrived (defaults to now).
+   * line that removes stock), see `BatchInput`.
    */
   batch?: BatchInput;
   /**
@@ -31,12 +30,29 @@ export interface StockMovementLine {
   fromLine?: number;
 }
 
-/** What an incoming line knows about the batch it creates. */
-export interface BatchInput {
-  /** Kopecks per piece, `>= 0`. */
-  unitCost: bigint;
-  receivedAt?: Date;
-}
+/**
+ * What an incoming line knows about the batch it creates: its unit cost,
+ * either fixed or derived from earlier lines of the same call, and, for a
+ * transfer, the date the pieces first arrived (defaults to now).
+ */
+export type BatchInput = { receivedAt?: Date } & (
+  | {
+      /** Kopecks per piece, `>= 0`. */
+      unitCost: bigint;
+      costOfLines?: never;
+    }
+  | {
+      /**
+       * Indexes of earlier removing lines of the same call, of any location
+       * and variant: the batch's unit cost is the cost of the pieces they
+       * took (their batch shares), divided by this line's quantity and
+       * rounded half up to a kopeck. An assembled bouquet costs what its
+       * flowers cost.
+       */
+      costOfLines: readonly number[];
+      unitCost?: never;
+    }
+);
 
 /** The document a set of movements comes from. */
 export interface StockSource {
@@ -134,7 +150,7 @@ export function assertValidLines(
     if (!SOURCES[type].includes(source.type)) {
       throw new Error(`A ${type} movement cannot come from a ${source.type}`);
     }
-    assertValidBatch(line);
+    assertValidBatch(lines, index);
     assertValidFromLine(lines, index);
   }
 }
@@ -170,7 +186,11 @@ function assertValidFromLine(
  * A line that adds stock creates a batch; one that removes stock does not
  * (it may only name an existing one through `batchId`).
  */
-function assertValidBatch(line: StockMovementLine): void {
+function assertValidBatch(
+  lines: readonly StockMovementLine[],
+  index: number,
+): void {
+  const line = lines[index];
   const { type, qty, batch } = line;
   if (qty < 0) {
     if (batch !== undefined) {
@@ -186,8 +206,19 @@ function assertValidBatch(line: StockMovementLine): void {
   if (batch === undefined) {
     throw new Error(`A ${type} movement adding stock needs a batch`);
   }
-  const { unitCost, receivedAt } = batch;
-  if (typeof unitCost !== 'bigint' || unitCost < 0n || unitCost > MAX_BIGINT) {
+  const { unitCost, costOfLines, receivedAt } = batch;
+  if (costOfLines !== undefined) {
+    if (unitCost !== undefined) {
+      throw new Error(
+        `A ${type} batch cannot have both unitCost and costOfLines`,
+      );
+    }
+    assertValidCostOfLines(lines, index, costOfLines);
+  } else if (
+    typeof unitCost !== 'bigint' ||
+    unitCost < 0n ||
+    unitCost > MAX_BIGINT
+  ) {
     throw new Error(
       `Invalid unit cost ${String(unitCost)} for a ${type} batch`,
     );
@@ -197,6 +228,26 @@ function assertValidBatch(line: StockMovementLine): void {
     !(receivedAt instanceof Date && Number.isFinite(receivedAt.getTime()))
   ) {
     throw new Error(`Invalid received date for a ${type} batch`);
+  }
+}
+
+/** `costOfLines` names distinct earlier removing lines, at least one. */
+function assertValidCostOfLines(
+  lines: readonly StockMovementLine[],
+  index: number,
+  costOfLines: readonly number[],
+): void {
+  const bad =
+    !Array.isArray(costOfLines) ||
+    !costOfLines.length ||
+    new Set(costOfLines).size !== costOfLines.length ||
+    costOfLines.some(
+      (i) => !Number.isInteger(i) || i < 0 || i >= index || lines[i].qty >= 0,
+    );
+  if (bad) {
+    throw new Error(
+      `Line ${index}: costOfLines must name distinct earlier removing lines`,
+    );
   }
 }
 

@@ -51,15 +51,16 @@ The planner is [`batch-plan.ts`](../../../apps/api/src/inventory/batch-plan.ts) 
 ```
 
 - **Batch created by the same call:** a removing line may carry `fromLine`, the index of an **earlier adding line** of the same call (same location and variant); the pieces then come from the batch that line created, wherever it sits in the queue. It cannot be combined with `batchId`, and an adding line must not carry it. A bad index, or a batch holding too few pieces, is a bug of the caller: a plain `Error` (`500`). [Transfers](transfers.md) use it: a lost piece is taken from the batch its own `transfer_in` just created, never from the receiver's older stock.
+- **Cost from earlier lines:** an adding line may carry `batch.costOfLines` instead of `unitCost`: the indexes of earlier **removing** lines of the same call, of any location and variant, distinct and at least one. The batch `unit_cost` is the cost of the pieces those lines took (sum of `qty × unit_cost` of their shares) divided by this line's `qty`, rounded half up (`unitCostOf` in `batch-plan.ts`). Both `unitCost` and `costOfLines`, a bad index or an empty list is a bug of the caller: a plain `Error` (`500`). [Assemblies](assemblies.md#cost-of-a-bouquet) use it: a bouquet costs what its flowers cost.
 - **Order of lines:** callers pass pinned lines before FIFO lines, or a FIFO line of the same key may eat the chosen batch. If it did, `planBatches` throws a plain `Error` (`500`). `batchId` on an adding line, and pinning a batch created by the same call, are bugs of the caller too (plain `Error` / `insufficient_batch_stock`).
 
 ## `applyMovements` and batches
 
-- An adding line **must** carry `batch: { unitCost: bigint, receivedAt?: Date }`; `receivedAt` defaults to now. A removing line **must not** carry `batch`. A violation is a bug of the calling document: a plain `Error`, so `500`.
+- An adding line **must** carry `batch: { unitCost: bigint, receivedAt?: Date }` or `batch: { costOfLines: number[], receivedAt?: Date }` (exactly one of the two); `receivedAt` defaults to now. A removing line **must not** carry `batch`. A violation is a bug of the calling document: a plain `Error`, so `500`.
 - Batches have no locks of their own. They are read and written only under the `location_stocks` row lock taken by `lockStocks` ([Locking](ledger.md#locking)).
 - Before planning, the open batches of every locked key are summed and compared with `physical_qty`. A mismatch throws `Error('stock batches out of sync …')` (`500`) instead of consuming from a wrong base.
 - A shortage is still `409 insufficient_stock` and writes nothing.
-- The result is `AppliedMovement[]`: the inserted movement plus `batches: { batchId, qty, unitCost, receivedAt }[]`. For an incoming line it is the one created batch; for an outgoing line, the consumed shares. Callers use it to sum the cost (INV-06) and snapshot the cost of a sold item (ORD-01).
+- The result is `AppliedMovement[]`: the inserted movement plus `batches: { batchId, qty, unitCost, receivedAt }[]`. For an incoming line it is the one created batch; for an outgoing line, the consumed shares. Callers use it to sum the cost ([assemblies](assemblies.md)) and snapshot the cost of a sold item (ORD-01).
 
 No backfill migration: INV-01 had no write path, so no stock exists without batches. No outbox event and no metrics, for the same reasons as the ledger.
 
@@ -76,7 +77,6 @@ Contract: [`inventory.contract.ts`](../../../apps/api/src/inventory/inventory.co
 
 ## Not done yet
 
-- Cost of an assembled bouquet (INV-06).
 - Batch shares in the movements list.
 - Batch screens (ADM-03); expiry dates.
 - Reconciliation (INV-08) will also check batches against `physical_qty`.

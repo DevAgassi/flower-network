@@ -9,7 +9,7 @@ audience: [developer]
 
 What a bouquet is made of and how it is made. A **kit** is a variant built from other variants (its **components**), each with a quantity in pieces. The kit type says whether the bouquet is assembled in advance and holds stock (`stocked`) or is assembled for each order (`made_to_order`). Issue: [#39](https://github.com/DevAgassi/flower-network/issues/39) · Spec: [init.md §4.2](../../../init.md).
 
-The recipe is read by later features: bouquet assembly (INV-06, [#47](https://github.com/DevAgassi/flower-network/issues/47)) consumes the components of a `stocked` kit; availability per location (INV-07, [#51](https://github.com/DevAgassi/flower-network/issues/51)) computes a `made_to_order` kit as `min(floor(available(component) / qty))`.
+The recipe is read by later features: [bouquet assembly](../inventory/assemblies.md) (INV-06, [#47](https://github.com/DevAgassi/flower-network/issues/47)) consumes the components of a `stocked` kit; availability per location (INV-07, [#51](https://github.com/DevAgassi/flower-network/issues/51)) computes a `made_to_order` kit as `min(floor(available(component) / qty))`.
 
 ## Data
 
@@ -17,11 +17,11 @@ Code: [`catalog.schema.ts`](../../../apps/api/src/catalog/catalog.schema.ts), mi
 
 **`product_variants.kit_type`** — enum `kit_type`, default `none`:
 
-| Value           | Meaning                                                                                     |
-| --------------- | ------------------------------------------------------------------------------------------- |
-| `none`          | An ordinary item. No components.                                                            |
-| `stocked`       | Assembled in advance; holds its own stock. Assembly is a separate operation (INV-06).       |
-| `made_to_order` | Assembled for each order; holds no stock, its availability is computed from its components. |
+| Value           | Meaning                                                                                                                |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `none`          | An ordinary item. No components.                                                                                       |
+| `stocked`       | Assembled in advance; holds its own stock. Assembly is a separate document ([assemblies](../inventory/assemblies.md)). |
+| `made_to_order` | Assembled for each order; holds no stock, its availability is computed from its components.                            |
 
 **`variant_components`** — the recipe, one row per component. `kit_variant_id` (FK), `component_variant_id` (FK), `qty` (pieces), `position` (order in the recipe).
 
@@ -49,7 +49,7 @@ Rows of a deleted kit stay: history (orders, assembly documents) may still need 
 | A `made_to_order` variant cannot hold stock: goods receipts refuse it                                                                                                                    | `assertStockable`, `400`                                                                           |
 | Draft products may be components (wraps, ribbons are not shown to customers)                                                                                                             | no check on `status`                                                                               |
 
-Not checked: switching a `stocked` kit to `made_to_order` while it still has stock. The catalog does not read inventory tables; INV-06 and INV-07 decide what happens to that stock.
+Not checked: switching a `stocked` kit to `made_to_order` while it still has stock. The catalog does not read inventory tables. Assembly refuses a kit that is no longer `stocked` (`assertAssemblable`, `400`); the existing stock stays, and INV-07 decides how it is shown.
 
 ## Concurrency
 
@@ -83,8 +83,8 @@ PUT /products/:id/variants/:variantId/composition
 
 ## Not yet
 
-- Assembly of `stocked` kits and its movements (INV-06); availability of `made_to_order` kits (INV-07).
+- Availability of `made_to_order` kits (INV-07). Assembly of `stocked` kits is done: [assemblies](../inventory/assemblies.md).
 - Free-form bouquets at the POS (POS-04, [#71](https://github.com/DevAgassi/flower-network/issues/71)): the order line keeps its own components.
 - Nested kits, substitutes ("any 5 green stems"), recipes of one size derived from another.
-- Prices and costs computed from components (price is CAT-04, cost comes from assembly).
+- Prices and costs computed from components (price is CAT-04, cost comes from assembly, see [assemblies](../inventory/assemblies.md#cost-of-a-bouquet)).
 - Outbox events.

@@ -409,3 +409,61 @@ describe('planBatches: fromLine', () => {
     ).toThrow(/holds too few pieces/);
   });
 });
+
+describe('planBatches: costOfLines', () => {
+  const V3 = '0190b000-0000-7000-8000-00000000000c';
+  const take = (qty: number, variantId = V1) =>
+    line(-qty, { variantId, type: 'assembly_consume' });
+  const make = (qty: number, costOfLines: number[]) =>
+    line(qty, {
+      variantId: V3,
+      type: 'assembly_produce',
+      batch: { costOfLines },
+    });
+
+  function costOf(batches: OpenBatch[], lines: StockMovementLine[]) {
+    const stock = new Map<string, number>([
+      [stockKey({ locationId: L1, variantId: V3 }), 0],
+    ]);
+    for (const b of batches) {
+      const key = stockKey(b);
+      stock.set(key, (stock.get(key) ?? 0) + b.qtyRemaining);
+    }
+    const plan = planBatches(stock, batches, lines, NOW, ids());
+    return plan.created[0].unitCost;
+  }
+
+  it('takes the cost from the shares of several batches and lines', () => {
+    // 2 x 100 + 1 x 300 from V1, 3 x 50 from V2: 650 / 2 = 325
+    const cost = costOf(
+      [
+        batch('a', day(1), 2, 100n),
+        batch('b', day(2), 5, 300n),
+        batch('c', day(1), 9, 50n, V2),
+      ],
+      [take(3), take(3, V2), make(2, [0, 1])],
+    );
+    expect(cost).toBe(325n);
+  });
+
+  it.each([
+    [49995n, 2, 24998n],
+    [49994n, 2, 24997n],
+    [10n, 3, 3n],
+    [11n, 3, 4n],
+  ])(
+    'rounds half up: total %s over %s pieces is %s',
+    (total, qty, expected) => {
+      const cost = costOf(
+        [batch('a', day(1), 1, total)],
+        [take(1), make(qty, [0])],
+      );
+      expect(cost).toBe(expected);
+    },
+  );
+
+  it('gives a zero cost for zero-cost shares', () => {
+    const cost = costOf([batch('a', day(1), 5, 0n)], [take(5), make(3, [0])]);
+    expect(cost).toBe(0n);
+  });
+});

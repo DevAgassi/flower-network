@@ -131,6 +131,11 @@ export const INVARIANTS: readonly Invariant[] = [
           select 1 from write_offs d
           where d.id = m.source_id and d.status = 'posted'
             and d.location_id = m.location_id)
+        when 'assembly' then m.type not in ('assembly_consume', 'assembly_produce')
+          or not exists (
+            select 1 from assemblies d
+            where d.id = m.source_id and d.status = 'posted'
+              and d.location_id = m.location_id)
         when 'stock_count' then m.type <> 'count_adjustment' or not exists (
           select 1 from stock_counts d
           where d.id = m.source_id and d.status = 'posted'
@@ -179,6 +184,97 @@ export const INVARIANTS: readonly Invariant[] = [
       left join stock_movements m on m.id = i.out_movement_id
       where (d.status in ('shipped', 'received', 'closed')) <> (m.id is not null)
         or m.variant_id <> i.variant_id or m.qty <> -i.qty_sent
+    `,
+  },
+  {
+    name: 'assembly_movements_match_lines',
+    description:
+      'every assembly_consume / assembly_produce movement is referenced by exactly one component / item row of a posted assembly; every item and component of a posted assembly has its movement (variant, quantity and location match); drafts and cancelled assemblies have none',
+    query: sql`
+      select 'movement' as row, m.id, m.type::text as detail
+      from stock_movements m
+      where m.type = 'assembly_consume' and (
+        select count(*) from assembly_components c
+        join assembly_items i on i.id = c.assembly_item_id
+        join assemblies a on a.id = i.assembly_id
+        where c.movement_id = m.id and a.status = 'posted'
+          and a.id = m.source_id and a.location_id = m.location_id) <> 1
+      union all
+      select 'movement', m.id, m.type::text
+      from stock_movements m
+      where m.type = 'assembly_produce' and (
+        select count(*) from assembly_items i
+        join assemblies a on a.id = i.assembly_id
+        where i.movement_id = m.id and a.status = 'posted'
+          and a.id = m.source_id and a.location_id = m.location_id) <> 1
+      union all
+      select 'item', i.id, a.status::text
+      from assembly_items i
+      join assemblies a on a.id = i.assembly_id
+      left join stock_movements m on m.id = i.movement_id
+      where (a.status = 'posted') <> (m.id is not null)
+        or m.variant_id <> i.variant_id or m.qty <> i.qty
+        or m.type <> 'assembly_produce'
+      union all
+      select 'component', c.id, a.status::text
+      from assembly_components c
+      join assembly_items i on i.id = c.assembly_item_id
+      join assemblies a on a.id = i.assembly_id
+      join stock_movements m on m.id = c.movement_id
+      where a.status <> 'posted'
+        or m.variant_id <> c.variant_id or m.qty <> -c.qty
+        or m.type <> 'assembly_consume'
+        or c.qty <> c.qty_per_kit * i.qty
+      union all
+      select 'item without components', i.id, a.status::text
+      from assembly_items i
+      join assemblies a on a.id = i.assembly_id
+      where a.status = 'posted' and not exists (
+        select 1 from assembly_components c where c.assembly_item_id = i.id)
+    `,
+  },
+  {
+    name: 'assembly_costs_add_up',
+    description:
+      'a posted assembly costs the sum of its items and an item the sum of its components; the produced batch unit cost is the item cost per bouquet rounded half up (|unit_cost x qty - cost| x 2 <= qty)',
+    query: sql`
+      select 'assembly' as row, a.id, a.total_cost as expected, s.total as actual
+      from assemblies a
+      join (
+        select assembly_id, sum(cost) as total from assembly_items group by assembly_id
+      ) s on s.assembly_id = a.id
+      where a.status = 'posted' and a.total_cost is distinct from s.total
+      union all
+      select 'item', i.id, i.cost, s.total
+      from assembly_items i
+      join assemblies a on a.id = i.assembly_id
+      left join (
+        select assembly_item_id, sum(cost) as total
+        from assembly_components group by assembly_item_id
+      ) s on s.assembly_item_id = i.id
+      where a.status = 'posted' and i.cost is distinct from s.total
+      union all
+      select 'unit cost', i.id, i.cost, i.unit_cost * i.qty
+      from assembly_items i
+      join assemblies a on a.id = i.assembly_id
+      where a.status = 'posted'
+        and (i.unit_cost is null or abs(i.unit_cost * i.qty - i.cost) * 2 > i.qty)
+      union all
+      select 'batch', i.id, i.unit_cost, b.unit_cost
+      from assembly_items i
+      join stock_batches b on b.movement_id = i.movement_id
+      where i.unit_cost is distinct from b.unit_cost
+    `,
+  },
+  {
+    name: 'assembled_variants_are_stocked_kits',
+    description:
+      'assembly lines name kit variants (a seeded catalog never changes a kit type after assembling)',
+    query: sql`
+      select i.id, i.variant_id, v.kit_type
+      from assembly_items i
+      join product_variants v on v.id = i.variant_id
+      where v.kit_type <> 'stocked'
     `,
   },
   {
@@ -264,6 +360,8 @@ export const INVARIANTS: readonly Invariant[] = [
         union all
         select 'write_off', id, posted_at, null from write_offs
         union all
+        select 'assembly', id, posted_at, null from assemblies
+        union all
         select 'stock_count', id, posted_at, null from stock_counts
         union all
         select 'stock_transfer', id, shipped_at, 'out' from stock_transfers
@@ -312,6 +410,9 @@ export const INVARIANTS: readonly Invariant[] = [
         or received_at > coalesce(posted_at, now()) + ${SKEW}
       union all
       select 'write_off', id, status::text from write_offs
+      where posted_at < created_at - ${SKEW} or cancelled_at < created_at - ${SKEW}
+      union all
+      select 'assembly', id, status::text from assemblies
       where posted_at < created_at - ${SKEW} or cancelled_at < created_at - ${SKEW}
       union all
       select 'stock_count', id, status::text from stock_counts
