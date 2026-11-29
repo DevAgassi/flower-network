@@ -8,13 +8,13 @@ import {
 import { useServerFn } from '@tanstack/react-start';
 import { useTranslations } from 'use-intl';
 import { ConfirmDialog } from '#/components/confirm-dialog';
+import { DocumentError } from '#/components/documents/document-error';
 import { DocumentStatusBadge } from '#/components/documents/document-status-badge';
 import {
   GoodsReceiptForm,
   type ReceiptFormValues,
 } from '#/components/goods-receipt-form';
 import { GoodsReceiptView } from '#/components/goods-receipt-view';
-import { ReceiptError } from '#/components/receipt-error';
 import { Button } from '#/components/ui/button';
 import { accessibleLocations } from '#/locations/accessible';
 import type { ApiError } from '#/server/failure';
@@ -45,6 +45,7 @@ function GoodsReceiptDetail() {
   const { receipt, locations } = Route.useLoaderData();
   const { me } = Route.useRouteContext();
   const t = useTranslations('goodsReceipts.detail');
+  const rejected = useTranslations('goodsReceipts.errors')('rejected');
   const common = useTranslations('common');
   const router = useRouter();
   const update = useServerFn(updateGoodsReceipt);
@@ -109,7 +110,7 @@ function GoodsReceiptDetail() {
           <DocumentStatusBadge status={receipt.status} />
         </div>
       </div>
-      <ReceiptError error={error} />
+      <DocumentError error={error} rejectedMessage={rejected} />
       {saved && !error && (
         <p role="status" className="text-sm">
           {t('saved')}

@@ -1,0 +1,59 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('./api', () => ({ onUnauthorized: vi.fn() }));
+
+const { failure, stockFailure } = await import('./failure');
+
+const variantId = '0198a0b0-0000-7000-8000-000000000001';
+const status = (code: number) => new Response(null, { status: code });
+
+describe('stockFailure', () => {
+  it('maps insufficient_stock to the short lines', () => {
+    expect(
+      stockFailure(
+        status(409),
+        {
+          code: 'insufficient_stock',
+          items: [
+            { variantId, available: 12, requested: 50 },
+            { available: 0, requested: 1 },
+          ],
+        },
+        'documentNotDraft',
+      ),
+    ).toEqual({
+      ok: false,
+      error: 'insufficientStock',
+      shortages: [{ variantId, available: 12, requested: 50 }],
+    });
+  });
+
+  it('tolerates a body without items', () => {
+    expect(
+      stockFailure(
+        status(409),
+        { code: 'insufficient_stock' },
+        'documentNotDraft',
+      ),
+    ).toEqual({ ok: false, error: 'insufficientStock', shortages: [] });
+  });
+
+  it('maps any other 409 to the conflict of the call', () => {
+    expect(
+      stockFailure(status(409), { code: 'other' }, 'documentNotDraft'),
+    ).toEqual({ ok: false, error: 'documentNotDraft' });
+    expect(stockFailure(status(409), undefined, 'documentNotDraft')).toEqual({
+      ok: false,
+      error: 'documentNotDraft',
+    });
+  });
+
+  it('delegates other statuses to failure', () => {
+    expect(stockFailure(status(400), undefined, 'documentNotDraft')).toEqual(
+      failure(status(400)),
+    );
+    expect(() =>
+      stockFailure(status(500), undefined, 'documentNotDraft'),
+    ).toThrow();
+  });
+});

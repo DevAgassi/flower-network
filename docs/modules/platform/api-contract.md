@@ -119,7 +119,7 @@ A phone number or an email address uses the shared `phoneSchema` and `emailSchem
 
 ## Authentication in the contract
 
-Every route requires a session unless marked `@Public()` ([Sign-in and sessions](../identity/sessions.md#protecting-routes)). Protected operations carry `@ApiBearerAuth()`, so `openapi.json` shows the bearer requirement and the client passes the token. Errors use the shared `ApiError` schema ([`errors.contract.ts`](../../../apps/api/src/openapi/errors.contract.ts)): `@ApiResponse({ status: HttpStatus.UNAUTHORIZED, standardSchema: apiErrorSchema })`. `ApiError` has an optional `code`, a machine-readable reason set by some conflicts (for example `currency_locked`); clients branch on it, not on the message.
+Every route requires a session unless marked `@Public()` ([Sign-in and sessions](../identity/sessions.md#protecting-routes)). Protected operations carry `@ApiBearerAuth()`, so `openapi.json` shows the bearer requirement and the client passes the token. Errors use the shared `ApiError` schema ([`errors.contract.ts`](../../../apps/api/src/openapi/errors.contract.ts)): `@ApiResponse({ status: HttpStatus.UNAUTHORIZED, standardSchema: apiErrorSchema })`. `ApiError` has an optional `code`, a machine-readable reason set by some conflicts (for example `currency_locked`); clients branch on it, not on the message. `insufficient_stock` and `insufficient_batch_stock` also set the optional `items`: the short lines `{ locationId?, variantId?, batchId?, available, requested }`, so a screen can say what is missing.
 
 ## Rules
 

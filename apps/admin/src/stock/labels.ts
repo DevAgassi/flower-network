@@ -40,21 +40,34 @@ export function formatSignedQty(qty: number): string {
   return qty > 0 ? `+${qty}` : qty < 0 ? `\u2212${-qty}` : '0';
 }
 
-export type SourceLink = { to: '/goods-receipts/$id'; params: { id: string } };
+export type SourceLink =
+  | { to: '/goods-receipts/$id'; params: { id: string } }
+  | { to: '/stock-transfers/$id'; params: { id: string } }
+  | { to: '/stock-counts/$id'; params: { id: string } };
 
 /**
- * Where a batch or movement source opens. Only goods receipts have a screen
- * so far, and only for users who may read procurement; null means plain text.
+ * Where a batch or movement source opens. Goods receipts, transfers and
+ * counts have a screen, each for users who may read it; null means plain text.
  */
 export function sourceHref(
   source: { type: StockSourceType; id: string },
   permissions: readonly Permission[],
 ): SourceLink | null {
+  const params = { id: source.id };
   if (
     source.type === 'goods_receipt' &&
     permissions.includes('procurement:read')
   ) {
-    return { to: '/goods-receipts/$id', params: { id: source.id } };
+    return { to: '/goods-receipts/$id', params };
+  }
+  if (
+    source.type === 'stock_transfer' &&
+    permissions.includes('inventory:read')
+  ) {
+    return { to: '/stock-transfers/$id', params };
+  }
+  if (source.type === 'stock_count' && permissions.includes('inventory:read')) {
+    return { to: '/stock-counts/$id', params };
   }
   return null;
 }

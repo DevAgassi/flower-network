@@ -16,15 +16,29 @@ export type ApiError =
   | 'componentCannotBeKit'
   | 'supplierTaken'
   | 'documentNotDraft'
+  | 'documentStatusChanged'
+  | 'insufficientStock'
   | 'currencyLocked';
 
 /** Errors a 409 can map to. */
 export type ConflictError = Exclude<
   ApiError,
-  'forbidden' | 'invalid' | 'notFound'
+  'forbidden' | 'invalid' | 'notFound' | 'insufficientStock'
 >;
 
-export type Failure = { ok: false; error: ApiError };
+/** A line the stock cannot cover: what the location holds and what the document asked for. */
+export type Shortage = {
+  variantId: string;
+  available: number;
+  requested: number;
+};
+
+export type Failure = {
+  ok: false;
+  error: ApiError;
+  /** Set with `insufficientStock`: the lines that are short. */
+  shortages?: Shortage[];
+};
 
 /**
  * Maps a non-2xx API answer to a typed failure; anything unexpected throws
@@ -46,4 +60,37 @@ export function failure(response: Response, conflict?: ConflictError): Failure {
     default:
       throw new Error(`API responded ${response.status}`);
   }
+}
+
+/** The part of an API error body that names short lines. */
+type ShortageBody = {
+  code?: string;
+  items?: { variantId?: string; available: number; requested: number }[];
+};
+
+/**
+ * Like `failure`, for calls whose 409 may be `insufficient_stock` (ship, post):
+ * that answer becomes `insufficientStock` with the short lines, any other 409
+ * means `conflict`.
+ */
+export function stockFailure(
+  response: Response,
+  error: ShortageBody | undefined,
+  conflict: ConflictError,
+): Failure {
+  if (response.status === 409 && error?.code === 'insufficient_stock') {
+    const shortages = (error.items ?? []).flatMap((item) =>
+      item.variantId
+        ? [
+            {
+              variantId: item.variantId,
+              available: item.available,
+              requested: item.requested,
+            },
+          ]
+        : [],
+    );
+    return { ok: false, error: 'insufficientStock', shortages };
+  }
+  return failure(response, conflict);
 }

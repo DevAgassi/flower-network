@@ -21,6 +21,8 @@ import { Route as AppAuthedProductsRouteImport } from './routes/_app/_authed/pro
 import { Route as AppAuthedSettingsRouteImport } from './routes/_app/_authed/settings'
 import { Route as AppAuthedStaffRouteImport } from './routes/_app/_authed/staff'
 import { Route as AppAuthedStockRouteImport } from './routes/_app/_authed/stock'
+import { Route as AppAuthedStockCountsRouteImport } from './routes/_app/_authed/stock-counts'
+import { Route as AppAuthedStockTransfersRouteImport } from './routes/_app/_authed/stock-transfers'
 import { Route as AppAuthedSuppliersRouteImport } from './routes/_app/_authed/suppliers'
 import { Route as AppAuthedTaxonomiesRouteImport } from './routes/_app/_authed/taxonomies'
 import { Route as AppAuthedGoodsReceiptsIndexRouteImport } from './routes/_app/_authed/goods-receipts/index'
@@ -35,6 +37,12 @@ import { Route as AppAuthedProductsNewRouteImport } from './routes/_app/_authed/
 import { Route as AppAuthedStaffIndexRouteImport } from './routes/_app/_authed/staff/index'
 import { Route as AppAuthedStaffIdRouteImport } from './routes/_app/_authed/staff/$id'
 import { Route as AppAuthedStaffNewRouteImport } from './routes/_app/_authed/staff/new'
+import { Route as AppAuthedStockCountsIndexRouteImport } from './routes/_app/_authed/stock-counts/index'
+import { Route as AppAuthedStockCountsIdRouteImport } from './routes/_app/_authed/stock-counts/$id'
+import { Route as AppAuthedStockCountsNewRouteImport } from './routes/_app/_authed/stock-counts/new'
+import { Route as AppAuthedStockTransfersIndexRouteImport } from './routes/_app/_authed/stock-transfers/index'
+import { Route as AppAuthedStockTransfersIdRouteImport } from './routes/_app/_authed/stock-transfers/$id'
+import { Route as AppAuthedStockTransfersNewRouteImport } from './routes/_app/_authed/stock-transfers/new'
 import { Route as AppAuthedStockIndexRouteImport } from './routes/_app/_authed/stock/index'
 import { Route as AppAuthedSuppliersIndexRouteImport } from './routes/_app/_authed/suppliers/index'
 import { Route as AppAuthedSuppliersIdRouteImport } from './routes/_app/_authed/suppliers/$id'
@@ -98,6 +106,16 @@ const AppAuthedStaffRoute = AppAuthedStaffRouteImport.update({
 const AppAuthedStockRoute = AppAuthedStockRouteImport.update({
   id: '/stock',
   path: '/stock',
+  getParentRoute: () => AppAuthedRoute,
+} as any)
+const AppAuthedStockCountsRoute = AppAuthedStockCountsRouteImport.update({
+  id: '/stock-counts',
+  path: '/stock-counts',
+  getParentRoute: () => AppAuthedRoute,
+} as any)
+const AppAuthedStockTransfersRoute = AppAuthedStockTransfersRouteImport.update({
+  id: '/stock-transfers',
+  path: '/stock-transfers',
   getParentRoute: () => AppAuthedRoute,
 } as any)
 const AppAuthedSuppliersRoute = AppAuthedSuppliersRouteImport.update({
@@ -173,6 +191,40 @@ const AppAuthedStaffNewRoute = AppAuthedStaffNewRouteImport.update({
   path: '/new',
   getParentRoute: () => AppAuthedStaffRoute,
 } as any)
+const AppAuthedStockCountsIndexRoute =
+  AppAuthedStockCountsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AppAuthedStockCountsRoute,
+  } as any)
+const AppAuthedStockCountsIdRoute = AppAuthedStockCountsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AppAuthedStockCountsRoute,
+} as any)
+const AppAuthedStockCountsNewRoute = AppAuthedStockCountsNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppAuthedStockCountsRoute,
+} as any)
+const AppAuthedStockTransfersIndexRoute =
+  AppAuthedStockTransfersIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AppAuthedStockTransfersRoute,
+  } as any)
+const AppAuthedStockTransfersIdRoute =
+  AppAuthedStockTransfersIdRouteImport.update({
+    id: '/$id',
+    path: '/$id',
+    getParentRoute: () => AppAuthedStockTransfersRoute,
+  } as any)
+const AppAuthedStockTransfersNewRoute =
+  AppAuthedStockTransfersNewRouteImport.update({
+    id: '/new',
+    path: '/new',
+    getParentRoute: () => AppAuthedStockTransfersRoute,
+  } as any)
 const AppAuthedStockIndexRoute = AppAuthedStockIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -216,6 +268,8 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AppAuthedSettingsRoute
   '/staff': typeof AppAuthedStaffRouteWithChildren
   '/stock': typeof AppAuthedStockRouteWithChildren
+  '/stock-counts': typeof AppAuthedStockCountsRouteWithChildren
+  '/stock-transfers': typeof AppAuthedStockTransfersRouteWithChildren
   '/suppliers': typeof AppAuthedSuppliersRouteWithChildren
   '/taxonomies': typeof AppAuthedTaxonomiesRouteWithChildren
   '/goods-receipts/$id': typeof AppAuthedGoodsReceiptsIdRoute
@@ -226,6 +280,10 @@ export interface FileRoutesByFullPath {
   '/products/new': typeof AppAuthedProductsNewRoute
   '/staff/$id': typeof AppAuthedStaffIdRoute
   '/staff/new': typeof AppAuthedStaffNewRoute
+  '/stock-counts/$id': typeof AppAuthedStockCountsIdRoute
+  '/stock-counts/new': typeof AppAuthedStockCountsNewRoute
+  '/stock-transfers/$id': typeof AppAuthedStockTransfersIdRoute
+  '/stock-transfers/new': typeof AppAuthedStockTransfersNewRoute
   '/suppliers/$id': typeof AppAuthedSuppliersIdRoute
   '/suppliers/new': typeof AppAuthedSuppliersNewRoute
   '/taxonomies/$id': typeof AppAuthedTaxonomiesIdRoute
@@ -233,6 +291,8 @@ export interface FileRoutesByFullPath {
   '/locations/': typeof AppAuthedLocationsIndexRoute
   '/products/': typeof AppAuthedProductsIndexRoute
   '/staff/': typeof AppAuthedStaffIndexRoute
+  '/stock-counts/': typeof AppAuthedStockCountsIndexRoute
+  '/stock-transfers/': typeof AppAuthedStockTransfersIndexRoute
   '/stock/': typeof AppAuthedStockIndexRoute
   '/suppliers/': typeof AppAuthedSuppliersIndexRoute
   '/taxonomies/': typeof AppAuthedTaxonomiesIndexRoute
@@ -251,6 +311,10 @@ export interface FileRoutesByTo {
   '/products/new': typeof AppAuthedProductsNewRoute
   '/staff/$id': typeof AppAuthedStaffIdRoute
   '/staff/new': typeof AppAuthedStaffNewRoute
+  '/stock-counts/$id': typeof AppAuthedStockCountsIdRoute
+  '/stock-counts/new': typeof AppAuthedStockCountsNewRoute
+  '/stock-transfers/$id': typeof AppAuthedStockTransfersIdRoute
+  '/stock-transfers/new': typeof AppAuthedStockTransfersNewRoute
   '/suppliers/$id': typeof AppAuthedSuppliersIdRoute
   '/suppliers/new': typeof AppAuthedSuppliersNewRoute
   '/taxonomies/$id': typeof AppAuthedTaxonomiesIdRoute
@@ -258,6 +322,8 @@ export interface FileRoutesByTo {
   '/locations': typeof AppAuthedLocationsIndexRoute
   '/products': typeof AppAuthedProductsIndexRoute
   '/staff': typeof AppAuthedStaffIndexRoute
+  '/stock-counts': typeof AppAuthedStockCountsIndexRoute
+  '/stock-transfers': typeof AppAuthedStockTransfersIndexRoute
   '/stock': typeof AppAuthedStockIndexRoute
   '/suppliers': typeof AppAuthedSuppliersIndexRoute
   '/taxonomies': typeof AppAuthedTaxonomiesIndexRoute
@@ -275,6 +341,8 @@ export interface FileRoutesById {
   '/_app/_authed/settings': typeof AppAuthedSettingsRoute
   '/_app/_authed/staff': typeof AppAuthedStaffRouteWithChildren
   '/_app/_authed/stock': typeof AppAuthedStockRouteWithChildren
+  '/_app/_authed/stock-counts': typeof AppAuthedStockCountsRouteWithChildren
+  '/_app/_authed/stock-transfers': typeof AppAuthedStockTransfersRouteWithChildren
   '/_app/_authed/suppliers': typeof AppAuthedSuppliersRouteWithChildren
   '/_app/_authed/taxonomies': typeof AppAuthedTaxonomiesRouteWithChildren
   '/_app/_authed/': typeof AppAuthedIndexRoute
@@ -286,6 +354,10 @@ export interface FileRoutesById {
   '/_app/_authed/products/new': typeof AppAuthedProductsNewRoute
   '/_app/_authed/staff/$id': typeof AppAuthedStaffIdRoute
   '/_app/_authed/staff/new': typeof AppAuthedStaffNewRoute
+  '/_app/_authed/stock-counts/$id': typeof AppAuthedStockCountsIdRoute
+  '/_app/_authed/stock-counts/new': typeof AppAuthedStockCountsNewRoute
+  '/_app/_authed/stock-transfers/$id': typeof AppAuthedStockTransfersIdRoute
+  '/_app/_authed/stock-transfers/new': typeof AppAuthedStockTransfersNewRoute
   '/_app/_authed/suppliers/$id': typeof AppAuthedSuppliersIdRoute
   '/_app/_authed/suppliers/new': typeof AppAuthedSuppliersNewRoute
   '/_app/_authed/taxonomies/$id': typeof AppAuthedTaxonomiesIdRoute
@@ -293,6 +365,8 @@ export interface FileRoutesById {
   '/_app/_authed/locations/': typeof AppAuthedLocationsIndexRoute
   '/_app/_authed/products/': typeof AppAuthedProductsIndexRoute
   '/_app/_authed/staff/': typeof AppAuthedStaffIndexRoute
+  '/_app/_authed/stock-counts/': typeof AppAuthedStockCountsIndexRoute
+  '/_app/_authed/stock-transfers/': typeof AppAuthedStockTransfersIndexRoute
   '/_app/_authed/stock/': typeof AppAuthedStockIndexRoute
   '/_app/_authed/suppliers/': typeof AppAuthedSuppliersIndexRoute
   '/_app/_authed/taxonomies/': typeof AppAuthedTaxonomiesIndexRoute
@@ -310,6 +384,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/staff'
     | '/stock'
+    | '/stock-counts'
+    | '/stock-transfers'
     | '/suppliers'
     | '/taxonomies'
     | '/goods-receipts/$id'
@@ -320,6 +396,10 @@ export interface FileRouteTypes {
     | '/products/new'
     | '/staff/$id'
     | '/staff/new'
+    | '/stock-counts/$id'
+    | '/stock-counts/new'
+    | '/stock-transfers/$id'
+    | '/stock-transfers/new'
     | '/suppliers/$id'
     | '/suppliers/new'
     | '/taxonomies/$id'
@@ -327,6 +407,8 @@ export interface FileRouteTypes {
     | '/locations/'
     | '/products/'
     | '/staff/'
+    | '/stock-counts/'
+    | '/stock-transfers/'
     | '/stock/'
     | '/suppliers/'
     | '/taxonomies/'
@@ -345,6 +427,10 @@ export interface FileRouteTypes {
     | '/products/new'
     | '/staff/$id'
     | '/staff/new'
+    | '/stock-counts/$id'
+    | '/stock-counts/new'
+    | '/stock-transfers/$id'
+    | '/stock-transfers/new'
     | '/suppliers/$id'
     | '/suppliers/new'
     | '/taxonomies/$id'
@@ -352,6 +438,8 @@ export interface FileRouteTypes {
     | '/locations'
     | '/products'
     | '/staff'
+    | '/stock-counts'
+    | '/stock-transfers'
     | '/stock'
     | '/suppliers'
     | '/taxonomies'
@@ -368,6 +456,8 @@ export interface FileRouteTypes {
     | '/_app/_authed/settings'
     | '/_app/_authed/staff'
     | '/_app/_authed/stock'
+    | '/_app/_authed/stock-counts'
+    | '/_app/_authed/stock-transfers'
     | '/_app/_authed/suppliers'
     | '/_app/_authed/taxonomies'
     | '/_app/_authed/'
@@ -379,6 +469,10 @@ export interface FileRouteTypes {
     | '/_app/_authed/products/new'
     | '/_app/_authed/staff/$id'
     | '/_app/_authed/staff/new'
+    | '/_app/_authed/stock-counts/$id'
+    | '/_app/_authed/stock-counts/new'
+    | '/_app/_authed/stock-transfers/$id'
+    | '/_app/_authed/stock-transfers/new'
     | '/_app/_authed/suppliers/$id'
     | '/_app/_authed/suppliers/new'
     | '/_app/_authed/taxonomies/$id'
@@ -386,6 +480,8 @@ export interface FileRouteTypes {
     | '/_app/_authed/locations/'
     | '/_app/_authed/products/'
     | '/_app/_authed/staff/'
+    | '/_app/_authed/stock-counts/'
+    | '/_app/_authed/stock-transfers/'
     | '/_app/_authed/stock/'
     | '/_app/_authed/suppliers/'
     | '/_app/_authed/taxonomies/'
@@ -479,6 +575,20 @@ declare module '@tanstack/react-router' {
       path: '/stock'
       fullPath: '/stock'
       preLoaderRoute: typeof AppAuthedStockRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
+    '/_app/_authed/stock-counts': {
+      id: '/_app/_authed/stock-counts'
+      path: '/stock-counts'
+      fullPath: '/stock-counts'
+      preLoaderRoute: typeof AppAuthedStockCountsRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
+    '/_app/_authed/stock-transfers': {
+      id: '/_app/_authed/stock-transfers'
+      path: '/stock-transfers'
+      fullPath: '/stock-transfers'
+      preLoaderRoute: typeof AppAuthedStockTransfersRouteImport
       parentRoute: typeof AppAuthedRoute
     }
     '/_app/_authed/suppliers': {
@@ -578,6 +688,48 @@ declare module '@tanstack/react-router' {
       fullPath: '/staff/new'
       preLoaderRoute: typeof AppAuthedStaffNewRouteImport
       parentRoute: typeof AppAuthedStaffRoute
+    }
+    '/_app/_authed/stock-counts/': {
+      id: '/_app/_authed/stock-counts/'
+      path: '/'
+      fullPath: '/stock-counts/'
+      preLoaderRoute: typeof AppAuthedStockCountsIndexRouteImport
+      parentRoute: typeof AppAuthedStockCountsRoute
+    }
+    '/_app/_authed/stock-counts/$id': {
+      id: '/_app/_authed/stock-counts/$id'
+      path: '/$id'
+      fullPath: '/stock-counts/$id'
+      preLoaderRoute: typeof AppAuthedStockCountsIdRouteImport
+      parentRoute: typeof AppAuthedStockCountsRoute
+    }
+    '/_app/_authed/stock-counts/new': {
+      id: '/_app/_authed/stock-counts/new'
+      path: '/new'
+      fullPath: '/stock-counts/new'
+      preLoaderRoute: typeof AppAuthedStockCountsNewRouteImport
+      parentRoute: typeof AppAuthedStockCountsRoute
+    }
+    '/_app/_authed/stock-transfers/': {
+      id: '/_app/_authed/stock-transfers/'
+      path: '/'
+      fullPath: '/stock-transfers/'
+      preLoaderRoute: typeof AppAuthedStockTransfersIndexRouteImport
+      parentRoute: typeof AppAuthedStockTransfersRoute
+    }
+    '/_app/_authed/stock-transfers/$id': {
+      id: '/_app/_authed/stock-transfers/$id'
+      path: '/$id'
+      fullPath: '/stock-transfers/$id'
+      preLoaderRoute: typeof AppAuthedStockTransfersIdRouteImport
+      parentRoute: typeof AppAuthedStockTransfersRoute
+    }
+    '/_app/_authed/stock-transfers/new': {
+      id: '/_app/_authed/stock-transfers/new'
+      path: '/new'
+      fullPath: '/stock-transfers/new'
+      preLoaderRoute: typeof AppAuthedStockTransfersNewRouteImport
+      parentRoute: typeof AppAuthedStockTransfersRoute
     }
     '/_app/_authed/stock/': {
       id: '/_app/_authed/stock/'
@@ -700,6 +852,39 @@ const AppAuthedStockRouteWithChildren = AppAuthedStockRoute._addFileChildren(
   AppAuthedStockRouteChildren,
 )
 
+interface AppAuthedStockCountsRouteChildren {
+  AppAuthedStockCountsIdRoute: typeof AppAuthedStockCountsIdRoute
+  AppAuthedStockCountsNewRoute: typeof AppAuthedStockCountsNewRoute
+  AppAuthedStockCountsIndexRoute: typeof AppAuthedStockCountsIndexRoute
+}
+
+const AppAuthedStockCountsRouteChildren: AppAuthedStockCountsRouteChildren = {
+  AppAuthedStockCountsIdRoute: AppAuthedStockCountsIdRoute,
+  AppAuthedStockCountsNewRoute: AppAuthedStockCountsNewRoute,
+  AppAuthedStockCountsIndexRoute: AppAuthedStockCountsIndexRoute,
+}
+
+const AppAuthedStockCountsRouteWithChildren =
+  AppAuthedStockCountsRoute._addFileChildren(AppAuthedStockCountsRouteChildren)
+
+interface AppAuthedStockTransfersRouteChildren {
+  AppAuthedStockTransfersIdRoute: typeof AppAuthedStockTransfersIdRoute
+  AppAuthedStockTransfersNewRoute: typeof AppAuthedStockTransfersNewRoute
+  AppAuthedStockTransfersIndexRoute: typeof AppAuthedStockTransfersIndexRoute
+}
+
+const AppAuthedStockTransfersRouteChildren: AppAuthedStockTransfersRouteChildren =
+  {
+    AppAuthedStockTransfersIdRoute: AppAuthedStockTransfersIdRoute,
+    AppAuthedStockTransfersNewRoute: AppAuthedStockTransfersNewRoute,
+    AppAuthedStockTransfersIndexRoute: AppAuthedStockTransfersIndexRoute,
+  }
+
+const AppAuthedStockTransfersRouteWithChildren =
+  AppAuthedStockTransfersRoute._addFileChildren(
+    AppAuthedStockTransfersRouteChildren,
+  )
+
 interface AppAuthedSuppliersRouteChildren {
   AppAuthedSuppliersIdRoute: typeof AppAuthedSuppliersIdRoute
   AppAuthedSuppliersNewRoute: typeof AppAuthedSuppliersNewRoute
@@ -737,6 +922,8 @@ interface AppAuthedRouteChildren {
   AppAuthedSettingsRoute: typeof AppAuthedSettingsRoute
   AppAuthedStaffRoute: typeof AppAuthedStaffRouteWithChildren
   AppAuthedStockRoute: typeof AppAuthedStockRouteWithChildren
+  AppAuthedStockCountsRoute: typeof AppAuthedStockCountsRouteWithChildren
+  AppAuthedStockTransfersRoute: typeof AppAuthedStockTransfersRouteWithChildren
   AppAuthedSuppliersRoute: typeof AppAuthedSuppliersRouteWithChildren
   AppAuthedTaxonomiesRoute: typeof AppAuthedTaxonomiesRouteWithChildren
   AppAuthedIndexRoute: typeof AppAuthedIndexRoute
@@ -751,6 +938,8 @@ const AppAuthedRouteChildren: AppAuthedRouteChildren = {
   AppAuthedSettingsRoute: AppAuthedSettingsRoute,
   AppAuthedStaffRoute: AppAuthedStaffRouteWithChildren,
   AppAuthedStockRoute: AppAuthedStockRouteWithChildren,
+  AppAuthedStockCountsRoute: AppAuthedStockCountsRouteWithChildren,
+  AppAuthedStockTransfersRoute: AppAuthedStockTransfersRouteWithChildren,
   AppAuthedSuppliersRoute: AppAuthedSuppliersRouteWithChildren,
   AppAuthedTaxonomiesRoute: AppAuthedTaxonomiesRouteWithChildren,
   AppAuthedIndexRoute: AppAuthedIndexRoute,

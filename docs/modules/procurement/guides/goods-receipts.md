@@ -53,6 +53,6 @@ They open read-only, with the dates they were created, posted or cancelled. A po
 ## Messages you may see
 
 - **"The receipt was rejected. Check that the supplier and the location are active, every product can hold stock and the date is not in the future."** Open the draft and check each point: restore the supplier or pick another, choose an active location, replace a product that cannot hold stock, and fix **Received at**.
-- **"This document was posted or cancelled meanwhile. Reload the page."** Someone else changed it. Reload.
+- **"This document is no longer a draft: someone changed it meanwhile. Reload the page."** Someone else changed it. Reload.
 - **"This item no longer exists."** Go back to the list.
 - **"You are not allowed to do this."** Your role does not allow it. Ask the owner.

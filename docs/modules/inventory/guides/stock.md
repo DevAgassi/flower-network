@@ -32,9 +32,9 @@ The **Unit cost** column of batches is shown only to the owner and admin. A flor
 
 Changing the location clears the variant filter.
 
-## Follow a receipt
+## Follow a document
 
-In **Batches** and **Movements**, the source "Goods receipt" is a link to the receipt for those who may open receipts (owner and admin); others see plain text. See [Receive goods](../../procurement/guides/goods-receipts.md).
+In **Batches** and **Movements**, the source ("Goods receipt", "Stock transfer", "Stock count") is a link to the document for those who may open it; others see plain text. Receipts open for the owner and admin; transfers and counts open for everyone who sees the stock. See [Receive goods](../../procurement/guides/goods-receipts.md), [Move goods between locations](transfers.md) and [Count the stock](counts.md).
 
 ## Messages you may see
 

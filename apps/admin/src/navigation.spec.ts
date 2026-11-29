@@ -16,6 +16,8 @@ function permissionsOf(
   }
 }
 
+const STOCK_SECTIONS = ['/stock', '/stock-transfers', '/stock-counts'];
+
 describe('visibleNavItems', () => {
   it('shows only items without a permission to a user with none', () => {
     expect(visibleNavItems([]).map((item) => item.to)).toEqual(['/']);
@@ -49,10 +51,12 @@ describe('visibleNavItems', () => {
     ).toEqual(['/', '/locations']);
   });
 
-  it('shows Stock with inventory:read', () => {
+  it('shows Stock, Transfers and Counts with inventory:read', () => {
     expect(visibleNavItems(['inventory:read']).map((item) => item.to)).toEqual([
       '/',
       '/stock',
+      '/stock-transfers',
+      '/stock-counts',
     ]);
   });
 
@@ -62,7 +66,7 @@ describe('visibleNavItems', () => {
     ).toEqual(['/', '/goods-receipts', '/suppliers']);
   });
 
-  it('keeps the order Home, Products, Categories, Options, Locations, Stock, Goods receipts, Suppliers, Staff', () => {
+  it('keeps the order Home, Products, Categories, Options, Locations, Stock, Transfers, Counts, Goods receipts, Suppliers, Staff', () => {
     expect(
       visibleNavItems([
         'staff:read',
@@ -78,6 +82,8 @@ describe('visibleNavItems', () => {
       '/option-types',
       '/locations',
       '/stock',
+      '/stock-transfers',
+      '/stock-counts',
       '/goods-receipts',
       '/suppliers',
       '/staff',
@@ -85,9 +91,9 @@ describe('visibleNavItems', () => {
   });
 
   it.each([
-    ['owner', ['/stock', '/goods-receipts', '/suppliers']],
-    ['admin', ['/stock', '/goods-receipts', '/suppliers']],
-    ['florist', ['/stock']],
+    ['owner', [...STOCK_SECTIONS, '/goods-receipts', '/suppliers']],
+    ['admin', [...STOCK_SECTIONS, '/goods-receipts', '/suppliers']],
+    ['florist', STOCK_SECTIONS],
     ['courier', []],
   ] as const)(
     'gives a %s the stock and procurement sections %j',
@@ -96,7 +102,7 @@ describe('visibleNavItems', () => {
       const shown = visibleNavItems(permissions)
         .map((item) => item.to)
         .filter((to) =>
-          ['/stock', '/goods-receipts', '/suppliers'].includes(to),
+          [...STOCK_SECTIONS, '/goods-receipts', '/suppliers'].includes(to),
         );
       expect(shown).toEqual(expected);
     },
