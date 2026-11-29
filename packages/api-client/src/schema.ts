@@ -1183,6 +1183,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Orders, newest first
+         * @description Cursor page of summaries; limited to the locations the user works with.
+         */
+        get: operations["Orders_list"];
+        put?: never;
+        /**
+         * Place the cart as an order
+         * @description Public. Re-checks the cart in one transaction, snapshots names, SKUs and prices, and deletes the cart. Idempotent per cart: repeating the call with the same cart token returns the same order. The order token is the guest link; keep it and send it as `X-Order-Token`.
+         */
+        post: operations["Orders_place"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/guest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The order behind a guest token
+         * @description Public. No contact data: links get forwarded.
+         */
+        get: operations["Orders_guest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One order with contact, lines and adjustments
+         * @description Costs are shown only to holders of `inventory:costs`.
+         */
+        get: operations["Orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings": {
         parameters: {
             query?: never;
@@ -1274,7 +1338,7 @@ export interface components {
          */
         StaffRole: "owner" | "admin" | "florist" | "courier";
         /** @enum {string} */
-        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "settings:manage";
+        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "settings:manage";
         ApiError: {
             /** @example 401 */
             statusCode: number;
@@ -2589,6 +2653,157 @@ export interface components {
         SetCartItemRequest: {
             /** @description Quantity of the line, 1–99; replaces the current one */
             qty: number;
+        };
+        PlaceOrderRequest: {
+            contact: {
+                name: string;
+                /** @example +380 44 123 45 67 */
+                phone: string;
+                /** @example orders@example.com */
+                email?: string;
+            };
+        };
+        PlacedOrder: {
+            /** @description The guest link to the order; send it in the `X-Order-Token` header */
+            token: string;
+            order: components["schemas"]["GuestOrder"];
+        };
+        /** @description What the holder of the order token sees; no contact data */
+        GuestOrder: {
+            /** @example R123456789 */
+            number: string;
+            state: components["schemas"]["OrderState"];
+            paymentState: components["schemas"]["OrderPaymentState"];
+            /**
+             * Format: uuid
+             * @description The store that fulfils the order
+             */
+            locationId: string;
+            /** Format: date-time */
+            placedAt: string;
+            adjustments: components["schemas"]["OrderAdjustment"][];
+            itemTotal: components["schemas"]["MoneyAmount"];
+            adjustmentTotal: components["schemas"]["MoneyAmount"];
+            promoTotal: components["schemas"]["MoneyAmount"];
+            shipmentTotal: components["schemas"]["MoneyAmount"];
+            total: components["schemas"]["MoneyAmount"];
+            paymentTotal: components["schemas"]["MoneyAmount"];
+            items: components["schemas"]["OrderItem"][];
+        };
+        /**
+         * @description Fulfilment state; a new order is `placed`
+         * @enum {string}
+         */
+        OrderState: "placed" | "confirmed" | "assembling" | "ready_for_pickup" | "in_delivery" | "completed" | "cancelled" | "pickup_expired";
+        /**
+         * @description Payment state; a new order is `pending`
+         * @enum {string}
+         */
+        OrderPaymentState: "pending" | "paid" | "failed" | "refunded" | "partially_refunded";
+        OrderAdjustment: {
+            /**
+             * Format: uuid
+             * @description The line it applies to; null for the whole order
+             */
+            orderItemId: string | null;
+            /** @enum {string} */
+            sourceType: "promotion" | "shipping" | "manual";
+            label: string;
+            /** @description Applied amount: negative is a discount, positive a charge; may be less than asked after clamping */
+            amount: components["schemas"]["MoneyAmount"];
+        };
+        OrderItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            variantId: string;
+            /** @description Snapshot at placement; never follows the catalog */
+            productName: string;
+            /** @description Snapshot at placement */
+            sku: string;
+            qty: number;
+            /** @description Price per piece at placement */
+            unitPrice: components["schemas"]["MoneyAmount"];
+            /** @description unitPrice × qty */
+            amount: components["schemas"]["MoneyAmount"];
+            /** @description Applied adjustments on this line */
+            adjustmentTotal: components["schemas"]["MoneyAmount"];
+            /** @description amount + adjustmentTotal */
+            total: components["schemas"]["MoneyAmount"];
+        };
+        OrderPage: {
+            items: components["schemas"]["OrderSummary"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        OrderSummary: {
+            /** @example R123456789 */
+            number: string;
+            channel: components["schemas"]["OrderChannel"];
+            state: components["schemas"]["OrderState"];
+            paymentState: components["schemas"]["OrderPaymentState"];
+            /** Format: uuid */
+            locationId: string;
+            contactName: string;
+            total: components["schemas"]["MoneyAmount"];
+            /** Format: date-time */
+            placedAt: string;
+        };
+        /** @enum {string} */
+        OrderChannel: "online" | "pos";
+        StaffOrder: {
+            /** @example R123456789 */
+            number: string;
+            state: components["schemas"]["OrderState"];
+            paymentState: components["schemas"]["OrderPaymentState"];
+            /**
+             * Format: uuid
+             * @description The store that fulfils the order
+             */
+            locationId: string;
+            /** Format: date-time */
+            placedAt: string;
+            adjustments: components["schemas"]["OrderAdjustment"][];
+            itemTotal: components["schemas"]["MoneyAmount"];
+            adjustmentTotal: components["schemas"]["MoneyAmount"];
+            promoTotal: components["schemas"]["MoneyAmount"];
+            shipmentTotal: components["schemas"]["MoneyAmount"];
+            total: components["schemas"]["MoneyAmount"];
+            paymentTotal: components["schemas"]["MoneyAmount"];
+            channel: components["schemas"]["OrderChannel"];
+            contact: components["schemas"]["OrderContact"];
+            items: components["schemas"]["StaffOrderItem"][];
+        };
+        OrderContact: {
+            name: string;
+            phone: string;
+            email: string | null;
+        };
+        StaffOrderItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            variantId: string;
+            /** @description Snapshot at placement; never follows the catalog */
+            productName: string;
+            /** @description Snapshot at placement */
+            sku: string;
+            qty: number;
+            /** @description Price per piece at placement */
+            unitPrice: components["schemas"]["MoneyAmount"];
+            /** @description unitPrice × qty */
+            amount: components["schemas"]["MoneyAmount"];
+            /** @description Applied adjustments on this line */
+            adjustmentTotal: components["schemas"]["MoneyAmount"];
+            /** @description amount + adjustmentTotal */
+            total: components["schemas"]["MoneyAmount"];
+            /** @description Cost per piece; null until the sale is posted or without `inventory:costs` */
+            unitCost: components["schemas"]["MoneyAmount"] | null;
+            /** @description Exact cost of the line; null until the sale is posted or without `inventory:costs` */
+            cost: components["schemas"]["MoneyAmount"] | null;
         };
         Settings: {
             /**
@@ -7612,6 +7827,203 @@ export interface operations {
                 };
             };
             /** @description Unknown or expired cart */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Orders_list: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+                /** @description Only orders of this store */
+                locationId?: string;
+                /** @description Only orders in this state */
+                state?: "placed" | "confirmed" | "assembling" | "ready_for_pickup" | "in_delivery" | "completed" | "cancelled" | "pickup_expired";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Orders_place: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The token `POST /cart` returned; also the idempotency key */
+                "X-Cart-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceOrderRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacedOrder"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown or expired cart, and no order from it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The cart is not ready; the message lists the issues */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Orders_guest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The token `POST /orders` returned */
+                "X-Order-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestOrder"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Orders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffOrder"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;

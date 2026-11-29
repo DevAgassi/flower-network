@@ -1,0 +1,436 @@
+// Uses the real PostgreSQL and Redis: run `pnpm infra:up` and `pnpm db:migrate`.
+import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { eq, inArray, like } from 'drizzle-orm';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { AppModule } from '../src/app.module.js';
+import { cartItems, carts } from '../src/cart/cart.schema.js';
+import { hashCartToken } from '../src/cart/cart.service.js';
+import {
+  prices,
+  products,
+  productVariants,
+} from '../src/catalog/catalog.schema.js';
+import { DATABASE, type Database } from '../src/database/database.module.js';
+import { type StaffRole, users } from '../src/identity/identity.schema.js';
+import { SessionStore } from '../src/identity/session.store.js';
+import { UsersService } from '../src/identity/users.service.js';
+import { locationStocks } from '../src/inventory/inventory.schema.js';
+import { locations } from '../src/locations/locations.schema.js';
+import { LocationsService } from '../src/locations/locations.service.js';
+import {
+  orderAdjustments,
+  orderItems,
+  orders,
+} from '../src/orders/orders.schema.js';
+
+/** Every slug, SKU and location name made here starts with the run's tag. */
+const TAG = `e2e${randomUUID().slice(0, 8)}`;
+
+const contact = { name: 'Olena Test', phone: '+380 44 000 00 00' };
+
+describe('Orders (e2e)', () => {
+  let app: INestApplication<App>;
+  let db: Database;
+  let SHOP: string;
+  let OTHER_SHOP: string;
+  let counter = 0;
+  const cartTokens: string[] = [];
+  const userIds: string[] = [];
+  const sessions: Record<string, string> = {};
+
+  const unique = () => `${TAG}-${++counter}`;
+  const http = () => request(app.getHttpServer());
+  const as = (who: string) => ({
+    get: (url: string) =>
+      http().get(url).set('Authorization', `Bearer ${sessions[who]}`),
+    post: (url: string, body: object = {}) =>
+      http()
+        .post(url)
+        .set('Authorization', `Bearer ${sessions[who]}`)
+        .send(body),
+    patch: (url: string, body: object) =>
+      http()
+        .patch(url)
+        .set('Authorization', `Bearer ${sessions[who]}`)
+        .send(body),
+  });
+
+  const staff = async (who: string, role: StaffRole, locationIds: string[]) => {
+    const user = await app.get(UsersService).create({
+      email: `e2e-orders-${who}-${randomUUID()}@example.com`,
+      name: `E2E ${who}`,
+      password: randomUUID(),
+      role,
+      locationIds,
+    });
+    userIds.push(user.id);
+    sessions[who] = (await app.get(SessionStore).create(user.id)).token;
+  };
+
+  /** An active product's master variant with a price, and its product id. */
+  const newVariant = async (price = '12000') => {
+    const id = unique();
+    const { body } = await as('owner')
+      .post('/products', {
+        name: `Flower ${id}`,
+        slug: id,
+        sku: id,
+        price,
+      })
+      .expect(201);
+    await as('owner')
+      .patch(`/products/${body.id}`, { status: 'active' })
+      .expect(200);
+    return {
+      id: body.variants[0].id as string,
+      productId: body.id as string,
+      sku: id,
+    };
+  };
+
+  const stock = (variantId: string, locationId: string, physicalQty = 20) =>
+    db.insert(locationStocks).values({ variantId, locationId, physicalQty });
+
+  /** A cart at `locationId` holding `lines`; returns its token. */
+  const filledCart = async (
+    locationId: string | null,
+    lines: { variantId: string; qty: number }[],
+  ): Promise<string> => {
+    const { body } = await http()
+      .post('/cart')
+      .send(locationId ? { locationId } : {})
+      .expect(201);
+    const token = body.token as string;
+    cartTokens.push(token);
+    for (const line of lines) {
+      await http()
+        .put(`/cart/items/${line.variantId}`)
+        .set('X-Cart-Token', token)
+        .send({ qty: line.qty })
+        .expect(200);
+    }
+    return token;
+  };
+
+  const place = (cartToken: string, body: object = { contact }) =>
+    http().post('/orders').set('X-Cart-Token', cartToken).send(body);
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+    db = app.get(DATABASE);
+
+    const directory = app.get(LocationsService);
+    const shop = (suffix: string) =>
+      directory.create({
+        name: `${TAG} ${suffix}`,
+        kind: 'store',
+        address: 'Test street 1',
+        latitude: 50.45,
+        longitude: 30.52,
+        hours: [],
+      });
+    [SHOP, OTHER_SHOP] = (await Promise.all([shop('shop'), shop('other')])).map(
+      (l) => l.id,
+    );
+
+    await staff('owner', 'owner', []);
+    await staff('florist', 'florist', [SHOP]);
+    await staff('courier', 'courier', [SHOP]);
+  });
+
+  afterAll(async () => {
+    if (!app) return;
+    const locationIds = [SHOP, OTHER_SHOP].filter(Boolean);
+    if (locationIds.length) {
+      const ours = (
+        await db
+          .select({ id: orders.id })
+          .from(orders)
+          .where(inArray(orders.locationId, locationIds))
+      ).map((o) => o.id);
+      if (ours.length) {
+        await db
+          .delete(orderAdjustments)
+          .where(inArray(orderAdjustments.orderId, ours));
+        await db.delete(orderItems).where(inArray(orderItems.orderId, ours));
+        await db.delete(orders).where(inArray(orders.id, ours));
+      }
+    }
+    if (cartTokens.length) {
+      await db
+        .delete(carts)
+        .where(inArray(carts.tokenHash, cartTokens.map(hashCartToken)));
+    }
+    if (locationIds.length) {
+      await db
+        .delete(locationStocks)
+        .where(inArray(locationStocks.locationId, locationIds));
+    }
+    for (const id of userIds) await app.get(SessionStore).revokeAll(id);
+    if (userIds.length)
+      await db.delete(users).where(inArray(users.id, userIds));
+    if (locationIds.length) {
+      await db.delete(locations).where(inArray(locations.id, locationIds));
+    }
+    const ourProducts = await db
+      .select({ id: products.id })
+      .from(products)
+      .where(like(products.slug, `${TAG}%`));
+    if (ourProducts.length) {
+      const ids = ourProducts.map((p) => p.id);
+      const variantIds = (
+        await db
+          .select({ id: productVariants.id })
+          .from(productVariants)
+          .where(inArray(productVariants.productId, ids))
+      ).map((v) => v.id);
+      if (variantIds.length) {
+        await db
+          .delete(cartItems)
+          .where(inArray(cartItems.variantId, variantIds));
+        await db.delete(prices).where(inArray(prices.variantId, variantIds));
+      }
+      await db
+        .delete(productVariants)
+        .where(inArray(productVariants.productId, ids));
+      await db.delete(products).where(inArray(products.id, ids));
+    }
+    await app.close();
+  });
+
+  it('places a ready cart: snapshot, totals of the cart, cart deleted', async () => {
+    const rose = await newVariant('12000');
+    const tulip = await newVariant('4550');
+    await stock(rose.id, SHOP);
+    await stock(tulip.id, SHOP);
+    const cartToken = await filledCart(SHOP, [
+      { variantId: rose.id, qty: 3 },
+      { variantId: tulip.id, qty: 2 },
+    ]);
+    const cartView = await http()
+      .get('/cart')
+      .set('X-Cart-Token', cartToken)
+      .expect(200);
+
+    const { body } = await place(cartToken, {
+      contact: { ...contact, email: 'buyer@example.com' },
+    }).expect(201);
+
+    expect(body.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(body.order).toMatchObject({
+      state: 'placed',
+      paymentState: 'pending',
+      locationId: SHOP,
+      itemTotal: '45100',
+      adjustmentTotal: '0',
+      promoTotal: '0',
+      shipmentTotal: '0',
+      total: cartView.body.total,
+      paymentTotal: '0',
+      adjustments: [],
+    });
+    expect(body.order.total).toBe('45100');
+    expect(body.order.number).toMatch(/^R[0-9]{9}$/);
+    expect(body.order).not.toHaveProperty('contact');
+    expect(body.order.items).toEqual([
+      expect.objectContaining({
+        variantId: rose.id,
+        productName: `Flower ${rose.sku}`,
+        sku: rose.sku.toUpperCase(),
+        qty: 3,
+        unitPrice: '12000',
+        amount: '36000',
+        adjustmentTotal: '0',
+        total: '36000',
+      }),
+      expect.objectContaining({
+        variantId: tulip.id,
+        qty: 2,
+        unitPrice: '4550',
+        amount: '9100',
+      }),
+    ]);
+
+    await http().get('/cart').set('X-Cart-Token', cartToken).expect(404);
+    const [row] = await db
+      .select()
+      .from(orders)
+      .where(eq(orders.number, body.order.number));
+    expect(row).toMatchObject({
+      channel: 'online',
+      contactName: contact.name,
+      contactEmail: 'buyer@example.com',
+      cartTokenHash: hashCartToken(cartToken),
+      token: body.token,
+    });
+  });
+
+  it('is idempotent per cart token, also for concurrent submits', async () => {
+    const rose = await newVariant();
+    await stock(rose.id, SHOP);
+    const cartToken = await filledCart(SHOP, [{ variantId: rose.id, qty: 1 }]);
+
+    const [a, b] = await Promise.all([place(cartToken), place(cartToken)]);
+    expect(a.status).toBe(201);
+    expect(b.status).toBe(201);
+    expect(b.body.order.number).toBe(a.body.order.number);
+    expect(b.body.token).toBe(a.body.token);
+
+    const again = await place(cartToken).expect(201);
+    expect(again.body.order.number).toBe(a.body.order.number);
+    const rows = await db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(eq(orders.cartTokenHash, hashCartToken(cartToken)));
+    expect(rows).toHaveLength(1);
+  });
+
+  it('refuses a cart that is not ready and writes nothing', async () => {
+    const rose = await newVariant();
+    await stock(rose.id, SHOP, 1);
+
+    const noStore = await filledCart(null, [{ variantId: rose.id, qty: 1 }]);
+    const noStoreRes = await place(noStore).expect(409);
+    expect(noStoreRes.body.message).toContain('location_required');
+
+    const empty = await filledCart(SHOP, []);
+    expect((await place(empty).expect(409)).body.message).toContain('empty');
+
+    const short = await filledCart(SHOP, [{ variantId: rose.id, qty: 2 }]);
+    expect((await place(short).expect(409)).body.message).toContain(
+      'insufficient_stock',
+    );
+
+    // The carts survive and no order came from them.
+    await http().get('/cart').set('X-Cart-Token', short).expect(200);
+    const rows = await db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(
+        inArray(
+          orders.cartTokenHash,
+          [noStore, empty, short].map(hashCartToken),
+        ),
+      );
+    expect(rows).toHaveLength(0);
+  });
+
+  it('answers 404 for an unknown cart and 400 for bad input', async () => {
+    await place('A'.repeat(43)).expect(404);
+    await http().post('/orders').send({ contact }).expect(400);
+    const rose = await newVariant();
+    await stock(rose.id, SHOP);
+    const cartToken = await filledCart(SHOP, [{ variantId: rose.id, qty: 1 }]);
+    await place(cartToken, { contact: { name: '', phone: '+380' } }).expect(
+      400,
+    );
+    await place(cartToken, {}).expect(400);
+    // Bad input wrote nothing: the cart is still there.
+    await http().get('/cart').set('X-Cart-Token', cartToken).expect(200);
+  });
+
+  it('keeps the snapshot when the catalog changes', async () => {
+    const rose = await newVariant('12000');
+    await stock(rose.id, SHOP);
+    const cartToken = await filledCart(SHOP, [{ variantId: rose.id, qty: 1 }]);
+    const { body } = await place(cartToken).expect(201);
+
+    await as('owner')
+      .patch(`/products/${rose.productId}`, { name: 'Renamed' })
+      .expect(200);
+    await as('owner')
+      .patch(`/products/${rose.productId}/variants/${rose.id}`, {
+        price: '99900',
+      })
+      .expect(200);
+
+    const guest = await http()
+      .get('/orders/guest')
+      .set('X-Order-Token', body.token)
+      .expect(200);
+    expect(guest.body.items[0]).toMatchObject({
+      productName: `Flower ${rose.sku}`,
+      unitPrice: '12000',
+    });
+    expect(guest.body.total).toBe('12000');
+  });
+
+  it('shows the guest view by token only, without contact data', async () => {
+    const rose = await newVariant();
+    await stock(rose.id, SHOP);
+    const cartToken = await filledCart(SHOP, [{ variantId: rose.id, qty: 1 }]);
+    const { body } = await place(cartToken).expect(201);
+
+    const guest = await http()
+      .get('/orders/guest')
+      .set('X-Order-Token', body.token)
+      .expect(200);
+    expect(guest.body).toEqual(body.order);
+    expect(JSON.stringify(guest.body)).not.toContain(contact.phone);
+
+    await http().get('/orders/guest').expect(400);
+    await http()
+      .get('/orders/guest')
+      .set('X-Order-Token', 'B'.repeat(43))
+      .expect(404);
+  });
+
+  it('lets staff read orders of their locations only', async () => {
+    const rose = await newVariant();
+    await stock(rose.id, SHOP);
+    await stock(rose.id, OTHER_SHOP);
+    const here = (
+      await place(
+        await filledCart(SHOP, [{ variantId: rose.id, qty: 1 }]),
+      ).expect(201)
+    ).body.order;
+    const there = (
+      await place(
+        await filledCart(OTHER_SHOP, [{ variantId: rose.id, qty: 1 }]),
+      ).expect(201)
+    ).body.order;
+
+    await http().get('/orders').expect(401);
+    await as('courier').get('/orders').expect(403);
+
+    const detail = await as('owner').get(`/orders/${there.number}`).expect(200);
+    expect(detail.body).toMatchObject({
+      number: there.number,
+      channel: 'online',
+      contact: { name: contact.name, phone: contact.phone, email: null },
+    });
+    expect(detail.body.items[0]).toMatchObject({ unitCost: null, cost: null });
+
+    await as('florist').get(`/orders/${here.number}`).expect(200);
+    await as('florist').get(`/orders/${there.number}`).expect(403);
+    await as('florist').get(`/orders?locationId=${OTHER_SHOP}`).expect(403);
+    await as('owner').get('/orders/R000000000').expect(404);
+    await as('owner').get('/orders/not-a-number').expect(400);
+
+    const mine = await as('florist')
+      .get(`/orders?limit=200&state=placed`)
+      .expect(200);
+    const numbers = mine.body.items.map((o: { number: string }) => o.number);
+    expect(numbers).toContain(here.number);
+    expect(numbers).not.toContain(there.number);
+
+    const page = await as('owner')
+      .get(`/orders?locationId=${OTHER_SHOP}&limit=1`)
+      .expect(200);
+    expect(page.body.items).toEqual([
+      expect.objectContaining({
+        number: there.number,
+        locationId: OTHER_SHOP,
+        contactName: contact.name,
+        total: there.total,
+      }),
+    ]);
+  });
+});

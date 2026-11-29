@@ -9,5 +9,6 @@ export * from '../catalog/catalog.schema.js';
 export * from '../identity/identity.schema.js';
 export * from '../inventory/inventory.schema.js';
 export * from '../locations/locations.schema.js';
+export * from '../orders/orders.schema.js';
 export * from '../procurement/procurement.schema.js';
 export * from '../settings/settings.schema.js';

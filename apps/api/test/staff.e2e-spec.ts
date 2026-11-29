@@ -141,6 +141,7 @@ describe('Roles, permissions and staff management (e2e)', () => {
             'inventory:transfer_close',
             'procurement:read',
             'procurement:manage',
+            'orders:read',
           ],
           locations: 'all',
         }),

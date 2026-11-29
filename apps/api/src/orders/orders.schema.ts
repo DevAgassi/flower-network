@@ -1,0 +1,230 @@
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
+import { v7 as uuidv7 } from 'uuid';
+import { productVariants } from '../catalog/catalog.schema.js';
+import { locations } from '../locations/locations.schema.js';
+
+/** Where the order was taken: the storefront or the shop's POS (POS-01). */
+export const orderChannel = pgEnum('order_channel', ['online', 'pos']);
+
+/**
+ * Fulfilment state (init.md §4.5.3). ORD-01 only writes `placed`; the
+ * transitions belong to the state machine (ORD-02).
+ */
+export const orderState = pgEnum('order_state', [
+  'placed',
+  'confirmed',
+  'assembling',
+  'ready_for_pickup',
+  'in_delivery',
+  'completed',
+  'cancelled',
+  'pickup_expired',
+]);
+
+/** Payment state, independent of `state`; ORD-01 only writes `pending`. */
+export const orderPaymentState = pgEnum('order_payment_state', [
+  'pending',
+  'paid',
+  'failed',
+  'refunded',
+  'partially_refunded',
+]);
+
+/** Where an adjustment comes from; the same values as the pricing `AdjustmentSource`. */
+export const adjustmentSource = pgEnum('adjustment_source', [
+  'promotion',
+  'shipping',
+  'manual',
+]);
+
+const money = (name: string) => bigint(name, { mode: 'bigint' }).notNull();
+
+/**
+ * An order (ORD-01): the fixed commitment a cart turned into. One fulfilling
+ * store per order (ADR-2). `number` and `token` are the outside identities;
+ * `id` is never shown. Totals are denormalized from `PriceCalculator`.
+ */
+export const orders = pgTable(
+  'orders',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    /** `R` + 9 random digits; random so it does not reveal the order volume. */
+    number: varchar('number', { length: 10 }).notNull(),
+    /** The guest's link to the order status; stored as is (notifications need it). */
+    token: varchar('token', { length: 43 }).notNull(),
+    channel: orderChannel('channel').notNull(),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    state: orderState('state').notNull().default('placed'),
+    paymentState: orderPaymentState('payment_state')
+      .notNull()
+      .default('pending'),
+    contactName: varchar('contact_name', { length: 200 }).notNull(),
+    contactPhone: varchar('contact_phone', { length: 32 }).notNull(),
+    contactEmail: varchar('contact_email', { length: 254 }),
+    /** `Σ unit_price × qty` of the lines. */
+    itemTotal: money('item_total'),
+    /** `Σ` applied non-shipping adjustments (promotion + manual). */
+    adjustmentTotal: money('adjustment_total'),
+    /** `Σ` applied promotion adjustments, `≤ 0`. */
+    promoTotal: money('promo_total'),
+    /** `Σ` shipping adjustments: the delivery cost. */
+    shipmentTotal: money('shipment_total'),
+    total: money('total'),
+    /** What has been paid; `payment_total < total` means underpaid. */
+    paymentTotal: money('payment_total').default(sql`0`),
+    /**
+     * SHA-256 of the cart token the order was placed from: the checkout's
+     * idempotency key (one cart → at most one order). Null for POS sales.
+     */
+    cartTokenHash: varchar('cart_token_hash', { length: 64 }),
+    publicMetadata: jsonb('public_metadata')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    privateMetadata: jsonb('private_metadata')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    placedAt: timestamp('placed_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex('orders_number_unique').on(t.number),
+    uniqueIndex('orders_token_unique').on(t.token),
+    uniqueIndex('orders_cart_token_hash_unique')
+      .on(t.cartTokenHash)
+      .where(sql`${t.cartTokenHash} is not null`),
+    index('orders_location_id_idx').on(t.locationId, t.id),
+    check('orders_number_format', sql`${t.number} ~ '^R[0-9]{9}$'`),
+    check('orders_item_total', sql`${t.itemTotal} >= 0`),
+    check('orders_promo_total', sql`${t.promoTotal} <= 0`),
+    check('orders_shipment_total', sql`${t.shipmentTotal} >= 0`),
+    check('orders_payment_total', sql`${t.paymentTotal} >= 0`),
+    check(
+      'orders_total',
+      sql`${t.total} >= 0 and ${t.total} = ${t.itemTotal} + ${t.shipmentTotal} + ${t.adjustmentTotal}`,
+    ),
+  ],
+);
+
+/**
+ * One line of an order: a snapshot of the name, SKU and price at placement,
+ * so catalog changes never rewrite history. The cost is FIFO over stock
+ * batches and is known only when the sale consumes them, so it is set then.
+ */
+export const orderItems = pgTable(
+  'order_items',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => productVariants.id),
+    productName: varchar('product_name', { length: 200 }).notNull(),
+    sku: varchar('sku', { length: 64 }).notNull(),
+    qty: integer('qty').notNull(),
+    /** Selling price of one piece at placement. */
+    unitPrice: money('unit_price'),
+    /** `unit_price × qty`. */
+    amount: money('amount'),
+    /** Applied adjustments on this line, `≤ 0` today (discounts). */
+    adjustmentTotal: money('adjustment_total'),
+    /** `amount + adjustment_total`. */
+    total: money('total'),
+    /** Cost of one piece; set with `cost` when the sale is posted. */
+    unitCost: bigint('unit_cost', { mode: 'bigint' }),
+    /** Exact cost of the consumed batch shares; set when the sale is posted. */
+    cost: bigint('cost', { mode: 'bigint' }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('order_items_order_id_idx').on(t.orderId),
+    index('order_items_variant_id_idx').on(t.variantId),
+    check('order_items_qty', sql`${t.qty} > 0`),
+    check('order_items_unit_price', sql`${t.unitPrice} > 0`),
+    check('order_items_amount', sql`${t.amount} = ${t.unitPrice} * ${t.qty}`),
+    check(
+      'order_items_total',
+      sql`${t.total} >= 0 and ${t.total} = ${t.amount} + ${t.adjustmentTotal}`,
+    ),
+    check(
+      'order_items_cost',
+      sql`(${t.unitCost} is null) = (${t.cost} is null) and coalesce(${t.cost}, 0) >= 0 and coalesce(${t.unitCost}, 0) >= 0`,
+    ),
+  ],
+);
+
+/**
+ * A discount or charge on an order (Spree-style adjustments): bound to the
+ * order and, for a line-level one, to the line; `shipment_id` arrives with
+ * shipments (FUL-01), so `shipping` is rejected until then. `amount` is the
+ * applied amount after clamping.
+ */
+export const orderAdjustments = pgTable(
+  'order_adjustments',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id),
+    /** Null for an order-level adjustment. */
+    orderItemId: uuid('order_item_id').references(() => orderItems.id),
+    sourceType: adjustmentSource('source_type').notNull(),
+    /** Id of the promotion, shipping rate… that produced it, if any. */
+    sourceId: uuid('source_id'),
+    label: varchar('label', { length: 200 }).notNull(),
+    amount: money('amount'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('order_adjustments_order_id_idx').on(t.orderId),
+    check(
+      'order_adjustments_no_shipping_yet',
+      sql`${t.sourceType} <> 'shipping'`,
+    ),
+    check(
+      'order_adjustments_promotion_discount',
+      sql`${t.sourceType} <> 'promotion' or ${t.amount} <= 0`,
+    ),
+  ],
+);
+
+export type OrderRow = typeof orders.$inferSelect;
+export type OrderItemRow = typeof orderItems.$inferSelect;
+export type OrderAdjustmentRow = typeof orderAdjustments.$inferSelect;
+export type OrderState = (typeof orderState.enumValues)[number];
+export type OrderPaymentState = (typeof orderPaymentState.enumValues)[number];
+export type OrderChannel = (typeof orderChannel.enumValues)[number];

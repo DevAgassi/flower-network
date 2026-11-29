@@ -88,7 +88,7 @@ A Redis implementation could replace it (ADR-9); `lock` and `delete` take the ca
 
 ## Checkout (for orders)
 
-ORD-01 creates the order in one transaction with the cart:
+`OrdersService.placeFromCart` ([orders](../orders/orders.md#placing-an-order), ORD-01) creates the order in one transaction with the cart:
 
 ```ts
 await db.transaction(async (tx) => {
