@@ -88,6 +88,24 @@ export class LocationsService {
     return rows.map((r) => r.id);
   }
 
+  /** Whether the location is an active store; reads in `db` when given. */
+  async isActiveStore(
+    id: string,
+    db: Database | Transaction = this.db,
+  ): Promise<boolean> {
+    const rows = await db
+      .select({ id: locations.id })
+      .from(locations)
+      .where(
+        and(
+          eq(locations.id, id),
+          eq(locations.kind, 'store'),
+          eq(locations.status, 'active'),
+        ),
+      );
+    return rows.length > 0;
+  }
+
   async get(id: string): Promise<LocationWithHours> {
     const [row] = await this.db
       .select()

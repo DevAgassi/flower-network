@@ -1118,6 +1118,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The cart with live prices, availability and issues
+         * @description Public. Reading does not extend the expiry.
+         */
+        get: operations["Cart_get"];
+        put?: never;
+        /**
+         * Create an empty cart
+         * @description Public. The token is returned only in this response; keep it on the server side (cookie) and send it as `X-Cart-Token`.
+         */
+        post: operations["Cart_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cart/location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose the store to buy from */
+        put: operations["Cart_setLocation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cart/items/{variantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the quantity of a line (adds it when missing)
+         * @description Idempotent: the quantity replaces the current one. Only a variant the storefront shows and that has a price; stock is reported in the cart, not checked here. At most 50 lines.
+         */
+        put: operations["Cart_setItem"];
+        post?: never;
+        /**
+         * Remove a line
+         * @description Also succeeds when the line is not in the cart.
+         */
+        delete: operations["Cart_removeItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings": {
         parameters: {
             query?: never;
@@ -2456,6 +2521,74 @@ export interface components {
             receivedAt?: string | null;
             note?: string | null;
             items?: components["schemas"]["GoodsReceiptItemInput"][];
+        };
+        CreateCartRequest: {
+            /**
+             * Format: uuid
+             * @description The store to buy from; 404 when it is not an active store
+             */
+            locationId?: string;
+        };
+        CreatedCart: {
+            /** @description Secret of the cart, returned only here; send it in the `X-Cart-Token` header */
+            token: string;
+            cart: components["schemas"]["Cart"];
+        };
+        /** @description Prices and availability are read live on every request */
+        Cart: {
+            /** Format: uuid */
+            locationId: string | null;
+            /**
+             * Format: date-time
+             * @description The cart is deleted after this unless changed before
+             */
+            expiresAt: string;
+            /** @description In the order they were first added */
+            items: components["schemas"]["CartItem"][];
+            itemTotal: components["schemas"]["MoneyAmount"];
+            adjustmentTotal: components["schemas"]["MoneyAmount"];
+            promoTotal: components["schemas"]["MoneyAmount"];
+            shipmentTotal: components["schemas"]["MoneyAmount"];
+            total: components["schemas"]["MoneyAmount"];
+            issues: components["schemas"]["CartIssue"][];
+            /** @description No issue on the cart or on any line */
+            checkoutReady: boolean;
+        };
+        CartItem: {
+            /** Format: uuid */
+            variantId: string;
+            /** Format: uuid */
+            productId: string;
+            productName: string;
+            sku: string;
+            qty: number;
+            /** @description Current price per piece; null when out of the totals */
+            unitPrice: components["schemas"]["MoneyAmount"] | null;
+            /** @description unitPrice × qty */
+            amount: components["schemas"]["MoneyAmount"] | null;
+            /** @description amount with line adjustments applied */
+            total: components["schemas"]["MoneyAmount"] | null;
+            /** @description Pieces the chosen store can sell now; null without one */
+            availableQty: number | null;
+            issues: components["schemas"]["CartItemIssue"][];
+        };
+        /**
+         * @description `not_available`: no longer sold (out of the totals); `unpriced`: has no price (out of the totals); `insufficient_stock`: the store has fewer than `qty` (in the totals)
+         * @enum {string}
+         */
+        CartItemIssue: "not_available" | "unpriced" | "insufficient_stock";
+        /**
+         * @description `empty`: no lines; `location_required`: no store chosen; `location_unavailable`: the chosen store is no longer active
+         * @enum {string}
+         */
+        CartIssue: "empty" | "location_required" | "location_unavailable";
+        SetCartLocationRequest: {
+            /** Format: uuid */
+            locationId: string;
+        };
+        SetCartItemRequest: {
+            /** @description Quantity of the line, 1–99; replaces the current one */
+            qty: number;
         };
         Settings: {
             /**
@@ -7262,6 +7395,224 @@ export interface operations {
             };
             /** @description The receipt is posted */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Cart_get: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The token `POST /cart` returned */
+                "X-Cart-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown or expired cart */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Cart_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCartRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedCart"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not an active store */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Cart_setLocation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The token `POST /cart` returned */
+                "X-Cart-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCartLocationRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown or expired cart, or not an active store */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Cart_setItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The token `POST /cart` returned */
+                "X-Cart-Token": string;
+            };
+            path: {
+                variantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCartItemRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+            /** @description Invalid input or not for sale */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown or expired cart */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The cart is full */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Cart_removeItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The token `POST /cart` returned */
+                "X-Cart-Token": string;
+            };
+            path: {
+                variantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown or expired cart */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

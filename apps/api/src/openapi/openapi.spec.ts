@@ -52,6 +52,11 @@ describe('OpenAPI document', () => {
     // security requirement means @ApiBearerAuth() was forgotten.
     const publicOperations = [
       'GET /availability',
+      'GET /cart',
+      'POST /cart',
+      'PUT /cart/location',
+      'PUT /cart/items/{variantId}',
+      'DELETE /cart/items/{variantId}',
       'GET /health',
       'GET /settings',
       'POST /auth/login',

@@ -1,0 +1,58 @@
+---
+title: Cart
+module: cart
+kind: overview
+audience: [developer]
+---
+
+# Cart
+
+The storefront cart: what a customer is about to buy, from which store. Its own module and tables, not an order (ADR-9). Prices and availability are never stored in the cart: every request reads them live, so the cart always shows what the checkout will charge.
+
+Roadmap: CRT-01 ([#54](https://github.com/DevAgassi/flower-network/issues/54)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §4.5.1, ADR-9](../../../init.md)
+
+## Pieces
+
+| Piece                                                     | Code                                                                            | Reference                           |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------- |
+| Tables `carts`, `cart_items`                              | [`cart.schema.ts`](../../../apps/api/src/cart/cart.schema.ts)                   | [Cart](cart.md#tables)              |
+| `CartRepository` interface, `PgCartRepository`            | [`cart.repository.ts`](../../../apps/api/src/cart/cart.repository.ts)           | [Cart](cart.md#storage)             |
+| `CartService`: token, writes, view, `checkout`/`complete` | [`cart.service.ts`](../../../apps/api/src/cart/cart.service.ts)                 | [Cart](cart.md#checkout-for-orders) |
+| `buildCartView`: pure view with issues                    | [`cart-view.ts`](../../../apps/api/src/cart/cart-view.ts)                       | [Cart](cart.md#the-cart-view)       |
+| Public endpoints `/cart`                                  | [`cart.controller.ts`](../../../apps/api/src/cart/cart.controller.ts)           | [Cart](cart.md#endpoints)           |
+| Hourly cleanup of expired carts                           | [`cart-cleanup.service.ts`](../../../apps/api/src/cart/cart-cleanup.service.ts) | [Cart](cart.md#expiry)              |
+
+Tests: [`cart-view.spec.ts`](../../../apps/api/src/cart/cart-view.spec.ts), [`cart.e2e-spec.ts`](../../../apps/api/test/cart.e2e-spec.ts).
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  web[storefront server fn<br/>token in a cookie] -- X-Cart-Token --> ctl[CartController]
+  ctl --> svc[CartService]
+  svc --> repo[(CartRepository<br/>carts, cart_items)]
+  svc -->|storefrontVisible, variantSummaries| cat[CatalogService]
+  svc -->|available| inv[AvailabilityService]
+  svc -->|quote| pr[PriceCalculator]
+  svc -->|isActiveStore| loc[LocationsService]
+  ord[orders, ORD-01] -. checkout / complete in its transaction .-> svc
+  cron[worker, hourly] --> repo
+```
+
+## Rules
+
+- A cart is reached only by its token, sent in the `X-Cart-Token` header; the database keeps the token's SHA-256.
+- Only `PgCartRepository` touches `carts` and `cart_items` (init.md rule §8.9).
+- Sums come from `PriceCalculator.quote`; the cart adds nothing up itself (rule §8.8).
+- Only a storefront-visible variant with a price can be added; stock is reported, not enforced, until checkout.
+- An expired cart is invisible at once; the cleanup only reclaims space.
+
+## Not yet
+
+- Link to a customer account and merging a guest cart into it: IAM-03.
+- Promo codes on the cart: PRI-02. Delivery method and cost: FUL-01, FUL-02. Checkout UI: STF-03.
+- Turning the cart into an order and reserving stock: ORD-01, ORD-03 (they call `checkout` and `complete`).
+- Rate limiting of the public endpoints; admin view of carts; abandoned-cart reminders.
+- A Redis `CartRepository`: Stage 4 load tests decide.
+
+See also: [Journal](journal.md).
