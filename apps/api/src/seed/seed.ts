@@ -64,6 +64,7 @@ function printSummary(summary: SeedSummary): void {
       'write-offs',
       `${byStatus(summary.writeOffs)} (${summary.wiltedWithBatch} wilted lines)`,
     ],
+    ['assemblies', byStatus(summary.assemblies)],
     ['stock counts', byStatus(summary.counts)],
     ['movements', byStatus(summary.movements)],
     ['batches', String(summary.batches)],

@@ -46,6 +46,7 @@ pnpm db:verify [--database <name>]
   - goods receipts at warehouses;
   - transfers to stores, including transfers that arrive short (a loss) and transfers still in transit;
   - write-offs for wilted and damaged goods;
+  - [bouquet assemblies](../inventory/assemblies.md) at 15:00 Kyiv time, after the day's receipts and transfers: each store has an assembly on 80% of days, a florist puts together 1-3 stocked kits, 1-4 bouquets each, as far as the shelf holds the components (planned from the stock in the database, shared components counted once). The bouquets stay on the shelf: nothing sells them yet;
   - weekly counts at stores and monthly counts at warehouses;
   - some drafts and cancelled documents.
 
@@ -77,24 +78,27 @@ There are no sales or orders yet, so stores lose stock only by wilting. Wilted l
 
 [`invariants.ts`](../../../apps/api/src/seed/invariants.ts) holds a list of SQL queries, each selecting the rows that break a rule. The command is read-only, prints a tick or a cross per check with up to five sample rows, and exits with code 1 if any check fails.
 
-| Name                                  | Rule                                                                                                                          |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `stock_equals_ledger`                 | `physical_qty` equals the sum of the key's movements; every key with movements has a stock row                                |
-| `qty_after_chain`                     | each movement's `qty_after` is the previous one (id order) plus its `qty`                                                     |
-| `batches_equal_stock`                 | open batches of a key add up to its `physical_qty`                                                                            |
-| `batch_remaining_equals_consumptions` | `qty_remaining` equals `qty_received` minus the batch's consumptions                                                          |
-| `movements_match_batches`             | an adding movement creates one batch of its qty; a removing one consumes exactly its qty                                      |
-| `batch_location_matches_movement`     | a batch and its consumptions share location and variant with their movements                                                  |
-| `movement_source_state`               | a movement has the matching type and comes from a document that moved stock                                                   |
-| `document_lines_match_movements`      | lines of posted, shipped or received documents point to a movement of their variant and qty; draft and cancelled ones to none |
-| `transfer_received_balances`          | per line, `transfer_in` is `qty_sent` and `transfer_loss` is the shortfall; a shipped transfer has neither                    |
-| `kits_not_nested`                     | a kit component is not itself a kit                                                                                           |
-| `components_only_on_kits`             | only kit variants have components                                                                                             |
-| `made_to_order_has_no_stock`          | made-to-order variants have no movements                                                                                      |
-| `no_future_timestamps`                | documents, movements and batches are not dated in the future                                                                  |
-| `ledger_times_match_documents`        | a movement is stamped at the step of its document; its batch and consumptions at the movement time                            |
-| `ledger_time_follows_order`           | within a stock key, movement time does not go backwards in id order                                                           |
-| `document_times_ordered`              | document steps happen in order: created, counted, posted or shipped, received, closed                                         |
+| Name                                  | Rule                                                                                                                                                                                                                                  |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stock_equals_ledger`                 | `physical_qty` equals the sum of the key's movements; every key with movements has a stock row                                                                                                                                        |
+| `qty_after_chain`                     | each movement's `qty_after` is the previous one (id order) plus its `qty`                                                                                                                                                             |
+| `batches_equal_stock`                 | open batches of a key add up to its `physical_qty`                                                                                                                                                                                    |
+| `batch_remaining_equals_consumptions` | `qty_remaining` equals `qty_received` minus the batch's consumptions                                                                                                                                                                  |
+| `movements_match_batches`             | an adding movement creates one batch of its qty; a removing one consumes exactly its qty                                                                                                                                              |
+| `batch_location_matches_movement`     | a batch and its consumptions share location and variant with their movements                                                                                                                                                          |
+| `movement_source_state`               | a movement has the matching type and comes from a document that moved stock (assemblies included)                                                                                                                                     |
+| `document_lines_match_movements`      | lines of posted, shipped or received documents point to a movement of their variant and qty; draft and cancelled ones to none                                                                                                         |
+| `transfer_received_balances`          | per line, `transfer_in` is `qty_sent` and `transfer_loss` is the shortfall; a shipped transfer has neither                                                                                                                            |
+| `assembly_movements_match_lines`      | every `assembly_consume` / `assembly_produce` movement belongs to exactly one component / item row of a posted assembly, and every such row has its movement (variant, quantity, location); drafts and cancelled assemblies have none |
+| `assembly_costs_add_up`               | a posted assembly costs the sum of its items, an item the sum of its components; the produced batch unit cost is the item cost per bouquet rounded half up                                                                            |
+| `assembled_variants_are_stocked_kits` | assembly lines name kit variants                                                                                                                                                                                                      |
+| `kits_not_nested`                     | a kit component is not itself a kit                                                                                                                                                                                                   |
+| `components_only_on_kits`             | only kit variants have components                                                                                                                                                                                                     |
+| `made_to_order_has_no_stock`          | made-to-order variants have no movements                                                                                                                                                                                              |
+| `no_future_timestamps`                | documents, movements and batches are not dated in the future                                                                                                                                                                          |
+| `ledger_times_match_documents`        | a movement is stamped at the step of its document (assemblies: posted); its batch and consumptions at the movement time                                                                                                               |
+| `ledger_time_follows_order`           | within a stock key, movement time does not go backwards in id order                                                                                                                                                                   |
+| `document_times_ordered`              | document steps happen in order: created, counted, posted or shipped, received, closed                                                                                                                                                 |
 
 The time checks tolerate 60 seconds of clock skew: PostgreSQL's `now()` and Node's clock differ by milliseconds and concurrent transactions may commit out of start order, while a forgotten backdating step is off by hours or days.
 

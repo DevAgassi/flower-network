@@ -109,18 +109,31 @@ export function planBatches(
   const created: NewBatch[] = [];
   const consumed: Consumption[] = [];
   const touched = new Map<string, QueuedBatch>();
-  const shares = lines.map((line, lineIndex): BatchShare[] => {
+  const shares: BatchShare[][] = [];
+  const planLine = (
+    line: StockMovementLine,
+    lineIndex: number,
+  ): BatchShare[] => {
     const key = stockKey(normalized(line));
     const queue = queues.get(key) ?? [];
     queues.set(key, queue);
 
     if (line.qty > 0) {
       if (!line.batch) throw new Error(`A ${line.type} line needs a batch`);
+      const { costOfLines, unitCost, receivedAt } = line.batch;
+      if (!costOfLines && unitCost === undefined) {
+        throw new Error(`A ${line.type} batch needs a unit cost`);
+      }
       const batch: QueuedBatch = {
         id: newId(),
-        receivedAt: line.batch.receivedAt ?? now,
+        receivedAt: receivedAt ?? now,
         qtyRemaining: line.qty,
-        unitCost: line.batch.unitCost,
+        unitCost: costOfLines
+          ? unitCostOf(
+              costOfLines.map((i) => shares[i]),
+              line.qty,
+            )
+          : (unitCost as bigint),
         isNew: true,
       };
       const at = queue.findIndex((b) => fifo(batch, b) < 0);
@@ -186,7 +199,11 @@ export function planBatches(
       taken.push(share(head, qty));
     }
     return taken;
-  });
+  };
+  // A loop, not `map`: `costOfLines` reads the shares of earlier lines.
+  for (const [lineIndex, line] of lines.entries()) {
+    shares.push(planLine(line, lineIndex));
+  }
 
   const finalNew = new Map<string, number>();
   for (const queue of queues.values()) {
@@ -226,6 +243,24 @@ function assertPinnedBatches(
     .filter(([, w]) => w.available < w.requested)
     .map(([batchId, w]) => ({ batchId, ...w }));
   if (short.length) throw new InsufficientBatchStockException(short);
+}
+
+/**
+ * Kopecks per piece of `qty` pieces made from the given shares: their total
+ * cost divided by `qty`, rounded half up. `assertValidLines` checked that the
+ * indexes name earlier removing lines, so every share list exists.
+ */
+export function unitCostOf(
+  sources: readonly (readonly BatchShare[] | undefined)[],
+  qty: number,
+): bigint {
+  let total = 0n;
+  for (const list of sources) {
+    if (!list) throw new Error('costOfLines names a line not planned yet');
+    for (const s of list) total += BigInt(s.qty) * s.unitCost;
+  }
+  const n = BigInt(qty);
+  return (total * 2n + n) / (2n * n);
 }
 
 /** FIFO order: oldest `received_at` first, then id. */

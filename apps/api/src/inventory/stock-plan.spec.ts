@@ -225,3 +225,54 @@ describe('planMovements', () => {
     ).toThrow(InsufficientStockException);
   });
 });
+
+describe('assertValidLines: costOfLines', () => {
+  const source = { type: 'assembly', id: L1 } as const;
+  const take = (variantId = V1) =>
+    line({ type: 'assembly_consume', qty: -2, variantId });
+  const make = (batch: unknown) =>
+    line({
+      type: 'assembly_produce',
+      qty: 1,
+      variantId: V2,
+      batch: batch as StockMovementLine['batch'],
+    });
+  const check = (lines: StockMovementLine[]) => () =>
+    assertValidLines(source, lines);
+
+  it('accepts earlier removing lines', () => {
+    expect(
+      check([take(), take(), make({ costOfLines: [0, 1] })]),
+    ).not.toThrow();
+  });
+
+  it('rejects both unitCost and costOfLines', () => {
+    expect(check([take(), make({ unitCost: 1n, costOfLines: [0] })])).toThrow(
+      /both/,
+    );
+  });
+
+  it('rejects an empty list', () => {
+    expect(check([take(), make({ costOfLines: [] })])).toThrow(/costOfLines/);
+  });
+
+  it('rejects a later or the same index', () => {
+    expect(check([take(), make({ costOfLines: [2] })])).toThrow(/costOfLines/);
+    expect(check([take(), make({ costOfLines: [1] })])).toThrow(/costOfLines/);
+  });
+
+  it('rejects an adding line, duplicates and non-integers', () => {
+    expect(
+      check([
+        line({ type: 'assembly_produce', qty: 1, variantId: V1 }),
+        make({ costOfLines: [0] }),
+      ]),
+    ).toThrow(/costOfLines/);
+    expect(check([take(), make({ costOfLines: [0, 0] })])).toThrow(
+      /costOfLines/,
+    );
+    expect(check([take(), make({ costOfLines: [0.5] })])).toThrow(
+      /costOfLines/,
+    );
+  });
+});

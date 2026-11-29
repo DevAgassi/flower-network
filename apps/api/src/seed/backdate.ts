@@ -6,6 +6,7 @@ import type { StockMovement } from '../inventory/inventory.schema.js';
 const DOCUMENT_TABLES = {
   goods_receipt: 'goods_receipts',
   write_off: 'write_offs',
+  assembly: 'assemblies',
   stock_count: 'stock_counts',
   stock_transfer: 'stock_transfers',
 } as const;

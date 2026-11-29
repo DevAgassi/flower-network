@@ -34,6 +34,7 @@ export interface SeedSummary {
   receipts: Record<string, number>;
   transfers: Record<string, number>;
   writeOffs: Record<string, number>;
+  assemblies: Record<string, number>;
   counts: Record<string, number>;
   /** Transfers that arrived short (`loss_cost > 0`). */
   transfersWithLoss: number;
@@ -140,6 +141,7 @@ export async function summarize(
     receipts: await countBy(db, 'goods_receipts', 'status'),
     transfers: await countBy(db, 'stock_transfers', 'status'),
     writeOffs: await countBy(db, 'write_offs', 'status'),
+    assemblies: await countBy(db, 'assemblies', 'status'),
     counts: await countBy(db, 'stock_counts', 'status'),
     transfersWithLoss: await countOne(
       db,

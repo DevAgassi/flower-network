@@ -3,6 +3,7 @@ import { CatalogService } from '../catalog/catalog.service.js';
 import { OptionTypeService } from '../catalog/option-types.service.js';
 import { TaxonomyService } from '../catalog/taxonomy.service.js';
 import { UsersService } from '../identity/users.service.js';
+import { AssembliesService } from '../inventory/assemblies.service.js';
 import { StockCountsService } from '../inventory/stock-counts.service.js';
 import { StockTransfersService } from '../inventory/stock-transfers.service.js';
 import { WriteOffsService } from '../inventory/write-offs.service.js';
@@ -20,6 +21,7 @@ export interface SeedServices {
   optionTypes: OptionTypeService;
   receipts: GoodsReceiptsService;
   writeOffs: WriteOffsService;
+  assemblies: AssembliesService;
   transfers: StockTransfersService;
   counts: StockCountsService;
 }
@@ -37,6 +39,7 @@ export function resolveServices(app: INestApplicationContext): SeedServices {
     optionTypes: get(OptionTypeService),
     receipts: get(GoodsReceiptsService),
     writeOffs: get(WriteOffsService),
+    assemblies: get(AssembliesService),
     transfers: get(StockTransfersService),
     counts: get(StockCountsService),
   };

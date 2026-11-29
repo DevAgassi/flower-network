@@ -15,6 +15,7 @@ export const PERMISSIONS = [
   'inventory:read',
   'inventory:costs',
   'inventory:write_off',
+  'inventory:assemble',
   'inventory:count',
   'inventory:transfer',
   'inventory:transfer_close',
@@ -35,6 +36,7 @@ const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'inventory:read',
     'inventory:costs',
     'inventory:write_off',
+    'inventory:assemble',
     'inventory:count',
     'inventory:transfer',
     'inventory:transfer_close',
@@ -44,6 +46,7 @@ const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
   florist: [
     'inventory:read',
     'inventory:write_off',
+    'inventory:assemble',
     'inventory:count',
     'inventory:transfer',
   ],
