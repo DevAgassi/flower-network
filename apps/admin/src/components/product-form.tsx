@@ -1,5 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { useTranslations } from 'use-intl';
+import { useCurrency } from '#/documents/currency';
+import { parsePrice } from '#/documents/money';
 import { FormError } from '#/components/form-error';
 import { NameSlugFields } from '#/components/name-slug-fields';
 import { Button } from '#/components/ui/button';
@@ -26,7 +28,12 @@ export interface ProductFormValues {
   status: ProductStatus;
   /** SKU of the master variant; only asked on create. */
   sku: string;
+  /** Selling price of the master in minor units; only on create, undefined when left empty. */
+  price?: string;
 }
+
+/** Form state: the price stays as typed. */
+type FormState = Omit<ProductFormValues, 'price'> & { price: string };
 
 interface ProductFormProps {
   /** Existing product (edit) or nothing (create: slug follows the name, master SKU is asked). */
@@ -47,22 +54,39 @@ export function ProductForm({
 }: ProductFormProps) {
   const t = useTranslations('products.form');
   const statuses = useTranslations('products.statuses');
-  const [values, setValues] = useState<ProductFormValues>({
+  const variants = useTranslations('variants.form');
+  const money = useTranslations('documents.money');
+  const currency = useCurrency();
+  const [priceProblem, setPriceProblem] = useState<
+    'invalid' | 'tooLarge' | 'zero' | null
+  >(null);
+  const [values, setValues] = useState<FormState>({
     name: product?.name ?? '',
     slug: product?.slug ?? '',
     description: product?.description ?? '',
     status: product?.status ?? 'draft',
     sku: '',
+    price: '',
   });
 
-  function patch(next: Partial<ProductFormValues>) {
+  function patch(next: Partial<FormState>) {
     setValues((current) => ({ ...current, ...next }));
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const price = parsePrice(values.price, currency);
+    if (!product && !price.ok) {
+      setPriceProblem(price.problem);
+      return;
+    }
+    setPriceProblem(null);
     onSubmit({
       ...values,
+      price:
+        !product && price.ok && price.amount !== null
+          ? price.amount.toString()
+          : undefined,
       name: values.name.trim(),
       slug: values.slug.trim(),
       description: values.description.trim(),
@@ -124,6 +148,26 @@ export function ProductForm({
             onChange={(event) => patch({ sku: event.target.value })}
           />
           <p className="text-muted-foreground text-sm">{t('skuHint')}</p>
+        </div>
+      )}
+      {!product && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="product-price">{t('price', { currency })}</Label>
+          <Input
+            id="product-price"
+            inputMode="decimal"
+            value={values.price}
+            aria-invalid={priceProblem !== null}
+            onChange={(event) => patch({ price: event.target.value })}
+          />
+          {priceProblem !== null && (
+            <p role="alert" className="text-destructive text-sm">
+              {priceProblem === 'zero'
+                ? variants('priceZero')
+                : money(priceProblem)}
+            </p>
+          )}
+          <p className="text-muted-foreground text-sm">{t('priceHint')}</p>
         </div>
       )}
       <div>

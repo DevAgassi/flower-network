@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   customType,
@@ -306,6 +307,35 @@ export const variantComponents = pgTable(
       'variant_components_not_self',
       sql`${t.kitVariantId} <> ${t.componentVariantId}`,
     ),
+  ],
+);
+
+/**
+ * The current selling price of a variant, in minor units of the network
+ * currency (settings). Only sellable variants carry one; an order line keeps
+ * its own snapshot, so there is no history here.
+ */
+export const prices = pgTable(
+  'prices',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => productVariants.id),
+    amount: bigint('amount', { mode: 'bigint' }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex('prices_variant_id_unique').on(t.variantId),
+    check('prices_amount_positive', sql`${t.amount} > 0`),
   ],
 );
 

@@ -57,7 +57,7 @@ onModuleInit() {
 }
 ```
 
-Registered now: procurement (any goods receipt) and inventory (any stock batch). **Every future module that stores money must register too** (CAT-04 prices, orders, payments), or the lock would miss its data.
+Registered now: procurement (any goods receipt), inventory (any stock batch) and catalog (any selling price, [prices](../catalog/prices.md)). **Every future module that stores money must register too** (orders, payments), or the lock would miss its data.
 
 ## In the frontends
 

@@ -272,7 +272,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add a variant to a product */
+        /**
+         * Add a variant to a product
+         * @description The first variant besides the master removes the master's price: the master is no longer sold.
+         */
         post: operations["Products_addVariant"];
         delete?: never;
         options?: never;
@@ -1296,6 +1299,8 @@ export interface components {
             /** @description One value per option type of the product, in the product order; empty for the master */
             optionValueIds: string[];
             kitType: components["schemas"]["KitType"];
+            /** @description Selling price per piece in minor units of the network currency; null when not priced. Only sellable variants carry one */
+            price: components["schemas"]["MoneyAmount"] | null;
             /** @description The recipe of a kit, in order; empty when `kitType` is none */
             components: components["schemas"]["VariantComponent"][];
             /** @description Data for the storefront and integrations */
@@ -1316,6 +1321,8 @@ export interface components {
          * @enum {string}
          */
         KitType: "none" | "stocked" | "made_to_order";
+        /** @description Integer amount in minor units of the network currency, as a string so it never passes through a JS number */
+        MoneyAmount: string;
         VariantComponent: {
             /** Format: uuid */
             variantId: string;
@@ -1336,6 +1343,11 @@ export interface components {
              * @example ROSE-ECU-60
              */
             sku: string;
+            /**
+             * @description Selling price of the master variant: positive integer in minor units of the network currency, as a string
+             * @example 12500
+             */
+            price?: string;
             /** @description Data for the storefront and integrations */
             publicMetadata?: {
                 [key: string]: unknown;
@@ -1378,6 +1390,11 @@ export interface components {
             position: number;
             /** @description One value of each option type of the product; on update replaces the combination */
             optionValueIds?: string[];
+            /**
+             * @description Selling price per piece: positive integer in minor units of the network currency, as a string
+             * @example 12500
+             */
+            price?: string;
             /** @description Data for the storefront and integrations */
             publicMetadata?: {
                 [key: string]: unknown;
@@ -1396,6 +1413,11 @@ export interface components {
             position?: number;
             /** @description One value of each option type of the product; on update replaces the combination */
             optionValueIds?: string[];
+            /**
+             * @description New selling price, or null to remove it; only for a sellable variant
+             * @example 12500
+             */
+            price?: string | null;
             /** @description Data for the storefront and integrations */
             publicMetadata?: {
                 [key: string]: unknown;
@@ -1616,8 +1638,6 @@ export interface components {
             /** @description The document that brought the pieces */
             source: components["schemas"]["StockBatchSource"];
         };
-        /** @description Integer amount in minor units of the network currency, as a string so it never passes through a JS number */
-        MoneyAmount: string;
         StockBatchSource: {
             type: components["schemas"]["StockSourceType"];
             /** Format: uuid */
@@ -3542,7 +3562,7 @@ export interface operations {
                     "application/json": components["schemas"]["Variant"];
                 };
             };
-            /** @description Incomplete or foreign option values */
+            /** @description Incomplete or foreign option values, or a price on a master that is not sold */
             400: {
                 headers: {
                     [name: string]: unknown;

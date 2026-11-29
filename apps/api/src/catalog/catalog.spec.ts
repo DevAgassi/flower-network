@@ -1,7 +1,10 @@
 import { toPage } from '../openapi/pagination.contract.js';
+import { MAX_MONEY_INPUT } from '../openapi/money.contract.js';
 import {
   createProductRequestSchema,
+  createVariantRequestSchema,
   listProductsQuerySchema,
+  updateVariantRequestSchema,
 } from './catalog.contract.js';
 import type { ProductVariant } from './catalog.schema.js';
 import { sellableVariants } from './catalog.service.js';
@@ -73,5 +76,52 @@ describe('catalog contract', () => {
     expect(listProductsQuerySchema.safeParse({ limit: '201' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('price input', () => {
+  const product = { name: 'Rose', slug: 'rose', sku: 'ROSE' };
+  const accepted = ['1', '12500', MAX_MONEY_INPUT.toString()];
+  const rejected = ['0', '-1', '1.5', 'abc', (MAX_MONEY_INPUT + 1n).toString()];
+
+  it.each(accepted)('accepts %s when creating a product', (price) => {
+    expect(createProductRequestSchema.parse({ ...product, price }).price).toBe(
+      BigInt(price),
+    );
+  });
+
+  it.each(rejected)('rejects %s when creating a product', (price) => {
+    expect(
+      createProductRequestSchema.safeParse({ ...product, price }).success,
+    ).toBe(false);
+  });
+
+  it.each(accepted)('accepts %s on a new variant', (price) => {
+    expect(
+      createVariantRequestSchema.parse({ sku: 'ROSE-1', price }).price,
+    ).toBe(BigInt(price));
+  });
+
+  it.each(rejected)('rejects %s on a new variant', (price) => {
+    expect(
+      createVariantRequestSchema.safeParse({ sku: 'ROSE-1', price }).success,
+    ).toBe(false);
+  });
+
+  it('makes the price optional when creating', () => {
+    expect(createProductRequestSchema.parse(product).price).toBeUndefined();
+    expect(
+      createVariantRequestSchema.parse({ sku: 'ROSE-1' }).price,
+    ).toBeUndefined();
+  });
+
+  it('accepts null on update to remove the price', () => {
+    expect(updateVariantRequestSchema.parse({ price: null }).price).toBeNull();
+    expect(updateVariantRequestSchema.parse({ price: '7' }).price).toBe(7n);
+    expect(updateVariantRequestSchema.safeParse({}).success).toBe(false);
+  });
+
+  it.each(rejected)('rejects %s on update', (price) => {
+    expect(updateVariantRequestSchema.safeParse({ price }).success).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { moneyAmount, moneyInput } from '../openapi/money.contract.js';
 import { pageSchema, paginationQuery } from '../openapi/pagination.contract.js';
 import { kitType, productStatus } from './catalog.schema.js';
 
@@ -40,6 +41,15 @@ const metadata = {
   }),
 };
 
+/** A selling price: a positive amount in minor units of the network currency. */
+const priceInput = moneyInput
+  .refine((amount) => amount > 0n, 'A price must be positive')
+  .meta({
+    description:
+      'Selling price per piece: positive integer in minor units of the network currency, as a string',
+    example: '12500',
+  });
+
 const optionValueIds = z.array(z.uuid()).max(20).meta({
   description:
     'One value of each option type of the product; on update replaces the combination',
@@ -70,6 +80,10 @@ export const variantSchema = z
         'One value per option type of the product, in the product order; empty for the master',
     }),
     kitType: kitTypeSchema,
+    price: moneyAmount.nullable().meta({
+      description:
+        'Selling price per piece in minor units of the network currency; null when not priced. Only sellable variants carry one',
+    }),
     components: z.array(variantComponentSchema).meta({
       description:
         'The recipe of a kit, in order; empty when `kitType` is none',
@@ -129,6 +143,10 @@ export const createProductRequestSchema = z
     description: z.string().trim().max(10_000).optional(),
     status: productStatusSchema.default('draft'),
     sku: sku.meta({ description: 'SKU of the master variant' }),
+    price: priceInput.optional().meta({
+      description:
+        'Selling price of the master variant: positive integer in minor units of the network currency, as a string',
+    }),
     publicMetadata: metadata.publicMetadata.optional(),
     privateMetadata: metadata.privateMetadata.optional(),
   })
@@ -151,6 +169,7 @@ export const createVariantRequestSchema = z
     sku,
     position: z.number().int().min(0).max(10_000).default(0),
     optionValueIds: optionValueIds.optional(),
+    price: priceInput.optional(),
     publicMetadata: metadata.publicMetadata.optional(),
     privateMetadata: metadata.privateMetadata.optional(),
   })
@@ -161,6 +180,10 @@ export const updateVariantRequestSchema = z
     sku,
     position: z.number().int().min(0).max(10_000),
     optionValueIds,
+    price: priceInput.nullable().meta({
+      description:
+        'New selling price, or null to remove it; only for a sellable variant',
+    }),
     ...metadata,
   })
   .partial()

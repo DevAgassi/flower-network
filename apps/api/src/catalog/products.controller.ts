@@ -20,6 +20,7 @@ import {
 } from '@nestjs/swagger';
 import { RequirePermission } from '../identity/auth.decorators.js';
 import { apiErrorSchema } from '../openapi/errors.contract.js';
+import { toMoney } from '../openapi/money.contract.js';
 import { MAX_PAGE_SIZE } from '../openapi/pagination.contract.js';
 import {
   type CreateProductRequest,
@@ -227,7 +228,11 @@ export class ProductsController {
 
   @Post(':id/variants')
   @RequirePermission('catalog:manage')
-  @ApiOperation({ summary: 'Add a variant to a product' })
+  @ApiOperation({
+    summary: 'Add a variant to a product',
+    description:
+      "The first variant besides the master removes the master's price: the master is no longer sold.",
+  })
   @ApiResponse({ status: HttpStatus.CREATED, standardSchema: variantSchema })
   @ApiResponse(
     error(HttpStatus.BAD_REQUEST, 'Incomplete or foreign option values'),
@@ -251,7 +256,10 @@ export class ProductsController {
   @ApiOperation({ summary: 'Change a variant' })
   @ApiResponse({ status: HttpStatus.OK, standardSchema: variantSchema })
   @ApiResponse(
-    error(HttpStatus.BAD_REQUEST, 'Incomplete or foreign option values'),
+    error(
+      HttpStatus.BAD_REQUEST,
+      'Incomplete or foreign option values, or a price on a master that is not sold',
+    ),
   )
   @ApiResponse(error(HttpStatus.NOT_FOUND))
   @ApiResponse(
@@ -321,6 +329,7 @@ function toVariantDto(variant: VariantWithOptions): VariantDto {
     position: variant.position,
     optionValueIds: variant.optionValueIds,
     kitType: variant.kitType,
+    price: variant.price === null ? null : toMoney(variant.price),
     components: variant.components,
     publicMetadata: variant.publicMetadata,
     privateMetadata: variant.privateMetadata,

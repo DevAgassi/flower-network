@@ -54,6 +54,8 @@ const descriptionSchema = z.string().trim().max(10_000);
 const statusSchema = z.enum(['draft', 'active']);
 const positionSchema = z.number().int().min(0).max(10_000);
 const optionValueIdsSchema = z.array(idSchema).max(20);
+// Minor units of the network currency as a string; the API checks > 0 and the maximum.
+const priceSchema = z.string().regex(/^[0-9]{1,11}$/);
 
 export const listProducts = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
@@ -100,6 +102,7 @@ export const createProduct = createServerFn({ method: 'POST' })
       description: descriptionSchema.optional(),
       status: statusSchema,
       sku: skuSchema,
+      price: priceSchema.optional(),
     }),
   )
   .handler(
@@ -159,6 +162,7 @@ export const createVariant = createServerFn({ method: 'POST' })
       sku: skuSchema,
       position: positionSchema,
       optionValueIds: optionValueIdsSchema.optional(),
+      price: priceSchema.optional(),
     }),
   )
   .handler(
@@ -184,6 +188,8 @@ export const updateVariant = createServerFn({ method: 'POST' })
       sku: skuSchema.optional(),
       position: positionSchema.optional(),
       optionValueIds: optionValueIdsSchema.optional(),
+      // null removes the price
+      price: priceSchema.nullable().optional(),
     }),
   )
   .handler(

@@ -1535,6 +1535,7 @@
     },
     "/products/{id}/variants": {
       "post": {
+        "description": "The first variant besides the master removes the master's price: the master is no longer sold.",
         "operationId": "Products_addVariant",
         "parameters": [
           {
@@ -1679,7 +1680,7 @@
             }
           },
           "400": {
-            "description": "Incomplete or foreign option values",
+            "description": "Incomplete or foreign option values, or a price on a master that is not sold",
             "content": {
               "application/json": {
                 "schema": {
@@ -7721,6 +7722,15 @@
           "kitType": {
             "$ref": "#/components/schemas/KitType"
           },
+          "price": {
+            "nullable": true,
+            "description": "Selling price per piece in minor units of the network currency; null when not priced. Only sellable variants carry one",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
           "components": {
             "type": "array",
             "items": {
@@ -7756,6 +7766,7 @@
           "position",
           "optionValueIds",
           "kitType",
+          "price",
           "components",
           "publicMetadata",
           "privateMetadata",
@@ -7772,6 +7783,11 @@
           "made_to_order"
         ],
         "description": "`none` is an ordinary item; `stocked` is a bouquet assembled in advance and holds its own stock; `made_to_order` is assembled for each order and holds no stock"
+      },
+      "MoneyAmount": {
+        "type": "string",
+        "pattern": "^-?\\d+$",
+        "description": "Integer amount in minor units of the network currency, as a string so it never passes through a JS number"
       },
       "VariantComponent": {
         "type": "object",
@@ -7835,6 +7851,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "price": {
+            "description": "Selling price of the master variant: positive integer in minor units of the network currency, as a string",
+            "example": "12500",
+            "type": "string",
+            "pattern": "^\\d{1,11}$"
           },
           "publicMetadata": {
             "type": "object",
@@ -7954,6 +7976,12 @@
             },
             "description": "One value of each option type of the product; on update replaces the combination"
           },
+          "price": {
+            "description": "Selling price per piece: positive integer in minor units of the network currency, as a string",
+            "example": "12500",
+            "type": "string",
+            "pattern": "^\\d{1,11}$"
+          },
           "publicMetadata": {
             "type": "object",
             "additionalProperties": {},
@@ -7993,6 +8021,13 @@
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             },
             "description": "One value of each option type of the product; on update replaces the combination"
+          },
+          "price": {
+            "nullable": true,
+            "description": "New selling price, or null to remove it; only for a sellable variant",
+            "example": "12500",
+            "type": "string",
+            "pattern": "^\\d{1,11}$"
           },
           "publicMetadata": {
             "type": "object",
@@ -8701,11 +8736,6 @@
           "source"
         ],
         "additionalProperties": false
-      },
-      "MoneyAmount": {
-        "type": "string",
-        "pattern": "^-?\\d+$",
-        "description": "Integer amount in minor units of the network currency, as a string so it never passes through a JS number"
       },
       "StockBatchSource": {
         "type": "object",

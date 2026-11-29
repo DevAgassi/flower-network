@@ -43,6 +43,7 @@ pnpm db:verify [--database <name>]
 - **Staff:** an admin, florists per store and couriers, all with one random password printed once at the end of the run (`admin@seed.flower.test`, `florist.<n>@…`, `courier.<n>@…`).
 - **Suppliers, taxonomies and option types.**
 - **Catalog:** products with variants and bouquets; kits are `stocked` or `made_to_order`. A small share of products stays draft.
+- **Prices:** every sellable variant gets a selling price: the purchase cost times 1.8-2.5, rounded up to whole currency units (multiples of 100 minor units); a kit costs 1.15-1.4 times the sum of its components' prices. About 3% of variants stay unpriced. Prices come from their own fork of the random generator, so they shift no other data. Masters of products with variants have no price (they are not sold).
 - **History**, played day by day in chronological order:
   - goods receipts at warehouses;
   - transfers to stores, including transfers that arrive short (a loss) and transfers still in transit;
@@ -96,6 +97,7 @@ There are no sales or orders yet, so stores lose stock only by wilting. Wilted l
 | `kits_not_nested`                     | a kit component is not itself a kit                                                                                                                                                                                                   |
 | `components_only_on_kits`             | only kit variants have components                                                                                                                                                                                                     |
 | `made_to_order_has_no_stock`          | made-to-order variants have no movements                                                                                                                                                                                              |
+| `prices_only_on_sellable`             | no price on the live master of a live product that has live non-master variants                                                                                                                                                       |
 | `settings_single_row`                 | exactly one `settings` row exists                                                                                                                                                                                                     |
 | `settings_valid`                      | the currency and country are well-formed and the time zone is known to PostgreSQL                                                                                                                                                     |
 | `no_future_timestamps`                | documents, movements and batches are not dated in the future                                                                                                                                                                          |

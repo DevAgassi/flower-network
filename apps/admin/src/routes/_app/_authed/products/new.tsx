@@ -30,6 +30,7 @@ function NewProduct() {
           description: values.description || undefined,
           status: values.status,
           sku: values.sku,
+          price: values.price,
         },
       });
       if (result.ok) {

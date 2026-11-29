@@ -211,7 +211,7 @@ The `Issue` column is filled in once the issue is created.
 | CAT-01 | E_CAT_S2 | Products & variants (master variant) | PLT-03 | done | [#34](https://github.com/DevAgassi/flower-network/issues/34) |
 | CAT-02 | E_CAT_S2 | Taxonomies (multiple trees: category, occasion) and taxons on `ltree` | CAT-01 | done | [#35](https://github.com/DevAgassi/flower-network/issues/35) |
 | CAT-03 | E_CAT_S2 | Option types / attributes | CAT-01 | done | [#36](https://github.com/DevAgassi/flower-network/issues/36) |
-| CAT-04 | E_CAT_S2 | Prices in the network currency | CAT-01, PLT-17 | todo | [#37](https://github.com/DevAgassi/flower-network/issues/37) |
+| CAT-04 | E_CAT_S2 | Prices in the network currency | CAT-01, PLT-17 | done | [#37](https://github.com/DevAgassi/flower-network/issues/37) |
 | CAT-05 | E_CAT_S2 | Media upload to S3 storage | CAT-01, PLT-01 | todo | [#38](https://github.com/DevAgassi/flower-network/issues/38) |
 | CAT-06 | E_CAT_S2 | Bouquet composition (`variant_components`, `kit_type`) | CAT-01 | done | [#39](https://github.com/DevAgassi/flower-network/issues/39) |
 | PRC-01 | E_PRC_S2 | Suppliers | PLT-03 | done | [#40](https://github.com/DevAgassi/flower-network/issues/40) |
