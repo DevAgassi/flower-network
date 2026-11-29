@@ -40,7 +40,8 @@ export class StockLedger {
    * stock creates a batch (`line.batch` gives its cost); a line removing
    * stock takes pieces from the oldest open batches of its key (FIFO), or
    * only from the batch named by `line.batchId` (`409 insufficient_batch_stock`
-   * when it holds too few), and records a consumption per batch. Callers pass
+   * when it holds too few), or from the batch an earlier line of the same
+   * call created (`line.fromLine`), and records a consumption per batch. Callers pass
    * pinned lines before FIFO lines of the same key, or a FIFO line may eat
    * the chosen batch. Batches are guarded by the same
    * `location_stocks` locks, so they take none of their own.

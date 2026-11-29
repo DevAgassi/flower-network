@@ -21,6 +21,14 @@ export interface StockMovementLine {
    * that adds stock.
    */
   batchId?: string;
+  /**
+   * A line that removes stock may take its pieces from the batch created by
+   * an earlier adding line of the same call (its index), of the same location
+   * and variant: a transfer books the pieces lost on the way against the
+   * batches it has just mirrored, not the receiver's own stock. Forbidden on
+   * a line that adds stock and together with `batchId`.
+   */
+  fromLine?: number;
 }
 
 /** What an incoming line knows about the batch it creates. */
@@ -115,7 +123,7 @@ export function assertValidLines(
 ): void {
   if (!lines.length)
     throw new Error('A stock document needs at least one line');
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
     const { type, qty } = line;
     if (!Number.isInteger(qty) || qty === 0 || Math.abs(qty) > MAX_QTY) {
       throw new Error(`Invalid quantity ${qty} for a ${type} movement`);
@@ -127,6 +135,34 @@ export function assertValidLines(
       throw new Error(`A ${type} movement cannot come from a ${source.type}`);
     }
     assertValidBatch(line);
+    assertValidFromLine(lines, index);
+  }
+}
+
+/** `fromLine` names an earlier adding line of the same key. */
+function assertValidFromLine(
+  lines: readonly StockMovementLine[],
+  index: number,
+): void {
+  const line = lines[index];
+  const { fromLine, type } = line;
+  if (fromLine === undefined) return;
+  if (line.qty > 0) {
+    throw new Error(`A ${type} movement adding stock cannot use fromLine`);
+  }
+  if (line.batchId !== undefined) {
+    throw new Error(`A ${type} movement cannot name both batchId and fromLine`);
+  }
+  const target = Number.isInteger(fromLine) ? lines[fromLine] : undefined;
+  if (
+    !target ||
+    fromLine >= index ||
+    target.qty <= 0 ||
+    stockKey(normalized(target)) !== stockKey(normalized(line))
+  ) {
+    throw new Error(
+      `Line ${index}: fromLine ${fromLine} is not an earlier adding line of the same location and variant`,
+    );
   }
 }
 

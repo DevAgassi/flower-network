@@ -54,6 +54,8 @@ Change a `*.schema.ts` → `db:generate` → review the generated SQL → `db:mi
 | `pnpm --filter @flower/api db:generate --custom --name=<name>` | Empty migration for hand-written SQL (extensions, views)                                                                 |
 | `pnpm --filter @flower/api db:check`                           | Checks migration files for consistency                                                                                   |
 
+`drizzle-kit generate --name X` prefixes the index itself: pass the name without the number (`--name=inventory_stock_transfers`, not `0013_…`), or the file comes out as `0013_0013_…`.
+
 `0000_enable_extensions.sql` enables `ltree` (category trees, init.md §4.2).
 
 ## How it works

@@ -17,9 +17,9 @@ import type { AuthenticatedUser } from '../identity/authenticated-user.js';
 import { assertLocationAccess } from '../identity/location-scope.js';
 import { LocationsService } from '../locations/locations.service.js';
 import { toPage } from '../openapi/pagination.contract.js';
+import { loadShares } from './batch-shares.js';
 import type { BatchShare } from './batch-plan.js';
 import {
-  stockBatchConsumptions,
   stockBatches,
   type WriteOff,
   type WriteOffItem,
@@ -416,36 +416,6 @@ function loadItems(
     .from(writeOffItems)
     .where(eq(writeOffItems.writeOffId, writeOffId))
     .orderBy(writeOffItems.position);
-}
-
-/** Consumed shares per movement. */
-async function loadShares(
-  db: Database | Transaction,
-  movementIds: readonly string[],
-): Promise<Map<string, BatchShare[]>> {
-  const result = new Map<string, BatchShare[]>();
-  if (!movementIds.length) return result;
-  const rows = await db
-    .select({
-      movementId: stockBatchConsumptions.movementId,
-      batchId: stockBatchConsumptions.batchId,
-      qty: stockBatchConsumptions.qty,
-      receivedAt: stockBatches.receivedAt,
-      unitCost: stockBatches.unitCost,
-    })
-    .from(stockBatchConsumptions)
-    .innerJoin(
-      stockBatches,
-      eq(stockBatches.id, stockBatchConsumptions.batchId),
-    )
-    .where(inArray(stockBatchConsumptions.movementId, [...movementIds]))
-    .orderBy(stockBatches.receivedAt, stockBatches.id);
-  for (const { movementId, ...share } of rows) {
-    const list = result.get(movementId) ?? [];
-    list.push(share);
-    result.set(movementId, list);
-  }
-  return result;
 }
 
 async function insertItems(

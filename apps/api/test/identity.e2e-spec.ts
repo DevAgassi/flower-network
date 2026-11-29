@@ -98,7 +98,11 @@ describe('Staff authentication (e2e)', () => {
       email: email.toLowerCase(),
       name: 'E2E Florist',
       role: 'florist',
-      permissions: ['inventory:read', 'inventory:write_off'],
+      permissions: [
+        'inventory:read',
+        'inventory:write_off',
+        'inventory:transfer',
+      ],
       locations: [],
       locale: null,
     });

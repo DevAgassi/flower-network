@@ -358,3 +358,54 @@ describe('planBatches: pinned lines', () => {
     ).toThrow(/pass pinned lines before FIFO lines/);
   });
 });
+
+describe('planBatches: fromLine', () => {
+  const tin = (qty: number, unitCost: bigint, receivedAt: Date) =>
+    line(qty, { type: 'transfer_in', batch: { unitCost, receivedAt } });
+  const loss = (qty: number, fromLine: number) =>
+    line(-qty, { type: 'transfer_loss', fromLine });
+
+  it('takes from the batch an earlier line created, not the older own stock', () => {
+    const plan = planBatches(
+      new Map([[K1, 3]]),
+      [batch('own', day(1), 3, 50n)],
+      [tin(4, 300n, day(5)), tin(6, 320n, day(6)), loss(2, 0)],
+      NOW,
+      ids(),
+    );
+    expect(plan.consumed).toEqual([{ lineIndex: 2, batchId: 'new-1', qty: 2 }]);
+    expect(plan.shares[2]).toEqual([
+      { batchId: 'new-1', qty: 2, unitCost: 300n, receivedAt: day(5) },
+    ]);
+    expect(plan.created.map((b) => [b.id, b.qtyRemaining])).toEqual([
+      ['new-1', 2],
+      ['new-2', 6],
+    ]);
+    expect(plan.remaining.size).toBe(0);
+  });
+
+  it('can empty the created batch', () => {
+    const plan = planBatches(
+      new Map([[K1, 0]]),
+      [],
+      [tin(4, 300n, day(5)), loss(4, 0)],
+      NOW,
+      ids(),
+    );
+    expect(plan.created).toEqual([
+      expect.objectContaining({ id: 'new-1', qtyReceived: 4, qtyRemaining: 0 }),
+    ]);
+  });
+
+  it('fails as a caller bug when the created batch holds too few pieces', () => {
+    expect(() =>
+      planBatches(
+        new Map([[K1, 0]]),
+        [],
+        [tin(2, 300n, day(5)), loss(3, 0)],
+        NOW,
+        ids(),
+      ),
+    ).toThrow(/holds too few pieces/);
+  });
+});

@@ -92,6 +92,13 @@
       "when": 1795915568856,
       "tag": "0012_inventory_write_offs",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795951576540,
+      "tag": "0013_inventory_stock_transfers",
+      "breakpoints": true
     }
   ]
 }
