@@ -43,6 +43,7 @@ sequenceDiagram
 - [Manage products](../catalog/guides/products.md): owner and admin.
 - [Manage categories](../catalog/guides/categories.md): owner and admin.
 - [Manage options](../catalog/guides/options.md): owner and admin.
+- [Set up bouquets](../catalog/guides/bouquets.md): owner and admin.
 - [Manage locations](../locations/guides/locations.md): owner and admin.
 
 ## Journal

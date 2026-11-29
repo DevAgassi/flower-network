@@ -134,7 +134,9 @@
     "nameTaken": "A location with this name already exists.",
     "optionInUse": "This option is still in use, so it cannot be deleted. Remove it from the products or variants that use it first.",
     "optionTypesConflict": "The options cannot be changed: a product with variants cannot get a new option type, and removing one must not make two variants identical. Delete the variants first.",
-    "variantTaken": "This SKU or combination of options is already used by another variant of the product."
+    "variantTaken": "This SKU or combination of options is already used by another variant of the product, or the master variant is part of a bouquet recipe.",
+    "usedInRecipe": "This item is a component of a bouquet. Remove it from the bouquet's composition first.",
+    "componentCannotBeKit": "This variant is a component of another bouquet, so it cannot be a bouquet itself."
   },
   "products": {
     "title": "Products",
@@ -217,6 +219,41 @@
       "position": "Position",
       "positionHint": "Variants are listed by position, lowest first (0-10000).",
       "optionChoose": "Choose..."
+    }
+  },
+  "composition": {
+    "title": "Composition",
+    "description": "What a bouquet is made of and how it is made. Only sellable variants can be bouquets or components.",
+    "variant": "Variant",
+    "kitType": "Kind",
+    "kitTypes": {
+      "none": "Ordinary item",
+      "stocked": "Bouquet assembled in advance",
+      "made_to_order": "Bouquet made to order"
+    },
+    "kitTypeHints": {
+      "none": "Not a bouquet. Saving clears the components.",
+      "stocked": "Assembled in advance and kept in stock like any item.",
+      "made_to_order": "Assembled for each order. It has no stock of its own: availability comes from its components."
+    },
+    "components": "Components",
+    "noComponents": "No components yet.",
+    "columns": {
+      "sku": "SKU",
+      "product": "Product",
+      "qty": "Pieces",
+      "actions": "Actions"
+    },
+    "remove": "Remove",
+    "search": "Add a component",
+    "searchPlaceholder": "Search by name or SKU",
+    "searching": "Searching...",
+    "noResults": "No sellable items found.",
+    "add": "Add",
+    "saved": "Composition saved.",
+    "kitBadge": {
+      "stocked": "Bouquet",
+      "made_to_order": "To order"
     }
   },
   "categories": {

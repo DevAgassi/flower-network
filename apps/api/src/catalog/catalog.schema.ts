@@ -20,6 +20,12 @@ import { v7 as uuidv7 } from 'uuid';
 
 export const productStatus = pgEnum('product_status', ['draft', 'active']);
 
+/**
+ * `none` is an ordinary item; `stocked` is a bouquet assembled in advance
+ * (holds its own stock); `made_to_order` is assembled for each order.
+ */
+export const kitType = pgEnum('kit_type', ['none', 'stocked', 'made_to_order']);
+
 const timestamps = {
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
@@ -87,6 +93,7 @@ export const productVariants = pgTable(
     sku: varchar('sku', { length: 64 }).notNull(),
     isMaster: boolean('is_master').notNull().default(false),
     position: integer('position').notNull().default(0),
+    kitType: kitType('kit_type').notNull().default('none'),
     ...metadata,
     ...timestamps,
   },
@@ -275,9 +282,37 @@ export const variantOptionValues = pgTable(
   ],
 );
 
+/**
+ * The recipe of a kit: one row per component variant, `qty` pieces each.
+ * Rows of a deleted kit stay for history.
+ */
+export const variantComponents = pgTable(
+  'variant_components',
+  {
+    kitVariantId: uuid('kit_variant_id')
+      .notNull()
+      .references(() => productVariants.id),
+    componentVariantId: uuid('component_variant_id')
+      .notNull()
+      .references(() => productVariants.id),
+    qty: integer('qty').notNull(),
+    position: integer('position').notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.kitVariantId, t.componentVariantId] }),
+    index('variant_components_component_idx').on(t.componentVariantId),
+    check('variant_components_qty_range', sql`${t.qty} between 1 and 1000`),
+    check(
+      'variant_components_not_self',
+      sql`${t.kitVariantId} <> ${t.componentVariantId}`,
+    ),
+  ],
+);
+
 export type Product = typeof products.$inferSelect;
 export type ProductVariant = typeof productVariants.$inferSelect;
 export type ProductStatus = (typeof productStatus.enumValues)[number];
+export type KitType = (typeof kitType.enumValues)[number];
 export type Taxonomy = typeof taxonomies.$inferSelect;
 export type Taxon = typeof taxons.$inferSelect;
 export type OptionType = typeof optionTypes.$inferSelect;

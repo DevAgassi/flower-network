@@ -146,7 +146,7 @@ export const deleteProduct = createServerFn({ method: 'POST' })
       const { response } = await context.api.DELETE('/products/{id}', {
         params: { path: { id } },
       });
-      if (!response.ok) return failure(response);
+      if (!response.ok) return failure(response, 'usedInRecipe');
       return { ok: true };
     },
   );
@@ -212,8 +212,41 @@ export const deleteVariant = createServerFn({ method: 'POST' })
         '/products/{id}/variants/{variantId}',
         { params: { path: { id: productId, variantId } } },
       );
-      if (!response.ok) return failure(response);
+      if (!response.ok) return failure(response, 'usedInRecipe');
       return { ok: true };
+    },
+  );
+
+/** Replaces the kit type and the recipe of a variant. */
+export const setVariantComposition = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(
+    z.object({
+      productId: idSchema,
+      variantId: idSchema,
+      kitType: z.enum(['none', 'stocked', 'made_to_order']),
+      components: z
+        .array(
+          z.object({
+            variantId: idSchema,
+            qty: z.number().int().min(1).max(1000),
+          }),
+        )
+        .max(50),
+    }),
+  )
+  .handler(
+    async ({
+      context,
+      data: { productId, variantId, ...body },
+    }): Promise<{ ok: true; variant: Variant } | Failure> => {
+      const { data, response } = await context.api.PUT(
+        '/products/{id}/variants/{variantId}/composition',
+        { params: { path: { id: productId, variantId } }, body },
+      );
+      // The only 409 of this endpoint: the variant is a component of a live kit.
+      if (!data) return failure(response, 'componentCannotBeKit');
+      return { ok: true, variant: toVariant(data) };
     },
   );
 

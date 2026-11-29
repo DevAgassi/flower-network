@@ -11,7 +11,9 @@ export type ApiError =
   | 'nameTaken'
   | 'optionInUse'
   | 'optionTypesConflict'
-  | 'variantTaken';
+  | 'variantTaken'
+  | 'usedInRecipe'
+  | 'componentCannotBeKit';
 
 /** Errors a 409 can map to. */
 export type ConflictError = Exclude<

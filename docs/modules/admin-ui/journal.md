@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### "Two children with the same key" on the product page
+
+- **When:** 2026-11-29 · CAT-06 (#39)
+- **Symptom:** the browser console repeated React's "Encountered two children with the same key" on every product page; the page itself worked.
+- **Cause:** the option types and categories cards were siblings with the same `key={product.id}` (used to reset their state per product). React keys must be unique among siblings, whatever the component type.
+- **Fix:** each card on [`products/$id.tsx`](../../../apps/admin/src/routes/_app/_authed/products/$id.tsx) prefixes its key (`option-types:`, `taxons:`, `composition:`). The composition card also keys on the sellable variant ids, so its state resets when the selected variant stops being sellable.
+- **Lesson:** a reset key on a sibling needs a prefix; watch the console during the browser smoke test.
+
 ### A midnight closing time showed an empty field
 
 - **When:** 2026-11-28 · ADM-02 (#49)

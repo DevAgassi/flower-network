@@ -301,6 +301,26 @@ export interface paths {
         patch: operations["Products_updateVariant"];
         trace?: never;
     };
+    "/products/{id}/variants/{variantId}/composition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the kit type and the recipe of a variant
+         * @description Replaces both at once: `none` with no components, or `stocked` / `made_to_order` with 1 to 50 components. Kits and components must be sellable variants; a component cannot be a kit and a kit cannot be a component (no nesting).
+         */
+        put: operations["Products_setComposition"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/taxonomies": {
         parameters: {
             query?: never;
@@ -1161,6 +1181,9 @@ export interface components {
             position: number;
             /** @description One value per option type of the product, in the product order; empty for the master */
             optionValueIds: string[];
+            kitType: components["schemas"]["KitType"];
+            /** @description The recipe of a kit, in order; empty when `kitType` is none */
+            components: components["schemas"]["VariantComponent"][];
             /** @description Data for the storefront and integrations */
             publicMetadata: {
                 [key: string]: unknown;
@@ -1173,6 +1196,19 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        /**
+         * @description `none` is an ordinary item; `stocked` is a bouquet assembled in advance and holds its own stock; `made_to_order` is assembled for each order and holds no stock
+         * @enum {string}
+         */
+        KitType: "none" | "stocked" | "made_to_order";
+        VariantComponent: {
+            /** Format: uuid */
+            variantId: string;
+            sku: string;
+            productName: string;
+            /** @description Pieces per kit */
+            qty: number;
         };
         CreateProductRequest: {
             name: string;
@@ -1254,6 +1290,15 @@ export interface components {
             privateMetadata?: {
                 [key: string]: unknown;
             };
+        };
+        SetCompositionRequest: {
+            kitType: components["schemas"]["KitType"];
+            /** @description Replaces the recipe: empty for `none`, 1 to 50 distinct sellable variants that are not kits otherwise */
+            components: {
+                /** Format: uuid */
+                variantId: string;
+                qty: number;
+            }[];
         };
         /** @description An independent tree of categories */
         Taxonomy: {
@@ -2863,6 +2908,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            /** @description A variant is a component of a live kit */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
         };
     };
     Products_update: {
@@ -3116,7 +3170,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description SKU already used, or the options are taken */
+            /** @description SKU already used, the options are taken, or the master is in a recipe */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3173,6 +3227,15 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The variant is a component of a live kit */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3241,6 +3304,75 @@ export interface operations {
                 };
             };
             /** @description SKU already used, or the options are taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Products_setComposition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                variantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCompositionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Variant"];
+                };
+            };
+            /** @description Invalid recipe, or a kit or component that is unknown, deleted, not sellable or a kit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `catalog:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The variant is a component of a live kit */
             409: {
                 headers: {
                     [name: string]: unknown;
