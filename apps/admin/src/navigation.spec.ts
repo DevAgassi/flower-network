@@ -16,7 +16,13 @@ function permissionsOf(
   }
 }
 
-const STOCK_SECTIONS = ['/stock', '/stock-transfers', '/stock-counts'];
+const STOCK_SECTIONS = [
+  '/stock',
+  '/stock-transfers',
+  '/stock-counts',
+  '/write-offs',
+  '/assemblies',
+];
 
 describe('visibleNavItems', () => {
   it('shows only items without a permission to a user with none', () => {
@@ -51,12 +57,14 @@ describe('visibleNavItems', () => {
     ).toEqual(['/', '/locations']);
   });
 
-  it('shows Stock, Transfers and Counts with inventory:read', () => {
+  it('shows Stock, Transfers, Counts, Write-offs and Assembly with inventory:read', () => {
     expect(visibleNavItems(['inventory:read']).map((item) => item.to)).toEqual([
       '/',
       '/stock',
       '/stock-transfers',
       '/stock-counts',
+      '/write-offs',
+      '/assemblies',
     ]);
   });
 
@@ -66,7 +74,7 @@ describe('visibleNavItems', () => {
     ).toEqual(['/', '/goods-receipts', '/suppliers']);
   });
 
-  it('keeps the order Home, Products, Categories, Options, Locations, Stock, Transfers, Counts, Goods receipts, Suppliers, Staff', () => {
+  it('keeps the order Home, Products, Categories, Options, Locations, Stock, Transfers, Counts, Write-offs, Assembly, Goods receipts, Suppliers, Staff', () => {
     expect(
       visibleNavItems([
         'staff:read',
@@ -84,6 +92,8 @@ describe('visibleNavItems', () => {
       '/stock',
       '/stock-transfers',
       '/stock-counts',
+      '/write-offs',
+      '/assemblies',
       '/goods-receipts',
       '/suppliers',
       '/staff',

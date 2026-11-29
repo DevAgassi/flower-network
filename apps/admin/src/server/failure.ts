@@ -26,9 +26,14 @@ export type ConflictError = Exclude<
   'forbidden' | 'invalid' | 'notFound' | 'insufficientStock'
 >;
 
-/** A line the stock cannot cover: what the location holds and what the document asked for. */
+/**
+ * A line the stock cannot cover: what the location holds and what the document
+ * asked for. A variant shortage sets `variantId`, a pinned-batch shortage
+ * sets `batchId` (the API names no variant for it).
+ */
 export type Shortage = {
-  variantId: string;
+  variantId?: string;
+  batchId?: string;
   available: number;
   requested: number;
 };
@@ -65,31 +70,40 @@ export function failure(response: Response, conflict?: ConflictError): Failure {
 /** The part of an API error body that names short lines. */
 type ShortageBody = {
   code?: string;
-  items?: { variantId?: string; available: number; requested: number }[];
+  items?: {
+    variantId?: string;
+    batchId?: string;
+    available: number;
+    requested: number;
+  }[];
 };
 
 /**
- * Like `failure`, for calls whose 409 may be `insufficient_stock` (ship, post):
- * that answer becomes `insufficientStock` with the short lines, any other 409
- * means `conflict`.
+ * Like `failure`, for calls whose 409 may be `insufficient_stock` or
+ * `insufficient_batch_stock` (ship, post): that answer becomes
+ * `insufficientStock` with the short lines, any other 409 means `conflict`.
  */
 export function stockFailure(
   response: Response,
   error: ShortageBody | undefined,
   conflict: ConflictError,
 ): Failure {
-  if (response.status === 409 && error?.code === 'insufficient_stock') {
-    const shortages = (error.items ?? []).flatMap((item) =>
-      item.variantId
-        ? [
-            {
-              variantId: item.variantId,
-              available: item.available,
-              requested: item.requested,
-            },
-          ]
-        : [],
-    );
+  if (
+    response.status === 409 &&
+    (error?.code === 'insufficient_stock' ||
+      error?.code === 'insufficient_batch_stock')
+  ) {
+    const shortages = (error.items ?? []).flatMap((item): Shortage[] => {
+      if (!item.variantId && !item.batchId) return [];
+      return [
+        {
+          ...(item.variantId ? { variantId: item.variantId } : {}),
+          ...(item.batchId ? { batchId: item.batchId } : {}),
+          available: item.available,
+          requested: item.requested,
+        },
+      ];
+    });
     return { ok: false, error: 'insufficientStock', shortages };
   }
   return failure(response, conflict);

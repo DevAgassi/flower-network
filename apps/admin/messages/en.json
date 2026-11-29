@@ -33,6 +33,8 @@
     "stock": "Stock",
     "stockTransfers": "Transfers",
     "stockCounts": "Stock counts",
+    "writeOffs": "Write-offs",
+    "assemblies": "Bouquet assembly",
     "goodsReceipts": "Goods receipts",
     "suppliers": "Suppliers",
     "settings": "Settings"
@@ -64,6 +66,8 @@
       "stock": "What each location holds: balances, batches and movements.",
       "stockTransfers": "Move goods between locations and review shortfalls.",
       "stockCounts": "Count the shelf and bring the stock back in line.",
+      "writeOffs": "Take wilted, damaged or lost pieces off stock with a reason.",
+      "assemblies": "Turn components into ready bouquets of a stocked kit.",
       "goodsReceipts": "Record deliveries from suppliers and put them on the shelf.",
       "suppliers": "The companies the network buys from.",
       "settings": "Currency, country, time zone and default language of the network."
@@ -431,7 +435,9 @@
       "loadFailed": "Could not load products."
     },
     "shortage": "{name} ({sku}): available {available}, needed {requested}",
-    "shortageUnnamed": "{id}: available {available}, needed {requested}"
+    "shortageUnnamed": "{id}: available {available}, needed {requested}",
+    "batchShortage": "{name} ({sku}), batch of {date}: {available} left, {requested} to write off",
+    "batchShortageNoDate": "{name} ({sku}), chosen batch: {available} left, {requested} to write off"
   },
   "stock": {
     "title": "Stock",
@@ -834,6 +840,191 @@
     },
     "errors": {
       "rejected": "The count was rejected. Check that the location is active and every product can hold stock."
+    }
+  },
+  "writeOffs": {
+    "title": "Write-offs",
+    "add": "New write-off",
+    "empty": "There are no write-offs yet.",
+    "emptyFiltered": "No write-offs match the filters.",
+    "loadFailed": "Could not load the write-offs.",
+    "filters": {
+      "status": "Status",
+      "anyStatus": "Any status",
+      "location": "Location",
+      "anyLocation": "Any location",
+      "clear": "Clear filters"
+    },
+    "columns": {
+      "number": "Number",
+      "status": "Status",
+      "location": "Location",
+      "lines": "Lines",
+      "createdAt": "Created",
+      "postedAt": "Posted",
+      "totalCost": "Total cost"
+    },
+    "create": {
+      "title": "New write-off",
+      "description": "Record the pieces to take off stock as a draft. The stock changes when you post it.",
+      "submit": "Save draft"
+    },
+    "reasons": {
+      "wilted": "Wilted",
+      "damaged": "Damaged",
+      "supplier_defect": "Supplier defect",
+      "lost": "Lost",
+      "internal_use": "Internal use",
+      "other": "Other"
+    },
+    "form": {
+      "location": "Location",
+      "chooseLocation": "Choose a location",
+      "note": "Note",
+      "noteRequiredHint": "The note is required when a line has the reason \"Other\".",
+      "lines": "Lines",
+      "noLines": "Add at least one product.",
+      "addProduct": "Add product",
+      "fixProblems": "Fix the highlighted fields before saving.",
+      "fifo": "Oldest first (FIFO)",
+      "batchOption": "received {date} · {left} left",
+      "batchClosed": "batch {id} — no longer open",
+      "moreBatches": "More batches are not shown.",
+      "batchesFailed": "Could not load the batches.",
+      "columns": {
+        "product": "Product",
+        "sku": "SKU",
+        "qty": "Quantity",
+        "reason": "Reason",
+        "batch": "Batch"
+      },
+      "problems": {
+        "location": "Choose a location.",
+        "noLines": "Add at least one product.",
+        "qty": "A whole number from 1 to {max}.",
+        "noteRequired": "Write a note: a line has the reason \"Other\".",
+        "duplicate": "The same product, batch and reason is already on another line."
+      }
+    },
+    "view": {
+      "createdAt": "Created",
+      "postedAt": "Posted",
+      "cancelledAt": "Cancelled",
+      "columns": {
+        "takenFrom": "Taken from",
+        "cost": "Cost"
+      },
+      "batchOf": "batch of {date}",
+      "batchId": "batch {id}",
+      "share": "received {date}: {qty} pcs",
+      "total": "Total cost"
+    },
+    "detail": {
+      "saved": "Saved.",
+      "post": "Post",
+      "cancel": "Cancel write-off",
+      "saveBeforePost": "Save the changes before posting.",
+      "postTitle": "Post {number}?",
+      "postDescription": "Write off {pieces, plural, one {# piece} other {# pieces}} in {lines, plural, one {# line} other {# lines}} from {location}? Stock decreases at once; a posted write-off cannot be undone.",
+      "cancelTitle": "Cancel {number}?",
+      "cancelDescription": "The draft is dropped and no stock changes. This cannot be undone."
+    },
+    "errors": {
+      "rejected": "The write-off was rejected. Check that the location is active, every product can hold stock and the chosen batches belong to the location."
+    }
+  },
+  "assemblies": {
+    "title": "Bouquet assembly",
+    "add": "New assembly",
+    "empty": "There are no assemblies yet.",
+    "emptyFiltered": "No assemblies match the filters.",
+    "loadFailed": "Could not load the assemblies.",
+    "filters": {
+      "status": "Status",
+      "anyStatus": "Any status",
+      "location": "Location",
+      "anyLocation": "Any location",
+      "clear": "Clear filters"
+    },
+    "columns": {
+      "number": "Number",
+      "status": "Status",
+      "location": "Location",
+      "lines": "Lines",
+      "createdAt": "Created",
+      "postedAt": "Posted",
+      "totalCost": "Total cost"
+    },
+    "create": {
+      "title": "New assembly",
+      "description": "Record the bouquets to assemble as a draft. The stock changes when you post it.",
+      "submit": "Save draft"
+    },
+    "form": {
+      "location": "Location",
+      "chooseLocation": "Choose a location",
+      "note": "Note",
+      "lines": "Kits",
+      "noLines": "Add at least one kit.",
+      "addKit": "Add kit",
+      "fixProblems": "Fix the highlighted fields before saving.",
+      "columns": {
+        "kit": "Kit",
+        "sku": "SKU",
+        "bouquets": "Bouquets"
+      },
+      "problems": {
+        "location": "Choose a location.",
+        "noLines": "Add at least one kit.",
+        "bouquets": "A whole number from 1 to {max}."
+      }
+    },
+    "components": {
+      "title": "Components needed",
+      "description": "Calculated from the current recipe of the saved draft. Posting takes exactly these off stock, oldest first.",
+      "dirty": "Save the draft to update this list.",
+      "perKit": "{name} ({sku}) · {count, plural, one {# bouquet} other {# bouquets}}",
+      "total": "Total per component",
+      "empty": "No components.",
+      "columns": {
+        "component": "Component",
+        "sku": "SKU",
+        "perBouquet": "Per bouquet",
+        "qty": "Quantity"
+      }
+    },
+    "view": {
+      "createdAt": "Created",
+      "postedAt": "Posted",
+      "cancelledAt": "Cancelled",
+      "bouquets": "Bouquets",
+      "unitCost": "Cost per bouquet",
+      "cost": "Cost",
+      "producedBatch": "Produced bouquets in stock",
+      "consumed": "Consumed",
+      "total": "Total cost",
+      "share": "received {date}: {qty} pcs",
+      "columns": {
+        "component": "Component",
+        "sku": "SKU",
+        "perBouquet": "Per bouquet",
+        "consumed": "Consumed",
+        "takenFrom": "Taken from",
+        "cost": "Cost"
+      }
+    },
+    "detail": {
+      "saved": "Saved.",
+      "post": "Post",
+      "cancel": "Cancel assembly",
+      "saveBeforePost": "Save the changes before posting.",
+      "postTitle": "Post {number}?",
+      "postDescription": "Assemble {bouquets, plural, one {# bouquet} other {# bouquets}} at {location}? The components are taken off stock at once, oldest first.",
+      "cancelTitle": "Cancel {number}?",
+      "cancelDescription": "The draft is dropped and no stock changes. This cannot be undone."
+    },
+    "errors": {
+      "rejected": "The assembly was rejected. Check that the location is active and every kit is a stocked kit with a recipe."
     }
   }
 }

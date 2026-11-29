@@ -59,7 +59,7 @@ The API returns the result as `sellableVariantIds`. Stock, prices and carts must
 | `PATCH /products/:id/variants/:variantId`  | `catalog:manage` | `200 Variant`; `400`, `404`, `409`     |
 | `DELETE /products/:id/variants/:variantId` | `catalog:manage` | `204`; `400` for the master            |
 
-- `GET /products` — newest first, [cursor pagination](../platform/api-contract.md#pagination) (`limit` 1–200, default 50; `cursor`), `status` filter, `q` searches names and SKUs (case-insensitive, `%` and `_` are literal), `taxonId` returns products in that taxon or any of its descendants ([taxonomies](taxonomies.md)).
+- `GET /products` — newest first, [cursor pagination](../platform/api-contract.md#pagination) (`limit` 1–200, default 50; `cursor`), `status` filter, `q` searches names and SKUs (case-insensitive, `%` and `_` are literal), `kitType` (`none | stocked | made_to_order`) returns products with at least one live variant of that kit type (the assembly kit picker uses it), `taxonId` returns products in that taxon or any of its descendants ([taxonomies](taxonomies.md)).
 - Every variant carries `price` (minor units as a string, or `null`); `POST /products`, `POST …/variants` and `PATCH …/variants/:variantId` accept it. Rules: [Prices](prices.md).
 - Every product carries `taxonIds`; `PUT /products/:id/taxons { taxonIds }` replaces them.
 - Every product carries `optionTypeIds` (in product order); `PUT /products/:id/option-types { optionTypeIds }` replaces them. Every variant carries `optionValueIds` (empty for the master). Variant requests accept `optionValueIds`. Rules, errors and locking: [Option types and values](options.md).

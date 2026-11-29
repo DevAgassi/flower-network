@@ -975,6 +975,20 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
+          },
+          {
+            "name": "kitType",
+            "required": false,
+            "in": "query",
+            "description": "Only products with at least one live variant of this kit type",
+            "schema": {
+              "enum": [
+                "none",
+                "stocked",
+                "made_to_order"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7614,6 +7628,15 @@
         ],
         "description": "`draft` is being prepared and not shown to customers"
       },
+      "KitType": {
+        "type": "string",
+        "enum": [
+          "none",
+          "stocked",
+          "made_to_order"
+        ],
+        "description": "`none` is an ordinary item; `stocked` is a bouquet assembled in advance and holds its own stock; `made_to_order` is assembled for each order and holds no stock"
+      },
       "ProductPage": {
         "type": "object",
         "properties": {
@@ -7813,15 +7836,6 @@
           "updatedAt"
         ],
         "additionalProperties": false
-      },
-      "KitType": {
-        "type": "string",
-        "enum": [
-          "none",
-          "stocked",
-          "made_to_order"
-        ],
-        "description": "`none` is an ordinary item; `stocked` is a bouquet assembled in advance and holds its own stock; `made_to_order` is assembled for each order and holds no stock"
       },
       "MoneyAmount": {
         "type": "string",

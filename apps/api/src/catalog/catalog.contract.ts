@@ -131,6 +131,10 @@ export const listProductsQuerySchema = z.object({
   taxonId: z.uuid().optional().meta({
     description: 'Only products in this taxon or any of its descendants',
   }),
+  kitType: kitTypeSchema.optional().meta({
+    description:
+      'Only products with at least one live variant of this kit type',
+  }),
 });
 
 export const productIdSchema = z.uuid();

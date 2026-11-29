@@ -3,10 +3,12 @@ import {
   ArrowLeftRight,
   Boxes,
   ClipboardCheck,
+  Flower2,
   FolderTree,
   House,
   SlidersHorizontal,
   Package,
+  PackageMinus,
   PackagePlus,
   Settings,
   Store,
@@ -27,6 +29,8 @@ export interface NavItem {
     | '/stock'
     | '/stock-transfers'
     | '/stock-counts'
+    | '/write-offs'
+    | '/assemblies'
     | '/goods-receipts'
     | '/suppliers'
     | '/staff'
@@ -41,6 +45,8 @@ export interface NavItem {
     | 'stock'
     | 'stockTransfers'
     | 'stockCounts'
+    | 'writeOffs'
+    | 'assemblies'
     | 'goodsReceipts'
     | 'suppliers'
     | 'staff'
@@ -54,6 +60,8 @@ export interface NavItem {
     | 'descriptions.stock'
     | 'descriptions.stockTransfers'
     | 'descriptions.stockCounts'
+    | 'descriptions.writeOffs'
+    | 'descriptions.assemblies'
     | 'descriptions.goodsReceipts'
     | 'descriptions.suppliers'
     | 'descriptions.staff'
@@ -112,6 +120,20 @@ export const NAV_ITEMS: readonly NavItem[] = [
     labelKey: 'stockCounts',
     descriptionKey: 'descriptions.stockCounts',
     icon: ClipboardCheck,
+    permission: 'inventory:read',
+  },
+  {
+    to: '/write-offs',
+    labelKey: 'writeOffs',
+    descriptionKey: 'descriptions.writeOffs',
+    icon: PackageMinus,
+    permission: 'inventory:read',
+  },
+  {
+    to: '/assemblies',
+    labelKey: 'assemblies',
+    descriptionKey: 'descriptions.assemblies',
+    icon: Flower2,
     permission: 'inventory:read',
   },
   {

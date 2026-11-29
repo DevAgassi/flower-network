@@ -219,6 +219,24 @@ describe('Bouquet composition (e2e)', () => {
     await app.close();
   });
 
+  it('filters GET /products by the kit type of a live variant', async () => {
+    const kit = await newProduct('Bouquet');
+    const rose = await newProduct('Rose');
+    await compose('owner', kit, 'stocked', [part(rose)]).expect(200);
+
+    const ids = async (kitType: string) => {
+      const { body } = await as('florist')
+        .get(`/products?kitType=${kitType}&limit=100`)
+        .expect(200);
+      return (body as { items: { id: string }[] }).items.map((p) => p.id);
+    };
+    const stocked = await ids('stocked');
+    expect(stocked).toContain(kit.productId);
+    expect(stocked).not.toContain(rose.productId);
+    expect(await ids('none')).toContain(rose.productId);
+    await as('florist').get('/products?kitType=nothing').expect(400);
+  });
+
   it('stores a recipe, replaces it and clears it; GET shows it in order', async () => {
     const kit = await newProduct('Bouquet');
     const rose = await newProduct('Rose');
