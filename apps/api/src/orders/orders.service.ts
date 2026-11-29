@@ -1,0 +1,232 @@
+import { randomBytes, randomInt } from 'node:crypto';
+import {
+  Inject,
+  Injectable,
+  NotFoundException,
+  type OnModuleInit,
+} from '@nestjs/common';
+import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
+import { CartService, hashCartToken } from '../cart/cart.service.js';
+import { CatalogService } from '../catalog/catalog.service.js';
+import {
+  DATABASE,
+  type Database,
+  type Transaction,
+} from '../database/database.module.js';
+import type { AuthenticatedUser } from '../identity/authenticated-user.js';
+import { assertLocationAccess } from '../identity/location-scope.js';
+import { toPage } from '../openapi/pagination.contract.js';
+import { MoneySourceRegistry } from '../settings/money-source.registry.js';
+import {
+  type OrderAdjustmentRow,
+  orderAdjustments,
+  type OrderItemRow,
+  orderItems,
+  type OrderRow,
+  orders,
+  type OrderState,
+} from './orders.schema.js';
+import { buildOrderRows, type OrderContact } from './order-snapshot.js';
+
+/** An order with its lines and adjustments, lines in placement order. */
+export interface OrderView {
+  order: OrderRow;
+  items: OrderItemRow[];
+  adjustments: OrderAdjustmentRow[];
+}
+
+/** Attempts at a free random `number` before giving up (10⁹ numbers). */
+const NUMBER_ATTEMPTS = 5;
+
+/** `R` + 9 random digits. */
+export function randomOrderNumber(): string {
+  return `R${randomInt(0, 1_000_000_000).toString().padStart(9, '0')}`;
+}
+
+/**
+ * Orders (ORD-01): placing a cart as an order with a snapshot of its lines
+ * and adjustments, the guest view by token and the staff reads. States are
+ * only initialised here; transitions belong to ORD-02.
+ */
+@Injectable()
+export class OrdersService implements OnModuleInit {
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    private readonly carts: CartService,
+    private readonly catalog: CatalogService,
+    private readonly moneySources: MoneySourceRegistry,
+  ) {}
+
+  onModuleInit(): void {
+    // Order totals are amounts in the network currency: any order locks it.
+    this.moneySources.register('orders', async () => {
+      const rows = await this.db
+        .select({ one: sql<number>`1` })
+        .from(orders)
+        .limit(1);
+      return rows.length > 0;
+    });
+  }
+
+  /**
+   * Turns the cart into an order in one transaction: re-check (`404` / `409`
+   * from `CartService.checkout`), snapshot, totals from the same quote, cart
+   * deleted. The cart token is the idempotency key: once the order exists,
+   * the same token returns it instead of `404`.
+   */
+  async placeFromCart(
+    cartToken: string,
+    contact: OrderContact,
+  ): Promise<{ token: string; view: OrderView }> {
+    const cartTokenHash = hashCartToken(cartToken);
+    return this.db.transaction(async (tx) => {
+      let checkout;
+      try {
+        checkout = await this.carts.checkout(cartToken, tx);
+      } catch (err) {
+        if (!(err instanceof NotFoundException)) throw err;
+        // Gone: either never existed or already placed (a retry, or a
+        // concurrent submit that waited on the cart lock).
+        const [placed] = await tx
+          .select()
+          .from(orders)
+          .where(eq(orders.cartTokenHash, cartTokenHash));
+        if (!placed) throw err;
+        return { token: placed.token, view: await this.view(tx, placed) };
+      }
+
+      const summaries = await this.catalog.variantSummaries(
+        checkout.quote.lines.map((l) => l.variantId),
+        tx,
+      );
+      const token = randomBytes(32).toString('base64url');
+      const rows = buildOrderRows({
+        quote: checkout.quote,
+        summaries,
+        contact,
+      });
+      const order = await this.insertOrder(tx, {
+        ...rows.order,
+        token,
+        channel: 'online',
+        locationId: checkout.locationId,
+        cartTokenHash,
+        placedAt: new Date(),
+      });
+      const items = await tx
+        .insert(orderItems)
+        .values(rows.items.map((i) => ({ ...i.row, orderId: order.id })))
+        .returning();
+      const itemIdByKey = new Map(
+        rows.items.map((i, index) => [i.key, items[index]!.id]),
+      );
+      const adjustments = rows.adjustments.length
+        ? await tx
+            .insert(orderAdjustments)
+            .values(
+              rows.adjustments.map(({ lineKey, row }) => ({
+                ...row,
+                orderId: order.id,
+                orderItemId:
+                  lineKey === null ? null : itemIdByKey.get(lineKey)!,
+              })),
+            )
+            .returning()
+        : [];
+      await this.carts.complete(checkout.cartId, tx);
+      return { token, view: { order, items, adjustments } };
+    });
+  }
+
+  /** The order behind a guest token; `404` for an unknown one. */
+  async byToken(token: string): Promise<OrderView> {
+    const [order] = await this.db
+      .select()
+      .from(orders)
+      .where(eq(orders.token, token));
+    if (!order) throw orderNotFound();
+    return this.view(this.db, order);
+  }
+
+  /** Staff read by number; `403` outside the user's locations. */
+  async byNumber(user: AuthenticatedUser, number: string): Promise<OrderView> {
+    const [order] = await this.db
+      .select()
+      .from(orders)
+      .where(eq(orders.number, number));
+    if (!order) throw orderNotFound();
+    assertLocationAccess(user, order.locationId);
+    return this.view(this.db, order);
+  }
+
+  /** Newest first, limited to the locations the user works with. */
+  async list(
+    user: AuthenticatedUser,
+    query: {
+      limit: number;
+      cursor?: string;
+      locationId?: string;
+      state?: OrderState;
+    },
+  ): Promise<{ items: OrderRow[]; nextCursor: string | null }> {
+    if (query.locationId) assertLocationAccess(user, query.locationId);
+    const scope = user.locations;
+    if (scope !== 'all' && !scope.length)
+      return { items: [], nextCursor: null };
+    const rows = await this.db
+      .select()
+      .from(orders)
+      .where(
+        and(
+          query.state ? eq(orders.state, query.state) : undefined,
+          query.locationId
+            ? eq(orders.locationId, query.locationId)
+            : undefined,
+          scope === 'all' ? undefined : inArray(orders.locationId, [...scope]),
+          query.cursor ? lt(orders.id, query.cursor) : undefined,
+        ),
+      )
+      .orderBy(desc(orders.id))
+      .limit(query.limit + 1);
+    return toPage(rows, query.limit);
+  }
+
+  /**
+   * Inserts the order with a fresh random number, retrying on a number
+   * collision; `ON CONFLICT DO NOTHING` keeps the transaction usable.
+   */
+  private async insertOrder(
+    tx: Transaction,
+    values: Omit<typeof orders.$inferInsert, 'number'>,
+  ): Promise<OrderRow> {
+    for (let attempt = 0; attempt < NUMBER_ATTEMPTS; attempt++) {
+      const [row] = await tx
+        .insert(orders)
+        .values({ ...values, number: randomOrderNumber() })
+        .onConflictDoNothing({ target: orders.number })
+        .returning();
+      if (row) return row;
+    }
+    throw new Error(`No free order number after ${NUMBER_ATTEMPTS} attempts`);
+  }
+
+  private async view(
+    db: Database | Transaction,
+    order: OrderRow,
+  ): Promise<OrderView> {
+    // Sequential on purpose: `db` may be one transaction's connection.
+    const items = await db
+      .select()
+      .from(orderItems)
+      .where(eq(orderItems.orderId, order.id))
+      .orderBy(asc(orderItems.id));
+    const adjustments = await db
+      .select()
+      .from(orderAdjustments)
+      .where(eq(orderAdjustments.orderId, order.id))
+      .orderBy(asc(orderAdjustments.id));
+    return { order, items, adjustments };
+  }
+}
+
+const orderNotFound = () => new NotFoundException('Order not found');

@@ -1,0 +1,170 @@
+import { z } from 'zod';
+import { emailSchema, phoneSchema } from '../openapi/contact.contract.js';
+import { moneyAmount } from '../openapi/money.contract.js';
+import { pageSchema, paginationQuery } from '../openapi/pagination.contract.js';
+import {
+  adjustmentSource,
+  orderChannel,
+  orderPaymentState,
+  orderState,
+} from './orders.schema.js';
+
+/** Header that carries the order token; never put the token in an API URL. */
+export const ORDER_TOKEN_HEADER = 'x-order-token';
+
+/** 32 random bytes, base64url without padding. */
+export const orderTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
+/** `R` + 9 digits. */
+export const orderNumberSchema = z
+  .string()
+  .regex(/^R[0-9]{9}$/)
+  .meta({ example: 'R123456789' });
+
+const orderStateSchema = z.enum(orderState.enumValues).meta({
+  id: 'OrderState',
+  description: 'Fulfilment state; a new order is `placed`',
+});
+const orderPaymentStateSchema = z.enum(orderPaymentState.enumValues).meta({
+  id: 'OrderPaymentState',
+  description: 'Payment state; a new order is `pending`',
+});
+const orderChannelSchema = z
+  .enum(orderChannel.enumValues)
+  .meta({ id: 'OrderChannel' });
+
+export const placeOrderRequestSchema = z
+  .object({
+    contact: z.object({
+      name: z.string().trim().min(1).max(200),
+      phone: phoneSchema,
+      email: emailSchema.optional(),
+    }),
+  })
+  .meta({ id: 'PlaceOrderRequest' });
+export type PlaceOrderRequest = z.infer<typeof placeOrderRequestSchema>;
+
+export const orderItemSchema = z
+  .object({
+    id: z.uuid(),
+    variantId: z.uuid(),
+    productName: z.string().meta({
+      description: 'Snapshot at placement; never follows the catalog',
+    }),
+    sku: z.string().meta({ description: 'Snapshot at placement' }),
+    qty: z.number().int().min(1),
+    unitPrice: moneyAmount.meta({
+      description: 'Price per piece at placement',
+    }),
+    amount: moneyAmount.meta({ description: 'unitPrice × qty' }),
+    adjustmentTotal: moneyAmount.meta({
+      description: 'Applied adjustments on this line',
+    }),
+    total: moneyAmount.meta({ description: 'amount + adjustmentTotal' }),
+  })
+  .meta({ id: 'OrderItem' });
+
+export const orderAdjustmentSchema = z
+  .object({
+    orderItemId: z.uuid().nullable().meta({
+      description: 'The line it applies to; null for the whole order',
+    }),
+    sourceType: z.enum(adjustmentSource.enumValues),
+    label: z.string(),
+    amount: moneyAmount.meta({
+      description:
+        'Applied amount: negative is a discount, positive a charge; may be less than asked after clamping',
+    }),
+  })
+  .meta({ id: 'OrderAdjustment' });
+
+const orderFields = {
+  number: orderNumberSchema,
+  state: orderStateSchema,
+  paymentState: orderPaymentStateSchema,
+  locationId: z
+    .uuid()
+    .meta({ description: 'The store that fulfils the order' }),
+  placedAt: z.iso.datetime(),
+  adjustments: z.array(orderAdjustmentSchema),
+  itemTotal: moneyAmount,
+  adjustmentTotal: moneyAmount,
+  promoTotal: moneyAmount,
+  shipmentTotal: moneyAmount,
+  total: moneyAmount,
+  paymentTotal: moneyAmount,
+};
+
+export const guestOrderSchema = z
+  .object({ ...orderFields, items: z.array(orderItemSchema) })
+  .meta({
+    id: 'GuestOrder',
+    description: 'What the holder of the order token sees; no contact data',
+  });
+export type GuestOrderDto = z.infer<typeof guestOrderSchema>;
+
+export const placedOrderSchema = z
+  .object({
+    token: orderTokenSchema.meta({
+      description:
+        'The guest link to the order; send it in the `X-Order-Token` header',
+    }),
+    order: guestOrderSchema,
+  })
+  .meta({ id: 'PlacedOrder' });
+export type PlacedOrderDto = z.infer<typeof placedOrderSchema>;
+
+const contactSchema = z
+  .object({
+    name: z.string(),
+    phone: z.string(),
+    email: z.string().nullable(),
+  })
+  .meta({ id: 'OrderContact' });
+
+export const staffOrderItemSchema = orderItemSchema
+  .extend({
+    unitCost: moneyAmount.nullable().meta({
+      description:
+        'Cost per piece; null until the sale is posted or without `inventory:costs`',
+    }),
+    cost: moneyAmount.nullable().meta({
+      description:
+        'Exact cost of the line; null until the sale is posted or without `inventory:costs`',
+    }),
+  })
+  .meta({ id: 'StaffOrderItem' });
+
+export const staffOrderSchema = z
+  .object({
+    ...orderFields,
+    channel: orderChannelSchema,
+    contact: contactSchema,
+    items: z.array(staffOrderItemSchema),
+  })
+  .meta({ id: 'StaffOrder' });
+export type StaffOrderDto = z.infer<typeof staffOrderSchema>;
+
+export const orderSummarySchema = z
+  .object({
+    number: orderNumberSchema,
+    channel: orderChannelSchema,
+    state: orderStateSchema,
+    paymentState: orderPaymentStateSchema,
+    locationId: z.uuid(),
+    contactName: z.string(),
+    total: moneyAmount,
+    placedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'OrderSummary' });
+export type OrderSummaryDto = z.infer<typeof orderSummarySchema>;
+
+export const orderPageSchema = pageSchema(orderSummarySchema, 'OrderPage');
+export type OrderPageDto = z.infer<typeof orderPageSchema>;
+
+export const listOrdersQuerySchema = z.object({
+  ...paginationQuery,
+  locationId: z.uuid().optional(),
+  state: orderStateSchema.optional(),
+});
+export type ListOrdersQuery = z.infer<typeof listOrdersQuerySchema>;

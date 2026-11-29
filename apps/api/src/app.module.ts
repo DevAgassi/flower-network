@@ -10,6 +10,7 @@ import { IdentityModule } from './identity/identity.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import { LocationsModule } from './locations/locations.module.js';
 import { ObservabilityModule } from './observability/observability.module.js';
+import { OrdersModule } from './orders/orders.module.js';
 import { AppOutboxModule } from './outbox/outbox.module.js';
 import { PricingModule } from './pricing/pricing.module.js';
 import { ProcurementModule } from './procurement/procurement.module.js';
@@ -34,6 +35,7 @@ import { SettingsModule } from './settings/settings.module.js';
     ProcurementModule,
     PricingModule,
     CartModule,
+    OrdersModule,
     SettingsModule,
   ],
   providers: [

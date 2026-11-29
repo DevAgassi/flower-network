@@ -51,7 +51,7 @@ flowchart LR
 
 - Link to a customer account and merging a guest cart into it: IAM-03.
 - Promo codes on the cart: PRI-02. Delivery method and cost: FUL-01, FUL-02. Checkout UI: STF-03.
-- Turning the cart into an order and reserving stock: ORD-01, ORD-03 (they call `checkout` and `complete`).
+- Reserving stock at checkout: ORD-03. The order itself is placed by [`POST /orders`](../orders/orders.md) (ORD-01), which calls `checkout` and `complete`.
 - Rate limiting of the public endpoints; admin view of carts; abandoned-cart reminders.
 - A Redis `CartRepository`: Stage 4 load tests decide.
 
