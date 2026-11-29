@@ -27,6 +27,7 @@ import {
 } from '../database/database.module.js';
 import { toPage } from '../openapi/pagination.contract.js';
 import {
+  type KitType,
   optionTypes,
   optionValues,
   type Product,
@@ -37,8 +38,10 @@ import {
   productTaxons,
   productVariants,
   taxons,
+  variantComponents,
   variantOptionValues,
 } from './catalog.schema.js';
+import { assertValidComposition, type ComponentInput } from './composition.js';
 import {
   assertValidCombination,
   collidesWithout,
@@ -48,8 +51,22 @@ import {
 
 type Metadata = Record<string, unknown>;
 
-/** A variant with its option values, in the order of the product's option types. */
-export type VariantWithOptions = ProductVariant & { optionValueIds: string[] };
+/** One line of a kit's recipe, with what screens show about the component. */
+export interface VariantComponentView {
+  variantId: string;
+  sku: string;
+  productName: string;
+  qty: number;
+}
+
+/**
+ * A variant with its option values, in the order of the product's option
+ * types, and its recipe in position order (empty unless it is a kit).
+ */
+export type VariantWithOptions = ProductVariant & {
+  optionValueIds: string[];
+  components: VariantComponentView[];
+};
 
 /**
  * A product with its live (not deleted) variants, master first, the live
@@ -125,6 +142,10 @@ function conflictOnDuplicate(error: unknown): never {
     throw new ConflictException('Slug or SKU is already used');
   }
   throw error;
+}
+
+function kitList(kits: { kitSku: string }[]): string {
+  return `live kit ${kits.map((k) => k.kitSku).join(', ')}`;
 }
 
 const live = isNull(products.deletedAt);
@@ -273,8 +294,8 @@ export class CatalogService {
   /**
    * For documents that put stock on a shelf (receipts): every id must be a
    * live variant of a live product that can be sold (`sellableVariants`: a
-   * master only while the product has no other live variants), otherwise
-   * `400` listing the ids.
+   * master only while the product has no other live variants) and not
+   * made to order (it holds no stock), otherwise `400` listing the ids.
    */
   async assertStockable(
     ids: readonly string[],
@@ -282,43 +303,113 @@ export class CatalogService {
   ): Promise<void> {
     const unique = [...new Set(ids)];
     if (!unique.length) return;
-    const rows = await db
-      .select({
-        id: productVariants.id,
-        productId: productVariants.productId,
-        isMaster: productVariants.isMaster,
-      })
-      .from(productVariants)
-      .innerJoin(products, eq(products.id, productVariants.productId))
-      .where(and(inArray(productVariants.id, unique), liveVariant, live));
-    const masterProductIds = rows
-      .filter((r) => r.isMaster)
-      .map((r) => r.productId);
-    const withOptions = new Set<string>();
-    if (masterProductIds.length) {
-      const others = await db
-        .select({ productId: productVariants.productId })
-        .from(productVariants)
-        .where(
-          and(
-            inArray(productVariants.productId, masterProductIds),
-            eq(productVariants.isMaster, false),
-            liveVariant,
-          ),
-        );
-      for (const o of others) withOptions.add(o.productId);
-    }
     const ok = new Set(
-      rows
-        .filter((r) => !r.isMaster || !withOptions.has(r.productId))
+      (await this.sellableRows(unique, db))
+        .filter((r) => r.kitType !== 'made_to_order')
         .map((r) => r.id),
     );
     const bad = unique.filter((id) => !ok.has(id));
     if (bad.length) {
       throw new BadRequestException(
-        `Variants that cannot hold stock (unknown, deleted or not sellable): ${bad.join(', ')}`,
+        `Variants that cannot hold stock (unknown, deleted, not sellable or made to order): ${bad.join(', ')}`,
       );
     }
+  }
+
+  /**
+   * Replaces the kit type and the recipe of a variant. Locks the kit's
+   * product and the components' products in id order, so concurrent recipe
+   * writes and deletes serialize without deadlocks.
+   */
+  async setComposition(
+    productId: string,
+    variantId: string,
+    input: { kitType: KitType; components: ComponentInput[] },
+  ): Promise<VariantWithOptions> {
+    const { kitType, components } = input;
+    assertValidComposition(variantId, kitType, components);
+    const componentIds = components.map((c) => c.variantId);
+    await this.db.transaction(async (tx) => {
+      // The components' products are known only from their variants; the
+      // rows are checked again below, under the locks.
+      const componentProducts = componentIds.length
+        ? await tx
+            .select({ productId: productVariants.productId })
+            .from(productVariants)
+            .where(inArray(productVariants.id, componentIds))
+        : [];
+      const lockIds = [
+        ...new Set([productId, ...componentProducts.map((r) => r.productId)]),
+      ];
+      const locked = await tx
+        .select({ id: products.id })
+        .from(products)
+        .where(and(inArray(products.id, lockIds), live))
+        .orderBy(asc(products.id))
+        .for('update');
+      if (!locked.some((r) => r.id === productId)) {
+        throw new NotFoundException('Product not found');
+      }
+      const [variant] = await tx
+        .select({ id: productVariants.id })
+        .from(productVariants)
+        .where(
+          and(
+            eq(productVariants.id, variantId),
+            eq(productVariants.productId, productId),
+            liveVariant,
+          ),
+        );
+      if (!variant) throw new NotFoundException('Variant not found');
+      // Clearing a recipe is always allowed; only a kit must be sellable.
+      const [self] =
+        kitType === 'none'
+          ? [variant]
+          : await this.sellableRows([variantId], tx);
+      if (!self) {
+        throw new BadRequestException('Only a sellable variant can be a kit');
+      }
+      if (componentIds.length) {
+        const ok = new Set(
+          (await this.sellableRows(componentIds, tx))
+            .filter((r) => r.kitType === 'none')
+            .map((r) => r.id),
+        );
+        const bad = componentIds.filter((id) => !ok.has(id));
+        if (bad.length) {
+          throw new BadRequestException(
+            `Components must be live, sellable variants that are not kits: ${bad.join(', ')}`,
+          );
+        }
+      }
+      if (kitType !== 'none') {
+        const usedIn = await this.liveKitsUsing(tx, [variantId]);
+        if (usedIn.length) {
+          throw new ConflictException(
+            `The variant is a component of ${kitList(usedIn)}; a component cannot be a kit`,
+          );
+        }
+      }
+      await tx
+        .delete(variantComponents)
+        .where(eq(variantComponents.kitVariantId, variantId));
+      if (components.length) {
+        await tx.insert(variantComponents).values(
+          components.map((c, position) => ({
+            kitVariantId: variantId,
+            componentVariantId: c.variantId,
+            qty: c.qty,
+            position,
+          })),
+        );
+      }
+      await tx
+        .update(productVariants)
+        .set({ kitType })
+        .where(eq(productVariants.id, variantId));
+    });
+    this.logger.log(`Variant ${variantId} composition set`);
+    return this.getVariant(productId, variantId);
   }
 
   /** Soft-deletes the product and its variants; history keeps the rows. */
@@ -327,6 +418,21 @@ export class CatalogService {
     await this.db.transaction(async (tx) => {
       // Same lock as variant writes: a variant added meanwhile is deleted too.
       await this.lockProduct(tx, id);
+      const variantIds = await tx
+        .select({ id: productVariants.id })
+        .from(productVariants)
+        .where(and(eq(productVariants.productId, id), liveVariant));
+      const usedIn = (
+        await this.liveKitsUsing(
+          tx,
+          variantIds.map((v) => v.id),
+        )
+      ).filter((k) => k.kitProductId !== id);
+      if (usedIn.length) {
+        throw new ConflictException(
+          `A variant of the product is a component of ${kitList(usedIn)}; remove it from the recipe first`,
+        );
+      }
       await tx
         .update(productVariants)
         .set({ deletedAt: now })
@@ -351,6 +457,25 @@ export class CatalogService {
     const variant = await this.db
       .transaction(async (tx) => {
         await this.lockProduct(tx, productId);
+        const [master] = await tx
+          .select({ id: productVariants.id, kitType: productVariants.kitType })
+          .from(productVariants)
+          .where(
+            and(
+              eq(productVariants.productId, productId),
+              eq(productVariants.isMaster, true),
+              liveVariant,
+            ),
+          );
+        if (
+          master &&
+          (master.kitType !== 'none' ||
+            (await this.liveKitsUsing(tx, [master.id])).length)
+        ) {
+          throw new ConflictException(
+            'The master variant is a kit or a component of one, and with another variant the master would stop being sellable; clear its composition first',
+          );
+        }
         await this.assertSkuFree(tx, fields.sku);
         await this.checkCombination(
           tx,
@@ -551,11 +676,84 @@ export class CatalogService {
           'The master variant is deleted only together with its product',
         );
       }
+      const usedIn = await this.liveKitsUsing(tx, [variantId]);
+      if (usedIn.length) {
+        throw new ConflictException(
+          `The variant is a component of ${kitList(usedIn)}; remove it from the recipe first`,
+        );
+      }
       await tx
         .update(productVariants)
         .set({ deletedAt: new Date() })
         .where(eq(productVariants.id, variantId));
     });
+  }
+
+  /**
+   * The given ids that can be sold (live, live product, a master only while
+   * its product has no other live variants), with their kit type.
+   */
+  private async sellableRows(
+    ids: readonly string[],
+    db: Database | Transaction,
+  ): Promise<{ id: string; kitType: KitType }[]> {
+    const rows = await db
+      .select({
+        id: productVariants.id,
+        productId: productVariants.productId,
+        isMaster: productVariants.isMaster,
+        kitType: productVariants.kitType,
+      })
+      .from(productVariants)
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .where(and(inArray(productVariants.id, [...ids]), liveVariant, live));
+    const masterProductIds = rows
+      .filter((r) => r.isMaster)
+      .map((r) => r.productId);
+    const withOptions = new Set<string>();
+    if (masterProductIds.length) {
+      const others = await db
+        .select({ productId: productVariants.productId })
+        .from(productVariants)
+        .where(
+          and(
+            inArray(productVariants.productId, masterProductIds),
+            eq(productVariants.isMaster, false),
+            liveVariant,
+          ),
+        );
+      for (const o of others) withOptions.add(o.productId);
+    }
+    return rows
+      .filter((r) => !r.isMaster || !withOptions.has(r.productId))
+      .map(({ id, kitType }) => ({ id, kitType }));
+  }
+
+  /** Live kits (live variant of a live product) whose recipe has these variants. */
+  private async liveKitsUsing(
+    tx: Transaction,
+    componentIds: readonly string[],
+  ): Promise<{ kitSku: string; kitProductId: string }[]> {
+    if (!componentIds.length) return [];
+    return tx
+      .selectDistinct({
+        kitSku: productVariants.sku,
+        kitProductId: productVariants.productId,
+      })
+      .from(variantComponents)
+      .innerJoin(
+        productVariants,
+        eq(productVariants.id, variantComponents.kitVariantId),
+      )
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .where(
+        and(
+          inArray(variantComponents.componentVariantId, [...componentIds]),
+          liveVariant,
+          live,
+        ),
+      )
+      .orderBy(asc(productVariants.sku));
   }
 
   private async getVariant(
@@ -757,6 +955,29 @@ export class CatalogService {
             ),
           )
       : [];
+    const componentRows = variants.length
+      ? await this.db
+          .select({
+            kitVariantId: variantComponents.kitVariantId,
+            variantId: variantComponents.componentVariantId,
+            sku: productVariants.sku,
+            productName: products.name,
+            qty: variantComponents.qty,
+          })
+          .from(variantComponents)
+          .innerJoin(
+            productVariants,
+            eq(productVariants.id, variantComponents.componentVariantId),
+          )
+          .innerJoin(products, eq(products.id, productVariants.productId))
+          .where(
+            inArray(
+              variantComponents.kitVariantId,
+              variants.map((v) => v.id),
+            ),
+          )
+          .orderBy(asc(variantComponents.position))
+      : [];
     return rows.map((row) => {
       const typeIds = typeLinks
         .filter((l) => l.productId === row.id)
@@ -776,6 +997,9 @@ export class CatalogService {
                   typeIds.indexOf(b.optionTypeId),
               )
               .map((l) => l.id),
+            components: componentRows
+              .filter((c) => c.kitVariantId === v.id)
+              .map(({ kitVariantId: _kit, ...c }) => c),
           })),
         taxonIds: links
           .filter((l) => l.productId === row.id)

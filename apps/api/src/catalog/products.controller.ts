@@ -34,6 +34,8 @@ import {
   productPageSchema,
   productSchema,
   productStatusSchema,
+  type SetCompositionRequest,
+  setCompositionRequestSchema,
   type SetProductOptionTypesRequest,
   setProductOptionTypesRequestSchema,
   type SetProductTaxonsRequest,
@@ -164,6 +166,9 @@ export class ProductsController {
   @ApiResponse({ status: HttpStatus.NO_CONTENT, description: 'Deleted' })
   @ApiResponse(error(HttpStatus.BAD_REQUEST))
   @ApiResponse(error(HttpStatus.NOT_FOUND))
+  @ApiResponse(
+    error(HttpStatus.CONFLICT, 'A variant is a component of a live kit'),
+  )
   async remove(
     @Param('id', { schema: productIdSchema }) id: string,
   ): Promise<void> {
@@ -229,7 +234,10 @@ export class ProductsController {
   )
   @ApiResponse(error(HttpStatus.NOT_FOUND))
   @ApiResponse(
-    error(HttpStatus.CONFLICT, 'SKU already used, or the options are taken'),
+    error(
+      HttpStatus.CONFLICT,
+      'SKU already used, the options are taken, or the master is in a recipe',
+    ),
   )
   async addVariant(
     @Param('id', { schema: productIdSchema }) id: string,
@@ -257,6 +265,33 @@ export class ProductsController {
     return toVariantDto(await this.catalog.updateVariant(id, variantId, body));
   }
 
+  @Put(':id/variants/:variantId/composition')
+  @RequirePermission('catalog:manage')
+  @ApiOperation({
+    summary: 'Set the kit type and the recipe of a variant',
+    description:
+      'Replaces both at once: `none` with no components, or `stocked` / `made_to_order` with 1 to 50 components. Kits and components must be sellable variants; a component cannot be a kit and a kit cannot be a component (no nesting).',
+  })
+  @ApiResponse({ status: HttpStatus.OK, standardSchema: variantSchema })
+  @ApiResponse(
+    error(
+      HttpStatus.BAD_REQUEST,
+      'Invalid recipe, or a kit or component that is unknown, deleted, not sellable or a kit',
+    ),
+  )
+  @ApiResponse(error(HttpStatus.NOT_FOUND))
+  @ApiResponse(
+    error(HttpStatus.CONFLICT, 'The variant is a component of a live kit'),
+  )
+  async setComposition(
+    @Param('id', { schema: productIdSchema }) id: string,
+    @Param('variantId', { schema: variantIdSchema }) variantId: string,
+    @Body({ schema: setCompositionRequestSchema })
+    body: SetCompositionRequest,
+  ): Promise<VariantDto> {
+    return toVariantDto(await this.catalog.setComposition(id, variantId, body));
+  }
+
   @Delete(':id/variants/:variantId')
   @HttpCode(HttpStatus.NO_CONTENT)
   @RequirePermission('catalog:manage')
@@ -267,6 +302,9 @@ export class ProductsController {
   @ApiResponse({ status: HttpStatus.NO_CONTENT, description: 'Deleted' })
   @ApiResponse(error(HttpStatus.BAD_REQUEST, 'Master variant, or invalid id'))
   @ApiResponse(error(HttpStatus.NOT_FOUND))
+  @ApiResponse(
+    error(HttpStatus.CONFLICT, 'The variant is a component of a live kit'),
+  )
   async removeVariant(
     @Param('id', { schema: productIdSchema }) id: string,
     @Param('variantId', { schema: variantIdSchema }) variantId: string,
@@ -282,6 +320,8 @@ function toVariantDto(variant: VariantWithOptions): VariantDto {
     isMaster: variant.isMaster,
     position: variant.position,
     optionValueIds: variant.optionValueIds,
+    kitType: variant.kitType,
+    components: variant.components,
     publicMetadata: variant.publicMetadata,
     privateMetadata: variant.privateMetadata,
     createdAt: variant.createdAt.toISOString(),

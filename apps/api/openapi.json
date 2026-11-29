@@ -1319,6 +1319,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "A variant is a component of a live kit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1600,7 +1610,7 @@
             }
           },
           "409": {
-            "description": "SKU already used, or the options are taken",
+            "description": "SKU already used, the options are taken, or the master is in a recipe",
             "content": {
               "application/json": {
                 "schema": {
@@ -1798,6 +1808,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The variant is a component of a live kit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1806,6 +1826,116 @@
           }
         ],
         "summary": "Delete a variant (soft delete)",
+        "tags": [
+          "catalog"
+        ],
+        "x-required-permission": "catalog:manage"
+      }
+    },
+    "/products/{id}/variants/{variantId}/composition": {
+      "put": {
+        "description": "Replaces both at once: `none` with no components, or `stocked` / `made_to_order` with 1 to 50 components. Kits and components must be sellable variants; a component cannot be a kit and a kit cannot be a component (no nesting).",
+        "operationId": "Products_setComposition",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "variantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCompositionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Variant"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid recipe, or a kit or component that is unknown, deleted, not sellable or a kit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `catalog:manage` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The variant is a component of a live kit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set the kit type and the recipe of a variant",
         "tags": [
           "catalog"
         ],
@@ -6926,6 +7056,16 @@
             },
             "description": "One value per option type of the product, in the product order; empty for the master"
           },
+          "kitType": {
+            "$ref": "#/components/schemas/KitType"
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VariantComponent"
+            },
+            "description": "The recipe of a kit, in order; empty when `kitType` is none"
+          },
           "publicMetadata": {
             "type": "object",
             "additionalProperties": {},
@@ -6953,10 +7093,50 @@
           "isMaster",
           "position",
           "optionValueIds",
+          "kitType",
+          "components",
           "publicMetadata",
           "privateMetadata",
           "createdAt",
           "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "KitType": {
+        "type": "string",
+        "enum": [
+          "none",
+          "stocked",
+          "made_to_order"
+        ],
+        "description": "`none` is an ordinary item; `stocked` is a bouquet assembled in advance and holds its own stock; `made_to_order` is assembled for each order and holds no stock"
+      },
+      "VariantComponent": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Pieces per kit"
+          }
+        },
+        "required": [
+          "variantId",
+          "sku",
+          "productName",
+          "qty"
         ],
         "additionalProperties": false
       },
@@ -7163,6 +7343,42 @@
             "description": "Internal data, never shown to customers"
           }
         }
+      },
+      "SetCompositionRequest": {
+        "type": "object",
+        "properties": {
+          "kitType": {
+            "$ref": "#/components/schemas/KitType"
+          },
+          "components": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "variantId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "qty": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000
+                }
+              },
+              "required": [
+                "variantId",
+                "qty"
+              ]
+            },
+            "description": "Replaces the recipe: empty for `none`, 1 to 50 distinct sellable variants that are not kits otherwise"
+          }
+        },
+        "required": [
+          "kitType",
+          "components"
+        ]
       },
       "Taxonomy": {
         "type": "object",

@@ -58,6 +58,7 @@ export function ProductVariants({
 }: ProductVariantsProps) {
   const t = useTranslations('variants');
   const common = useTranslations('common');
+  const composition = useTranslations('composition');
   const create = useServerFn(createVariant);
   const update = useServerFn(updateVariant);
   const remove = useServerFn(deleteVariant);
@@ -165,6 +166,11 @@ export function ProductVariants({
                   )}
                   {product.sellableVariantIds.includes(variant.id) && (
                     <Badge variant="secondary">{t('sellable')}</Badge>
+                  )}
+                  {variant.kitType !== 'none' && (
+                    <Badge variant="outline">
+                      {composition(`kitBadge.${variant.kitType}`)}
+                    </Badge>
                   )}
                 </TableCell>
                 <TableCell className="text-right">

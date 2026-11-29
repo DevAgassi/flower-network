@@ -10,6 +10,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'use-intl';
 import { ConfirmDialog } from '#/components/confirm-dialog';
 import { ProductForm, type ProductFormValues } from '#/components/product-form';
+import { ProductComposition } from '#/components/product-composition';
 import { ProductOptionTypes } from '#/components/product-option-types';
 import { ProductTaxons } from '#/components/product-taxons';
 import { ProductVariants } from '#/components/product-variants';
@@ -141,7 +142,8 @@ function ProductDetail() {
         </CardContent>
       </Card>
       <ProductOptionTypes
-        key={product.id}
+        // Sibling keys must differ: React warns on duplicates.
+        key={`option-types:${product.id}`}
         product={product}
         optionTypes={optionTypes}
         onChanged={onChanged}
@@ -151,8 +153,15 @@ function ProductDetail() {
         optionTypes={optionTypes}
         onChanged={onChanged}
       />
+      <ProductComposition
+        // A changed set of sellable variants starts the card afresh: its state
+        // belongs to the variant that was selected.
+        key={`composition:${product.id}:${product.sellableVariantIds.join()}`}
+        product={product}
+        onChanged={onChanged}
+      />
       <ProductTaxons
-        key={product.id}
+        key={`taxons:${product.id}`}
         product={product}
         trees={trees}
         onChanged={onChanged}

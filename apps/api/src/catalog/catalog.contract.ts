@@ -1,10 +1,16 @@
 import { z } from 'zod';
 import { pageSchema, paginationQuery } from '../openapi/pagination.contract.js';
-import { productStatus } from './catalog.schema.js';
+import { kitType, productStatus } from './catalog.schema.js';
 
 export const productStatusSchema = z.enum(productStatus.enumValues).meta({
   id: 'ProductStatus',
   description: '`draft` is being prepared and not shown to customers',
+});
+
+export const kitTypeSchema = z.enum(kitType.enumValues).meta({
+  id: 'KitType',
+  description:
+    '`none` is an ordinary item; `stocked` is a bouquet assembled in advance and holds its own stock; `made_to_order` is assembled for each order and holds no stock',
 });
 
 const slug = z
@@ -39,6 +45,20 @@ const optionValueIds = z.array(z.uuid()).max(20).meta({
     'One value of each option type of the product; on update replaces the combination',
 });
 
+export const variantComponentSchema = z
+  .object({
+    variantId: z.uuid(),
+    sku: z.string(),
+    productName: z.string(),
+    qty: z
+      .number()
+      .int()
+      .min(1)
+      .max(1000)
+      .meta({ description: 'Pieces per kit' }),
+  })
+  .meta({ id: 'VariantComponent' });
+
 export const variantSchema = z
   .object({
     id: z.uuid(),
@@ -48,6 +68,11 @@ export const variantSchema = z
     optionValueIds: z.array(z.uuid()).meta({
       description:
         'One value per option type of the product, in the product order; empty for the master',
+    }),
+    kitType: kitTypeSchema,
+    components: z.array(variantComponentSchema).meta({
+      description:
+        'The recipe of a kit, in order; empty when `kitType` is none',
     }),
     ...metadata,
     createdAt: z.iso.datetime(),
@@ -142,10 +167,29 @@ export const updateVariantRequestSchema = z
   .refine((body) => Object.keys(body).length > 0, 'Nothing to change')
   .meta({ id: 'UpdateVariantRequest' });
 
+export const setCompositionRequestSchema = z
+  .object({
+    kitType: kitTypeSchema,
+    components: z
+      .array(
+        z.object({
+          variantId: z.uuid(),
+          qty: z.number().int().min(1).max(1000),
+        }),
+      )
+      .max(50)
+      .meta({
+        description:
+          'Replaces the recipe: empty for `none`, 1 to 50 distinct sellable variants that are not kits otherwise',
+      }),
+  })
+  .meta({ id: 'SetCompositionRequest' });
+
 export type ProductDto = z.infer<typeof productSchema>;
 export type VariantDto = z.infer<typeof variantSchema>;
 export type ProductPageDto = z.infer<typeof productPageSchema>;
 export type ListProductsQuery = z.infer<typeof listProductsQuerySchema>;
+export type SetCompositionRequest = z.infer<typeof setCompositionRequestSchema>;
 export type CreateProductRequest = z.infer<typeof createProductRequestSchema>;
 export type UpdateProductRequest = z.infer<typeof updateProductRequestSchema>;
 export type CreateVariantRequest = z.infer<typeof createVariantRequestSchema>;

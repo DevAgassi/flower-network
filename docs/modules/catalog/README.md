@@ -7,21 +7,22 @@ audience: [developer]
 
 # Catalog
 
-What the network sells. **Products** are what a customer sees as one item ("Ecuador rose"); **variants** are the concrete sellable forms with their own SKU ("Ecuador rose, 60 cm"). Stock, prices, carts and orders work only with variants. Products sit in **taxons** of independent **taxonomies** (category trees such as Category and Occasion). **Option types** (Length, Size) with their values tell the variants of a product apart: each variant picks one value of each of the product's option types. Prices, photos and bouquet recipes join this module in CAT-04…CAT-06.
+What the network sells. **Products** are what a customer sees as one item ("Ecuador rose"); **variants** are the concrete sellable forms with their own SKU ("Ecuador rose, 60 cm"). Stock, prices, carts and orders work only with variants. Products sit in **taxons** of independent **taxonomies** (category trees such as Category and Occasion). **Option types** (Length, Size) with their values tell the variants of a product apart: each variant picks one value of each of the product's option types. A **kit** (bouquet) variant lists its **components** with quantities and says whether it is assembled in advance (`stocked`) or for each order (`made_to_order`). Prices and photos join this module in CAT-04 and CAT-05.
 
-Roadmap: CAT-01 ([#34](https://github.com/DevAgassi/flower-network/issues/34)), CAT-02 ([#35](https://github.com/DevAgassi/flower-network/issues/35)), CAT-03 ([#36](https://github.com/DevAgassi/flower-network/issues/36)), CAT-04…CAT-06 in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §4.2](../../../init.md)
+Roadmap: CAT-01 ([#34](https://github.com/DevAgassi/flower-network/issues/34)), CAT-02 ([#35](https://github.com/DevAgassi/flower-network/issues/35)), CAT-03 ([#36](https://github.com/DevAgassi/flower-network/issues/36)), CAT-06 ([#39](https://github.com/DevAgassi/flower-network/issues/39)), CAT-04 and CAT-05 in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §4.2](../../../init.md)
 
 ## Pieces
 
-| Piece                                                                            | Code                                                                                                                                                                       | Reference                                           |
-| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| `products`, `product_variants`                                                   | [`catalog.schema.ts`](../../../apps/api/src/catalog/catalog.schema.ts)                                                                                                     | [Products and variants](products.md#data)           |
-| `/products` endpoints                                                            | [`products.controller.ts`](../../../apps/api/src/catalog/products.controller.ts), [`catalog.contract.ts`](../../../apps/api/src/catalog/catalog.contract.ts)               | [Products and variants](products.md#api)            |
-| `taxonomies`, `taxons`, `product_taxons`                                         | [`taxonomy.service.ts`](../../../apps/api/src/catalog/taxonomy.service.ts), [`taxonomies.controller.ts`](../../../apps/api/src/catalog/taxonomies.controller.ts)           | [Taxonomies](taxonomies.md)                         |
-| `option_types`, `option_values`, `product_option_types`, `variant_option_values` | [`catalog.schema.ts`](../../../apps/api/src/catalog/catalog.schema.ts)                                                                                                     | [Options](options.md#data)                          |
-| `/option-types`, `/option-values` endpoints, `PUT /products/:id/option-types`    | [`option-types.controller.ts`](../../../apps/api/src/catalog/option-types.controller.ts), [`products.controller.ts`](../../../apps/api/src/catalog/products.controller.ts) | [Options](options.md#api)                           |
-| `OptionTypeService`, combination rules                                           | [`option-types.service.ts`](../../../apps/api/src/catalog/option-types.service.ts), [`option-combination.ts`](../../../apps/api/src/catalog/option-combination.ts)         | [Options](options.md#rules)                         |
-| `CatalogService`, `sellableVariants`                                             | [`catalog.service.ts`](../../../apps/api/src/catalog/catalog.service.ts)                                                                                                   | [Products and variants](products.md#master-variant) |
+| Piece                                                                                      | Code                                                                                                                                                                       | Reference                                           |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `products`, `product_variants`                                                             | [`catalog.schema.ts`](../../../apps/api/src/catalog/catalog.schema.ts)                                                                                                     | [Products and variants](products.md#data)           |
+| `/products` endpoints                                                                      | [`products.controller.ts`](../../../apps/api/src/catalog/products.controller.ts), [`catalog.contract.ts`](../../../apps/api/src/catalog/catalog.contract.ts)               | [Products and variants](products.md#api)            |
+| `taxonomies`, `taxons`, `product_taxons`                                                   | [`taxonomy.service.ts`](../../../apps/api/src/catalog/taxonomy.service.ts), [`taxonomies.controller.ts`](../../../apps/api/src/catalog/taxonomies.controller.ts)           | [Taxonomies](taxonomies.md)                         |
+| `option_types`, `option_values`, `product_option_types`, `variant_option_values`           | [`catalog.schema.ts`](../../../apps/api/src/catalog/catalog.schema.ts)                                                                                                     | [Options](options.md#data)                          |
+| `/option-types`, `/option-values` endpoints, `PUT /products/:id/option-types`              | [`option-types.controller.ts`](../../../apps/api/src/catalog/option-types.controller.ts), [`products.controller.ts`](../../../apps/api/src/catalog/products.controller.ts) | [Options](options.md#api)                           |
+| `OptionTypeService`, combination rules                                                     | [`option-types.service.ts`](../../../apps/api/src/catalog/option-types.service.ts), [`option-combination.ts`](../../../apps/api/src/catalog/option-combination.ts)         | [Options](options.md#rules)                         |
+| `product_variants.kit_type`, `variant_components`, `PUT …/variants/:variantId/composition` | [`catalog.service.ts`](../../../apps/api/src/catalog/catalog.service.ts), [`composition.ts`](../../../apps/api/src/catalog/composition.ts)                                 | [Bouquet composition](composition.md)               |
+| `CatalogService`, `sellableVariants`                                                       | [`catalog.service.ts`](../../../apps/api/src/catalog/catalog.service.ts)                                                                                                   | [Products and variants](products.md#master-variant) |
 
 ## How it fits together
 
@@ -33,7 +34,7 @@ flowchart LR
   inv[inventory, INV-01] -. variant ids .-> svc
 ```
 
-- Data: `products`, `product_variants`, `taxonomies`, `taxons`, `product_taxons`, `option_types`, `option_values`, `product_option_types`, `variant_option_values`. Only this module reads or writes them; other modules call `CatalogService` (methods are added with their first consumer: `variantSummaries` — SKU and product name by variant id, soft-deleted included — for inventory; `assertStockable` — live, sellable variants only, `400` otherwise — for goods receipts).
+- Data: `products`, `product_variants`, `taxonomies`, `taxons`, `product_taxons`, `option_types`, `option_values`, `product_option_types`, `variant_option_values`, `variant_components`. Only this module reads or writes them; other modules call `CatalogService` (methods are added with their first consumer: `variantSummaries` — SKU and product name by variant id, soft-deleted included — for inventory; `assertStockable` — live, sellable, not `made_to_order` variants only, `400` otherwise — for goods receipts).
 - Events: none yet.
 
 ## Guides
@@ -41,6 +42,7 @@ flowchart LR
 - [Manage products](guides/products.md): owner and admin.
 - [Manage categories](guides/categories.md): owner and admin.
 - [Manage options](guides/options.md): owner and admin.
+- [Set up bouquets](guides/bouquets.md): owner and admin.
 
 ## Journal
 

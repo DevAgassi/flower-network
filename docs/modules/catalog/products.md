@@ -62,6 +62,7 @@ The API returns the result as `sellableVariantIds`. Stock, prices and carts must
 - `GET /products` — newest first, [cursor pagination](../platform/api-contract.md#pagination) (`limit` 1–200, default 50; `cursor`), `status` filter, `q` searches names and SKUs (case-insensitive, `%` and `_` are literal), `taxonId` returns products in that taxon or any of its descendants ([taxonomies](taxonomies.md)).
 - Every product carries `taxonIds`; `PUT /products/:id/taxons { taxonIds }` replaces them.
 - Every product carries `optionTypeIds` (in product order); `PUT /products/:id/option-types { optionTypeIds }` replaces them. Every variant carries `optionValueIds` (empty for the master). Variant requests accept `optionValueIds`. Rules, errors and locking: [Option types and values](options.md).
+- Every variant carries `kitType` and `components` (its bouquet recipe); `PUT /products/:id/variants/:variantId/composition` replaces them. A variant or product used as a component of a live kit cannot be deleted, and a product whose master is a kit or a component cannot get more variants (`409`). Rules: [Bouquet composition](composition.md).
 - Every staff member reads the catalog (florists sell from it); owner and admin manage it ([roles](../identity/roles.md#permission-matrix)).
 - `409` comes from the pre-check with a readable message, or from the unique index when two requests race.
 
@@ -73,4 +74,4 @@ POST /products
 
 ## Not yet
 
-Prices (CAT-04), photos (CAT-05), bouquet recipes and `kit_type` (CAT-06), barcodes (POS), the public storefront API (STF-01). The admin screens for prices, photos and bouquet recipes come with CAT-03…CAT-06, each in its own feature.
+Prices (CAT-04), photos (CAT-05), barcodes (POS), the public storefront API (STF-01). The admin screens for prices and photos come with CAT-04 and CAT-05.
