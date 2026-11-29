@@ -35,6 +35,8 @@ Defined in one place, [`permissions.ts`](../../../apps/api/src/identity/permissi
 | `procurement:read`   | ✓     | ✓                              | –       | –       |
 | `procurement:manage` | ✓     | ✓                              | –       | –       |
 
+`procurement:*` covers suppliers and [goods receipts](../procurement/goods-receipts.md). Receipts show purchase prices, so florists have no access.
+
 The owner always has every permission.
 
 ### Adding a permission

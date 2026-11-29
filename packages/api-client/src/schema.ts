@@ -558,6 +558,88 @@ export interface paths {
         patch: operations["Suppliers_update"];
         trace?: never;
     };
+    "/goods-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Goods receipts, newest first
+         * @description Cursor page without lines (`itemCount`, `totalCost`); limited to the locations the user works with.
+         */
+        get: operations["GoodsReceipts_list"];
+        put?: never;
+        /**
+         * Draft a goods receipt
+         * @description Moves no stock; post the draft to put the goods on the shelf.
+         */
+        post: operations["GoodsReceipts_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/goods-receipts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One goods receipt with its lines */
+        get: operations["GoodsReceipts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a draft
+         * @description `items` replaces the whole list of lines. Set an optional field to `null` to clear it.
+         */
+        patch: operations["GoodsReceipts_update"];
+        trace?: never;
+    };
+    "/goods-receipts/{id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a draft: put the goods on the shelf
+         * @description Writes one `receipt` movement and one stock batch per line. Posting a posted receipt returns it unchanged.
+         */
+        post: operations["GoodsReceipts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/goods-receipts/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a draft */
+        post: operations["GoodsReceipts_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1149,6 +1231,132 @@ export interface components {
             email?: string | null;
             address?: string | null;
             note?: string | null;
+        };
+        /**
+         * @description draft: editable, no stock yet; posted: stock and batches written, final; cancelled: dropped draft
+         * @enum {string}
+         */
+        GoodsReceiptStatus: "draft" | "posted" | "cancelled";
+        GoodsReceiptPage: {
+            items: components["schemas"]["GoodsReceiptSummary"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        GoodsReceiptSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @example GR-42 */
+            number: string;
+            status: components["schemas"]["GoodsReceiptStatus"];
+            /** Format: uuid */
+            locationId: string;
+            supplier: components["schemas"]["GoodsReceiptSupplier"];
+            supplierDocument: string | null;
+            /** Format: date-time */
+            receivedAt: string | null;
+            note: string | null;
+            totalCost: components["schemas"]["MoneyAmount"];
+            /** Format: uuid */
+            createdBy: string;
+            /** Format: uuid */
+            postedBy: string | null;
+            /** Format: date-time */
+            postedAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            itemCount: number;
+        };
+        GoodsReceiptSupplier: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        GoodsReceipt: {
+            /** Format: uuid */
+            id: string;
+            /** @example GR-42 */
+            number: string;
+            status: components["schemas"]["GoodsReceiptStatus"];
+            /** Format: uuid */
+            locationId: string;
+            supplier: components["schemas"]["GoodsReceiptSupplier"];
+            supplierDocument: string | null;
+            /** Format: date-time */
+            receivedAt: string | null;
+            note: string | null;
+            totalCost: components["schemas"]["MoneyAmount"];
+            /** Format: uuid */
+            createdBy: string;
+            /** Format: uuid */
+            postedBy: string | null;
+            /** Format: date-time */
+            postedAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            items: components["schemas"]["GoodsReceiptItem"][];
+        };
+        GoodsReceiptItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            variantId: string;
+            sku: string;
+            productName: string;
+            qty: number;
+            unitCost: components["schemas"]["MoneyAmount"];
+            lineTotal: components["schemas"]["MoneyAmount"];
+            /** Format: uuid */
+            movementId: string | null;
+        };
+        CreateGoodsReceiptRequest: {
+            /** Format: uuid */
+            supplierId: string;
+            /** Format: uuid */
+            locationId: string;
+            supplierDocument?: string;
+            /**
+             * Format: date-time
+             * @description When the goods arrived; not in the future
+             */
+            receivedAt?: string;
+            note?: string;
+            items: components["schemas"]["GoodsReceiptItemInput"][];
+        };
+        GoodsReceiptItemInput: {
+            /** Format: uuid */
+            variantId: string;
+            qty: number;
+            /**
+             * @description Non-negative integer amount in kopecks as a string, at most 10000000000
+             * @example 12500
+             */
+            unitCost: string;
+        };
+        /** @description `items` replaces the whole list of lines */
+        UpdateGoodsReceiptRequest: {
+            /** Format: uuid */
+            supplierId?: string;
+            /** Format: uuid */
+            locationId?: string;
+            supplierDocument?: string | null;
+            /**
+             * Format: date-time
+             * @description When the goods arrived; not in the future
+             */
+            receivedAt?: string | null;
+            note?: string | null;
+            items?: components["schemas"]["GoodsReceiptItemInput"][];
         };
     };
     responses: never;
@@ -3640,6 +3848,358 @@ export interface operations {
                 };
             };
             /** @description Name or tax id already taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    GoodsReceipts_list: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+                /** @description Only receipts in this status */
+                status?: "draft" | "posted" | "cancelled";
+                /** @description Only receipts of this location */
+                locationId?: string;
+                /** @description Only receipts from this supplier */
+                supplierId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceiptPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `procurement:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    GoodsReceipts_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGoodsReceiptRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceipt"];
+                };
+            };
+            /** @description Invalid body, archived supplier or location, variant that cannot hold stock, future receivedAt */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `procurement:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    GoodsReceipts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceipt"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `procurement:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    GoodsReceipts_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGoodsReceiptRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceipt"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `procurement:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The receipt is not a draft */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    GoodsReceipts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceipt"];
+                };
+            };
+            /** @description Supplier, location or a variant became invalid after the draft was saved */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `procurement:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The receipt is cancelled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    GoodsReceipts_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceipt"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `procurement:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The receipt is posted */
             409: {
                 headers: {
                     [name: string]: unknown;

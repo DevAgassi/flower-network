@@ -33,7 +33,7 @@ For every `(location, variant)`:
 
 The planner is [`batch-plan.ts`](../../../apps/api/src/inventory/batch-plan.ts) (pure, unit-tested); the service reads and writes the rows.
 
-- A line that adds stock (`receipt`, `return`, `transfer_in`, `assembly_produce`, a positive `count_adjustment`) creates exactly one batch.
+- A line that adds stock (`receipt` — [goods receipts](../procurement/goods-receipts.md) pass the line's unit cost and the receipt's `received_at` — `return`, `transfer_in`, `assembly_produce`, a positive `count_adjustment`) creates exactly one batch.
 - A line that removes stock takes pieces from open batches ordered by `(received_at, id)`, writing one consumption per batch it touched.
 - Lines are processed **in the given order**, so one document may add and consume in a single call. A newly created batch with an older `received_at` is consumed before younger ones.
 - Any removing movement is FIFO: sales, write-offs, `transfer_out`, `transfer_loss`, `assembly_consume`, a negative `count_adjustment`. Choosing a specific batch is not supported.
