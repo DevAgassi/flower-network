@@ -37,7 +37,9 @@
     "assemblies": "Bouquet assembly",
     "goodsReceipts": "Goods receipts",
     "suppliers": "Suppliers",
-    "settings": "Settings"
+    "settings": "Settings",
+    "docs": "Documentation",
+    "help": "Help"
   },
   "login": {
     "title": "Sign in",
@@ -70,7 +72,8 @@
       "assemblies": "Turn components into ready bouquets of a stocked kit.",
       "goodsReceipts": "Record deliveries from suppliers and put them on the shelf.",
       "suppliers": "The companies the network buys from.",
-      "settings": "Currency, country, time zone and default language of the network."
+      "settings": "Currency, country, time zone and default language of the network.",
+      "docs": "Guides for your work and how the system is built."
     }
   },
   "staff": {
@@ -1025,6 +1028,36 @@
     },
     "errors": {
       "rejected": "The assembly was rejected. Check that the location is active and every kit is a stocked kit with a recipe."
+    }
+  },
+  "docs": {
+    "title": "Documentation",
+    "description": "Guides for your role and, for the owner, how the system is built.",
+    "search": "Search the documentation",
+    "results": "Search results",
+    "noResults": "Nothing found for “{query}”.",
+    "allDocuments": "All documents",
+    "empty": "There are no documents for your role yet.",
+    "loadFailed": "Could not load the documentation.",
+    "breadcrumb": "Where you are",
+    "kinds": {
+      "guide": "Guide",
+      "overview": "Overview",
+      "reference": "Reference",
+      "journal": "Journal",
+      "process": "Process"
+    },
+    "modules": {
+      "admin-ui": "Admin",
+      "catalog": "Catalog",
+      "locations": "Locations",
+      "inventory": "Inventory",
+      "procurement": "Procurement",
+      "identity": "Staff and access",
+      "platform": "Platform",
+      "apps": "Applications",
+      "process": "How we work",
+      "docs": "About the documentation"
     }
   }
 }

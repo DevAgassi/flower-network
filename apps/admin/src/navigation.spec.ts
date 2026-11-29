@@ -1,5 +1,13 @@
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { NAV_ITEMS, type Permission, visibleNavItems } from './navigation';
+import { readDocsFolder } from './docs/folder';
+import { createLibrary } from './docs/library';
+import {
+  NAV_ITEMS,
+  type Permission,
+  sectionOf,
+  visibleNavItems,
+} from './navigation';
 
 /** The stock and procurement permissions of each role, as in apps/api/src/identity/permissions.ts. */
 function permissionsOf(
@@ -26,13 +34,14 @@ const STOCK_SECTIONS = [
 
 describe('visibleNavItems', () => {
   it('shows only items without a permission to a user with none', () => {
-    expect(visibleNavItems([]).map((item) => item.to)).toEqual(['/']);
+    expect(visibleNavItems([]).map((item) => item.to)).toEqual(['/', '/docs']);
   });
 
   it('shows Staff with staff:read', () => {
     expect(visibleNavItems(['staff:read']).map((item) => item.to)).toEqual([
       '/',
       '/staff',
+      '/docs',
     ]);
   });
 
@@ -42,19 +51,20 @@ describe('visibleNavItems', () => {
       '/products',
       '/taxonomies',
       '/option-types',
+      '/docs',
     ]);
   });
 
   it('shows Settings with settings:manage', () => {
     expect(visibleNavItems(['settings:manage']).map((item) => item.to)).toEqual(
-      ['/', '/settings'],
+      ['/', '/settings', '/docs'],
     );
   });
 
   it('shows Locations with locations:manage', () => {
     expect(
       visibleNavItems(['locations:manage']).map((item) => item.to),
-    ).toEqual(['/', '/locations']);
+    ).toEqual(['/', '/locations', '/docs']);
   });
 
   it('shows Stock, Transfers, Counts, Write-offs and Assembly with inventory:read', () => {
@@ -65,16 +75,17 @@ describe('visibleNavItems', () => {
       '/stock-counts',
       '/write-offs',
       '/assemblies',
+      '/docs',
     ]);
   });
 
   it('shows Goods receipts and Suppliers with procurement:read', () => {
     expect(
       visibleNavItems(['procurement:read']).map((item) => item.to),
-    ).toEqual(['/', '/goods-receipts', '/suppliers']);
+    ).toEqual(['/', '/goods-receipts', '/suppliers', '/docs']);
   });
 
-  it('keeps the order Home, Products, Categories, Options, Locations, Stock, Transfers, Counts, Write-offs, Assembly, Goods receipts, Suppliers, Staff', () => {
+  it('keeps the order Home, Products, Categories, Options, Locations, Stock, Transfers, Counts, Write-offs, Assembly, Goods receipts, Suppliers, Staff, Documentation', () => {
     expect(
       visibleNavItems([
         'staff:read',
@@ -97,6 +108,7 @@ describe('visibleNavItems', () => {
       '/goods-receipts',
       '/suppliers',
       '/staff',
+      '/docs',
     ]);
   });
 
@@ -129,5 +141,42 @@ describe('NAV_ITEMS', () => {
   it('gives every section its own description', () => {
     const keys = NAV_ITEMS.flatMap((item) => item.descriptionKey ?? []);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe('sectionOf', () => {
+  it('finds the section of a page and of its sub-pages', () => {
+    expect(sectionOf('/goods-receipts')?.to).toBe('/goods-receipts');
+    expect(sectionOf('/goods-receipts/new')?.to).toBe('/goods-receipts');
+    expect(sectionOf('/stock-transfers/0190a1b2')?.to).toBe('/stock-transfers');
+    expect(sectionOf('/stock')?.to).toBe('/stock');
+  });
+
+  it('does not mistake a longer name for a section', () => {
+    expect(sectionOf('/stockpile')).toBeUndefined();
+  });
+
+  it('has no section for Home and unknown URLs', () => {
+    expect(sectionOf('/')).toBeUndefined();
+    expect(sectionOf('/nowhere')).toBeUndefined();
+  });
+});
+
+describe('guides of the sections', () => {
+  const library = createLibrary(
+    readDocsFolder(join(import.meta.dirname, '../../../docs')),
+  );
+
+  it('point to existing guides', () => {
+    for (const item of NAV_ITEMS) {
+      if (!item.guide) continue;
+      expect(library.byPath.get(item.guide)?.kind, item.to).toBe('guide');
+    }
+  });
+
+  it('give every section except Home a guide', () => {
+    for (const item of NAV_ITEMS) {
+      expect(item.guide !== undefined, item.to).toBe(item.to !== '/');
+    }
   });
 });

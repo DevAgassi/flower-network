@@ -31,6 +31,7 @@ src/
     _app/_authed/stock.tsx, stock/index.tsx                                 stock: balances, batches, movements (layout: inventory:read)
     _app/_authed/suppliers.tsx, suppliers/index.tsx, new.tsx, $id.tsx       suppliers (layout: procurement:read; new: procurement:manage)
     _app/_authed/goods-receipts.tsx, goods-receipts/index.tsx, new.tsx, $id.tsx   goods receipts (layout: procurement:read; new: procurement:manage)
+    _app/_authed/docs.tsx, docs/index.tsx, docs/$.tsx                       documentation: list and search, one document (every signed-in user)
     _app/_authed/$.tsx      splat: unknown URL inside the layout -> "page not found"
     routeTree.gen.ts        generated; do not edit
   server/                   server only; imported from server functions, never from components
@@ -46,8 +47,13 @@ src/
     stock.functions.ts      balances, batches, movements, variant summary
     suppliers.functions.ts  suppliers, archive and restore
     goods-receipts.functions.ts goods receipts: list, get, create, update, post, cancel
+    docs.ts                 bundles docs/**/*.md (import.meta.glob ?raw); getLibrary()
+    docs.functions.ts       listDocs, getDoc, searchDocs: only what the user's role may read
     failure.ts              shared mapping of API 400/403/404/409 to a typed failure
-  navigation.ts             navigation items and the permission each needs
+  navigation.ts             navigation items, the permission each needs, the guide of each section; sectionOf(pathname)
+  docs/                     library.ts (frontmatter parser, canRead, search, grouping; pure), links.ts (link in a document ->
+                            admin page, GitHub or anchor), folder.ts (node: read docs/ for the build check and tests),
+                            query.ts (docsIndexQuery), labels.ts (module and kind labels)
   lib/require-permission.ts route guard
   staff/permissions.ts      client mirror of the staff rules (hides what the API would refuse)
   lib/slugify.ts            name to slug, Ukrainian transliteration (KMU 2010)
@@ -61,7 +67,7 @@ src/
   documents/                shared by document screens: money.ts (parseMoneyInput from @flower/i18n, minor units as bigint, parseCost(text, currency)),
                             datetime.ts (date-time input to ISO, "not in the future" check), totals.ts (bigint line and receipt totals)
   session.ts                sessionQuery (TanStack Query)
-  components/               shared UI (ui/ = shadcn), language switcher, dialogs, forms (staff, product,
+  components/               shared UI (ui/ = shadcn), markdown.tsx (document renderer), language switcher, dialogs, forms (staff, product,
                             variants, product categories, product option types, option type and value dialog, taxonomy, taxon, location,
                             supplier, goods receipt), hours editor, stock tabs, supplier picker
   components/documents/     document-status-badge (draft, posted, cancelled), variant-picker (product search, pick a variant)
@@ -85,7 +91,7 @@ messages/<locale>.json      UI catalogs
 [`navigation.ts`](../../apps/admin/src/navigation.ts) lists the items; `GET /auth/me` returns `permissions`, and items whose permission the user lacks are not shown. To add a screen:
 
 1. Create the route under `routes/_app/_authed/`.
-2. Add an entry to `NAV_ITEMS` with `to`, `labelKey` (a key in the `nav` namespace), `icon` and `permission` (no permission = every signed-in user). Extend the `to` and `labelKey` unions. Add `descriptionKey` (`descriptions.<section>` in the `home` namespace) for the card text on the home page; Home itself has none.
+2. Add an entry to `NAV_ITEMS` with `to`, `labelKey` (a key in the `nav` namespace), `icon` and `permission` (no permission = every signed-in user). Extend the `to` and `labelKey` unions. Add `descriptionKey` (`descriptions.<section>` in the `home` namespace) for the card text on the home page; Home itself has none. Set `guide` to the path of the section's guide (relative to `docs/`, no `.md`): the header shows **Help** on every page of the section when the user may read it. `navigation.spec.ts` fails when a section has no guide or the guide does not exist.
 3. In the route add `beforeLoad: ({ context }) => requirePermission(context, '<area:action>')`. Without the permission the user sees a "no access" page at the **same URL** (a `notFound` with a reason, rendered by `RouteNotFound`).
 4. Add the label to the catalogs.
 
@@ -111,6 +117,23 @@ This is convenience only: the API enforces every permission itself ([Roles](../m
 
 Shared pieces for document screens (goods receipts, transfers and counts; write-offs and assemblies will reuse them): [`components/documents/`](../../apps/admin/src/components/documents/) holds the status badge (draft, posted, cancelled, shipped, received, closed), the variant picker and `DocumentError` (replaced `ReceiptError`; on `409 insufficient_stock` it lists the short lines, one per variant: available and needed); [`documents/`](../../apps/admin/src/documents/) holds helpers. Money is typed as `12,50` and parsed by `parseMoneyInput` from `@flower/i18n` into minor units of the network currency (`useCurrency()`); totals are summed as `bigint`. An empty "received at" means the time of posting. The product screen shows the selling price of each variant ("Not sold" for a master that is not sold) and the variant dialog and the new-product form take it, parsed by `parsePrice` (empty = no price, zero rejected); rules in [Prices](../modules/catalog/prices.md). `stockFailure` in [`server/failure.ts`](../../apps/admin/src/server/failure.ts) maps that 409 (ship, post) to `insufficientStock` with the lines from the API's `items`. `canAccessLocation` in `locations/accessible.ts` hides actions the user's locations do not allow (the API enforces it). `sourceHref` of the stock screen now opens goods receipts, transfers and counts. Staff guides: [prices](../modules/catalog/guides/prices.md), [stock](../modules/inventory/guides/stock.md), [suppliers](../modules/procurement/guides/suppliers.md), [goods receipts](../modules/procurement/guides/goods-receipts.md), [transfers](../modules/inventory/guides/transfers.md), [counts](../modules/inventory/guides/counts.md).
 
+## Documentation section
+
+`/docs` shows the repository's [`docs/`](../README.md) to staff: every signed-in user, no permission. Guide for staff: [Read the documentation](../modules/admin-ui/guides/docs.md). Issue: [#95](https://github.com/DevAgassi/flower-network/issues/95).
+
+| Route     | What                                                                                                                                                      |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/docs`   | Readable documents grouped by module (`MODULE_ORDER` in `docs/library.ts`), guides first; `?q=` searches on the server and lists matches with a snippet   |
+| `/docs/$` | One document, e.g. `/docs/modules/inventory/guides/stock` (the path relative to `docs/` without `.md`); missing and unreadable both give "page not found" |
+
+- **Bundled into the server.** [`server/docs.ts`](../../apps/admin/src/server/docs.ts) imports `docs/**/*.md` (not `_templates/`) with `import.meta.glob(..., { query: '?raw', eager: true })`. The text is in `.output/server` only; the browser bundle has none of it. The deployed server needs no `docs/` folder; a document change needs a new admin build.
+- **Who reads what.** Each server function asks `GET /auth/me` for the role (the API validates the session), then `canRead`: the owner reads everything, other roles the documents whose `audience` lists them ([frontmatter](../README.md#frontmatter)). `listDocs` returns titles only, `getDoc` one body, `searchDocs` at most 50 matches; every word of the query must appear in the title or the text, title matches first.
+- **Rendering.** [`components/markdown.tsx`](../../apps/admin/src/components/markdown.tsx): `react-markdown` with `remark-gfm` (tables, task lists) and `rehype-slug` (GitHub heading anchors), styled with Tailwind Typography (`prose`). Raw HTML is not rendered. Mermaid blocks show as code.
+- **Links** ([`docs/links.ts`](../../apps/admin/src/docs/links.ts)): a relative link to a document opens `/docs/<path>` when the user may read it and is plain text otherwise; links to code and other repository files open GitHub (`REPOSITORY_URL`, branch `main`) in a new tab; `#anchor` stays in the page; protocols other than http, https and mailto render as text.
+- **Help button.** The signed-in layout finds the section of the URL (`sectionOf`) and shows **Help** when its `guide` is in the user's index (`docsIndexQuery`, keyed by user id and role, 5 minutes stale time).
+- **Invalid documents fail the build.** `library.ts` validates the frontmatter (`title`, folder-name `module`, known `kind` and `audience`). The `flower:validate-docs` plugin in [`vite.config.ts`](../../apps/admin/vite.config.ts) runs it over `docs/` at `vite build`; `library.spec.ts` runs it in `pnpm test`; `pnpm docs:check` checks the same values.
+- **Turborepo.** [`apps/admin/turbo.json`](../../apps/admin/turbo.json) adds `$TURBO_ROOT$/docs/**` to the inputs of `build` and `test`, so a document change is never served from a cached build ([journal](../modules/admin-ui/journal.md)).
+
 ## Router preload
 
 `defaultPreload: 'intent'` in [`router.tsx`](../../apps/admin/src/router.tsx): hovering a link loads its route. The router keeps preloaded data for its default 30 s. `defaultPreloadStaleTime: 0` (from the Start + Query template) is not set: our loaders call server functions directly, not through TanStack Query, so nothing would cache the preload and every hover would refetch ([journal](../modules/admin-ui/journal.md)). Mutations call `router.invalidate()`, which drops the cache.
@@ -125,13 +148,13 @@ Shared pieces for document screens (goods receipts, transfers and counts; write-
 
 ## Scripts
 
-| Script (`pnpm --filter @flower/admin …`) | What it does                                  |
-| ---------------------------------------- | --------------------------------------------- |
-| `dev`                                    | Vite dev server on port 3002                  |
-| `build`                                  | Builds to `.output/` and prerenders the shell |
-| `start`                                  | Runs `.output/server/index.mjs` in production |
-| `lint` / `typecheck`                     | oxlint / tsc                                  |
-| `test`                                   | Vitest (cookie helpers, navigation, catalogs) |
+| Script (`pnpm --filter @flower/admin …`) | What it does                                                |
+| ---------------------------------------- | ----------------------------------------------------------- |
+| `dev`                                    | Vite dev server on port 3002                                |
+| `build`                                  | Builds to `.output/` and prerenders the shell               |
+| `start`                                  | Runs `.output/server/index.mjs` in production               |
+| `lint` / `typecheck`                     | oxlint / tsc                                                |
+| `test`                                   | Vitest (cookie helpers, navigation, catalogs, docs library) |
 
 `vitest.config.ts` is separate from `vite.config.ts`: it loads no Start or Nitro plugins. At build, `vite.config.ts` sets `API_URL` to a placeholder only so the prerender can start; the value is not in the output ([journal](../modules/admin-ui/journal.md)).
 

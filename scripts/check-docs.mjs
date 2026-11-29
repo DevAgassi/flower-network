@@ -3,13 +3,22 @@
 // - every relative link in CLAUDE.md, README.md and docs/ points to an
 //   existing file, and every #anchor to an existing heading;
 // - every document in docs/ (except _templates/) has the frontmatter fields
-//   described in docs/README.md.
+//   described in docs/README.md, with a known kind and known audience values.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, normalize, relative, sep } from 'node:path';
 
 const ROOT = join(import.meta.dirname, '..');
 const FRONTMATTER_FIELDS = ['title', 'module', 'kind', 'audience'];
 const KINDS = new Set(['overview', 'reference', 'guide', 'journal', 'process']);
+// Same list as DOC_AUDIENCES in apps/admin/src/docs/library.ts.
+const AUDIENCES = new Set([
+  'developer',
+  'owner',
+  'admin',
+  'florist',
+  'courier',
+  'customer',
+]);
 
 /** Repository-relative path with forward slashes, for messages and matching. */
 function display(file) {
@@ -100,6 +109,12 @@ for (const file of docs) {
   }
   if (fields.audience && !/^\[.+\]$/.test(fields.audience)) {
     problems.push(`${name}: audience must be a list, e.g. [developer]`);
+  } else if (fields.audience) {
+    for (const value of fields.audience.slice(1, -1).split(',')) {
+      if (!AUDIENCES.has(value.trim())) {
+        problems.push(`${name}: unknown audience "${value.trim()}"`);
+      }
+    }
   }
 }
 

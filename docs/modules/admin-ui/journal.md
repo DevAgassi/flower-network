@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### A changed document would have been served from Turborepo's cache
+
+- **When:** 2026-11-29 · ADM-04 (#95)
+- **Symptom:** found while designing the documentation section: `turbo run build --dry=json` listed only files of `apps/admin` as inputs of `@flower/admin#build`. Editing a file in `docs/` would replay the cached build, and the admin would keep showing the old text (or pass `pnpm test` against old docs).
+- **Cause:** the admin bundles `docs/**/*.md` from outside its package with `import.meta.glob`. Turborepo hashes only the package's own files by default; it does not follow imports.
+- **Fix:** [`apps/admin/turbo.json`](../../../apps/admin/turbo.json) extends the root config and adds `$TURBO_ROOT$/docs/**` to the inputs of `build` and `test`.
+- **Lesson:** when a package reads files outside its folder (glob, `fs`, `?raw`), declare them as Turborepo inputs and check with `--dry=json`.
+
 ### Hovering a link refetched its page every time
 
 - **When:** 2026-11-29 · ADM-03 (#50)

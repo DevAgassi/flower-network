@@ -7,18 +7,19 @@ audience: [developer]
 
 # Admin UI
 
-The staff-facing screens of the network, served by the separate app `apps/admin` ([ADR-14](../../../init.md)): sign-in, the layout with navigation that shows each role only what it may use, staff management, and the catalog (products, variants, options, category trees) locations, stock and procurement (suppliers, goods receipts) screens, and the stock transfers, counts, write-offs and bouquet assembly screens. Later features (documentation, POS) add screens inside the same frame.
+The staff-facing screens of the network, served by the separate app `apps/admin` ([ADR-14](../../../init.md)): sign-in, the layout with navigation that shows each role only what it may use, staff management, and the catalog (products, variants, options, category trees) locations, stock and procurement (suppliers, goods receipts) screens, the stock transfers, counts, write-offs and bouquet assembly screens, and the documentation section (`docs/` filtered by role, with a Help button on every screen). Later features (POS) add screens inside the same frame.
 
-Roadmap: ADM-01 ([#48](https://github.com/DevAgassi/flower-network/issues/48)), ADM-02 ([#49](https://github.com/DevAgassi/flower-network/issues/49)), ADM-03 ([#50](https://github.com/DevAgassi/flower-network/issues/50)), ADM-06 ([#140](https://github.com/DevAgassi/flower-network/issues/140)), ADM-07 ([#141](https://github.com/DevAgassi/flower-network/issues/141)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md](../../../init.md) ADR-14
+Roadmap: ADM-01 ([#48](https://github.com/DevAgassi/flower-network/issues/48)), ADM-02 ([#49](https://github.com/DevAgassi/flower-network/issues/49)), ADM-03 ([#50](https://github.com/DevAgassi/flower-network/issues/50)), ADM-06 ([#140](https://github.com/DevAgassi/flower-network/issues/140)), ADM-07 ([#141](https://github.com/DevAgassi/flower-network/issues/141)), ADM-04 ([#95](https://github.com/DevAgassi/flower-network/issues/95)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md](../../../init.md) ADR-14
 
 ## Pieces
 
-| Piece                            | Code                                                          | Reference                                                    |
-| -------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------ |
-| App, session, routes, navigation | [`apps/admin/src/`](../../../apps/admin/src/)                 | [Admin](../../apps/admin.md)                                 |
-| Server functions                 | [`server/`](../../../apps/admin/src/server/)                  | [Admin](../../apps/admin.md#session)                         |
-| Client IP for login limits       | [`trust-proxy.ts`](../../../apps/api/src/http/trust-proxy.ts) | [Sign-in and sessions](../identity/sessions.md#login-limits) |
-| UI catalogs                      | [`messages/`](../../../apps/admin/messages/)                  | [Localization](../platform/localization.md)                  |
+| Piece                            | Code                                                                                                                     | Reference                                                    |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| App, session, routes, navigation | [`apps/admin/src/`](../../../apps/admin/src/)                                                                            | [Admin](../../apps/admin.md)                                 |
+| Server functions                 | [`server/`](../../../apps/admin/src/server/)                                                                             | [Admin](../../apps/admin.md#session)                         |
+| Client IP for login limits       | [`trust-proxy.ts`](../../../apps/api/src/http/trust-proxy.ts)                                                            | [Sign-in and sessions](../identity/sessions.md#login-limits) |
+| UI catalogs                      | [`messages/`](../../../apps/admin/messages/)                                                                             | [Localization](../platform/localization.md)                  |
+| Documentation section            | [`docs/`](../../../apps/admin/src/docs/), [`server/docs.functions.ts`](../../../apps/admin/src/server/docs.functions.ts) | [Admin](../../apps/admin.md#documentation-section)           |
 
 ## How it fits together
 
@@ -42,6 +43,7 @@ sequenceDiagram
 ## Guides
 
 - [Sign in and out](guides/sign-in.md): all staff roles.
+- [Read the documentation](guides/docs.md): all staff roles.
 - [Manage staff](guides/staff.md): owner and admin.
 - [Manage products](../catalog/guides/products.md): owner and admin.
 - [Manage categories](../catalog/guides/categories.md): owner and admin.
