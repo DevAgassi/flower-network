@@ -41,6 +41,18 @@ export async function nonEmptyTables(db: Database): Promise<string[]> {
 }
 
 /**
+ * Object keys of the product photos about to be removed by a reset. The
+ * rows go with the truncate, so the objects must be deleted first (through
+ * `ObjectStorage.deleteMany`) or they stay in the bucket forever.
+ */
+export async function mediaStorageKeys(db: Database): Promise<string[]> {
+  const result = await db.execute<{ storage_key: string }>(
+    sql`select storage_key from product_media`,
+  );
+  return result.rows.map((r) => r.storage_key);
+}
+
+/**
  * Empties every business table and deletes seeded staff, in one transaction.
  * New modules' tables are included automatically (the list comes from the
  * catalog), and document numbers restart from 1.

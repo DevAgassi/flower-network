@@ -350,6 +350,35 @@ export const INVARIANTS: readonly Invariant[] = [
     `,
   },
   {
+    name: 'media_variant_of_product',
+    description:
+      'a photo bound to a variant is bound to a variant of its own product',
+    query: sql`
+      select m.id, m.product_id, m.variant_id
+      from product_media m
+      where m.variant_id is not null and not exists (
+        select 1 from product_variants v
+        where v.id = m.variant_id and v.product_id = m.product_id
+      )
+    `,
+  },
+  {
+    name: 'media_positions',
+    description: 'photo positions are not negative',
+    query: sql`
+      select id, product_id, position from product_media where position < 0
+    `,
+  },
+  {
+    name: 'media_storage_key_format',
+    description: 'a photo object key is media/products/<product_id>/<file>',
+    query: sql`
+      select id, product_id, storage_key
+      from product_media
+      where storage_key not like 'media/products/' || product_id::text || '/%'
+    `,
+  },
+  {
     name: 'no_future_timestamps',
     description: 'documents and movements are not dated in the future',
     query: sql`

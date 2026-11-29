@@ -161,7 +161,10 @@
     "documentNotDraft": "This document is no longer a draft: someone changed it meanwhile. Reload the page.",
     "currencyLocked": "The currency cannot be changed after money has been recorded.",
     "documentStatusChanged": "This document changed status meanwhile. Reload the page.",
-    "insufficientStock": "There is not enough stock for these lines:"
+    "insufficientStock": "There is not enough stock for these lines:",
+    "unsupportedImage": "This file is not a JPEG, PNG or WebP image. Other formats (HEIC, PDF, ...) are not accepted.",
+    "imageTooLarge": "The file is larger than 15 MB.",
+    "mediaLimitReached": "A product can have at most 20 photos."
   },
   "products": {
     "title": "Products",
@@ -179,6 +182,7 @@
       "clear": "Clear filters"
     },
     "columns": {
+      "photo": "Photo",
       "name": "Name",
       "sku": "SKU",
       "status": "Status",
@@ -252,6 +256,28 @@
       "priceZero": "A price must be greater than zero."
     },
     "notSold": "Not sold"
+  },
+  "photos": {
+    "title": "Photos",
+    "description": "JPEG, PNG or WebP up to 15 MB each, at most {max} photos. Photos are resized to 2048 px and saved as WebP; camera data such as the location is removed. The first photo is the main one.",
+    "add": "Add photos",
+    "limitReached": "The limit is reached: delete a photo to add another.",
+    "none": "This product has no photos yet.",
+    "status": {
+      "waiting": "Waiting",
+      "uploading": "Uploading...",
+      "done": "Uploaded",
+      "failed": "Failed"
+    },
+    "position": "Photo {position} of {total}",
+    "alt": "Description (alt text)",
+    "binding": "Shown for",
+    "wholeProduct": "Whole product",
+    "moveLeft": "Move left",
+    "moveRight": "Move right",
+    "delete": "Delete",
+    "deleteTitle": "Delete the photo?",
+    "deleteDescription": "The photo is removed from the product and its file is deleted from the storage."
   },
   "composition": {
     "title": "Composition",

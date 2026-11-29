@@ -134,6 +134,16 @@ Shared pieces for document screens (goods receipts, transfers and counts; write-
 - **Invalid documents fail the build.** `library.ts` validates the frontmatter (`title`, folder-name `module`, known `kind` and `audience`). The `flower:validate-docs` plugin in [`vite.config.ts`](../../apps/admin/vite.config.ts) runs it over `docs/` at `vite build`; `library.spec.ts` runs it in `pnpm test`; `pnpm docs:check` checks the same values.
 - **Turborepo.** [`apps/admin/turbo.json`](../../apps/admin/turbo.json) adds `$TURBO_ROOT$/docs/**` to the inputs of `build` and `test`, so a document change is never served from a cached build ([journal](../modules/admin-ui/journal.md)).
 
+## Product photos
+
+The product page (`/products/$id`) has a **Photos** card ([`product-photos.tsx`](../../apps/admin/src/components/product-photos.tsx)); the list (`/products`) shows the first photo as a 40 px thumbnail. Both are part of the products screens, so the card needs `catalog:manage` like the rest of the edit forms. Staff steps: [Manage product photos](../modules/catalog/guides/photos.md); API: [Product photos](../modules/catalog/media.md).
+
+- **Server functions** ([`product-media.functions.ts`](../../apps/admin/src/server/product-media.functions.ts)): `uploadProductPhoto`, `updateProductPhoto`, `reorderProductPhotos`, `deleteProductPhoto`. The upload takes a `FormData` (`productId`, `file`, `alt?`, `variantId?`), checks it with zod and forwards the file to the API as multipart through a `bodySerializer`.
+- **One file per call.** The card sends the picked files one after another, each with its own status (waiting, uploading, uploaded, failed).
+- **Pre-checks** ([`photo-files.ts`](../../apps/admin/src/catalog/photo-files.ts)): type (JPEG, PNG, WebP) and size (15 MB) are checked in the browser only to save the transfer; the API decides.
+- **Errors:** a `400` with `code` `unsupported_image`, `image_too_large` or `media_limit_reached` is mapped by `mediaFailure` to a translated message (en, uk).
+- **Reorder** moves a photo left or right and sends the whole order; alt text and the variant ("shown for") are saved per photo.
+
 ## Router preload
 
 `defaultPreload: 'intent'` in [`router.tsx`](../../apps/admin/src/router.tsx): hovering a link loads its route. The router keeps preloaded data for its default 30 s. `defaultPreloadStaleTime: 0` (from the Start + Query template) is not set: our loaders call server functions directly, not through TanStack Query, so nothing would cache the preload and every hover would refetch ([journal](../modules/admin-ui/journal.md)). Mutations call `router.invalidate()`, which drops the cache.

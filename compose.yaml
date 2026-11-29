@@ -98,7 +98,9 @@ services:
       retries: 20
     restart: unless-stopped
 
-  # One-off job: creates the media bucket if it does not exist.
+  # One-off job: creates the media bucket if it does not exist, and (every
+  # run, idempotent) lets anyone read media/* without credentials: product
+  # photos are public, everything else in the bucket stays private.
   s3-init:
     image: amazon/aws-cli:2.40.3
     depends_on:
@@ -114,6 +116,8 @@ services:
       - >
         aws --endpoint-url http://s3:9000 s3api head-bucket --bucket "$$S3_BUCKET" 2>/dev/null
         || aws --endpoint-url http://s3:9000 s3 mb "s3://$$S3_BUCKET"
+        && aws --endpoint-url http://s3:9000 s3api put-bucket-policy --bucket "$$S3_BUCKET"
+        --policy "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"*\"]},\"Action\":[\"s3:GetObject\"],\"Resource\":[\"arn:aws:s3:::$$S3_BUCKET/media/*\"]}]}"
     restart: 'no'
 
   prometheus:

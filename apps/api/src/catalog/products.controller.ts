@@ -357,6 +357,7 @@ function toProductDto(product: ProductWithVariants): ProductDto {
     privateMetadata: product.privateMetadata,
     variants: product.variants.map(toVariantDto),
     taxonIds: product.taxonIds,
+    media: product.media,
     optionTypeIds: product.optionTypeIds,
     sellableVariantIds: sellableVariants(product.variants).map((v) => v.id),
     createdAt: product.createdAt.toISOString(),

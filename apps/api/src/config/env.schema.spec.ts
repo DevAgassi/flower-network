@@ -2,8 +2,17 @@ import {
   DEVELOPMENT_DATABASE_URL,
   DEVELOPMENT_OTLP_ENDPOINT,
   DEVELOPMENT_REDIS_URL,
+  DEVELOPMENT_S3,
   parseEnv,
 } from './env.schema.js';
+
+/** The variables production needs besides the database and Redis URLs. */
+const PRODUCTION_S3 = {
+  S3_BUCKET: 'shop-media',
+  S3_ACCESS_KEY: 'key',
+  S3_SECRET_KEY: 'secret',
+  S3_PUBLIC_URL: 'https://media.example.com',
+};
 
 describe('parseEnv', () => {
   it('applies development defaults', () => {
@@ -20,6 +29,13 @@ describe('parseEnv', () => {
       LOCALES: ['en', 'uk'],
       DEFAULT_LOCALE: 'en',
       TRUST_PROXY: ['loopback'],
+      S3_ENDPOINT: DEVELOPMENT_S3.endpoint,
+      S3_REGION: 'us-east-1',
+      S3_BUCKET: DEVELOPMENT_S3.bucket,
+      S3_ACCESS_KEY: DEVELOPMENT_S3.accessKey,
+      S3_SECRET_KEY: DEVELOPMENT_S3.secretKey,
+      S3_FORCE_PATH_STYLE: true,
+      S3_PUBLIC_URL: `${DEVELOPMENT_S3.endpoint}/${DEVELOPMENT_S3.bucket}`,
     });
   });
 
@@ -33,6 +49,7 @@ describe('parseEnv', () => {
         NODE_ENV: 'production',
         DATABASE_URL: DEVELOPMENT_DATABASE_URL,
         REDIS_URL: DEVELOPMENT_REDIS_URL,
+        ...PRODUCTION_S3,
       }),
     ).toMatchObject({
       LOG_LEVEL: 'info',
@@ -54,6 +71,7 @@ describe('parseEnv', () => {
       LOCALES: 'uk,pl',
       DEFAULT_LOCALE: 'UK',
       UNRELATED: 'ignored',
+      ...PRODUCTION_S3,
     });
     expect(env).toEqual({
       NODE_ENV: 'production',
@@ -68,6 +86,13 @@ describe('parseEnv', () => {
       LOCALES: ['uk', 'pl'],
       DEFAULT_LOCALE: 'uk',
       TRUST_PROXY: false,
+      S3_ENDPOINT: undefined,
+      S3_REGION: 'us-east-1',
+      S3_BUCKET: 'shop-media',
+      S3_ACCESS_KEY: 'key',
+      S3_SECRET_KEY: 'secret',
+      S3_FORCE_PATH_STYLE: false,
+      S3_PUBLIC_URL: 'https://media.example.com',
     });
   });
 
@@ -75,6 +100,77 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ NODE_ENV: 'production' })).toThrow(
       /DATABASE_URL: is required in production[\s\S]*REDIS_URL: is required in production/,
     );
+  });
+
+  it('requires the S3 bucket, keys and public URL in production', () => {
+    const database = {
+      NODE_ENV: 'production',
+      DATABASE_URL: DEVELOPMENT_DATABASE_URL,
+      REDIS_URL: DEVELOPMENT_REDIS_URL,
+    };
+    expect(() => parseEnv(database)).toThrow(
+      /S3_BUCKET: is required in production[\s\S]*S3_ACCESS_KEY: is required in production[\s\S]*S3_SECRET_KEY: is required in production[\s\S]*S3_PUBLIC_URL: is required in production/,
+    );
+    expect(() => parseEnv({ ...database, ...PRODUCTION_S3 })).not.toThrow();
+  });
+
+  describe('S3', () => {
+    it('defaults to the compose.yaml service outside production', () => {
+      expect(parseEnv({ NODE_ENV: 'test' })).toMatchObject({
+        S3_ENDPOINT: 'http://localhost:9000',
+        S3_BUCKET: 'flower-media',
+        S3_ACCESS_KEY: 'flower',
+        S3_SECRET_KEY: 'flower-secret',
+        S3_REGION: 'us-east-1',
+      });
+    });
+
+    it('builds S3_PUBLIC_URL from the endpoint and bucket', () => {
+      expect(
+        parseEnv({ S3_ENDPOINT: 'http://s3.local:9100', S3_BUCKET: 'pics' })
+          .S3_PUBLIC_URL,
+      ).toBe('http://s3.local:9100/pics');
+    });
+
+    it('trims trailing slashes of a given S3_PUBLIC_URL', () => {
+      expect(
+        parseEnv({ S3_PUBLIC_URL: 'https://cdn.example.com/media//' })
+          .S3_PUBLIC_URL,
+      ).toBe('https://cdn.example.com/media');
+    });
+
+    it('uses path style when an endpoint is set unless told otherwise', () => {
+      expect(parseEnv({}).S3_FORCE_PATH_STYLE).toBe(true);
+      expect(
+        parseEnv({ S3_FORCE_PATH_STYLE: 'false' }).S3_FORCE_PATH_STYLE,
+      ).toBe(false);
+      expect(
+        parseEnv({
+          NODE_ENV: 'production',
+          DATABASE_URL: DEVELOPMENT_DATABASE_URL,
+          REDIS_URL: DEVELOPMENT_REDIS_URL,
+          ...PRODUCTION_S3,
+        }).S3_FORCE_PATH_STYLE,
+      ).toBe(false);
+      expect(
+        parseEnv({
+          NODE_ENV: 'production',
+          DATABASE_URL: DEVELOPMENT_DATABASE_URL,
+          REDIS_URL: DEVELOPMENT_REDIS_URL,
+          ...PRODUCTION_S3,
+          S3_ENDPOINT: 'https://s3.example.com',
+        }).S3_FORCE_PATH_STYLE,
+      ).toBe(true);
+    });
+
+    it('rejects a bad endpoint or flag', () => {
+      expect(() => parseEnv({ S3_ENDPOINT: 'ftp://host' })).toThrow(
+        /S3_ENDPOINT/,
+      );
+      expect(() => parseEnv({ S3_FORCE_PATH_STYLE: 'yes' })).toThrow(
+        /S3_FORCE_PATH_STYLE/,
+      );
+    });
   });
 
   it('treats empty values as not set', () => {
@@ -118,6 +214,7 @@ describe('parseEnv', () => {
       NODE_ENV: 'production',
       DATABASE_URL: DEVELOPMENT_DATABASE_URL,
       REDIS_URL: DEVELOPMENT_REDIS_URL,
+      ...PRODUCTION_S3,
     };
 
     it('defaults to loopback outside production and to off in production', () => {
