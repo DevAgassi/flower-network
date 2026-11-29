@@ -85,6 +85,20 @@ describe('assertValidLines: batches', () => {
     ).toThrow(/cannot create a batch/);
   });
 
+  it('forbids naming a batch on a line adding stock', () => {
+    expect(() =>
+      assertValidLines(receipt, [line({ qty: 1, batchId: 'b1' })]),
+    ).toThrow(/cannot name a batch/);
+  });
+
+  it('accepts naming a batch on a line removing stock', () => {
+    expect(() =>
+      assertValidLines({ type: 'write_off', id: L1 }, [
+        line({ type: 'write_off', qty: -1, batchId: 'b1' }),
+      ]),
+    ).not.toThrow();
+  });
+
   it('rejects a negative, non-bigint or too large unit cost', () => {
     for (const unitCost of [-1n, 5 as unknown as bigint, 2n ** 63n]) {
       expect(() =>

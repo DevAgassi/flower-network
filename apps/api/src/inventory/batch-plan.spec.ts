@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { type OpenBatch, planBatches } from './batch-plan.js';
-import { stockKey, type StockMovementLine } from './stock-plan.js';
+import {
+  InsufficientBatchStockException,
+  stockKey,
+  type StockMovementLine,
+} from './stock-plan.js';
 
 const L1 = '0190a000-0000-7000-8000-000000000001';
 const V1 = '0190b000-0000-7000-8000-00000000000a';
@@ -222,5 +226,135 @@ describe('planBatches', () => {
     expect(() =>
       planBatches(new Map([[K1, 0]]), [], [line(-1)], NOW, ids()),
     ).toThrow(/no batch left/);
+  });
+});
+
+describe('planBatches: pinned lines', () => {
+  const open = () => [
+    batch('old', day(1), 4, 100n),
+    batch('fresh', day(5), 6, 300n),
+  ];
+
+  function conflict(fn: () => unknown) {
+    try {
+      fn();
+    } catch (e) {
+      expect(e).toBeInstanceOf(InsufficientBatchStockException);
+      return (e as InsufficientBatchStockException).getResponse() as {
+        code: string;
+        items: unknown[];
+      };
+    }
+    throw new Error('expected a 409');
+  }
+
+  it('takes from the named batch although an older one is open', () => {
+    const plan = planBatches(
+      new Map([[K1, 10]]),
+      open(),
+      [line(-2, { batchId: 'fresh' })],
+      NOW,
+      ids(),
+    );
+    expect(plan.consumed).toEqual([{ lineIndex: 0, batchId: 'fresh', qty: 2 }]);
+    expect(plan.remaining).toEqual(new Map([['fresh', 4]]));
+    expect(plan.shares[0]).toEqual([
+      { batchId: 'fresh', qty: 2, unitCost: 300n, receivedAt: day(5) },
+    ]);
+  });
+
+  it('drops an emptied pinned batch from the queue before FIFO lines', () => {
+    const plan = planBatches(
+      new Map([[K1, 10]]),
+      open(),
+      [line(-6, { batchId: 'fresh' }), line(-4)],
+      NOW,
+      ids(),
+    );
+    expect(plan.consumed).toEqual([
+      { lineIndex: 0, batchId: 'fresh', qty: 6 },
+      { lineIndex: 1, batchId: 'old', qty: 4 },
+    ]);
+    expect(plan.remaining).toEqual(
+      new Map([
+        ['fresh', 0],
+        ['old', 0],
+      ]),
+    );
+  });
+
+  it('serves a pinned line, then a FIFO line of the same key', () => {
+    const plan = planBatches(
+      new Map([[K1, 10]]),
+      open(),
+      [line(-3, { batchId: 'fresh' }), line(-5)],
+      NOW,
+      ids(),
+    );
+    expect(plan.consumed).toEqual([
+      { lineIndex: 0, batchId: 'fresh', qty: 3 },
+      { lineIndex: 1, batchId: 'old', qty: 4 },
+      { lineIndex: 1, batchId: 'fresh', qty: 1 },
+    ]);
+    expect(plan.remaining).toEqual(
+      new Map([
+        ['fresh', 2],
+        ['old', 0],
+      ]),
+    );
+  });
+
+  it('answers 409 with the available pieces when the batch is short', () => {
+    const body = conflict(() =>
+      planBatches(
+        new Map([[K1, 10]]),
+        open(),
+        [line(-3, { batchId: 'old' }), line(-2, { batchId: 'old' })],
+        NOW,
+        ids(),
+      ),
+    );
+    expect(body.code).toBe('insufficient_batch_stock');
+    expect(body.items).toEqual([
+      { batchId: 'old', available: 4, requested: 5 },
+    ]);
+  });
+
+  it('reports a batch of another key or a closed one as available 0', () => {
+    const body = conflict(() =>
+      planBatches(
+        new Map([
+          [K1, 10],
+          [K2, 2],
+        ]),
+        [...open(), batch('other', day(2), 2, 50n, V2)],
+        [
+          line(-1, { batchId: 'other' }),
+          line(-1, { batchId: 'closed' }),
+          line(-9, { batchId: 'fresh' }),
+        ],
+        NOW,
+        ids(),
+      ),
+    );
+    expect(body.items).toEqual([
+      { batchId: 'other', available: 0, requested: 1 },
+      { batchId: 'closed', available: 0, requested: 1 },
+      { batchId: 'fresh', available: 6, requested: 9 },
+    ]);
+  });
+
+  it('fails as a caller bug when an earlier FIFO line ate the pinned batch', () => {
+    // old 4, fresh 6, young 4: FIFO 9 takes old 4 and fresh 5, leaving 1
+    // in fresh for a pin of 3, although the key holds enough (12 of 14).
+    expect(() =>
+      planBatches(
+        new Map([[K1, 14]]),
+        [...open(), batch('young', day(9), 4, 500n)],
+        [line(-9), line(-3, { batchId: 'fresh' })],
+        NOW,
+        ids(),
+      ),
+    ).toThrow(/pass pinned lines before FIFO lines/);
   });
 });

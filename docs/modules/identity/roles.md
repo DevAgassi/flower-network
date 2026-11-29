@@ -24,28 +24,29 @@ Stored as `users.role` (`staff_role` enum). Customers are not staff and have no 
 
 Defined in one place, [`permissions.ts`](../../../apps/api/src/identity/permissions.ts):
 
-| Permission           | owner | admin                          | florist | courier |
-| -------------------- | ----- | ------------------------------ | ------- | ------- |
-| `staff:read`         | ✓     | ✓                              | –       | –       |
-| `staff:manage`       | ✓     | ✓ (florists and couriers only) | –       | –       |
-| `locations:manage`   | ✓     | ✓                              | –       | –       |
-| `catalog:manage`     | ✓     | ✓                              | –       | –       |
-| `inventory:read`     | ✓     | ✓                              | ✓       | –       |
-| `inventory:costs`    | ✓     | ✓                              | –       | –       |
-| `procurement:read`   | ✓     | ✓                              | –       | –       |
-| `procurement:manage` | ✓     | ✓                              | –       | –       |
+| Permission            | owner | admin                          | florist | courier |
+| --------------------- | ----- | ------------------------------ | ------- | ------- |
+| `staff:read`          | ✓     | ✓                              | –       | –       |
+| `staff:manage`        | ✓     | ✓ (florists and couriers only) | –       | –       |
+| `locations:manage`    | ✓     | ✓                              | –       | –       |
+| `catalog:manage`      | ✓     | ✓                              | –       | –       |
+| `inventory:read`      | ✓     | ✓                              | ✓       | –       |
+| `inventory:costs`     | ✓     | ✓                              | –       | –       |
+| `inventory:write_off` | ✓     | ✓                              | ✓       | –       |
+| `procurement:read`    | ✓     | ✓                              | –       | –       |
+| `procurement:manage`  | ✓     | ✓                              | –       | –       |
 
-`procurement:*` covers suppliers and [goods receipts](../procurement/goods-receipts.md). Receipts show purchase prices, so florists have no access.
+`procurement:*` covers suppliers and [goods receipts](../procurement/goods-receipts.md). Receipts show purchase prices, so florists have no access. `inventory:write_off` lets a florist draft, post and cancel [write-offs](../inventory/write-offs.md) at their own locations; costs stay hidden without `inventory:costs`.
 
 The owner always has every permission.
 
 ### Adding a permission
 
-When a module needs one (e.g. `inventory:write-off`):
+When a module needs one (e.g. `orders:refund`):
 
 1. Add it to `PERMISSIONS` as `<area>:<action>`.
 2. Add it to the roles that get it in `ROLE_PERMISSIONS`.
-3. Protect the route with `@RequirePermission('inventory:write-off')`.
+3. Protect the route with `@RequirePermission('orders:refund')`.
 4. Add a row to the matrix above and to the role guides of that module.
 
 `Permission` is a union type, so a misspelt permission does not compile.

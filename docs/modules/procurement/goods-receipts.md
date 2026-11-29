@@ -103,7 +103,7 @@ All routes also answer `401` without a session. Owner and admin hold both permis
 ## Decisions
 
 - **Draft, then post.** Staff check a delivery before stock changes, and the draft id gives idempotency.
-- **Posted is final.** Mistakes are fixed by write-offs (INV-03) or counts (INV-05).
+- **Posted is final.** Mistakes are fixed by [write-offs](../inventory/write-offs.md) or counts (INV-05).
 - **Florists have no access.** Receipts carry purchase prices, which florists must not see (`inventory:costs`). Revisit with ADM-03 and POS if shops receive deliveries themselves.
 - **Costs are visible to `procurement:read`.** A role with this permission sees purchase prices.
 - **Logs carry ids and numbers only** (`GR-<n>`), never notes or supplier documents.

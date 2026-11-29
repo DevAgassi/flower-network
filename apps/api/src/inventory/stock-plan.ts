@@ -15,6 +15,12 @@ export interface StockMovementLine {
    * the pieces first arrived (defaults to now).
    */
   batch?: BatchInput;
+  /**
+   * A line that removes stock may name the batch the pieces come from instead
+   * of FIFO (a write-off of a damaged fresh delivery). Forbidden on a line
+   * that adds stock.
+   */
+  batchId?: string;
 }
 
 /** What an incoming line knows about the batch it creates. */
@@ -124,7 +130,10 @@ export function assertValidLines(
   }
 }
 
-/** A line that adds stock creates a batch; one that removes stock does not. */
+/**
+ * A line that adds stock creates a batch; one that removes stock does not
+ * (it may only name an existing one through `batchId`).
+ */
 function assertValidBatch(line: StockMovementLine): void {
   const { type, qty, batch } = line;
   if (qty < 0) {
@@ -134,6 +143,9 @@ function assertValidBatch(line: StockMovementLine): void {
       );
     }
     return;
+  }
+  if (line.batchId !== undefined) {
+    throw new Error(`A ${type} movement adding stock cannot name a batch`);
   }
   if (batch === undefined) {
     throw new Error(`A ${type} movement adding stock needs a batch`);
@@ -205,6 +217,21 @@ export class InsufficientStockException extends ConflictException {
       error: 'Conflict',
       message: 'Insufficient stock',
       code: 'insufficient_stock',
+      items,
+    });
+  }
+}
+
+/** `409`: a batch named by a line holds fewer pieces than requested. */
+export class InsufficientBatchStockException extends ConflictException {
+  constructor(
+    readonly items: { batchId: string; available: number; requested: number }[],
+  ) {
+    super({
+      statusCode: 409,
+      error: 'Conflict',
+      message: 'Insufficient stock in batch',
+      code: 'insufficient_batch_stock',
       items,
     });
   }

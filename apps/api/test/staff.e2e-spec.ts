@@ -134,6 +134,7 @@ describe('Roles, permissions and staff management (e2e)', () => {
             'catalog:manage',
             'inventory:read',
             'inventory:costs',
+            'inventory:write_off',
             'procurement:read',
             'procurement:manage',
           ],
