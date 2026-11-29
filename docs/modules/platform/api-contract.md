@@ -113,6 +113,10 @@ GET /products?limit=50&cursor=0193…  → { items: [...], nextCursor: null }   
 
 Money is an integer in minor units (kopecks), `bigint` in the database, and travels as a **string** so it never passes through a JS number. Use the `MoneyAmount` schema ([`money.contract.ts`](../../../apps/api/src/openapi/money.contract.ts)): regex `^-?\d+$`, and `toMoney(bigint)` to serialise. The client shows it as `string`; the frontend formats it with `@flower/i18n`. First used by the unit cost of [stock batches](../inventory/batches.md#read-api).
 
+## Contact fields
+
+A phone number or an email address uses the shared `phoneSchema` and `emailSchema` ([`contact.contract.ts`](../../../apps/api/src/openapi/contact.contract.ts)), not a private regex. First used by [suppliers](../procurement/suppliers.md#personal-data).
+
 ## Authentication in the contract
 
 Every route requires a session unless marked `@Public()` ([Sign-in and sessions](../identity/sessions.md#protecting-routes)). Protected operations carry `@ApiBearerAuth()`, so `openapi.json` shows the bearer requirement and the client passes the token. Errors use the shared `ApiError` schema ([`errors.contract.ts`](../../../apps/api/src/openapi/errors.contract.ts)): `@ApiResponse({ status: HttpStatus.UNAUTHORIZED, standardSchema: apiErrorSchema })`.

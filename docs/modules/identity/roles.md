@@ -24,14 +24,16 @@ Stored as `users.role` (`staff_role` enum). Customers are not staff and have no 
 
 Defined in one place, [`permissions.ts`](../../../apps/api/src/identity/permissions.ts):
 
-| Permission         | owner | admin                          | florist | courier |
-| ------------------ | ----- | ------------------------------ | ------- | ------- |
-| `staff:read`       | ✓     | ✓                              | –       | –       |
-| `staff:manage`     | ✓     | ✓ (florists and couriers only) | –       | –       |
-| `locations:manage` | ✓     | ✓                              | –       | –       |
-| `catalog:manage`   | ✓     | ✓                              | –       | –       |
-| `inventory:read`   | ✓     | ✓                              | ✓       | –       |
-| `inventory:costs`  | ✓     | ✓                              | –       | –       |
+| Permission           | owner | admin                          | florist | courier |
+| -------------------- | ----- | ------------------------------ | ------- | ------- |
+| `staff:read`         | ✓     | ✓                              | –       | –       |
+| `staff:manage`       | ✓     | ✓ (florists and couriers only) | –       | –       |
+| `locations:manage`   | ✓     | ✓                              | –       | –       |
+| `catalog:manage`     | ✓     | ✓                              | –       | –       |
+| `inventory:read`     | ✓     | ✓                              | ✓       | –       |
+| `inventory:costs`    | ✓     | ✓                              | –       | –       |
+| `procurement:read`   | ✓     | ✓                              | –       | –       |
+| `procurement:manage` | ✓     | ✓                              | –       | –       |
 
 The owner always has every permission.
 
