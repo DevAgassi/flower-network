@@ -54,8 +54,11 @@ PATCH /products/…/variants/…
 
 `CatalogService` registers the money source `catalog` ("any row in `prices`?") with `MoneySourceRegistry` in `onModuleInit`. Once one price exists, the network currency cannot change ([currency lock](../platform/settings.md#currency-lock)). The check counts every row, including rows of soft-deleted variants and products: deleting priced products does not unlock the currency; only removing the prices themselves (`price: null`) before deleting would.
 
+## For other modules
+
+`CatalogService.sellingPrices(variantIds, db?)` returns a `Map<variantId, bigint>` of current selling prices in one query. Only live variants of live products with a price appear; unknown, deleted and unpriced ids are absent. The product status is not checked (visibility is the storefront's job). Pass a transaction as `db` to read inside it. Used by [`PriceCalculator`](../pricing/calculator.md).
+
 ## Not yet
 
-- Reading prices from other modules: the `CatalogService` method comes with its first consumer (PRI-01, CRT-01).
 - Price lists, prices per location or channel, compare-at ("old") prices, price history.
 - A "products without a price" filter in `GET /products`.
