@@ -32,3 +32,25 @@ export async function loadShares(
   }
   return result;
 }
+
+/**
+ * The batch each adding movement created, as a one-element share list with
+ * the received quantity. Movements that created no batch are absent.
+ */
+export async function loadCreatedBatches(
+  db: Database | Transaction,
+  movementIds: readonly string[],
+): Promise<Map<string, BatchShare[]>> {
+  if (!movementIds.length) return new Map();
+  const rows = await db
+    .select({
+      movementId: stockBatches.movementId,
+      batchId: stockBatches.id,
+      qty: stockBatches.qtyReceived,
+      receivedAt: stockBatches.receivedAt,
+      unitCost: stockBatches.unitCost,
+    })
+    .from(stockBatches)
+    .where(inArray(stockBatches.movementId, [...movementIds]));
+  return new Map(rows.map(({ movementId, ...share }) => [movementId, [share]]));
+}

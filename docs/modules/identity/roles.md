@@ -35,10 +35,11 @@ Defined in one place, [`permissions.ts`](../../../apps/api/src/identity/permissi
 | `inventory:write_off`      | ✓     | ✓                              | ✓       | –       |
 | `inventory:transfer`       | ✓     | ✓                              | ✓       | –       |
 | `inventory:transfer_close` | ✓     | ✓                              | –       | –       |
+| `inventory:count`          | ✓     | ✓                              | ✓       | –       |
 | `procurement:read`         | ✓     | ✓                              | –       | –       |
 | `procurement:manage`       | ✓     | ✓                              | –       | –       |
 
-`procurement:*` covers suppliers and [goods receipts](../procurement/goods-receipts.md). Receipts show purchase prices, so florists have no access. `inventory:write_off` lets a florist draft, post and cancel [write-offs](../inventory/write-offs.md) at their own locations; costs stay hidden without `inventory:costs`. `inventory:transfer` lets a florist draft, ship, receive and cancel [stock transfers](../inventory/transfers.md): sender-side actions need access to the sending location, receiving needs access to the receiving one. `inventory:transfer_close` (owner, admin) closes a transfer after its loss was reviewed.
+`procurement:*` covers suppliers and [goods receipts](../procurement/goods-receipts.md). Receipts show purchase prices, so florists have no access. `inventory:write_off` lets a florist draft, post and cancel [write-offs](../inventory/write-offs.md) at their own locations; costs stay hidden without `inventory:costs`. `inventory:transfer` lets a florist draft, ship, receive and cancel [stock transfers](../inventory/transfers.md): sender-side actions need access to the sending location, receiving needs access to the receiving one. `inventory:transfer_close` (owner, admin) closes a transfer after its loss was reviewed. `inventory:count` lets a florist draft, post and cancel [stock counts](../inventory/counts.md) at their own locations; the shortage and surplus costs stay hidden without `inventory:costs`.
 
 The owner always has every permission.
 

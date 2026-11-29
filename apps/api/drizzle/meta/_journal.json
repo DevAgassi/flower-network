@@ -99,6 +99,13 @@
       "when": 1795951576540,
       "tag": "0013_inventory_stock_transfers",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795953851329,
+      "tag": "0014_inventory_stock_counts",
+      "breakpoints": true
     }
   ]
 }

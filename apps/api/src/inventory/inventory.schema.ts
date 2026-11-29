@@ -185,6 +185,13 @@ export const stockBatches = pgTable(
       .on(t.locationId, t.receivedAt, t.id)
       .where(sql`${t.qtyRemaining} > 0`),
     index('stock_batches_variant_id_idx').on(t.variantId),
+    // Latest batch of a variant at a location, closed ones included (stock counts).
+    index('stock_batches_location_variant_received_idx').on(
+      t.locationId,
+      t.variantId,
+      t.receivedAt,
+      t.id,
+    ),
     check('stock_batches_qty_received', sql`${t.qtyReceived} > 0`),
     check(
       'stock_batches_qty_remaining',
@@ -457,6 +464,106 @@ export const stockTransferItems = pgTable(
   ],
 );
 
+export const stockCountStatus = pgEnum('stock_count_status', [
+  'draft',
+  'posted',
+  'cancelled',
+]);
+
+/**
+ * A document recording how many pieces staff counted on the shelf. Saving the
+ * lines snapshots the expected quantity; posting applies the difference
+ * `counted - expected` as `count_adjustment` movements, so movements made
+ * between saving and posting are kept. Partial: only listed variants are touched.
+ */
+export const stockCounts = pgTable(
+  'stock_counts',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    /** Human-readable number, shown as `SC-<n>`. */
+    number: integer('number').notNull().generatedAlwaysAsIdentity(),
+    status: stockCountStatus('status').notNull().default('draft'),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    note: text('note'),
+    /** When the lines were last saved, i.e. when `expected_qty` was read. */
+    countedAt: timestamp('counted_at', { withTimezone: true }).notNull(),
+    /** Cost of the missing pieces, kopecks; set at posting. */
+    shortageCost: bigint('shortage_cost', { mode: 'bigint' }),
+    /** Cost of the found pieces, kopecks; set at posting. */
+    surplusCost: bigint('surplus_cost', { mode: 'bigint' }),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    postedBy: uuid('posted_by').references(() => users.id),
+    postedAt: timestamp('posted_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex('stock_counts_number_unique').on(t.number),
+    index('stock_counts_location_id_idx').on(t.locationId, t.id),
+    index('stock_counts_status_id_idx').on(t.status, t.id),
+    check('stock_counts_shortage_cost', sql`${t.shortageCost} >= 0`),
+    check('stock_counts_surplus_cost', sql`${t.surplusCost} >= 0`),
+    check(
+      'stock_counts_posted_fields',
+      sql`(${t.status} = 'posted') = (${t.shortageCost} is not null) and (${t.status} = 'posted') = (${t.surplusCost} is not null) and (${t.status} = 'posted') = (${t.postedAt} is not null) and (${t.postedAt} is null) = (${t.postedBy} is null)`,
+    ),
+    check(
+      'stock_counts_cancelled_at',
+      sql`(${t.status} = 'cancelled') = (${t.cancelledAt} is not null)`,
+    ),
+  ],
+);
+
+/** One line per variant; `movement_id` and `cost` are set at posting. */
+export const stockCountItems = pgTable(
+  'stock_count_items',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    countId: uuid('count_id')
+      .notNull()
+      .references(() => stockCounts.id, { onDelete: 'cascade' }),
+    /** Order of the line on the document. */
+    position: integer('position').notNull(),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => productVariants.id),
+    /** `physical_qty` at the location when the lines were saved. */
+    expectedQty: integer('expected_qty').notNull(),
+    countedQty: integer('counted_qty').notNull(),
+    reason: varchar('reason', { length: 500 }),
+    /** The `count_adjustment` movement; null for an equal line and in a draft. */
+    movementId: uuid('movement_id').references(() => stockMovements.id),
+    /** Cost of the missing or found pieces, kopecks; set at posting. */
+    cost: bigint('cost', { mode: 'bigint' }),
+  },
+  (t) => [
+    uniqueIndex('stock_count_items_count_variant_unique').on(
+      t.countId,
+      t.variantId,
+    ),
+    index('stock_count_items_count_id_idx').on(t.countId, t.position),
+    index('stock_count_items_variant_id_idx').on(t.variantId),
+    uniqueIndex('stock_count_items_movement_id_unique').on(t.movementId),
+    check('stock_count_items_expected_qty', sql`${t.expectedQty} >= 0`),
+    check('stock_count_items_counted_qty', sql`${t.countedQty} >= 0`),
+    check('stock_count_items_cost', sql`${t.cost} >= 0`),
+  ],
+);
+
 export type LocationStock = typeof locationStocks.$inferSelect;
 export type StockMovement = typeof stockMovements.$inferSelect;
 export type StockMovementType = (typeof stockMovementType.enumValues)[number];
@@ -470,3 +577,6 @@ export type StockTransfer = typeof stockTransfers.$inferSelect;
 export type StockTransferItem = typeof stockTransferItems.$inferSelect;
 export type StockTransferStatus =
   (typeof stockTransferStatus.enumValues)[number];
+export type StockCount = typeof stockCounts.$inferSelect;
+export type StockCountItem = typeof stockCountItems.$inferSelect;
+export type StockCountStatus = (typeof stockCountStatus.enumValues)[number];

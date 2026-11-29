@@ -101,6 +101,7 @@ describe('Staff authentication (e2e)', () => {
       permissions: [
         'inventory:read',
         'inventory:write_off',
+        'inventory:count',
         'inventory:transfer',
       ],
       locations: [],
