@@ -42,6 +42,20 @@ describe('permission matrix', () => {
     expect(permissionsOf('courier')).not.toContain('inventory:write_off');
   });
 
+  it('lets owner, admin and florist transfer stock, courier not', () => {
+    expect(permissionsOf('owner')).toContain('inventory:transfer');
+    expect(permissionsOf('admin')).toContain('inventory:transfer');
+    expect(permissionsOf('florist')).toContain('inventory:transfer');
+    expect(permissionsOf('courier')).not.toContain('inventory:transfer');
+  });
+
+  it('lets only owner and admin close a transfer', () => {
+    expect(permissionsOf('owner')).toContain('inventory:transfer_close');
+    expect(permissionsOf('admin')).toContain('inventory:transfer_close');
+    expect(permissionsOf('florist')).not.toContain('inventory:transfer_close');
+    expect(permissionsOf('courier')).not.toContain('inventory:transfer_close');
+  });
+
   it('lets an admin manage only florists and couriers', () => {
     expect(canManageRole('owner', 'owner')).toBe(true);
     expect(canManageRole('owner', 'admin')).toBe(true);

@@ -24,19 +24,21 @@ Stored as `users.role` (`staff_role` enum). Customers are not staff and have no 
 
 Defined in one place, [`permissions.ts`](../../../apps/api/src/identity/permissions.ts):
 
-| Permission            | owner | admin                          | florist | courier |
-| --------------------- | ----- | ------------------------------ | ------- | ------- |
-| `staff:read`          | ✓     | ✓                              | –       | –       |
-| `staff:manage`        | ✓     | ✓ (florists and couriers only) | –       | –       |
-| `locations:manage`    | ✓     | ✓                              | –       | –       |
-| `catalog:manage`      | ✓     | ✓                              | –       | –       |
-| `inventory:read`      | ✓     | ✓                              | ✓       | –       |
-| `inventory:costs`     | ✓     | ✓                              | –       | –       |
-| `inventory:write_off` | ✓     | ✓                              | ✓       | –       |
-| `procurement:read`    | ✓     | ✓                              | –       | –       |
-| `procurement:manage`  | ✓     | ✓                              | –       | –       |
+| Permission                 | owner | admin                          | florist | courier |
+| -------------------------- | ----- | ------------------------------ | ------- | ------- |
+| `staff:read`               | ✓     | ✓                              | –       | –       |
+| `staff:manage`             | ✓     | ✓ (florists and couriers only) | –       | –       |
+| `locations:manage`         | ✓     | ✓                              | –       | –       |
+| `catalog:manage`           | ✓     | ✓                              | –       | –       |
+| `inventory:read`           | ✓     | ✓                              | ✓       | –       |
+| `inventory:costs`          | ✓     | ✓                              | –       | –       |
+| `inventory:write_off`      | ✓     | ✓                              | ✓       | –       |
+| `inventory:transfer`       | ✓     | ✓                              | ✓       | –       |
+| `inventory:transfer_close` | ✓     | ✓                              | –       | –       |
+| `procurement:read`         | ✓     | ✓                              | –       | –       |
+| `procurement:manage`       | ✓     | ✓                              | –       | –       |
 
-`procurement:*` covers suppliers and [goods receipts](../procurement/goods-receipts.md). Receipts show purchase prices, so florists have no access. `inventory:write_off` lets a florist draft, post and cancel [write-offs](../inventory/write-offs.md) at their own locations; costs stay hidden without `inventory:costs`.
+`procurement:*` covers suppliers and [goods receipts](../procurement/goods-receipts.md). Receipts show purchase prices, so florists have no access. `inventory:write_off` lets a florist draft, post and cancel [write-offs](../inventory/write-offs.md) at their own locations; costs stay hidden without `inventory:costs`. `inventory:transfer` lets a florist draft, ship, receive and cancel [stock transfers](../inventory/transfers.md): sender-side actions need access to the sending location, receiving needs access to the receiving one. `inventory:transfer_close` (owner, admin) closes a transfer after its loss was reviewed.
 
 The owner always has every permission.
 

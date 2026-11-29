@@ -20,7 +20,7 @@ Issue: [#41](https://github.com/DevAgassi/flower-network/issues/41). Batches add
 **`stock_movements`** — the ledger, immutable (never updated or deleted): `id` (UUIDv7), `location_id`, `variant_id`, `type`, `qty` (signed, never 0), `qty_after` (physical quantity right after the movement), `source_type`, `source_id`, `reason` (up to 500 characters, optional), `user_id` (null for system jobs), `created_at`.
 
 - CHECK: `qty_after >= 0`, and the sign of `qty` follows the type.
-- `source_id` has no foreign key: it points to different document tables, and each document feature checks its own ids. Documents so far: the [goods receipt](../procurement/goods-receipts.md) (`goods_receipt`) and the [write-off](write-offs.md) (`write_off`).
+- `source_id` has no foreign key: it points to different document tables, and each document feature checks its own ids. Documents so far: the [goods receipt](../procurement/goods-receipts.md) (`goods_receipt`) the [write-off](write-offs.md) (`write_off`) and the [stock transfer](transfers.md) (`stock_transfer`).
 - No uniqueness on `(source, variant)`: one document may hold the same variant twice.
 
 ### Movement types
@@ -43,7 +43,7 @@ The sign is checked in code and by a database CHECK; the type and source pairing
 
 ## `applyMovements`
 
-`StockLedger.applyMovements(tx, source, userId, lines)` in [`stock-ledger.service.ts`](../../../apps/api/src/inventory/stock-ledger.service.ts). `source` is `{ type, id }` of the document; a line is `{ locationId, variantId, type, qty, reason?, batch?, batchId? }`. A line that adds stock must carry `batch: { unitCost, receivedAt? }`, a removing line must not; a removing line may carry `batchId` to take the pieces from one batch instead of FIFO (an adding line must not); the call creates and consumes batches FIFO ([Stock batches](batches.md#applymovements-and-batches)). It returns the inserted `stock_movements` rows, each with the `batches` it created or consumed.
+`StockLedger.applyMovements(tx, source, userId, lines)` in [`stock-ledger.service.ts`](../../../apps/api/src/inventory/stock-ledger.service.ts). `source` is `{ type, id }` of the document; a line is `{ locationId, variantId, type, qty, reason?, batch?, batchId?, fromLine? }`. A line that adds stock must carry `batch: { unitCost, receivedAt? }`, a removing line must not; a removing line may carry `batchId` to take the pieces from one batch instead of FIFO (an adding line must not); a removing line may instead carry `fromLine`, the index of an earlier adding line of the same call, to take the pieces from the batch that line created ([transfers](transfers.md) use it for lost pieces); the call creates and consumes batches FIFO ([Stock batches](batches.md#applymovements-and-batches)). It returns the inserted `stock_movements` rows, each with the `batches` it created or consumed.
 
 - **One call per transaction**, with all lines of the document. A second call could lock rows out of the global order.
 - It runs inside the document's own transaction: stock, ledger and document commit or roll back together.

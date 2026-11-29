@@ -63,7 +63,8 @@ interface QueuedBatch {
  * incoming line creates one batch, placed in its key's queue by
  * `(received_at, id)`, so a transfer with an older date leaves first; an
  * outgoing line takes pieces from the head of the queue, across batches, or,
- * with `batchId`, only from that batch wherever it sits in the queue. Pinned
+ * with `batchId`, only from that batch wherever it sits in the queue, or,
+ * with `fromLine`, only from the batch an earlier line created. Pinned
  * lines that name a batch of another key, a closed batch or one with too few
  * pieces fail with `409 insufficient_batch_stock` listing every short batch.
  *
@@ -139,6 +140,23 @@ export function planBatches(
 
     const taken: BatchShare[] = [];
     let need = -line.qty;
+    if (line.fromLine !== undefined) {
+      const source = created.find((b) => b.lineIndex === line.fromLine);
+      const at = queue.findIndex((b) => b.id === source?.id);
+      const batch = queue[at];
+      // `assertValidLines` checked that `fromLine` is an earlier adding line
+      // of this key; its batch is short only if other lines of the document
+      // took from it first, a bug of the caller.
+      if (!batch || batch.qtyRemaining < need) {
+        throw new Error(
+          `Batch of line ${line.fromLine} holds too few pieces for line ${lineIndex}`,
+        );
+      }
+      batch.qtyRemaining -= need;
+      if (batch.qtyRemaining === 0) queue.splice(at, 1);
+      consumed.push({ lineIndex, batchId: batch.id, qty: need });
+      return [share(batch, need)];
+    }
     if (line.batchId !== undefined) {
       const at = queue.findIndex((b) => b.id === line.batchId);
       const pinned = queue[at];

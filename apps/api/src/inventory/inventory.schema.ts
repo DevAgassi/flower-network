@@ -327,6 +327,136 @@ export const writeOffItems = pgTable(
   ],
 );
 
+export const stockTransferStatus = pgEnum('stock_transfer_status', [
+  'draft',
+  'shipped',
+  'received',
+  'closed',
+  'cancelled',
+]);
+
+/**
+ * A document that moves pieces from one location to another. Shipping takes
+ * them off the sender FIFO (they are then in transit, in no location's
+ * stock); receiving mirrors the shipped batch shares at the receiver and books
+ * a shortfall as `transfer_loss`. `received` exists only when something is
+ * missing and waits for review; a complete receipt closes the transfer.
+ */
+export const stockTransfers = pgTable(
+  'stock_transfers',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    /** Human-readable number, shown as `TR-<n>`. */
+    number: integer('number').notNull().generatedAlwaysAsIdentity(),
+    status: stockTransferStatus('status').notNull().default('draft'),
+    fromLocationId: uuid('from_location_id')
+      .notNull()
+      .references(() => locations.id),
+    toLocationId: uuid('to_location_id')
+      .notNull()
+      .references(() => locations.id),
+    note: text('note'),
+    /** Cost of the pieces lost on the way, kopecks; set at receiving. */
+    lossCost: bigint('loss_cost', { mode: 'bigint' }),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    shippedBy: uuid('shipped_by').references(() => users.id),
+    shippedAt: timestamp('shipped_at', { withTimezone: true }),
+    receivedBy: uuid('received_by').references(() => users.id),
+    receivedAt: timestamp('received_at', { withTimezone: true }),
+    closedBy: uuid('closed_by').references(() => users.id),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    closeNote: text('close_note'),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex('stock_transfers_number_unique').on(t.number),
+    index('stock_transfers_from_location_id_idx').on(t.fromLocationId, t.id),
+    index('stock_transfers_to_location_id_idx').on(t.toLocationId, t.id),
+    index('stock_transfers_status_id_idx').on(t.status, t.id),
+    check(
+      'stock_transfers_locations',
+      sql`${t.fromLocationId} <> ${t.toLocationId}`,
+    ),
+    check('stock_transfers_loss_cost', sql`${t.lossCost} >= 0`),
+    check(
+      'stock_transfers_shipped_at',
+      sql`(${t.status} in ('shipped', 'received', 'closed')) = (${t.shippedAt} is not null)`,
+    ),
+    check(
+      'stock_transfers_received_at',
+      sql`(${t.status} in ('received', 'closed')) = (${t.receivedAt} is not null)`,
+    ),
+    check(
+      'stock_transfers_closed_at',
+      sql`(${t.status} = 'closed') = (${t.closedAt} is not null)`,
+    ),
+    check(
+      'stock_transfers_cancelled_at',
+      sql`(${t.status} = 'cancelled') = (${t.cancelledAt} is not null)`,
+    ),
+    check(
+      'stock_transfers_actors',
+      sql`(${t.shippedAt} is null) = (${t.shippedBy} is null) and (${t.receivedAt} is null) = (${t.receivedBy} is null) and (${t.closedAt} is null) = (${t.closedBy} is null)`,
+    ),
+    check(
+      'stock_transfers_loss_cost_set',
+      sql`(${t.receivedAt} is not null) = (${t.lossCost} is not null)`,
+    ),
+  ],
+);
+
+/** One line per variant; the movement and `qty_received` fields are set when shipped / received. */
+export const stockTransferItems = pgTable(
+  'stock_transfer_items',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    transferId: uuid('transfer_id')
+      .notNull()
+      .references(() => stockTransfers.id, { onDelete: 'cascade' }),
+    /** Order of the line on the document. */
+    position: integer('position').notNull(),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => productVariants.id),
+    qtySent: integer('qty_sent').notNull(),
+    qtyReceived: integer('qty_received'),
+    /** The `transfer_out` movement at the sender; set at shipping. */
+    outMovementId: uuid('out_movement_id').references(() => stockMovements.id),
+    /** Cost of the pieces lost on the way, kopecks; set at receiving. */
+    lossCost: bigint('loss_cost', { mode: 'bigint' }),
+  },
+  (t) => [
+    uniqueIndex('stock_transfer_items_transfer_variant_unique').on(
+      t.transferId,
+      t.variantId,
+    ),
+    index('stock_transfer_items_transfer_id_idx').on(t.transferId, t.position),
+    index('stock_transfer_items_variant_id_idx').on(t.variantId),
+    uniqueIndex('stock_transfer_items_out_movement_id_unique').on(
+      t.outMovementId,
+    ),
+    check('stock_transfer_items_qty_sent', sql`${t.qtySent} > 0`),
+    check(
+      'stock_transfer_items_qty_received',
+      sql`${t.qtyReceived} between 0 and ${t.qtySent}`,
+    ),
+    check('stock_transfer_items_loss_cost', sql`${t.lossCost} >= 0`),
+  ],
+);
+
 export type LocationStock = typeof locationStocks.$inferSelect;
 export type StockMovement = typeof stockMovements.$inferSelect;
 export type StockMovementType = (typeof stockMovementType.enumValues)[number];
@@ -336,3 +466,7 @@ export type WriteOff = typeof writeOffs.$inferSelect;
 export type WriteOffItem = typeof writeOffItems.$inferSelect;
 export type WriteOffStatus = (typeof writeOffStatus.enumValues)[number];
 export type WriteOffReason = (typeof writeOffReason.enumValues)[number];
+export type StockTransfer = typeof stockTransfers.$inferSelect;
+export type StockTransferItem = typeof stockTransferItems.$inferSelect;
+export type StockTransferStatus =
+  (typeof stockTransferStatus.enumValues)[number];

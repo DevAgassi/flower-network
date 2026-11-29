@@ -121,6 +121,48 @@ describe('assertValidLines: batches', () => {
   });
 });
 
+describe('assertValidLines: fromLine', () => {
+  const transfer = { type: 'stock_transfer', id: L1 } as const;
+  const tin = line({ type: 'transfer_in', qty: 3 });
+  const loss = (over: Partial<StockMovementLine>) =>
+    line({ type: 'transfer_loss', qty: -1, fromLine: 0, ...over });
+
+  it('accepts an earlier adding line of the same key', () => {
+    expect(() => assertValidLines(transfer, [tin, loss({})])).not.toThrow();
+  });
+
+  it('rejects fromLine on a line adding stock', () => {
+    expect(() =>
+      assertValidLines(transfer, [
+        tin,
+        line({ type: 'transfer_in', fromLine: 0 }),
+      ]),
+    ).toThrow(/cannot use fromLine/);
+  });
+
+  it('rejects fromLine together with batchId', () => {
+    expect(() =>
+      assertValidLines(transfer, [tin, loss({ batchId: 'b1' })]),
+    ).toThrow(/both batchId and fromLine/);
+  });
+
+  it('rejects a later, removing, foreign-key or missing line', () => {
+    const bad = [
+      [loss({ fromLine: 1 }), tin],
+      [tin, loss({}), loss({ fromLine: 1 })],
+      [tin, loss({ variantId: V2 })],
+      [tin, loss({ locationId: L2 })],
+      [tin, loss({ fromLine: 7 })],
+      [tin, loss({ fromLine: 0.5 })],
+    ];
+    for (const lines of bad) {
+      expect(() => assertValidLines(transfer, lines)).toThrow(
+        /not an earlier adding line/,
+      );
+    }
+  });
+});
+
 describe('lockOrder', () => {
   it('dedupes and sorts by location, then variant, case-insensitively', () => {
     const keys = lockOrder([

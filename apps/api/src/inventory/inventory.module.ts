@@ -4,6 +4,8 @@ import { LocationsModule } from '../locations/locations.module.js';
 import { InventoryController } from './inventory.controller.js';
 import { InventoryService } from './inventory.service.js';
 import { StockLedger } from './stock-ledger.service.js';
+import { StockTransfersController } from './stock-transfers.controller.js';
+import { StockTransfersService } from './stock-transfers.service.js';
 import { WriteOffsController } from './write-offs.controller.js';
 import { WriteOffsService } from './write-offs.service.js';
 
@@ -14,8 +16,17 @@ import { WriteOffsService } from './write-offs.service.js';
  */
 @Module({
   imports: [CatalogModule, LocationsModule],
-  controllers: [InventoryController, WriteOffsController],
-  providers: [StockLedger, InventoryService, WriteOffsService],
+  controllers: [
+    InventoryController,
+    WriteOffsController,
+    StockTransfersController,
+  ],
+  providers: [
+    StockLedger,
+    InventoryService,
+    WriteOffsService,
+    StockTransfersService,
+  ],
   exports: [StockLedger],
 })
 export class InventoryModule {}
