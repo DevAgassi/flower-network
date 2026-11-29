@@ -9,6 +9,22 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### UNION of document statuses failed on different enum types
+
+- **When:** 2026-11-29 · PLT-08 (#30)
+- **Symptom:** an invariant that unites the `status` of goods receipts, write-offs, counts and transfers with `union all` failed with `could not convert type write_off_status to goods_receipt_status`.
+- **Cause:** each document table has its own PostgreSQL enum for `status`; a `union` needs one type and cannot convert between enums.
+- **Fix:** cast each column to text (`status::text`) in [`invariants.ts`](../../../apps/api/src/seed/invariants.ts).
+- **Lesson:** when a query unites columns of different enum types, cast them to text first.
+
+### Seed called services without the HTTP validation
+
+- **When:** 2026-11-29 · PLT-08 (#30)
+- **Symptom:** calling services directly from the seed script could create documents the API would refuse (duplicate lines, values out of bounds).
+- **Cause:** bounds and duplicate checks live in the zod schemas of the HTTP contract; the pipe runs them, the services do not.
+- **Fix:** the seed parses each input with the contract schema before the service call ([`master-data.ts`](../../../apps/api/src/seed/master-data.ts), `simulation/`).
+- **Lesson:** any non-HTTP caller of a service (seed, CLI, future jobs) must parse its input with the contract schema.
+
 ### Build log flooded with `MODULE_LEVEL_DIRECTIVE`
 
 - **When:** 2026-11-29 · chore

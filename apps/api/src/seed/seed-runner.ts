@@ -1,0 +1,157 @@
+import type { INestApplicationContext } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
+import { sql } from 'drizzle-orm';
+import type { Database } from '../database/database.module.js';
+import { generatePassword } from '../identity/password.js';
+import { backdateMasterData, backdateStockRows } from './backdate.js';
+import { createMasterData } from './master-data.js';
+import { PROFILES, type ProfileName } from './profiles.js';
+import { Random } from './random.js';
+import { SEED_STAFF_DOMAIN } from './reset.js';
+import { resolveServices } from './services.js';
+import { addDays, kyivTime, utcDay } from './simulation/clock.js';
+import { simulateHistory } from './simulation/run.js';
+
+const logger = new Logger('Seed');
+
+export interface SeedOptions {
+  profile: ProfileName;
+  seed: number;
+  /** Overrides the profile's days of history. */
+  days?: number;
+  /** The day the history ends before; defaults to now. */
+  today?: Date;
+}
+
+/** What the database holds after a run, counted from the database. */
+export interface SeedSummary {
+  locations: { warehouses: number; stores: number };
+  staff: number;
+  suppliers: number;
+  products: number;
+  variants: number;
+  kits: { stocked: number; madeToOrder: number };
+  receipts: Record<string, number>;
+  transfers: Record<string, number>;
+  writeOffs: Record<string, number>;
+  counts: Record<string, number>;
+  /** Transfers that arrived short (`loss_cost > 0`). */
+  transfersWithLoss: number;
+  /** Write-off lines for wilted flowers pinned to a batch. */
+  wiltedWithBatch: number;
+  movements: Record<string, number>;
+  batches: number;
+  elapsedMs: number;
+}
+
+/** The run's summary and the one password of all seeded staff (shown once). */
+export interface SeedResult {
+  summary: SeedSummary;
+  staffPassword: string;
+}
+
+/**
+ * Generates a whole network into the database behind `app`: master data,
+ * then the history, with all timestamps moved to the simulated business time.
+ * The database must be empty and the environment not production: callers
+ * must call `assertCanSeed` (guards.ts) first, `runSeed` has no guard of its own.
+ */
+export async function runSeed(
+  app: INestApplicationContext,
+  db: Database,
+  options: SeedOptions,
+): Promise<SeedResult> {
+  const started = Date.now();
+  const profile = PROFILES[options.profile];
+  const days = options.days ?? profile.days;
+  const today = utcDay(options.today ?? new Date());
+  const random = new Random(options.seed);
+  const services = resolveServices(app);
+
+  logger.log(
+    `Profile ${profile.name}, seed ${options.seed}, ${days} days of history`,
+  );
+  const staffPassword = generatePassword();
+  const master = await createMasterData(
+    services,
+    profile,
+    random,
+    staffPassword,
+  );
+  logger.log(
+    `Master data: ${master.warehouses.length + master.stores.length} locations, ${master.variants.length} stockable variants, ${master.kits} kits`,
+  );
+  await backdateMasterData(
+    db,
+    kyivTime(addDays(today, -days - 1), 10),
+    SEED_STAFF_DOMAIN,
+  );
+  const documents = await simulateHistory(
+    services,
+    db,
+    master,
+    profile,
+    random.fork('history'),
+    { days, today },
+  );
+  await backdateStockRows(db);
+  logger.log(`History done: ${documents} documents`);
+  return { summary: await summarize(db, Date.now() - started), staffPassword };
+}
+
+type Counted = Record<string, number>;
+
+async function countBy(
+  db: Database,
+  table: string,
+  column: string,
+): Promise<Counted> {
+  const result = await db.execute<{ key: string; n: string }>(
+    sql`select ${sql.identifier(column)}::text as key, count(*) as n
+        from ${sql.identifier(table)} group by 1 order by 1`,
+  );
+  return Object.fromEntries(result.rows.map((r) => [r.key, Number(r.n)]));
+}
+
+async function countOne(db: Database, query: ReturnType<typeof sql>) {
+  const result = await db.execute<{ n: string }>(query);
+  return Number(result.rows[0].n);
+}
+
+export async function summarize(
+  db: Database,
+  elapsedMs: number,
+): Promise<SeedSummary> {
+  const kinds = await countBy(db, 'locations', 'kind');
+  const kits = await countBy(db, 'product_variants', 'kit_type');
+  return {
+    locations: { warehouses: kinds.warehouse ?? 0, stores: kinds.store ?? 0 },
+    staff: await countOne(
+      db,
+      sql`select count(*) as n from users where email like ${`%@${SEED_STAFF_DOMAIN}`}`,
+    ),
+    suppliers: await countOne(db, sql`select count(*) as n from suppliers`),
+    products: await countOne(db, sql`select count(*) as n from products`),
+    variants: await countOne(
+      db,
+      sql`select count(*) as n from product_variants`,
+    ),
+    kits: { stocked: kits.stocked ?? 0, madeToOrder: kits.made_to_order ?? 0 },
+    receipts: await countBy(db, 'goods_receipts', 'status'),
+    transfers: await countBy(db, 'stock_transfers', 'status'),
+    writeOffs: await countBy(db, 'write_offs', 'status'),
+    counts: await countBy(db, 'stock_counts', 'status'),
+    transfersWithLoss: await countOne(
+      db,
+      sql`select count(*) as n from stock_transfers where loss_cost > 0`,
+    ),
+    wiltedWithBatch: await countOne(
+      db,
+      sql`select count(*) as n from write_off_items
+          where reason = 'wilted' and batch_id is not null`,
+    ),
+    movements: await countBy(db, 'stock_movements', 'type'),
+    batches: await countOne(db, sql`select count(*) as n from stock_batches`),
+    elapsedMs,
+  };
+}

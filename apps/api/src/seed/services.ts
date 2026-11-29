@@ -1,0 +1,43 @@
+import type { INestApplicationContext } from '@nestjs/common';
+import { CatalogService } from '../catalog/catalog.service.js';
+import { OptionTypeService } from '../catalog/option-types.service.js';
+import { TaxonomyService } from '../catalog/taxonomy.service.js';
+import { UsersService } from '../identity/users.service.js';
+import { StockCountsService } from '../inventory/stock-counts.service.js';
+import { StockTransfersService } from '../inventory/stock-transfers.service.js';
+import { WriteOffsService } from '../inventory/write-offs.service.js';
+import { LocationsService } from '../locations/locations.service.js';
+import { GoodsReceiptsService } from '../procurement/goods-receipts.service.js';
+import { SuppliersService } from '../procurement/suppliers.service.js';
+
+/** The services the seed writes through: the same ones the HTTP layer calls. */
+export interface SeedServices {
+  locations: LocationsService;
+  users: UsersService;
+  suppliers: SuppliersService;
+  catalog: CatalogService;
+  taxonomy: TaxonomyService;
+  optionTypes: OptionTypeService;
+  receipts: GoodsReceiptsService;
+  writeOffs: WriteOffsService;
+  transfers: StockTransfersService;
+  counts: StockCountsService;
+}
+
+/** Some modules do not export their services, hence the non-strict lookup. */
+export function resolveServices(app: INestApplicationContext): SeedServices {
+  const get = <T>(token: new (...args: never[]) => T): T =>
+    app.get(token, { strict: false });
+  return {
+    locations: get(LocationsService),
+    users: get(UsersService),
+    suppliers: get(SuppliersService),
+    catalog: get(CatalogService),
+    taxonomy: get(TaxonomyService),
+    optionTypes: get(OptionTypeService),
+    receipts: get(GoodsReceiptsService),
+    writeOffs: get(WriteOffsService),
+    transfers: get(StockTransfersService),
+    counts: get(StockCountsService),
+  };
+}

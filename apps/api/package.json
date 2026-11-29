@@ -23,7 +23,9 @@
     "db:check": "drizzle-kit check",
     "db:studio": "drizzle-kit studio",
     "openapi": "nest build && node dist/openapi/generate.js",
-    "user:create": "nest build && node dist/identity/create-user.js"
+    "user:create": "nest build && node dist/identity/create-user.js",
+    "db:seed": "nest build && node dist/seed/seed.js",
+    "db:verify": "nest build && node dist/seed/verify.js"
   },
   "dependencies": {
     "@flower/i18n": "workspace:*",

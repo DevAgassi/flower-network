@@ -1,0 +1,84 @@
+import { Logger } from '@nestjs/common';
+import type { Database } from '../../database/database.module.js';
+import type { SeedProfile } from '../profiles.js';
+import type { Random } from '../random.js';
+import type { MasterData } from '../seed-types.js';
+import type { SeedServices } from '../services.js';
+import { addDays, isoWeekday, utcDay } from './clock.js';
+import type { DayInfo, SimContext } from './context.js';
+import { runCounts } from './counts.js';
+import { receiptGroups, runReceipts } from './receipts.js';
+import { readStocks } from './state.js';
+import { buildTargets } from './targets.js';
+import { closePendingTransfers, runTransfers } from './transfers.js';
+import { runWriteOffs } from './write-offs.js';
+
+const PROGRESS_EVERY_DAYS = 10;
+const logger = new Logger('Seed');
+
+export interface SimulationOptions {
+  days: number;
+  today: Date;
+}
+
+/**
+ * Plays the history day by day, from `today - days` to yesterday, in
+ * chronological order. Every day starts from the stock the database holds;
+ * documents go through the services and are moved to their business time
+ * right after each step (see `backdateStep`). Returns the number of
+ * documents created.
+ */
+export async function simulateHistory(
+  services: SeedServices,
+  db: Database,
+  master: MasterData,
+  profile: SeedProfile,
+  random: Random,
+  options: SimulationOptions,
+): Promise<number> {
+  const targets = buildTargets(master, profile, random.fork('targets'));
+  const ctx: SimContext = {
+    services,
+    db,
+    master,
+    profile,
+    random,
+    variantById: new Map(master.variants.map((v) => [v.id, v])),
+    ...targets,
+    pendingCloses: [],
+    documents: 0,
+  };
+  const locationIds = [
+    ...master.warehouses.map((w) => w.id),
+    ...master.stores.map((s) => s.id),
+  ];
+  const today = utcDay(options.today);
+  const started = Date.now();
+
+  for (let index = 0; index < options.days; index++) {
+    const date = addDays(today, index - options.days);
+    const day: DayInfo = {
+      index,
+      date,
+      weekday: isoWeekday(date),
+      daysLeft: options.days - 1 - index,
+    };
+    await closePendingTransfers(ctx, day);
+    let stocks = await readStocks(db, locationIds);
+    if (receiptGroups(day).length) {
+      await runReceipts(ctx, day, stocks);
+      stocks = await readStocks(db, locationIds);
+    }
+    await runTransfers(ctx, day, stocks);
+    await runWriteOffs(ctx, day);
+    await runCounts(ctx, day);
+    if ((index + 1) % PROGRESS_EVERY_DAYS === 0 || day.daysLeft === 0) {
+      const seconds = (Date.now() - started) / 1000;
+      const eta = (seconds / (index + 1)) * day.daysLeft;
+      logger.log(
+        `Day ${index + 1}/${options.days}: ${ctx.documents} documents, ${Math.round(seconds)} s, ${(ctx.documents / Math.max(seconds, 1)).toFixed(1)} docs/s, ETA ${Math.round(eta / 60)} min`,
+      );
+    }
+  }
+  return ctx.documents;
+}

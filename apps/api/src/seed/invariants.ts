@@ -1,0 +1,363 @@
+import { sql, type SQL } from 'drizzle-orm';
+import type { Database, Transaction } from '../database/database.module.js';
+
+/**
+ * A rule the data must always satisfy. `query` selects the rows that break
+ * it; an empty result means the rule holds. Every feature that adds data adds
+ * its rules here (docs/modules/platform/seed-data.md).
+ */
+export interface Invariant {
+  name: string;
+  description: string;
+  query: SQL;
+}
+
+/**
+ * Tolerance of the time checks. Within one service call PostgreSQL's `now()`
+ * (transaction start) and Node's `new Date()` differ by milliseconds, and
+ * concurrent transactions may commit out of start order; a forgotten
+ * backdating step is off by hours or days.
+ */
+const CLOCK_SKEW_SECONDS = 60;
+const SKEW = sql.raw(`interval '${CLOCK_SKEW_SECONDS} seconds'`);
+
+export const INVARIANTS: readonly Invariant[] = [
+  {
+    name: 'stock_equals_ledger',
+    description:
+      'location_stocks.physical_qty equals the sum of its movements, and every key with movements has a stock row',
+    query: sql`
+      select coalesce(s.location_id, m.location_id) as location_id,
+        coalesce(s.variant_id, m.variant_id) as variant_id,
+        s.physical_qty, m.ledger_qty
+      from location_stocks s
+      full join (
+        select location_id, variant_id, sum(qty)::int as ledger_qty
+        from stock_movements group by location_id, variant_id
+      ) m on m.location_id = s.location_id and m.variant_id = s.variant_id
+      where coalesce(s.physical_qty, -1) <> coalesce(m.ledger_qty, 0)
+    `,
+  },
+  {
+    name: 'qty_after_chain',
+    description:
+      'each movement qty_after equals the previous qty_after of its key (in id order) plus its qty',
+    query: sql`
+      select id, location_id, variant_id, type, qty, qty_after, previous_after
+      from (
+        select id, location_id, variant_id, type, qty, qty_after,
+          lag(qty_after, 1, 0) over (
+            partition by location_id, variant_id order by id
+          ) as previous_after
+        from stock_movements
+      ) m
+      where qty_after <> previous_after + qty
+    `,
+  },
+  {
+    name: 'batches_equal_stock',
+    description: 'open batches of a key add up to its physical_qty',
+    query: sql`
+      select s.location_id, s.variant_id, s.physical_qty,
+        coalesce(b.open_qty, 0) as open_qty
+      from location_stocks s
+      left join (
+        select location_id, variant_id, sum(qty_remaining)::int as open_qty
+        from stock_batches group by location_id, variant_id
+      ) b on b.location_id = s.location_id and b.variant_id = s.variant_id
+      where s.physical_qty <> coalesce(b.open_qty, 0)
+    `,
+  },
+  {
+    name: 'batch_remaining_equals_consumptions',
+    description:
+      'qty_remaining of a batch equals qty_received minus its consumptions',
+    query: sql`
+      select b.id, b.qty_received, b.qty_remaining,
+        coalesce(c.consumed, 0) as consumed
+      from stock_batches b
+      left join (
+        select batch_id, sum(qty)::int as consumed
+        from stock_batch_consumptions group by batch_id
+      ) c on c.batch_id = b.id
+      where b.qty_remaining <> b.qty_received - coalesce(c.consumed, 0)
+    `,
+  },
+  {
+    name: 'movements_match_batches',
+    description:
+      'an adding movement creates exactly one batch of its qty and consumes nothing; a removing one creates no batch and consumes exactly its qty',
+    query: sql`
+      select m.id, m.type, m.qty, b.qty_received, c.consumed
+      from stock_movements m
+      left join stock_batches b on b.movement_id = m.id
+      left join (
+        select movement_id, sum(qty)::int as consumed
+        from stock_batch_consumptions group by movement_id
+      ) c on c.movement_id = m.id
+      where (m.qty > 0 and (b.qty_received is distinct from m.qty or c.consumed is not null))
+         or (m.qty < 0 and (b.id is not null or c.consumed is distinct from -m.qty))
+    `,
+  },
+  {
+    name: 'batch_location_matches_movement',
+    description:
+      'a batch and its consumptions belong to the location and variant of their movements',
+    query: sql`
+      select b.id as batch_id, m.id as movement_id, 'created' as link
+      from stock_batches b join stock_movements m on m.id = b.movement_id
+      where m.location_id <> b.location_id or m.variant_id <> b.variant_id
+      union all
+      select b.id, m.id, 'consumed'
+      from stock_batch_consumptions c
+      join stock_batches b on b.id = c.batch_id
+      join stock_movements m on m.id = c.movement_id
+      where m.location_id <> b.location_id or m.variant_id <> b.variant_id
+    `,
+  },
+  {
+    name: 'movement_source_state',
+    description:
+      'every movement of a known document type has the matching movement type and comes from a document that moved stock (posted, shipped, received, closed)',
+    query: sql`
+      select m.id, m.type, m.source_type, m.source_id
+      from stock_movements m
+      where case m.source_type
+        when 'goods_receipt' then m.type <> 'receipt' or not exists (
+          select 1 from goods_receipts d
+          where d.id = m.source_id and d.status = 'posted'
+            and d.location_id = m.location_id)
+        when 'write_off' then m.type <> 'write_off' or not exists (
+          select 1 from write_offs d
+          where d.id = m.source_id and d.status = 'posted'
+            and d.location_id = m.location_id)
+        when 'stock_count' then m.type <> 'count_adjustment' or not exists (
+          select 1 from stock_counts d
+          where d.id = m.source_id and d.status = 'posted'
+            and d.location_id = m.location_id)
+        when 'stock_transfer' then not exists (
+          select 1 from stock_transfers d
+          where d.id = m.source_id and (
+            (m.type = 'transfer_out' and d.status in ('shipped', 'received', 'closed')
+              and d.from_location_id = m.location_id)
+            or (m.type in ('transfer_in', 'transfer_loss') and d.status in ('received', 'closed')
+              and d.to_location_id = m.location_id)))
+        else false
+      end
+    `,
+  },
+  {
+    name: 'document_lines_match_movements',
+    description:
+      'lines of documents that moved stock point to a movement of their variant and quantity; lines of drafts and cancelled documents point to none',
+    query: sql`
+      select 'goods_receipt' as document, d.id, i.variant_id, d.status::text as status
+      from goods_receipts d
+      join goods_receipt_items i on i.receipt_id = d.id
+      left join stock_movements m on m.id = i.movement_id
+      where (d.status = 'posted') <> (m.id is not null)
+        or m.variant_id <> i.variant_id or m.qty <> i.qty
+      union all
+      select 'write_off', d.id, i.variant_id, d.status::text as status
+      from write_offs d
+      join write_off_items i on i.write_off_id = d.id
+      left join stock_movements m on m.id = i.movement_id
+      where (d.status = 'posted') <> (m.id is not null)
+        or m.variant_id <> i.variant_id or m.qty <> -i.qty
+      union all
+      select 'stock_count', d.id, i.variant_id, d.status::text as status
+      from stock_counts d
+      join stock_count_items i on i.count_id = d.id
+      left join stock_movements m on m.id = i.movement_id
+      where (d.status = 'posted' and i.counted_qty <> i.expected_qty) <> (m.id is not null)
+        or m.variant_id <> i.variant_id
+        or m.qty <> i.counted_qty - i.expected_qty
+      union all
+      select 'stock_transfer', d.id, i.variant_id, d.status::text as status
+      from stock_transfers d
+      join stock_transfer_items i on i.transfer_id = d.id
+      left join stock_movements m on m.id = i.out_movement_id
+      where (d.status in ('shipped', 'received', 'closed')) <> (m.id is not null)
+        or m.variant_id <> i.variant_id or m.qty <> -i.qty_sent
+    `,
+  },
+  {
+    name: 'transfer_received_balances',
+    description:
+      'a received or closed transfer brings in what it shipped and loses the shortfall: per line, transfer_in = qty_sent and transfer_loss = qty_received - qty_sent; a shipped one has neither yet',
+    query: sql`
+      select d.id, d.status, i.variant_id, i.qty_sent, i.qty_received,
+        coalesce(m.qty_in, 0) as qty_in, coalesce(m.qty_lost, 0) as qty_lost
+      from stock_transfers d
+      join stock_transfer_items i on i.transfer_id = d.id
+      left join (
+        select source_id, variant_id,
+          sum(qty) filter (where type = 'transfer_in')::int as qty_in,
+          sum(qty) filter (where type = 'transfer_loss')::int as qty_lost
+        from stock_movements where source_type = 'stock_transfer'
+        group by source_id, variant_id
+      ) m on m.source_id = d.id and m.variant_id = i.variant_id
+      where case
+        when d.status in ('received', 'closed') then
+          i.qty_received is null
+          or coalesce(m.qty_in, 0) <> i.qty_sent
+          or coalesce(m.qty_lost, 0) <> i.qty_received - i.qty_sent
+        else m.qty_in is not null or m.qty_lost is not null
+      end
+    `,
+  },
+  {
+    name: 'kits_not_nested',
+    description: 'a kit component is not itself a kit',
+    query: sql`
+      select c.kit_variant_id, c.component_variant_id, v.kit_type
+      from variant_components c
+      join product_variants v on v.id = c.component_variant_id
+      where v.kit_type <> 'none'
+    `,
+  },
+  {
+    name: 'components_only_on_kits',
+    description: 'only kit variants have components',
+    query: sql`
+      select c.kit_variant_id, v.kit_type
+      from variant_components c
+      join product_variants v on v.id = c.kit_variant_id
+      where v.kit_type = 'none'
+    `,
+  },
+  {
+    name: 'made_to_order_has_no_stock',
+    description: 'made_to_order variants have no movements',
+    query: sql`
+      select m.id, m.variant_id, m.location_id
+      from stock_movements m
+      join product_variants v on v.id = m.variant_id
+      where v.kit_type = 'made_to_order'
+    `,
+  },
+  {
+    name: 'no_future_timestamps',
+    description: 'documents and movements are not dated in the future',
+    query: sql`
+      select 'stock_movements' as source, id, created_at as at
+      from stock_movements where created_at > now()
+      union all
+      select 'stock_batches', id, received_at
+      from stock_batches where received_at > now()
+      union all
+      select 'goods_receipts', id, coalesce(received_at, created_at)
+      from goods_receipts where coalesce(received_at, created_at) > now()
+    `,
+  },
+  {
+    name: 'ledger_times_match_documents',
+    description:
+      'a movement is stamped at the step of its document that moved stock (posted_at; shipped_at for transfer_out; received_at for transfer_in and transfer_loss), and its batch and consumptions at the movement time',
+    query: sql`
+      select 'movement' as row, m.id, m.type, m.created_at, d.step_at
+      from stock_movements m
+      join (
+        select 'goods_receipt' as source_type, id, posted_at as step_at,
+          null::text as phase
+        from goods_receipts
+        union all
+        select 'write_off', id, posted_at, null from write_offs
+        union all
+        select 'stock_count', id, posted_at, null from stock_counts
+        union all
+        select 'stock_transfer', id, shipped_at, 'out' from stock_transfers
+        union all
+        select 'stock_transfer', id, received_at, 'in' from stock_transfers
+      ) d on d.source_type = m.source_type::text and d.id = m.source_id
+        and (d.phase is null
+          or d.phase = case when m.type = 'transfer_out' then 'out' else 'in' end)
+      where d.step_at is null
+        or abs(extract(epoch from m.created_at - d.step_at)) > ${CLOCK_SKEW_SECONDS}
+      union all
+      select 'batch', b.id, m.type, b.created_at, m.created_at
+      from stock_batches b join stock_movements m on m.id = b.movement_id
+      where abs(extract(epoch from b.created_at - m.created_at)) > ${CLOCK_SKEW_SECONDS}
+      union all
+      select 'consumption', c.id, m.type, c.created_at, m.created_at
+      from stock_batch_consumptions c join stock_movements m on m.id = c.movement_id
+      where abs(extract(epoch from c.created_at - m.created_at)) > ${CLOCK_SKEW_SECONDS}
+    `,
+  },
+  {
+    name: 'ledger_time_follows_order',
+    description:
+      'within a stock key, movement time does not go backwards in ledger (id) order',
+    query: sql`
+      select id, location_id, variant_id, type, created_at, previous_at
+      from (
+        select id, location_id, variant_id, type, created_at,
+          lag(created_at) over (
+            partition by location_id, variant_id order by id
+          ) as previous_at
+        from stock_movements
+      ) m
+      where extract(epoch from previous_at - created_at) > ${CLOCK_SKEW_SECONDS}
+    `,
+  },
+  {
+    name: 'document_times_ordered',
+    description:
+      'document steps happen in order: created → (counted) → posted / shipped → received → closed; cancelled after created; goods are received before the receipt is posted',
+    query: sql`
+      select 'goods_receipt' as document, id, status::text as status
+      from goods_receipts
+      where posted_at < created_at - ${SKEW}
+        or cancelled_at < created_at - ${SKEW}
+        or received_at > coalesce(posted_at, now()) + ${SKEW}
+      union all
+      select 'write_off', id, status::text from write_offs
+      where posted_at < created_at - ${SKEW} or cancelled_at < created_at - ${SKEW}
+      union all
+      select 'stock_count', id, status::text from stock_counts
+      where counted_at < created_at - ${SKEW}
+        or posted_at < counted_at - ${SKEW}
+        or cancelled_at < created_at - ${SKEW}
+      union all
+      select 'stock_transfer', id, status::text from stock_transfers
+      where shipped_at < created_at - ${SKEW}
+        or received_at < shipped_at - ${SKEW}
+        or closed_at < received_at - ${SKEW}
+        or cancelled_at < created_at - ${SKEW}
+    `,
+  },
+];
+
+export interface InvariantResult {
+  name: string;
+  description: string;
+  violations: number;
+  samples: Record<string, unknown>[];
+}
+
+/** Runs every invariant; read-only. Returns each with its violation count and up to five sample rows. */
+export async function checkInvariants(
+  db: Database | Transaction,
+  invariants: readonly Invariant[] = INVARIANTS,
+): Promise<InvariantResult[]> {
+  const results: InvariantResult[] = [];
+  for (const invariant of invariants) {
+    const result = await db.execute<Record<string, unknown>>(sql`
+      select count(*) over () as violations, v.*
+      from (${invariant.query}) v
+      limit 5
+    `);
+    const samples = result.rows.map((row) =>
+      Object.fromEntries(
+        Object.entries(row).filter(([column]) => column !== 'violations'),
+      ),
+    );
+    results.push({
+      name: invariant.name,
+      description: invariant.description,
+      violations: Number(result.rows[0]?.violations ?? 0),
+      samples,
+    });
+  }
+  return results;
+}

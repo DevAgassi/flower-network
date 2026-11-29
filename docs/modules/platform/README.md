@@ -22,6 +22,7 @@ Roadmap: PLT-01…PLT-12 in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md 
 | API contract          | [`apps/api/src/openapi/`](../../../apps/api/src/openapi/), [`packages/api-client/`](../../../packages/api-client/)                  | [API contract](api-contract.md)                  |
 | Logs, traces, metrics | [`apps/api/src/observability/`](../../../apps/api/src/observability/)                                                               | [Observability](observability.md)                |
 | Local infrastructure  | [`compose.yaml`](../../../compose.yaml), [`infra/`](../../../infra/)                                                                | [Local infrastructure](local-infrastructure.md)  |
+| Seed data, invariants | [`apps/api/src/seed/`](../../../apps/api/src/seed/)                                                                                 | [Seed data](seed-data.md)                        |
 | Localization          | [`packages/i18n/`](../../../packages/i18n/), [`apps/web/src/i18n/`](../../../apps/web/src/i18n/)                                    | [Localization](localization.md)                  |
 | Health check          | [`apps/api/src/health/`](../../../apps/api/src/health/)                                                                             | [API and worker](../../apps/api.md#health-check) |
 

@@ -40,3 +40,7 @@ Everything the apps need locally runs in Docker, defined in [compose.yaml](../..
 - **Grafana** data source and dashboards are provisioned from [infra/grafana/](../../../infra/grafana/) and are read-only in the UI.
 - **Jaeger** keeps traces in memory; they are gone after a restart. It is not a Grafana data source: Grafana 13.2's Jaeger plugin still calls the `/api` endpoints that Jaeger 2.23 no longer serves (see the [journal](journal.md)).
 - Image versions are pinned; update them deliberately.
+
+## Filling the database
+
+`pnpm db:seed` fills the local database with a simulated network and history, `pnpm db:verify` checks it ([Seed data](seed-data.md)). `--database flower_volume` creates and seeds a separate database on the same server, so the large `volume` profile does not touch the one you develop in.

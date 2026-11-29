@@ -24,6 +24,8 @@ Before working on a module, read its `docs/modules/<module>/` folder, including 
 pnpm install
 pnpm infra:up                          # Docker: PostgreSQL :5433, pgAdmin :5051, Redis, S3, Prometheus, Grafana :3030, Jaeger :16686
 pnpm db:migrate                        # Drizzle migrations + outbox schema
+pnpm db:seed --profile demo --reset      # fill the database with a simulated network (tiny|demo|volume; --database <name> for a separate one)
+pnpm db:verify                         # check the data invariants, exit 1 on a violation
 pnpm dev                               # api :3001 (with outbox relay) + web :3000 + admin :3002
 
 pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm docs:check
@@ -96,4 +98,5 @@ In the same PR as the code ([details](docs/README.md#when-to-write-what)):
 - new staff screen or procedure → a guide per role in `docs/modules/<module>/guides/`;
 - non-obvious problem solved → entry in the module's `journal.md` (symptom, cause, fix, lesson);
 - implementation departs from [init.md](init.md) (a decision or design changed) → update `init.md` too; it stays the spec until PLT-14 ([#99](https://github.com/DevAgassi/flower-network/issues/99)) migrates it into `docs/`;
+- data added by a feature → extend the seed and `db:verify` ([seed data](docs/modules/platform/seed-data.md));
 - the repository is public: no secrets or personal data in docs.
