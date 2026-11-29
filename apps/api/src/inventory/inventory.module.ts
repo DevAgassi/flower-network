@@ -3,6 +3,8 @@ import { CatalogModule } from '../catalog/catalog.module.js';
 import { LocationsModule } from '../locations/locations.module.js';
 import { InventoryController } from './inventory.controller.js';
 import { InventoryService } from './inventory.service.js';
+import { StockCountsController } from './stock-counts.controller.js';
+import { StockCountsService } from './stock-counts.service.js';
 import { StockLedger } from './stock-ledger.service.js';
 import { StockTransfersController } from './stock-transfers.controller.js';
 import { StockTransfersService } from './stock-transfers.service.js';
@@ -20,12 +22,14 @@ import { WriteOffsService } from './write-offs.service.js';
     InventoryController,
     WriteOffsController,
     StockTransfersController,
+    StockCountsController,
   ],
   providers: [
     StockLedger,
     InventoryService,
     WriteOffsService,
     StockTransfersService,
+    StockCountsService,
   ],
   exports: [StockLedger],
 })

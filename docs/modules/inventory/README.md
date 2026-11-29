@@ -9,7 +9,7 @@ audience: [developer]
 
 How many pieces of each variant every location holds, and why that number changed. The **ledger** (`stock_movements`) is the source of truth; `location_stocks.physical_qty` is a cache updated in the same transaction as the movement.
 
-Roadmap: INV-01 ([#41](https://github.com/DevAgassi/flower-network/issues/41)), INV-02 ([#42](https://github.com/DevAgassi/flower-network/issues/42)), INV-03 ([#44](https://github.com/DevAgassi/flower-network/issues/44)), INV-04 ([#45](https://github.com/DevAgassi/flower-network/issues/45)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §2.5, §4.3, §8.3](../../../init.md)
+Roadmap: INV-01 ([#41](https://github.com/DevAgassi/flower-network/issues/41)), INV-02 ([#42](https://github.com/DevAgassi/flower-network/issues/42)), INV-03 ([#44](https://github.com/DevAgassi/flower-network/issues/44)), INV-04 ([#45](https://github.com/DevAgassi/flower-network/issues/45)), INV-05 ([#46](https://github.com/DevAgassi/flower-network/issues/46)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §2.5, §4.3, §8.3](../../../init.md)
 
 ## Pieces
 
@@ -20,6 +20,7 @@ Roadmap: INV-01 ([#41](https://github.com/DevAgassi/flower-network/issues/41)), 
 | `stock_batches`, `stock_batch_consumptions`, FIFO             | [`inventory.schema.ts`](../../../apps/api/src/inventory/inventory.schema.ts), [`batch-plan.ts`](../../../apps/api/src/inventory/batch-plan.ts)                                                                                                                                                                                                                       | [Stock batches](batches.md#data)         |
 | `write_offs`, `write_off_items`, `/write-offs`                | [`write-offs.service.ts`](../../../apps/api/src/inventory/write-offs.service.ts), [`write-offs.controller.ts`](../../../apps/api/src/inventory/write-offs.controller.ts), [`write-offs.contract.ts`](../../../apps/api/src/inventory/write-offs.contract.ts)                                                                                                         | [Write-offs](write-offs.md#data)         |
 | `stock_transfers`, `stock_transfer_items`, `/stock-transfers` | [`stock-transfers.service.ts`](../../../apps/api/src/inventory/stock-transfers.service.ts), [`stock-transfers.controller.ts`](../../../apps/api/src/inventory/stock-transfers.controller.ts), [`stock-transfers.contract.ts`](../../../apps/api/src/inventory/stock-transfers.contract.ts), [`transfer-lines.ts`](../../../apps/api/src/inventory/transfer-lines.ts) | [Transfers](transfers.md#data)           |
+| `stock_counts`, `stock_count_items`, `/stock-counts`          | [`stock-counts.service.ts`](../../../apps/api/src/inventory/stock-counts.service.ts), [`stock-counts.controller.ts`](../../../apps/api/src/inventory/stock-counts.controller.ts), [`stock-counts.contract.ts`](../../../apps/api/src/inventory/stock-counts.contract.ts), [`count-lines.ts`](../../../apps/api/src/inventory/count-lines.ts)                         | [Stock counts](counts.md#data)           |
 | `GET /locations/:locationId/stock` etc.                       | [`inventory.controller.ts`](../../../apps/api/src/inventory/inventory.controller.ts), [`inventory.contract.ts`](../../../apps/api/src/inventory/inventory.contract.ts)                                                                                                                                                                                               | [Stock ledger](ledger.md#read-api)       |
 
 ## How it fits together
@@ -34,14 +35,13 @@ flowchart LR
 
 - Data: `location_stocks` and `stock_movements`. Only this module reads or writes them. Other modules never update stock directly; they call `StockLedger.applyMovements` inside their own transaction.
 - Every adding movement creates a batch (age, unit cost); every removing one consumes batches FIFO: [Stock batches](batches.md).
-- There is no free-form write endpoint: every movement comes from a document. The first is the [goods receipt](../procurement/goods-receipts.md) (adds stock); the first inventory document is the [write-off](write-offs.md) (removes it). A [transfer](transfers.md) does both: it ships stock out of one location, keeps it in transit, and receives it into another with the original batch dates and costs.
+- There is no free-form write endpoint: every movement comes from a document. The first is the [goods receipt](../procurement/goods-receipts.md) (adds stock); the first inventory document is the [write-off](write-offs.md) (removes it). A [transfer](transfers.md) does both: it ships stock out of one location, keeps it in transit, and receives it into another with the original batch dates and costs. A [stock count](counts.md) adds or removes the difference between the shelf and the system, and is the only document that may add pieces nobody received.
 - Events: none yet. The first consumer (availability, INV-07) adds `inventory.stock_changed`.
 
 ## Planned
 
 | ID     | What                                                        |
 | ------ | ----------------------------------------------------------- |
-| INV-05 | Inventory counts and `count_adjustment`                     |
 | INV-06 | Bouquet assembly                                            |
 | INV-07 | Availability per location API, including `made_to_order`    |
 | INV-08 | Nightly reconciliation of `location_stocks` with the ledger |

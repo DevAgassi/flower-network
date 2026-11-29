@@ -42,6 +42,13 @@ describe('permission matrix', () => {
     expect(permissionsOf('courier')).not.toContain('inventory:write_off');
   });
 
+  it('lets owner, admin and florist count stock, courier not', () => {
+    expect(permissionsOf('owner')).toContain('inventory:count');
+    expect(permissionsOf('admin')).toContain('inventory:count');
+    expect(permissionsOf('florist')).toContain('inventory:count');
+    expect(permissionsOf('courier')).not.toContain('inventory:count');
+  });
+
   it('lets owner, admin and florist transfer stock, courier not', () => {
     expect(permissionsOf('owner')).toContain('inventory:transfer');
     expect(permissionsOf('admin')).toContain('inventory:transfer');

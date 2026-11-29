@@ -16,6 +16,7 @@ Issue: [#42](https://github.com/DevAgassi/flower-network/issues/42). Batches ans
 - `received_at` is when the pieces first arrived **in the network**. It is the FIFO key and the age of the flowers. A transfer keeps the sender's date, so moving stock does not make it look fresh.
 - `unit_cost` is `bigint` kopecks, `>= 0`.
 - CHECK: `qty_received > 0`, `0 <= qty_remaining <= qty_received`.
+- A full index `(location_id, variant_id, received_at, id)` finds the latest batch of a variant at a location, closed ones included ([stock counts](counts.md#cost-of-found-pieces)).
 - Partial indexes `WHERE qty_remaining > 0`: `(location_id, variant_id, received_at, id)` for FIFO consumption and `(location_id, received_at, id)` for the read API. Closed batches stay in the table but out of the indexes.
 
 **`stock_batch_consumptions`** — which batch gave how many pieces to which outgoing movement: `movement_id`, `batch_id`, `qty > 0`. Unique `(movement_id, batch_id)`. Immutable, like the ledger.
@@ -33,7 +34,7 @@ For every `(location, variant)`:
 
 The planner is [`batch-plan.ts`](../../../apps/api/src/inventory/batch-plan.ts) (pure, unit-tested); the service reads and writes the rows.
 
-- A line that adds stock (`receipt` — [goods receipts](../procurement/goods-receipts.md) pass the line's unit cost and the receipt's `received_at` — `return`, `transfer_in`, `assembly_produce`, a positive `count_adjustment`) creates exactly one batch.
+- A line that adds stock (`receipt` — [goods receipts](../procurement/goods-receipts.md) pass the line's unit cost and the receipt's `received_at` — `return`, `transfer_in`, `assembly_produce`, a positive `count_adjustment` — [stock counts](counts.md#cost-of-found-pieces) pass the unit cost and `received_at` of the variant's latest batch) creates exactly one batch.
 - A line that removes stock takes pieces from open batches ordered by `(received_at, id)`, writing one consumption per batch it touched.
 - Lines are processed **in the given order**, so one document may add and consume in a single call. A newly created batch with an older `received_at` is consumed before younger ones.
 - Any removing movement is FIFO by default: sales, write-offs, `transfer_out`, `transfer_loss`, `assembly_consume`, a negative `count_adjustment`. A removing line may name a batch instead (next point).
@@ -75,7 +76,6 @@ Contract: [`inventory.contract.ts`](../../../apps/api/src/inventory/inventory.co
 
 ## Not done yet
 
-- Cost of pieces found in a count (INV-05).
 - Cost of an assembled bouquet (INV-06).
 - Batch shares in the movements list.
 - Batch screens (ADM-03); expiry dates.
