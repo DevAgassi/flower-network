@@ -69,6 +69,25 @@ export class LocationsService {
     return this.withHours(rows);
   }
 
+  /**
+   * Ids of the active stores (`kind = store`, `status = active`), or only
+   * `onlyId` when given; `404` when that one is not an active store.
+   */
+  async activeStoreIds(onlyId?: string): Promise<string[]> {
+    const rows = await this.db
+      .select({ id: locations.id })
+      .from(locations)
+      .where(
+        and(
+          eq(locations.kind, 'store'),
+          eq(locations.status, 'active'),
+          onlyId ? eq(locations.id, onlyId) : undefined,
+        ),
+      );
+    if (onlyId && !rows.length) throw new NotFoundException('Store not found');
+    return rows.map((r) => r.id);
+  }
+
   async get(id: string): Promise<LocationWithHours> {
     const [row] = await this.db
       .select()

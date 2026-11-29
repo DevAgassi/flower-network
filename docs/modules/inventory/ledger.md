@@ -84,6 +84,6 @@ Both answer `400`, `401`, `403`, `404` (unknown location). Both use cursor pagin
 ## Not done yet
 
 - No write endpoint; tests and the seed generator (PLT-08) call the service.
-- No outbox event (`inventory.stock_changed` comes with INV-07).
+- No outbox event: there is no consumer yet. INV-07 ([availability](availability.md)) is a pull API and adds none; the first consumer adds `inventory.stock_changed`.
 - No reservations (ORD-03) or reconciliation (INV-08). Batches and FIFO: [Stock batches](batches.md).
 - No metrics: a counter inside the caller's transaction would count rolled-back movements.

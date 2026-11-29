@@ -6299,6 +6299,70 @@
         "x-required-permission": "inventory:count"
       }
     },
+    "/availability": {
+      "get": {
+        "description": "Public. Only storefront-visible variants (live, sellable, of an active product) are answered; other ids are silently left out. Warehouses and archived locations never appear. A `made_to_order` bouquet shows how many the flowers of the store can make.",
+        "operationId": "Availability_get",
+        "parameters": [
+          {
+            "name": "variantIds",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma-separated variant uuids, 1–50; duplicates are collapsed"
+          },
+          {
+            "name": "locationId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "description": "Only this store; 404 when it is not an active store"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Availability"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not an active store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Availability of variants in the active stores",
+        "tags": [
+          "inventory"
+        ]
+      }
+    },
     "/suppliers": {
       "get": {
         "description": "Cursor page; `q` searches names and tax ids. Archived suppliers are hidden unless `includeArchived=true`.",
@@ -11088,6 +11152,65 @@
           }
         },
         "description": "`items` replaces the whole list of lines and re-reads the expected quantities; a new `locationId` does the same for the stored lines"
+      },
+      "Availability": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityItem"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "Storefront-visible variants among the requested ones, in request order"
+      },
+      "AvailabilityItem": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityLocation"
+            },
+            "description": "Active stores with a positive quantity, ordered by id"
+          }
+        },
+        "required": [
+          "variantId",
+          "locations"
+        ],
+        "additionalProperties": false
+      },
+      "AvailabilityLocation": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "availableQty": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Pieces the store can sell now"
+          }
+        },
+        "required": [
+          "locationId",
+          "availableQty"
+        ],
+        "additionalProperties": false
       },
       "SupplierPage": {
         "type": "object",

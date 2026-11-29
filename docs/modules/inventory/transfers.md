@@ -170,5 +170,5 @@ All routes also answer `401` without a session. Owner, admin and florist hold `i
 - POS screens. The admin screen is done (ADM-06, [guide](guides/transfers.md)).
 - Transfer requests from a shop ("please send me 30 roses"), auto-replenishment.
 - Partial receiving in several steps, surplus on arrival (INV-05 count), reversing a received transfer.
-- Choosing batches when shipping; in-transit quantity in the stock list (INV-07 availability).
+- Choosing batches when shipping; in-transit quantity in the stock list ([availability](availability.md) never counts stock in transit).
 - Outbox events and metrics.

@@ -236,7 +236,7 @@ The `Issue` column is filled in once the issue is created.
 
 | ID | Epic | Feature | Depends on | Status | Issue |
 |---|---|---|---|---|---|
-| INV-07 | E_INV_S3 | Availability per location API (incl. computed `made_to_order` availability) | INV-01, CAT-06 | todo | [#51](https://github.com/DevAgassi/flower-network/issues/51) |
+| INV-07 | E_INV_S3 | Availability per location API (incl. computed `made_to_order` availability) | INV-01, CAT-06 | done | [#51](https://github.com/DevAgassi/flower-network/issues/51) |
 | STF-01 | E_STF_S3 | Catalog pages: SSR, slugs, sitemap, typed search params | CAT-01…CAT-05, PLT-06, PLT-16 | todo | [#52](https://github.com/DevAgassi/flower-network/issues/52) |
 | STF-02 | E_STF_S3 | Filter by availability in a selected store | STF-01, INV-07 | todo | [#53](https://github.com/DevAgassi/flower-network/issues/53) |
 | STF-03 | E_STF_S3 | Checkout UI: pickup / delivery, recipient, card message, slot | CRT-01, FUL-01…FUL-04 | todo | [#60](https://github.com/DevAgassi/flower-network/issues/60) |

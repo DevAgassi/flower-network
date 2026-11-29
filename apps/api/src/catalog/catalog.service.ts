@@ -364,6 +364,21 @@ export class CatalogService implements OnModuleInit {
   }
 
   /**
+   * The given ids a customer can see: sellable variants (`sellableVariants`)
+   * of live products with `status = 'active'`. Unknown, draft, deleted and
+   * hidden-master ids are absent.
+   */
+  async storefrontVisible(
+    ids: readonly string[],
+    db: Database | Transaction = this.db,
+  ): Promise<Set<string>> {
+    const unique = [...new Set(ids)];
+    if (!unique.length) return new Set();
+    const rows = await this.sellableRows(unique, db, { activeOnly: true });
+    return new Set(rows.map((r) => r.id));
+  }
+
+  /**
    * Kit type and recipe (components in recipe order) of the given variants,
    * soft-deleted ones included; two queries. Ids that are not variants are
    * absent from the result. Does not lock: a recipe changed meanwhile is a
@@ -839,6 +854,7 @@ export class CatalogService implements OnModuleInit {
   private async sellableRows(
     ids: readonly string[],
     db: Database | Transaction,
+    options: { activeOnly?: boolean } = {},
   ): Promise<{ id: string; kitType: KitType }[]> {
     const rows = await db
       .select({
@@ -849,7 +865,14 @@ export class CatalogService implements OnModuleInit {
       })
       .from(productVariants)
       .innerJoin(products, eq(products.id, productVariants.productId))
-      .where(and(inArray(productVariants.id, [...ids]), liveVariant, live));
+      .where(
+        and(
+          inArray(productVariants.id, [...ids]),
+          liveVariant,
+          live,
+          options.activeOnly ? eq(products.status, 'active') : undefined,
+        ),
+      );
     const masterProductIds = rows
       .filter((r) => r.isMaster)
       .map((r) => r.productId);

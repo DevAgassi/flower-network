@@ -51,6 +51,7 @@ describe('OpenAPI document', () => {
     // Public routes (@Public()) must be listed here; anything else without a
     // security requirement means @ApiBearerAuth() was forgotten.
     const publicOperations = [
+      'GET /availability',
       'GET /health',
       'GET /settings',
       'POST /auth/login',
