@@ -1,4 +1,9 @@
-import { type Messages, exactLocale, resolveLocale } from '@flower/i18n';
+import {
+  type Messages,
+  exactLocale,
+  pickDefaultLocale,
+  resolveLocale,
+} from '@flower/i18n';
 import { createServerFn } from '@tanstack/react-start';
 import {
   getCookie,
@@ -16,6 +21,7 @@ import {
   requestApi,
   saveSessionToken,
 } from './api';
+import { getNetworkSettings } from './network-settings';
 
 export const LOCALE_COOKIE = 'locale';
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
@@ -24,7 +30,10 @@ export interface I18nState {
   locale: string;
   locales: string[];
   messages: Messages;
+  /** Network time zone (settings). */
   timeZone: string;
+  /** Network currency, ISO 4217 (settings). */
+  currency: string;
   /** Request time (ISO), so every screen formats relative dates alike. */
   now: string;
 }
@@ -51,12 +60,20 @@ export const getSession = createServerFn({ method: 'GET' }).handler(
       else if (data) me = data;
       else throw new Error(`API responded ${response.status}`);
     }
+    const settings = await getNetworkSettings();
     const locale = resolveLocale(
       {
         candidates: [me?.locale ?? undefined, getCookie(LOCALE_COOKIE)],
         acceptLanguage: getRequestHeader('accept-language'),
       },
-      { locales: env.LOCALES, defaultLocale: env.DEFAULT_LOCALE },
+      {
+        locales: env.LOCALES,
+        defaultLocale: pickDefaultLocale(
+          settings.defaultLocale,
+          env.LOCALES,
+          env.DEFAULT_LOCALE,
+        ),
+      },
     );
     return {
       me,
@@ -64,7 +81,8 @@ export const getSession = createServerFn({ method: 'GET' }).handler(
         locale,
         locales: env.LOCALES,
         messages: await loadMessages(locale),
-        timeZone: env.TIME_ZONE,
+        timeZone: settings.timeZone,
+        currency: settings.currency,
         now: new Date().toISOString(),
       },
     };

@@ -1031,6 +1031,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Network settings
+         * @description Currency, country, time zone and default language of the installation. Public: the storefront needs them before any login.
+         */
+        get: operations["Settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the network settings
+         * @description Partial body. The currency cannot change once any money is recorded (409 with `code: currency_locked`); the other fields can always change. Set `defaultLocale` to `null` to use the app default.
+         */
+        patch: operations["Settings_update"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1098,7 +1122,7 @@ export interface components {
          */
         StaffRole: "owner" | "admin" | "florist" | "courier";
         /** @enum {string} */
-        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage";
+        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "settings:manage";
         ApiError: {
             /** @example 401 */
             statusCode: number;
@@ -1106,6 +1130,11 @@ export interface components {
             message: string | string[];
             /** @example Unauthorized */
             error?: string;
+            /**
+             * @description Machine-readable reason, set by some conflicts
+             * @example currency_locked
+             */
+            code?: string;
         };
         UpdateMeRequest: {
             /** @description One of the configured locales (LOCALES), compared case-insensitively; null clears the choice */
@@ -1200,7 +1229,7 @@ export interface components {
             /** @example +380 44 123 45 67 */
             phone?: string;
             /**
-             * @description Weekly schedule in Europe/Kyiv local time. A missing weekday is a day off; 00:00–24:00 is around the clock
+             * @description Weekly schedule in the network time zone (settings). A missing weekday is a day off; 00:00–24:00 is around the clock
              * @default []
              */
             hours: components["schemas"]["OpeningHours"][];
@@ -1582,12 +1611,12 @@ export interface components {
             qtyReceived: number;
             /** @description Always above 0 */
             qtyRemaining: number;
-            /** @description Cost per piece in kopecks. Null unless the caller has the `inventory:costs` permission */
+            /** @description Cost per piece in minor units. Null unless the caller has the `inventory:costs` permission */
             unitCost: components["schemas"]["MoneyAmount"] | null;
             /** @description The document that brought the pieces */
             source: components["schemas"]["StockBatchSource"];
         };
-        /** @description Integer amount in minor units (kopecks for UAH), as a string so it never passes through a JS number */
+        /** @description Integer amount in minor units of the network currency, as a string so it never passes through a JS number */
         MoneyAmount: string;
         StockBatchSource: {
             type: components["schemas"]["StockSourceType"];
@@ -2243,7 +2272,7 @@ export interface components {
             variantId: string;
             qty: number;
             /**
-             * @description Non-negative integer amount in kopecks as a string, at most 10000000000
+             * @description Non-negative integer amount in minor units as a string, at most 10000000000
              * @example 12500
              */
             unitCost: string;
@@ -2262,6 +2291,42 @@ export interface components {
             receivedAt?: string | null;
             note?: string | null;
             items?: components["schemas"]["GoodsReceiptItemInput"][];
+        };
+        Settings: {
+            /**
+             * @description ISO 4217 code of the network currency
+             * @example GBP
+             */
+            currency: string;
+            /**
+             * @description ISO 3166-1 alpha-2 code
+             * @example GB
+             */
+            country: string;
+            /**
+             * @description IANA time zone of the network: opening hours, dates, day boundaries
+             * @example Europe/London
+             */
+            timeZone: string;
+            /** @description Default UI language; null means the DEFAULT_LOCALE of each app */
+            defaultLocale: string | null;
+            /**
+             * Format: date-time
+             * @description First confirmation of the settings; null until then
+             */
+            configuredAt: string | null;
+            /** @description True once any money is recorded: the currency can no longer change */
+            currencyLocked: boolean;
+        };
+        UpdateSettingsRequest: {
+            /** @example GBP */
+            currency?: string;
+            /** @example GB */
+            country?: string;
+            /** @example Europe/London */
+            timeZone?: string;
+            /** @description One of the API locales (checked on save), or null for the app default */
+            defaultLocale?: string | null;
         };
     };
     responses: never;
@@ -6743,6 +6808,82 @@ export interface operations {
                 };
             };
             /** @description The receipt is posted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Settings"];
+                };
+            };
+        };
+    };
+    Settings_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSettingsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Settings"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `settings:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Currency is locked (`code: currency_locked`) */
             409: {
                 headers: {
                     [name: string]: unknown;

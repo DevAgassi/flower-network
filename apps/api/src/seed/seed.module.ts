@@ -20,6 +20,7 @@ import { InventoryModule } from '../inventory/inventory.module.js';
 import { LocationsModule } from '../locations/locations.module.js';
 import { ProcurementModule } from '../procurement/procurement.module.js';
 import { RedisModule } from '../redis/redis.module.js';
+import { SettingsModule } from '../settings/settings.module.js';
 
 const SEED_POOL = Symbol('SEED_POOL');
 /** The seed writes in sequence; a few connections are plenty. */
@@ -70,6 +71,7 @@ export class SeedModule {
         CatalogModule,
         InventoryModule,
         ProcurementModule,
+        SettingsModule,
       ],
       providers: [UsersService, SessionStore],
     };

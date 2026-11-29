@@ -4,7 +4,7 @@ import {
   receiveStockTransferRequestSchema,
 } from '../../inventory/stock-transfers.contract.js';
 import { backdateStep } from '../backdate.js';
-import { kyivTime, spread } from './clock.js';
+import { localTime, spread } from './clock.js';
 import { chunk, type DayInfo, type SimContext } from './context.js';
 import { planLosses, planTransfers, type TransferLine } from './plan.js';
 
@@ -28,7 +28,7 @@ interface ShippedTransfer {
 
 /**
  * Transfers warehouse -> stores, Monday to Saturday: created and shipped by
- * the admin 09:00-11:00 Kyiv time, received by a florist of the store one to
+ * the admin 09:00-11:00 network local time, received by a florist of the store one to
  * three hours later. Ten percent arrive short; those wait for the admin to
  * close them the next morning, except in the last week. On the last day half
  * of the shipments are still in transit. All ships go first, then all
@@ -68,7 +68,7 @@ export async function runTransfers(
     }
   }
 
-  const start = kyivTime(day.date, 9);
+  const start = localTime(ctx.timeZone, day.date, 9);
   const looseEnds = day.daysLeft < LOOSE_ENDS_DAYS;
   const shipped: ShippedTransfer[] = [];
   for (const [i, doc] of documents.entries()) {
@@ -155,7 +155,7 @@ export async function closePendingTransfers(
   ctx: SimContext,
   day: DayInfo,
 ): Promise<void> {
-  const at = kyivTime(day.date, 8);
+  const at = localTime(ctx.timeZone, day.date, 8);
   for (const { id } of ctx.pendingCloses.splice(0)) {
     await ctx.services.transfers.close(
       ctx.master.admin,

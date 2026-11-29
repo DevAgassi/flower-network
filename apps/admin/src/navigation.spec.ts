@@ -37,6 +37,12 @@ describe('visibleNavItems', () => {
     ]);
   });
 
+  it('shows Settings with settings:manage', () => {
+    expect(visibleNavItems(['settings:manage']).map((item) => item.to)).toEqual(
+      ['/', '/settings'],
+    );
+  });
+
   it('shows Locations with locations:manage', () => {
     expect(
       visibleNavItems(['locations:manage']).map((item) => item.to),

@@ -89,7 +89,7 @@ export const goodsReceipts = pgTable(
     /** When the goods arrived; the FIFO key of the batches. */
     receivedAt: timestamp('received_at', { withTimezone: true }),
     note: text('note'),
-    /** Sum of `qty * unit_cost` of the lines, kopecks. */
+    /** Sum of `qty * unit_cost` of the lines, minor units. */
     totalCost: bigint('total_cost', { mode: 'bigint' })
       .notNull()
       .default(sql`0`),
@@ -140,7 +140,7 @@ export const goodsReceiptItems = pgTable(
       .notNull()
       .references(() => productVariants.id),
     qty: integer('qty').notNull(),
-    /** Kopecks per piece. */
+    /** Minor units per piece. */
     unitCost: bigint('unit_cost', { mode: 'bigint' }).notNull(),
     movementId: uuid('movement_id').references(() => stockMovements.id),
   },

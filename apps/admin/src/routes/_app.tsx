@@ -4,6 +4,7 @@ import { I18nProvider } from '@flower/i18n/react';
 import { createTranslator } from 'use-intl/core';
 import { ApiUnreachable } from '#/components/api-unreachable';
 import { Spinner } from '#/components/spinner';
+import { CurrencyProvider } from '#/documents/currency';
 import type { SessionState } from '#/server/auth.functions';
 import { sessionQuery } from '#/session';
 
@@ -51,7 +52,9 @@ function AppLayout() {
       timeZone={i18n.timeZone}
       now={i18n.now}
     >
-      <Outlet />
+      <CurrencyProvider currency={i18n.currency}>
+        <Outlet />
+      </CurrencyProvider>
     </I18nProvider>
   );
 }

@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import type { NetworkSettings } from '#/server/settings.functions';
+import { fieldsOf, toChanges } from './payload';
+
+const SETTINGS: NetworkSettings = {
+  currency: 'UAH',
+  country: 'UA',
+  timeZone: 'Europe/Kyiv',
+  defaultLocale: null,
+  configuredAt: null,
+  currencyLocked: false,
+};
+
+describe('toChanges', () => {
+  it('is empty for untouched fields', () => {
+    expect(toChanges(fieldsOf(SETTINGS), SETTINGS)).toEqual({});
+  });
+
+  it('sends only what changed', () => {
+    expect(
+      toChanges({ ...fieldsOf(SETTINGS), currency: 'GBP' }, SETTINGS),
+    ).toEqual({ currency: 'GBP' });
+  });
+
+  it('maps "use the app default" to null and back', () => {
+    expect(
+      toChanges({ ...fieldsOf(SETTINGS), defaultLocale: 'en' }, SETTINGS),
+    ).toEqual({ defaultLocale: 'en' });
+    const withLocale = { ...SETTINGS, defaultLocale: 'en' };
+    expect(
+      toChanges({ ...fieldsOf(withLocale), defaultLocale: '' }, withLocale),
+    ).toEqual({ defaultLocale: null });
+  });
+});

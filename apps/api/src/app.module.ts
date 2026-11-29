@@ -12,6 +12,7 @@ import { ObservabilityModule } from './observability/observability.module.js';
 import { AppOutboxModule } from './outbox/outbox.module.js';
 import { ProcurementModule } from './procurement/procurement.module.js';
 import { RedisModule } from './redis/redis.module.js';
+import { SettingsModule } from './settings/settings.module.js';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { RedisModule } from './redis/redis.module.js';
     CatalogModule,
     InventoryModule,
     ProcurementModule,
+    SettingsModule,
   ],
   providers: [
     // Validates every parameter declared with a zod schema, e.g.

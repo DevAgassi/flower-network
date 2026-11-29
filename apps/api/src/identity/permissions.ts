@@ -21,6 +21,7 @@ export const PERMISSIONS = [
   'inventory:transfer_close',
   'procurement:read',
   'procurement:manage',
+  'settings:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

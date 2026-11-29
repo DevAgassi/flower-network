@@ -246,7 +246,7 @@ function assertPinnedBatches(
 }
 
 /**
- * Kopecks per piece of `qty` pieces made from the given shares: their total
+ * Minor units per piece of `qty` pieces made from the given shares: their total
  * cost divided by `qty`, rounded half up. `assertValidLines` checked that the
  * indexes name earlier removing lines, so every share list exists.
  */

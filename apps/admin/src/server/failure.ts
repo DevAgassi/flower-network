@@ -15,7 +15,8 @@ export type ApiError =
   | 'usedInRecipe'
   | 'componentCannotBeKit'
   | 'supplierTaken'
-  | 'documentNotDraft';
+  | 'documentNotDraft'
+  | 'currencyLocked';
 
 /** Errors a 409 can map to. */
 export type ConflictError = Exclude<

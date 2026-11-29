@@ -1,8 +1,9 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { and, asc, desc, eq, gt, lt, sql } from 'drizzle-orm';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { DATABASE, type Database } from '../database/database.module.js';
 import { toPage } from '../openapi/pagination.contract.js';
+import { MoneySourceRegistry } from '../settings/money-source.registry.js';
 import {
   type LocationStock,
   locationStocks,
@@ -41,11 +42,23 @@ export interface BatchRow {
  * product names come from `CatalogService`, one batch call per page.
  */
 @Injectable()
-export class InventoryService {
+export class InventoryService implements OnModuleInit {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     private readonly catalog: CatalogService,
+    private readonly moneySources: MoneySourceRegistry,
   ) {}
+
+  onModuleInit(): void {
+    // Stock batches carry unit costs: any batch locks the currency.
+    this.moneySources.register('inventory', async () => {
+      const rows = await this.db
+        .select({ one: sql<number>`1` })
+        .from(stockBatches)
+        .limit(1);
+      return rows.length > 0;
+    });
+  }
 
   /**
    * Stock rows of a location, ordered by variant id: the unique index

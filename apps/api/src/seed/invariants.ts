@@ -427,6 +427,25 @@ export const INVARIANTS: readonly Invariant[] = [
         or cancelled_at < created_at - ${SKEW}
     `,
   },
+  {
+    name: 'settings_single_row',
+    description: 'exactly one settings row exists',
+    query: sql`
+      select count(*)::int as settings_rows from settings
+      having count(*) <> 1
+    `,
+  },
+  {
+    name: 'settings_valid',
+    description:
+      'the settings currency and country are well-formed and the time zone is known to PostgreSQL',
+    query: sql`
+      select id, currency, country, time_zone from settings
+      where currency !~ '^[A-Z]{3}$'
+        or country !~ '^[A-Z]{2}$'
+        or not exists (select 1 from pg_timezone_names where name = time_zone)
+    `,
+  },
 ];
 
 export interface InvariantResult {

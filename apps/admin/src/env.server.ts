@@ -11,18 +11,6 @@ const DEVELOPMENT_API_URL = 'http://localhost:3001';
  */
 const ENV_FILE_PATHS = ['.env', '../../.env'];
 
-/** Default business time zone: dates are stored in UTC and shown in it. */
-const DEFAULT_TIME_ZONE = 'Europe/Kyiv';
-
-function isTimeZone(zone: string): boolean {
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: zone });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
 
@@ -46,9 +34,6 @@ export const envSchema = z
       }
     }),
     DEFAULT_LOCALE: optional(z.string()).transform((v) => v ?? 'en'),
-    TIME_ZONE: optional(
-      z.string().refine(isTimeZone, 'must be a valid IANA time zone'),
-    ).transform((v) => v ?? DEFAULT_TIME_ZONE),
   })
   .superRefine((env, ctx) => {
     if (!exactLocale(env.DEFAULT_LOCALE, env.LOCALES)) {

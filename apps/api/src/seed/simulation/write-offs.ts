@@ -1,7 +1,7 @@
 import type { AuthenticatedUser } from '../../identity/authenticated-user.js';
 import { createWriteOffRequestSchema } from '../../inventory/write-offs.contract.js';
 import { backdateStep } from '../backdate.js';
-import { kyivTime } from './clock.js';
+import { localTime } from './clock.js';
 import { chunk, type DayInfo, type SimContext } from './context.js';
 import { planWilting } from './plan.js';
 import { readLocationStock, readOpenBatches } from './state.js';
@@ -18,7 +18,7 @@ interface WriteOffLine {
 }
 
 /**
- * Write-offs at 20:00 Kyiv time, one document per location per day (split by
+ * Write-offs at 20:00 network local time, one document per location per day (split by
  * `maxLinesPerDocument`): perishable batches that reached their shelf life as
  * `wilted`, pinned to the batch, and now and then 1-2 pieces of a durable
  * item as `damaged` (FIFO). Stores post as a florist, warehouses as the admin.
@@ -30,7 +30,7 @@ export async function runWriteOffs(
 ): Promise<void> {
   const random = ctx.random.fork(`day${day.index}:write-offs`);
   const { db, master, services } = ctx;
-  const at = kyivTime(day.date, 20);
+  const at = localTime(ctx.timeZone, day.date, 20);
   const shelfLives = [...ctx.variantById.values()]
     .map((v) => v.shelfLifeDays)
     .filter((n): n is number => n !== null);

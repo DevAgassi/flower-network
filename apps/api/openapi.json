@@ -6838,6 +6838,109 @@
         ],
         "x-required-permission": "procurement:manage"
       }
+    },
+    "/settings": {
+      "get": {
+        "description": "Currency, country, time zone and default language of the installation. Public: the storefront needs them before any login.",
+        "operationId": "Settings_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Network settings",
+        "tags": [
+          "settings"
+        ]
+      },
+      "patch": {
+        "description": "Partial body. The currency cannot change once any money is recorded (409 with `code: currency_locked`); the other fields can always change. Set `defaultLocale` to `null` to use the app default.",
+        "operationId": "Settings_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSettingsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `settings:manage` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Currency is locked (`code: currency_locked`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change the network settings",
+        "tags": [
+          "settings"
+        ],
+        "x-required-permission": "settings:manage"
+      }
     }
   },
   "info": {
@@ -7036,7 +7139,8 @@
           "inventory:transfer",
           "inventory:transfer_close",
           "procurement:read",
-          "procurement:manage"
+          "procurement:manage",
+          "settings:manage"
         ]
       },
       "ApiError": {
@@ -7064,6 +7168,11 @@
           },
           "error": {
             "example": "Unauthorized",
+            "type": "string"
+          },
+          "code": {
+            "description": "Machine-readable reason, set by some conflicts",
+            "example": "currency_locked",
             "type": "string"
           }
         },
@@ -7393,7 +7502,7 @@
             "items": {
               "$ref": "#/components/schemas/OpeningHours"
             },
-            "description": "Weekly schedule in Europe/Kyiv local time. A missing weekday is a day off; 00:00–24:00 is around the clock"
+            "description": "Weekly schedule in the network time zone (settings). A missing weekday is a day off; 00:00–24:00 is around the clock"
           }
         },
         "required": [
@@ -8564,7 +8673,7 @@
           },
           "unitCost": {
             "nullable": true,
-            "description": "Cost per piece in kopecks. Null unless the caller has the `inventory:costs` permission",
+            "description": "Cost per piece in minor units. Null unless the caller has the `inventory:costs` permission",
             "allOf": [
               {
                 "$ref": "#/components/schemas/MoneyAmount"
@@ -8596,7 +8705,7 @@
       "MoneyAmount": {
         "type": "string",
         "pattern": "^-?\\d+$",
-        "description": "Integer amount in minor units (kopecks for UAH), as a string so it never passes through a JS number"
+        "description": "Integer amount in minor units of the network currency, as a string so it never passes through a JS number"
       },
       "StockBatchSource": {
         "type": "object",
@@ -10966,7 +11075,7 @@
             "maximum": 1000000
           },
           "unitCost": {
-            "description": "Non-negative integer amount in kopecks as a string, at most 10000000000",
+            "description": "Non-negative integer amount in minor units as a string, at most 10000000000",
             "example": "12500",
             "type": "string",
             "pattern": "^\\d{1,11}$"
@@ -11020,6 +11129,74 @@
           }
         },
         "description": "`items` replaces the whole list of lines"
+      },
+      "Settings": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code of the network currency",
+            "example": "GBP"
+          },
+          "country": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 code",
+            "example": "GB"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA time zone of the network: opening hours, dates, day boundaries",
+            "example": "Europe/London"
+          },
+          "defaultLocale": {
+            "nullable": true,
+            "description": "Default UI language; null means the DEFAULT_LOCALE of each app",
+            "type": "string"
+          },
+          "configuredAt": {
+            "nullable": true,
+            "description": "First confirmation of the settings; null until then",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "currencyLocked": {
+            "type": "boolean",
+            "description": "True once any money is recorded: the currency can no longer change"
+          }
+        },
+        "required": [
+          "currency",
+          "country",
+          "timeZone",
+          "defaultLocale",
+          "configuredAt",
+          "currencyLocked"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateSettingsRequest": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "example": "GBP"
+          },
+          "country": {
+            "type": "string",
+            "example": "GB"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Europe/London"
+          },
+          "defaultLocale": {
+            "nullable": true,
+            "description": "One of the API locales (checked on save), or null for the app default",
+            "type": "string",
+            "minLength": 1
+          }
+        }
       }
     }
   }

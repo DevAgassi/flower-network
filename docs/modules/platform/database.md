@@ -68,6 +68,6 @@ Change a `*.schema.ts` → `db:generate` → review the generated SQL → `db:mi
 ## Rules
 
 - Never edit a migration that is already on `main`; add a new one.
-- Money is `bigint` in kopecks, time is `timestamptz` in UTC (init.md §8).
+- Money is `bigint` in minor units of the network currency ([settings](settings.md)), time is `timestamptz` in UTC (init.md §8).
 - Writes of one business operation share one transaction; events of that operation are added to the outbox in the same transaction ([Outbox](outbox.md)).
 - Use pgAdmin (http://localhost:5051) or Drizzle Studio to look at data locally.

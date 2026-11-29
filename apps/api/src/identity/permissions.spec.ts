@@ -12,6 +12,13 @@ describe('permission matrix', () => {
     expect(permissionsOf('owner')).toEqual(PERMISSIONS);
   });
 
+  it('gives network settings to the owner only', () => {
+    expect(permissionsOf('owner')).toContain('settings:manage');
+    for (const role of ['admin', 'florist', 'courier'] as const) {
+      expect(permissionsOf(role)).not.toContain('settings:manage');
+    }
+  });
+
   it('lets owner and admin read and manage staff, florist and courier not', () => {
     for (const permission of ['staff:read', 'staff:manage'] as const) {
       expect(permissionsOf('owner')).toContain(permission);

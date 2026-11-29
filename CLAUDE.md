@@ -51,6 +51,7 @@ apps/api/src/
   outbox/                 AppOutboxModule (@nestjs/outbox, schema nest_outbox), inbox retention
   redis/                  RedisModule: REDIS token (ioredis)
   identity/               staff, sessions, roles/permissions, global AuthGuard
+  settings/               network settings (currency, country, time zone, language), money-source registry
   observability/          OpenTelemetry tracing, pino logging, Prometheus metrics (GET /metrics)
   openapi/                OpenAPI builder, /docs (dev only), generator
   health/                 GET /health (database, outbox)
@@ -75,7 +76,7 @@ docs/                     documentation (rules: docs/README.md)
 - **Auth:** a global `AuthGuard` requires a session token on every route; open one only with `@Public()`. Guard by **permission, not role**: `@RequirePermission('area:action')` (matrix in `identity/permissions.ts`; session-only routes add `@ApiBearerAuth()`), location-owned data with `assertLocationAccess(user, locationId)`; the user comes from `@CurrentUser()`. Details: [sessions](docs/modules/identity/sessions.md), [roles](docs/modules/identity/roles.md).
 - **HTTP contract:** body, params, query and responses are zod schemas in `<module>.contract.ts` (`@Body({ schema })`, `@ApiResponse({ status, standardSchema })`, `.meta({ id })`); every query parameter also gets `@ApiQuery`; growing lists use cursor pagination (`paginationQuery`, `toPage`, `pageSchema`). Frontends call the API only through `@flower/api-client`. Details: [API contract](docs/modules/platform/api-contract.md).
 - **Events:** only through the outbox — `outbox.add(tx, { topic, key, payload })` inside the `db.transaction()` of the change. Handlers: `@OnOutboxMessage(topic, { consumer })` with a permanent consumer name, idempotent, writes via `ctx.processInTransaction(tx, …)`.
-- **Domain:** multi-location (`location_id`) and variant-level (`variant_id`); stock changes in a transaction with a `stock_movements` record; money `bigint` kopecks; time `timestamptz` UTC. Full list: init.md §8.
+- **Domain:** multi-location (`location_id`) and variant-level (`variant_id`); stock changes in a transaction with a `stock_movements` record; money `bigint` minor units of the network currency (settings); time `timestamptz` UTC. Full list: init.md §8.
 - **Shared code:** in `packages/*`, imported only through the package's `exports`.
 - **Logs and metrics:** Nest's `Logger`, never `console.log` in app code; no tokens, passwords or personal data in logs. Metrics on the injected global `Registry`, label values from small fixed sets.
 - **Long-lived clients** (pg, Redis, BullMQ) need an `error` listener, or a dropped connection crashes the process.

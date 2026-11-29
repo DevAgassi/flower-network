@@ -20,6 +20,8 @@ const logger = new Logger('Seed');
 export interface SimulationOptions {
   days: number;
   today: Date;
+  /** IANA time zone of the network (settings). */
+  timeZone: string;
 }
 
 /**
@@ -43,6 +45,7 @@ export async function simulateHistory(
     db,
     master,
     profile,
+    timeZone: options.timeZone,
     random,
     variantById: new Map(master.variants.map((v) => [v.id, v])),
     ...targets,

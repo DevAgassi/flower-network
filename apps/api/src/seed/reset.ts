@@ -4,8 +4,11 @@ import type { Database } from '../database/database.module.js';
 /** Staff created by the seed use this email domain; reset deletes only them. */
 export const SEED_STAFF_DOMAIN = 'seed.flower.test';
 
-/** Tables that survive a reset: staff accounts (the owner keeps logging in). */
-const KEPT_TABLES = ['users'];
+/**
+ * Tables that survive a reset: staff accounts (the owner keeps logging in) and
+ * the network settings (one row, inserted by the migration).
+ */
+const KEPT_TABLES = ['users', 'settings'];
 
 /** Business tables: every base table of the `public` schema except `users`. */
 export async function businessTables(db: Database): Promise<string[]> {
@@ -59,6 +62,11 @@ export async function resetBusinessData(db: Database): Promise<void> {
         )} restart identity`,
       );
     }
+    // settings.updated_by may point at a seeded user.
+    await tx.execute(
+      sql`update settings set updated_by = null where updated_by in (
+        select id from users where email like ${`%@${SEED_STAFF_DOMAIN}`})`,
+    );
     await tx.execute(
       sql`delete from users where email like ${`%@${SEED_STAFF_DOMAIN}`}`,
     );

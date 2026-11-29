@@ -1,7 +1,7 @@
 import { createGoodsReceiptRequestSchema } from '../../procurement/goods-receipts.contract.js';
 import { backdateStep } from '../backdate.js';
 import type { StockGroup } from '../network-data.js';
-import { spread, kyivTime } from './clock.js';
+import { spread, localTime } from './clock.js';
 import { chunk, type DayInfo, type SimContext } from './context.js';
 import { planReceipt, type ReceiptLine } from './plan.js';
 
@@ -29,7 +29,7 @@ interface PlannedReceipt {
 }
 
 /**
- * Goods receipts at the warehouses, 07:00-08:30 Kyiv time, one document per
+ * Goods receipts at the warehouses, 07:00-08:30 network local time, one document per
  * supplier and group (split by `maxLinesPerDocument`). In the last days a few
  * stay drafts or are cancelled. `stocks` is the morning state per warehouse.
  */
@@ -67,7 +67,7 @@ export async function runReceipts(
     }
   }
 
-  const start = kyivTime(day.date, 7);
+  const start = localTime(ctx.timeZone, day.date, 7);
   const looseEnds = day.daysLeft < LOOSE_ENDS_DAYS;
   for (const [i, receipt] of planned.entries()) {
     const at = spread(start, 1.5 * HOUR_MS, i, planned.length);

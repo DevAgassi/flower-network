@@ -6,7 +6,7 @@ import {
 import type { Database } from '../../database/database.module.js';
 import { createAssemblyRequestSchema } from '../../inventory/assemblies.contract.js';
 import { backdateStep } from '../backdate.js';
-import { kyivTime } from './clock.js';
+import { localTime } from './clock.js';
 import type { DayInfo, SimContext } from './context.js';
 import { readLocationStock } from './state.js';
 
@@ -64,7 +64,7 @@ export function affordableBouquets(
 }
 
 /**
- * Assemblies at 15:00 Kyiv time (after the day's receipts and transfers, which arrive by 14:00):
+ * Assemblies at 15:00 network local time (after the day's receipts and transfers, which arrive by 14:00):
  * most stores put 1-3 stocked kits together, 1-4 bouquets each, as far as
  * the shelf holds the components (planned from the stock in the database,
  * shared components counted once). Florists assemble; one document per
@@ -78,7 +78,7 @@ export async function runAssemblies(
   if (!kits.length) return;
   const random = ctx.random.fork(`day${day.index}:assemblies`);
   const { db, master, services } = ctx;
-  const at = kyivTime(day.date, 15);
+  const at = localTime(ctx.timeZone, day.date, 15);
   let sequence = 0;
   for (const store of master.stores) {
     if (!random.chance(ASSEMBLY_CHANCE_PER_STORE)) continue;

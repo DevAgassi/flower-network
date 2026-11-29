@@ -1,7 +1,7 @@
 import type { AuthenticatedUser } from '../../identity/authenticated-user.js';
 import { createStockCountRequestSchema } from '../../inventory/stock-counts.contract.js';
 import { backdateStep } from '../backdate.js';
-import { kyivTime } from './clock.js';
+import { localTime } from './clock.js';
 import { chunk, type DayInfo, type SimContext } from './context.js';
 import { planCount } from './plan.js';
 import { readLocationStock } from './state.js';
@@ -13,7 +13,7 @@ const FULL_COUNT_LINES = 500;
 const DRAFT_WINDOW_DAYS = 7;
 
 /**
- * Stock counts at 21:00 Kyiv time: every store on Sunday (a sample of 20-40
+ * Stock counts at 21:00 network local time: every store on Sunday (a sample of 20-40
  * variants, up to 60 at volume) and every warehouse on the 1st of the month
  * (all variants in stock, 20:30). Posted by a florist or the admin; the first
  * store's count on the last Sunday stays a draft.
@@ -64,7 +64,7 @@ export async function runCounts(ctx: SimContext, day: DayInfo): Promise<void> {
     }));
 
   if (day.date.getUTCDate() === 1) {
-    const at = kyivTime(day.date, 20, 30);
+    const at = localTime(ctx.timeZone, day.date, 20, 30);
     for (const warehouse of master.warehouses) {
       const stock = entries(await readLocationStock(db, warehouse.id));
       const lines = planCount(stock, random, stock.length);
@@ -75,7 +75,7 @@ export async function runCounts(ctx: SimContext, day: DayInfo): Promise<void> {
   }
 
   if (day.weekday === 7) {
-    const at = kyivTime(day.date, 21);
+    const at = localTime(ctx.timeZone, day.date, 21);
     const volume = ctx.profile.name === 'volume';
     for (const [i, store] of master.stores.entries()) {
       const stock = entries(await readLocationStock(db, store.id));

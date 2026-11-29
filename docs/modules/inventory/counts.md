@@ -17,11 +17,11 @@ Issue: [#46](https://github.com/DevAgassi/flower-network/issues/46). A stock cou
 - `status`: `draft`, `posted`, `cancelled`.
 - `counted_at` is when the lines were last saved, the moment the expected quantities were taken (see [Expected quantity](#expected-quantity)).
 - `note` is optional, 1…2000 characters after trimming.
-- `shortage_cost` and `surplus_cost` (kopecks, `bigint`, `>= 0`) are null until posted: the value of the missing pieces and of the found ones.
+- `shortage_cost` and `surplus_cost` (minor units, `bigint`, `>= 0`) are null until posted: the value of the missing pieces and of the found ones.
 - CHECKs: costs `>= 0`; both costs and `posted_at` are set exactly when `status = posted`, `posted_by` exactly when `posted_at` is set; `cancelled_at` is set exactly when `status = cancelled`.
 - Indexes `(location_id, id)`, `(status, id)` serve the list filters.
 
-**`stock_count_items`** — `id`, `count_id`, `position`, `variant_id`, `expected_qty`, `counted_qty`, `reason`, `movement_id` (null until posting and for lines without a difference, unique), `cost` (kopecks, null until posted).
+**`stock_count_items`** — `id`, `count_id`, `position`, `variant_id`, `expected_qty`, `counted_qty`, `reason`, `movement_id` (null until posting and for lines without a difference, unique), `cost` (minor units, null until posted).
 
 - One line per variant: unique `(count_id, variant_id)`.
 - CHECKs: `expected_qty >= 0`, `counted_qty >= 0`, `cost >= 0`.
@@ -115,7 +115,7 @@ All routes also answer `401` without a session. Owner, admin and florist hold `i
 - **List:** cursor pagination, newest first. Items carry no lines, only `itemCount` and the costs. A user who does not work at every location sees only their own locations; asking for another one is `403`.
 - **Create:** `locationId` and `items` are required, `note` is optional. A line is `{ variantId, countedQty, reason? }`.
 - **Change:** any field may be sent; `null` clears `note`; `items` replaces the whole list; an empty body is `400`.
-- **Response:** `id`, `number` (`SC-<n>`), `status`, `locationId`, `note`, `countedAt`, `shortageCost`, `surplusCost`, `createdBy`, `postedBy`, `postedAt`, `cancelledAt`, timestamps, and `items`: `id`, `variantId`, `sku`, `productName`, `expectedQty`, `countedQty`, `differenceQty`, `reason`, `movementId`, `cost`, `batches` (`{ batchId, qty, receivedAt, unitCost }`: the consumed shares of a shortage or the created batch of a surplus, empty in a draft). Money is a string of kopecks.
+- **Response:** `id`, `number` (`SC-<n>`), `status`, `locationId`, `note`, `countedAt`, `shortageCost`, `surplusCost`, `createdBy`, `postedBy`, `postedAt`, `cancelledAt`, timestamps, and `items`: `id`, `variantId`, `sku`, `productName`, `expectedQty`, `countedQty`, `differenceQty`, `reason`, `movementId`, `cost`, `batches` (`{ batchId, qty, receivedAt, unitCost }`: the consumed shares of a shortage or the created batch of a surplus, empty in a draft). Money is a string of minor units.
 
 ```json
 {

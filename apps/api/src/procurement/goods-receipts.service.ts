@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  type OnModuleInit,
 } from '@nestjs/common';
 import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { CatalogService } from '../catalog/catalog.service.js';
@@ -17,6 +18,7 @@ import { assertLocationAccess } from '../identity/location-scope.js';
 import { StockLedger } from '../inventory/stock-ledger.service.js';
 import { LocationsService } from '../locations/locations.service.js';
 import { toPage } from '../openapi/pagination.contract.js';
+import { MoneySourceRegistry } from '../settings/money-source.registry.js';
 import { assertNotFuture, receiptTotal } from './receipt-lines.js';
 import {
   type GoodsReceipt,
@@ -75,7 +77,7 @@ export interface ReceiptSummaryView {
  * edits, cancellation and posting never interleave.
  */
 @Injectable()
-export class GoodsReceiptsService {
+export class GoodsReceiptsService implements OnModuleInit {
   private readonly logger = new Logger(GoodsReceiptsService.name);
 
   constructor(
@@ -84,7 +86,19 @@ export class GoodsReceiptsService {
     private readonly suppliers: SuppliersService,
     private readonly locations: LocationsService,
     private readonly catalog: CatalogService,
+    private readonly moneySources: MoneySourceRegistry,
   ) {}
+
+  onModuleInit(): void {
+    // Receipts carry unit costs and totals: any receipt locks the currency.
+    this.moneySources.register('procurement', async () => {
+      const rows = await this.db
+        .select({ one: sql<number>`1` })
+        .from(goodsReceipts)
+        .limit(1);
+      return rows.length > 0;
+    });
+  }
 
   async list(
     user: AuthenticatedUser,

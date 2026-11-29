@@ -1,0 +1,27 @@
+---
+title: Set the network settings
+module: platform
+kind: guide
+audience: [owner]
+---
+
+# Set the network settings
+
+The network settings are the currency, the country, the time zone and the default language of your whole network. Only the owner can change them. Set them once after installation, before you enter prices or receive goods.
+
+## Change the settings
+
+1. Open **Settings** in the menu.
+2. Choose the **currency** your network sells in.
+3. Choose the **country**.
+4. Choose the **time zone**. Opening hours of your locations and all dates follow it.
+5. Choose the **default language**, or leave it empty to use the language of the installation. Staff and customers who picked their own language keep it.
+6. Press **Save**.
+
+The new time zone and language show everywhere within about a minute.
+
+## Why the currency locks
+
+Amounts are stored as whole minor units (for example cents) without a currency next to each one. Changing the currency later would turn every old amount into a different sum. So as soon as the first goods receipt or stock batch exists, the currency field is disabled and the screen explains why. The country, time zone and language can still change at any time.
+
+If you picked the wrong currency before any goods came in, change it now. After the lock, it cannot be changed.

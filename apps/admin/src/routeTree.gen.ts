@@ -18,6 +18,7 @@ import { Route as AppAuthedGoodsReceiptsRouteImport } from './routes/_app/_authe
 import { Route as AppAuthedLocationsRouteImport } from './routes/_app/_authed/locations'
 import { Route as AppAuthedOptionTypesRouteImport } from './routes/_app/_authed/option-types'
 import { Route as AppAuthedProductsRouteImport } from './routes/_app/_authed/products'
+import { Route as AppAuthedSettingsRouteImport } from './routes/_app/_authed/settings'
 import { Route as AppAuthedStaffRouteImport } from './routes/_app/_authed/staff'
 import { Route as AppAuthedStockRouteImport } from './routes/_app/_authed/stock'
 import { Route as AppAuthedSuppliersRouteImport } from './routes/_app/_authed/suppliers'
@@ -82,6 +83,11 @@ const AppAuthedOptionTypesRoute = AppAuthedOptionTypesRouteImport.update({
 const AppAuthedProductsRoute = AppAuthedProductsRouteImport.update({
   id: '/products',
   path: '/products',
+  getParentRoute: () => AppAuthedRoute,
+} as any)
+const AppAuthedSettingsRoute = AppAuthedSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AppAuthedRoute,
 } as any)
 const AppAuthedStaffRoute = AppAuthedStaffRouteImport.update({
@@ -207,6 +213,7 @@ export interface FileRoutesByFullPath {
   '/locations': typeof AppAuthedLocationsRouteWithChildren
   '/option-types': typeof AppAuthedOptionTypesRoute
   '/products': typeof AppAuthedProductsRouteWithChildren
+  '/settings': typeof AppAuthedSettingsRoute
   '/staff': typeof AppAuthedStaffRouteWithChildren
   '/stock': typeof AppAuthedStockRouteWithChildren
   '/suppliers': typeof AppAuthedSuppliersRouteWithChildren
@@ -235,6 +242,7 @@ export interface FileRoutesByTo {
   '/login': typeof AppLoginRoute
   '/$': typeof AppAuthedSplatRoute
   '/option-types': typeof AppAuthedOptionTypesRoute
+  '/settings': typeof AppAuthedSettingsRoute
   '/goods-receipts/$id': typeof AppAuthedGoodsReceiptsIdRoute
   '/goods-receipts/new': typeof AppAuthedGoodsReceiptsNewRoute
   '/locations/$id': typeof AppAuthedLocationsIdRoute
@@ -264,6 +272,7 @@ export interface FileRoutesById {
   '/_app/_authed/locations': typeof AppAuthedLocationsRouteWithChildren
   '/_app/_authed/option-types': typeof AppAuthedOptionTypesRoute
   '/_app/_authed/products': typeof AppAuthedProductsRouteWithChildren
+  '/_app/_authed/settings': typeof AppAuthedSettingsRoute
   '/_app/_authed/staff': typeof AppAuthedStaffRouteWithChildren
   '/_app/_authed/stock': typeof AppAuthedStockRouteWithChildren
   '/_app/_authed/suppliers': typeof AppAuthedSuppliersRouteWithChildren
@@ -298,6 +307,7 @@ export interface FileRouteTypes {
     | '/locations'
     | '/option-types'
     | '/products'
+    | '/settings'
     | '/staff'
     | '/stock'
     | '/suppliers'
@@ -326,6 +336,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/$'
     | '/option-types'
+    | '/settings'
     | '/goods-receipts/$id'
     | '/goods-receipts/new'
     | '/locations/$id'
@@ -354,6 +365,7 @@ export interface FileRouteTypes {
     | '/_app/_authed/locations'
     | '/_app/_authed/option-types'
     | '/_app/_authed/products'
+    | '/_app/_authed/settings'
     | '/_app/_authed/staff'
     | '/_app/_authed/stock'
     | '/_app/_authed/suppliers'
@@ -446,6 +458,13 @@ declare module '@tanstack/react-router' {
       path: '/products'
       fullPath: '/products'
       preLoaderRoute: typeof AppAuthedProductsRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
+    '/_app/_authed/settings': {
+      id: '/_app/_authed/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppAuthedSettingsRouteImport
       parentRoute: typeof AppAuthedRoute
     }
     '/_app/_authed/staff': {
@@ -715,6 +734,7 @@ interface AppAuthedRouteChildren {
   AppAuthedLocationsRoute: typeof AppAuthedLocationsRouteWithChildren
   AppAuthedOptionTypesRoute: typeof AppAuthedOptionTypesRoute
   AppAuthedProductsRoute: typeof AppAuthedProductsRouteWithChildren
+  AppAuthedSettingsRoute: typeof AppAuthedSettingsRoute
   AppAuthedStaffRoute: typeof AppAuthedStaffRouteWithChildren
   AppAuthedStockRoute: typeof AppAuthedStockRouteWithChildren
   AppAuthedSuppliersRoute: typeof AppAuthedSuppliersRouteWithChildren
@@ -728,6 +748,7 @@ const AppAuthedRouteChildren: AppAuthedRouteChildren = {
   AppAuthedLocationsRoute: AppAuthedLocationsRouteWithChildren,
   AppAuthedOptionTypesRoute: AppAuthedOptionTypesRoute,
   AppAuthedProductsRoute: AppAuthedProductsRouteWithChildren,
+  AppAuthedSettingsRoute: AppAuthedSettingsRoute,
   AppAuthedStaffRoute: AppAuthedStaffRouteWithChildren,
   AppAuthedStockRoute: AppAuthedStockRouteWithChildren,
   AppAuthedSuppliersRoute: AppAuthedSuppliersRouteWithChildren,

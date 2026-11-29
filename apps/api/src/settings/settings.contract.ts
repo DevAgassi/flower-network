@@ -1,0 +1,57 @@
+import { z } from 'zod';
+import { isCountry, isCurrency, isTimeZone } from './settings.validation.js';
+
+export const settingsSchema = z
+  .object({
+    currency: z.string().meta({
+      description: 'ISO 4217 code of the network currency',
+      example: 'GBP',
+    }),
+    country: z
+      .string()
+      .meta({ description: 'ISO 3166-1 alpha-2 code', example: 'GB' }),
+    timeZone: z.string().meta({
+      description:
+        'IANA time zone of the network: opening hours, dates, day boundaries',
+      example: 'Europe/London',
+    }),
+    defaultLocale: z.string().nullable().meta({
+      description:
+        'Default UI language; null means the DEFAULT_LOCALE of each app',
+    }),
+    configuredAt: z.iso.datetime().nullable().meta({
+      description: 'First confirmation of the settings; null until then',
+    }),
+    currencyLocked: z.boolean().meta({
+      description:
+        'True once any money is recorded: the currency can no longer change',
+    }),
+  })
+  .meta({ id: 'Settings' });
+
+export type SettingsDto = z.infer<typeof settingsSchema>;
+
+export const updateSettingsRequestSchema = z
+  .object({
+    currency: z
+      .string()
+      .refine(isCurrency, 'Upper-case ISO 4217 currency code, e.g. GBP')
+      .meta({ example: 'GBP' }),
+    country: z
+      .string()
+      .refine(isCountry, 'Upper-case ISO 3166-1 alpha-2 country code')
+      .meta({ example: 'GB' }),
+    timeZone: z
+      .string()
+      .refine(isTimeZone, 'IANA time zone, e.g. Europe/London')
+      .meta({ example: 'Europe/London' }),
+    defaultLocale: z.string().min(1).nullable().meta({
+      description:
+        'One of the API locales (checked on save), or null for the app default',
+    }),
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Nothing to change')
+  .meta({ id: 'UpdateSettingsRequest' });
+
+export type UpdateSettingsRequest = z.infer<typeof updateSettingsRequestSchema>;
