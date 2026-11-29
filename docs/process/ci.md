@@ -49,7 +49,7 @@ pnpm api:generate && git status --short   # must print nothing new
 
 - `ubuntu-latest`, Node.js **24** — the minimum in `package.json` → `engines`; local development may use a newer Node.
 - [`pnpm/setup`](https://github.com/pnpm/setup) installs the pnpm version from `packageManager`, Node.js, runs `pnpm install` (frozen lockfile in CI) and caches the store.
-- The `database` job gets a `postgres:17-alpine` service container (user, password and database `flower`) and `DATABASE_URL=postgres://flower:flower@localhost:5432/flower`. No other service from `compose.yaml` is started.
+- The `database` job gets a `postgres:17-alpine` service container (user, password and database `flower`) and `DATABASE_URL=postgres://flower:flower@localhost:5432/flower`. It also runs Redis and an S3 service (`rustfs/rustfs`, port 9000, the development keys), and a step creates the `flower-media` bucket with the anonymous-read policy on `media/*`, the same as `s3-init` in `compose.yaml`; the e2e tests of product photos need it. No other service from `compose.yaml` is started.
 - A newer push to the same branch cancels the running workflow.
 
 ## When CI is red

@@ -58,7 +58,7 @@ jobs:
           gh extension install DevAgassi/gh-roadmap
           gh roadmap sync --dry-run
 
-  # Named `database` for the branch rule; also runs Redis.
+  # Named `database` for the branch rule; also runs Redis and S3 (RustFS) for the e2e tests.
   database:
     name: database
     runs-on: ubuntu-latest
@@ -86,6 +86,20 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      s3:
+        image: rustfs/rustfs:1.0.5
+        env:
+          RUSTFS_VOLUMES: /data
+          RUSTFS_ADDRESS: 0.0.0.0:9000
+          RUSTFS_ACCESS_KEY: flower
+          RUSTFS_SECRET_KEY: flower-secret
+        ports:
+          - 9000:9000
+        options: >-
+          --health-cmd "curl -fsS http://127.0.0.1:9000/health"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     env:
       DATABASE_URL: postgres://flower:flower@localhost:5432/flower
       REDIS_URL: redis://localhost:6379
@@ -99,6 +113,17 @@ jobs:
 
       - name: Migrations apply to an empty database
         run: pnpm db:migrate
+
+      # Same bucket and anonymous-read policy as compose.yaml (s3-init). The keys are
+      # the public development defaults, not secrets.
+      - name: Media bucket and public read policy
+        env:
+          AWS_ACCESS_KEY_ID: flower
+          AWS_SECRET_ACCESS_KEY: flower-secret
+          AWS_DEFAULT_REGION: us-east-1
+        run: |
+          aws --endpoint-url http://localhost:9000 s3 mb s3://flower-media
+          aws --endpoint-url http://localhost:9000 s3api put-bucket-policy --bucket flower-media --policy '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":["*"]},"Action":["s3:GetObject"],"Resource":["arn:aws:s3:::flower-media/media/*"]}]}'
 
       - name: E2E tests
         run: pnpm --filter @flower/api test:e2e

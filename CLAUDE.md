@@ -52,6 +52,7 @@ apps/api/src/
   redis/                  RedisModule: REDIS token (ioredis)
   identity/               staff, sessions, roles/permissions, global AuthGuard
   settings/               network settings (currency, country, time zone, language), money-source registry
+  storage/                ObjectStorage over S3 (RustFS locally): put, delete, public URLs
   observability/          OpenTelemetry tracing, pino logging, Prometheus metrics (GET /metrics)
   openapi/                OpenAPI builder, /docs (dev only), generator
   health/                 GET /health (database, outbox)

@@ -5,6 +5,7 @@ import {
   type DynamicModule,
   type OnApplicationShutdown,
 } from '@nestjs/common';
+import { Outbox } from '@nestjs/outbox';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
 import { CatalogModule } from '../catalog/catalog.module.js';
@@ -20,6 +21,7 @@ import { InventoryModule } from '../inventory/inventory.module.js';
 import { LocationsModule } from '../locations/locations.module.js';
 import { ProcurementModule } from '../procurement/procurement.module.js';
 import { RedisModule } from '../redis/redis.module.js';
+import { StorageModule } from '../storage/storage.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 
 const SEED_POOL = Symbol('SEED_POOL');
@@ -53,6 +55,28 @@ class SeedDatabaseModule implements OnApplicationShutdown {
 }
 
 /**
+ * The seed has no outbox, but business modules inject `Outbox` (it is global
+ * in the API). Only the photo delete path adds messages, and the seed never
+ * deletes a photo (reset removes objects directly), so `add` throws.
+ */
+@Global()
+@Module({
+  providers: [
+    {
+      provide: Outbox,
+      useValue: {
+        add: () => {
+          throw new Error('The seed has no outbox');
+        },
+        notify: () => undefined,
+      },
+    },
+  ],
+  exports: [Outbox],
+})
+class SeedOutboxModule {}
+
+/**
  * Only what the seed needs, over any database: the business modules and
  * their services, without HTTP, the outbox, schedules or the global auth
  * guard (`DatabaseModule` is left out on purpose: it connects to
@@ -66,7 +90,9 @@ export class SeedModule {
       imports: [
         AppConfigModule,
         RedisModule,
+        StorageModule,
         SeedDatabaseModule.forUrl(url),
+        SeedOutboxModule,
         LocationsModule,
         CatalogModule,
         InventoryModule,

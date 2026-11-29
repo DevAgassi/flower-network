@@ -4,9 +4,11 @@ import { NestFactory } from '@nestjs/core';
 import { runOrExit } from '../bootstrap.js';
 import { loadEnv } from '../config/env-files.js';
 import { DATABASE, type Database } from '../database/database.module.js';
+import { ObjectStorage } from '../storage/object-storage.js';
 import { assertCanSeed } from './guards.js';
 import { isProfileName, PROFILES } from './profiles.js';
 import {
+  mediaStorageKeys,
   nonEmptyTables,
   resetBusinessData,
   SEED_STAFF_DOMAIN,
@@ -124,6 +126,9 @@ await runOrExit(async () => {
       reset: values.reset,
     });
     if (filled.length) {
+      const keys = await mediaStorageKeys(db);
+      await app.get(ObjectStorage, { strict: false }).deleteMany(keys);
+      if (keys.length) console.log(`Deleted ${keys.length} photo objects`);
       await resetBusinessData(db);
       console.log('Business data reset');
     }

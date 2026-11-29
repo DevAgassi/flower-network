@@ -9,6 +9,30 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### Seed crashed: Nest could not resolve Outbox
+
+- **When:** 2026-11-29 · CAT-05 (#38)
+- **Symptom:** `pnpm db:seed` failed at startup with "Nest can't resolve Outbox at index [1]".
+- **Cause:** the seed application has no outbox, and the stub `Outbox` provider was declared inside `SeedModule` only. `ProductMediaService` lives in `CatalogModule`, which cannot see providers of the importing module.
+- **Fix:** the stub is its own `@Global()` `SeedOutboxModule` in [`seed.module.ts`](../../../apps/api/src/seed/seed.module.ts), imported by `SeedModule`, so every module sees it. Its `add` throws; the seed never deletes a photo.
+- **Lesson:** a provider that a module of the graph injects must be exported by a module it can see; in the API `Outbox` is global, so a test or tool graph that replaces it must be global too.
+
+### OpenAPI generation broke the build and the running dev server
+
+- **When:** 2026-11-29 · CAT-05 (#38)
+- **Symptom:** after `pnpm api:generate`, `tsc` emitted nothing: the `dist` folder had been wiped and the build output stayed missing.
+- **Cause:** the `openapi` script ran `nest build`, which wipes `dist`, while `tsconfig.tsbuildinfo` still said the files were up to date, so the next incremental build skipped emitting.
+- **Fix:** the script in [`apps/api/package.json`](../../../apps/api/package.json) compiles into `.openapi-build` (ignored by git) with `--incremental false`, runs the generator from there and never touches `dist`. It is safe while `pnpm dev` runs.
+- **Lesson:** a generator must not share an output folder or incremental state with the build that other processes use.
+
+### AWS SDK checksums broke uploads to S3-compatible storage
+
+- **When:** 2026-11-29 · CAT-05 (#38)
+- **Symptom:** uploads with the AWS SDK v3 failed against an S3-compatible server.
+- **Cause:** the SDK v3 defaults add checksums to requests and validate them in responses, which S3-compatible servers do not all support.
+- **Fix:** [`ObjectStorage`](../../../apps/api/src/storage/object-storage.ts) sets `requestChecksumCalculation` and `responseChecksumValidation` to `'WHEN_REQUIRED'`.
+- **Lesson:** when a client library upgrade changes protocol defaults, check them against every server it must talk to, not only the vendor's.
+
 ### Currency hard-coded as UAH
 
 - **When:** 2026-11-29 · PLT-17 (#143)

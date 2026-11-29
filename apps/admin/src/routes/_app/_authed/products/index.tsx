@@ -25,6 +25,7 @@ import {
 } from '#/components/ui/table';
 import { z } from 'zod';
 import { listCategoryTrees } from '#/server/taxonomies.functions';
+import type { ProductMedia } from '#/server/product-media.functions';
 import { listProducts } from '#/server/products.functions';
 
 const searchSchema = z.object({
@@ -38,6 +39,23 @@ export const Route = createFileRoute('/_app/_authed/products/')({
   loader: () => listCategoryTrees(),
   component: ProductList,
 });
+
+/** First photo as a small square; an empty square when the product has none. */
+function ProductThumbnail({ photo }: { photo: ProductMedia | undefined }) {
+  if (!photo) {
+    return <div aria-hidden className="bg-muted size-10 rounded-md" />;
+  }
+  return (
+    <img
+      src={photo.url}
+      alt={photo.alt ?? ''}
+      width={40}
+      height={40}
+      loading="lazy"
+      className="bg-muted size-10 rounded-md object-cover"
+    />
+  );
+}
 
 /** Select values cannot be empty: this stands for "no filter". */
 const ANY = '__any__';
@@ -165,6 +183,9 @@ function ProductList() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-16">
+                  <span className="sr-only">{t('columns.photo')}</span>
+                </TableHead>
                 <TableHead>{t('columns.name')}</TableHead>
                 <TableHead>{t('columns.sku')}</TableHead>
                 <TableHead>{t('columns.status')}</TableHead>
@@ -174,6 +195,9 @@ function ProductList() {
             <TableBody>
               {items.map((product) => (
                 <TableRow key={product.id}>
+                  <TableCell>
+                    <ProductThumbnail photo={product.media[0]} />
+                  </TableCell>
                   <TableCell className="font-medium">
                     <Link
                       to="/products/$id"

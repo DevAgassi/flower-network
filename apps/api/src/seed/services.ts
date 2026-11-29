@@ -1,5 +1,6 @@
 import type { INestApplicationContext } from '@nestjs/common';
 import { CatalogService } from '../catalog/catalog.service.js';
+import { ProductMediaService } from '../catalog/media.service.js';
 import { OptionTypeService } from '../catalog/option-types.service.js';
 import { TaxonomyService } from '../catalog/taxonomy.service.js';
 import { UsersService } from '../identity/users.service.js';
@@ -17,6 +18,7 @@ export interface SeedServices {
   users: UsersService;
   suppliers: SuppliersService;
   catalog: CatalogService;
+  media: ProductMediaService;
   taxonomy: TaxonomyService;
   optionTypes: OptionTypeService;
   receipts: GoodsReceiptsService;
@@ -35,6 +37,7 @@ export function resolveServices(app: INestApplicationContext): SeedServices {
     users: get(UsersService),
     suppliers: get(SuppliersService),
     catalog: get(CatalogService),
+    media: get(ProductMediaService),
     taxonomy: get(TaxonomyService),
     optionTypes: get(OptionTypeService),
     receipts: get(GoodsReceiptsService),

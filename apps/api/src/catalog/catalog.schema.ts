@@ -106,6 +106,9 @@ export const productVariants = pgTable(
       .on(t.productId)
       .where(sql`${t.isMaster}`),
     index('product_variants_product_id_idx').on(t.productId),
+    // Target of the composite foreign key of product_media: a photo can be
+    // bound only to a variant of its own product.
+    uniqueIndex('product_variants_id_product_id_unique').on(t.id, t.productId),
     check(
       'product_variants_sku_format',
       sql`${t.sku} ~ '^[A-Z0-9][A-Z0-9._-]*$'`,
@@ -339,7 +342,59 @@ export const prices = pgTable(
   ],
 );
 
+/**
+ * A photo of a product (CAT-05), optionally bound to one of its variants
+ * (`variant_id` null = the whole product). The object lives in S3 under
+ * `storage_key`; rows are hard-deleted (nothing in history points at a
+ * photo) and the object is removed afterwards through the outbox.
+ */
+export const productMedia = pgTable(
+  'product_media',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.id),
+    variantId: uuid('variant_id'),
+    storageKey: varchar('storage_key', { length: 300 }).notNull(),
+    contentType: varchar('content_type', { length: 100 }).notNull(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    byteSize: integer('byte_size').notNull(),
+    alt: varchar('alt', { length: 300 }),
+    /** Display order; gaps are allowed, ties fall back to the id. */
+    position: integer('position').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    // MATCH SIMPLE: not checked while variant_id is null.
+    foreignKey({
+      name: 'product_media_variant_of_product_fk',
+      columns: [t.variantId, t.productId],
+      foreignColumns: [productVariants.id, productVariants.productId],
+    }),
+    uniqueIndex('product_media_storage_key_unique').on(t.storageKey),
+    index('product_media_product_id_position_idx').on(t.productId, t.position),
+    index('product_media_variant_id_idx').on(t.variantId),
+    check('product_media_key_format', sql`${t.storageKey} ~ '^media/'`),
+    check(
+      'product_media_size_positive',
+      sql`${t.width} > 0 and ${t.height} > 0 and ${t.byteSize} > 0`,
+    ),
+    check('product_media_position_range', sql`${t.position} >= 0`),
+  ],
+);
+
 export type Product = typeof products.$inferSelect;
+export type ProductMedia = typeof productMedia.$inferSelect;
 export type ProductVariant = typeof productVariants.$inferSelect;
 export type ProductStatus = (typeof productStatus.enumValues)[number];
 export type KitType = (typeof kitType.enumValues)[number];

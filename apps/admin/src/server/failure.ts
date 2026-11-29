@@ -18,12 +18,21 @@ export type ApiError =
   | 'documentNotDraft'
   | 'documentStatusChanged'
   | 'insufficientStock'
-  | 'currencyLocked';
+  | 'currencyLocked'
+  | 'unsupportedImage'
+  | 'imageTooLarge'
+  | 'mediaLimitReached';
 
 /** Errors a 409 can map to. */
 export type ConflictError = Exclude<
   ApiError,
-  'forbidden' | 'invalid' | 'notFound' | 'insufficientStock'
+  | 'forbidden'
+  | 'invalid'
+  | 'notFound'
+  | 'insufficientStock'
+  | 'unsupportedImage'
+  | 'imageTooLarge'
+  | 'mediaLimitReached'
 >;
 
 /**
@@ -107,4 +116,26 @@ export function stockFailure(
     return { ok: false, error: 'insufficientStock', shortages };
   }
   return failure(response, conflict);
+}
+
+/** Photo problems the API names with a `code` on a 400. */
+const MEDIA_CODES: Record<string, ApiError> = {
+  unsupported_image: 'unsupportedImage',
+  image_too_large: 'imageTooLarge',
+  media_limit_reached: 'mediaLimitReached',
+};
+
+/** Like `failure`, for photo calls: a 400 with a known `code` gets its own message. */
+export function mediaFailure(
+  response: Response,
+  error: { code?: string } | undefined,
+): Failure {
+  const mapped =
+    response.status === 400 &&
+    error?.code &&
+    Object.hasOwn(MEDIA_CODES, error.code)
+      ? MEDIA_CODES[error.code]
+      : undefined;
+  if (mapped) return { ok: false, error: mapped };
+  return failure(response);
 }

@@ -35,11 +35,21 @@ Everything the apps need locally runs in Docker, defined in [compose.yaml](../..
 - **PostgreSQL uses host port 5433** so it can run next to another local PostgreSQL on 5432.
 - **pgAdmin** runs in desktop mode without its own login. Its entrypoint writes a `pgpass` file and `servers.json` from the compose variables, so the server is registered and never asks for a password. Safe only because the port is local; never expose it.
 - **Redis** runs with `maxmemory-policy noeviction` and AOF persistence, as BullMQ requires.
-- **S3** is RustFS (ADR-11): the MinIO image is no longer published on Docker Hub. The `s3-init` service creates the bucket with the AWS CLI and exits; `Exited (0)` is expected.
+- **S3** is RustFS (ADR-11): the MinIO image is no longer published on Docker Hub. The `s3-init` service creates the bucket with the AWS CLI, sets the public-read policy and exits; `Exited (0)` is expected. See [Object storage](#object-storage).
+- **Rerun the policy** with `docker compose up s3-init`: it is idempotent (the bucket is created only when missing, the policy is replaced every run).
 - **Prometheus** scrapes the apps on the host through `host.docker.internal` (API `:3001`, worker `:9464`); a target is DOWN while its process is not running. Config: [infra/prometheus/prometheus.yml](../../../infra/prometheus/prometheus.yml).
 - **Grafana** data source and dashboards are provisioned from [infra/grafana/](../../../infra/grafana/) and are read-only in the UI.
 - **Jaeger** keeps traces in memory; they are gone after a restart. It is not a Grafana data source: Grafana 13.2's Jaeger plugin still calls the `/api` endpoints that Jaeger 2.23 no longer serves (see the [journal](journal.md)).
 - Image versions are pinned; update them deliberately.
+
+## Object storage
+
+The API stores product photos in the bucket `flower-media` ([Product photos](../catalog/media.md)). The defaults of the `S3_*` variables match `compose.yaml`, so nothing needs to be set locally ([Configuration](configuration.md#variables)).
+
+- **Public read on `media/*` only.** `s3-init` applies a bucket policy that lets anyone `s3:GetObject` under `media/*` without credentials; the rest of the bucket stays private. The browser opens photos at `S3_PUBLIC_URL` (`http://localhost:9000/flower-media/media/...`).
+- **Path-style addressing** (`host/bucket/key`) is required by RustFS and is on by default when `S3_ENDPOINT` is set.
+- **CI** runs the same RustFS image as a service of the `database` job and applies the same bucket and policy ([CI](../../process/ci.md#environment)).
+- `docker compose down -v` deletes the stored photos together with the database; the next `pnpm db:seed --reset` creates new ones.
 
 ## Filling the database
 

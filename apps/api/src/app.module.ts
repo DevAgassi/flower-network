@@ -12,6 +12,7 @@ import { ObservabilityModule } from './observability/observability.module.js';
 import { AppOutboxModule } from './outbox/outbox.module.js';
 import { ProcurementModule } from './procurement/procurement.module.js';
 import { RedisModule } from './redis/redis.module.js';
+import { StorageModule } from './storage/storage.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 
 @Module({
@@ -20,6 +21,7 @@ import { SettingsModule } from './settings/settings.module.js';
     ObservabilityModule,
     DatabaseModule,
     RedisModule,
+    StorageModule,
     ScheduleModule.forRoot(),
     AppOutboxModule.register(),
     HealthModule,

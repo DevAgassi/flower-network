@@ -324,6 +324,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/products/{id}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a photo of a product
+         * @description JPEG, PNG or WebP up to 15 MB, detected from the bytes. Re-encoded as WebP, at most 2048 px, metadata removed; added at the end of the list. `400` carries a `code`: `unsupported_image`, `image_too_large`, `media_limit_reached` (20 per product).
+         */
+        post: operations["ProductMedia_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{id}/media/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the display order of the photos
+         * @description `mediaIds` must list every photo of the product exactly once.
+         */
+        put: operations["ProductMedia_setOrder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{id}/media/{mediaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a photo
+         * @description The row goes at once; the stored object is removed afterwards through the outbox.
+         */
+        delete: operations["ProductMedia_remove"];
+        options?: never;
+        head?: never;
+        /**
+         * Change the alt text or the variant of a photo
+         * @description `variantId: null` binds the photo to the whole product.
+         */
+        patch: operations["ProductMedia_update"];
+        trace?: never;
+    };
     "/taxonomies": {
         parameters: {
             query?: never;
@@ -1299,6 +1363,8 @@ export interface components {
             taxonIds: string[];
             /** @description Option types the product varies by, in order */
             optionTypeIds: string[];
+            /** @description Photos in display order */
+            media: components["schemas"]["ProductMedia"][];
             /** @description What can be sold: the non-master variants, or the master when there are none */
             sellableVariantIds: string[];
             /** Format: date-time */
@@ -1341,6 +1407,25 @@ export interface components {
             productName: string;
             /** @description Pieces per kit */
             qty: number;
+        };
+        ProductMedia: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uri
+             * @description Anonymous public URL of the WebP image
+             */
+            url: string;
+            width: number;
+            height: number;
+            alt: string | null;
+            /**
+             * Format: uuid
+             * @description Variant the photo belongs to; null for the whole product
+             */
+            variantId: string | null;
+            /** @description Display order, from 0 */
+            position: number;
         };
         CreateProductRequest: {
             name: string;
@@ -1446,6 +1531,19 @@ export interface components {
                 variantId: string;
                 qty: number;
             }[];
+        };
+        SetProductMediaOrderRequest: {
+            /** @description Every photo of the product, in the new order */
+            mediaIds: string[];
+        };
+        UpdateProductMediaRequest: {
+            /** @description Alt text; null or empty clears it */
+            alt?: string | null;
+            /**
+             * Format: uuid
+             * @description A live variant of the product, or null for the whole product
+             */
+            variantId?: string | null;
         };
         /** @description An independent tree of categories */
         Taxonomy: {
@@ -3680,6 +3778,251 @@ export interface operations {
             };
             /** @description The variant is a component of a live kit */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ProductMedia_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    alt?: string;
+                    /**
+                     * Format: uuid
+                     * @description A live variant of the product; omit for the whole product
+                     */
+                    variantId?: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductMedia"];
+                };
+            };
+            /** @description No file, `unsupported_image`, `image_too_large`, `media_limit_reached`, or a variant of another product */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `catalog:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Product not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ProductMedia_setOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetProductMediaOrderRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductMedia"][];
+                };
+            };
+            /** @description Missing, unknown or repeated photo ids */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `catalog:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Product not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ProductMedia_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                mediaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `catalog:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Product or photo not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ProductMedia_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                mediaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProductMediaRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductMedia"];
+                };
+            };
+            /** @description Nothing to change, or a foreign variant */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `catalog:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Product or photo not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

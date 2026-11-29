@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('./api', () => ({ onUnauthorized: vi.fn() }));
 
-const { failure, stockFailure } = await import('./failure');
+const { failure, mediaFailure, stockFailure } = await import('./failure');
 
 const variantId = '0198a0b0-0000-7000-8000-000000000001';
 const status = (code: number) => new Response(null, { status: code });
@@ -73,5 +73,33 @@ describe('stockFailure', () => {
     expect(() =>
       stockFailure(status(500), undefined, 'documentNotDraft'),
     ).toThrow();
+  });
+});
+
+describe('mediaFailure', () => {
+  it('maps the photo codes of a 400', () => {
+    expect(mediaFailure(status(400), { code: 'unsupported_image' })).toEqual({
+      ok: false,
+      error: 'unsupportedImage',
+    });
+    expect(mediaFailure(status(400), { code: 'image_too_large' })).toEqual({
+      ok: false,
+      error: 'imageTooLarge',
+    });
+    expect(mediaFailure(status(400), { code: 'media_limit_reached' })).toEqual({
+      ok: false,
+      error: 'mediaLimitReached',
+    });
+  });
+
+  it('falls back to the generic mapping', () => {
+    expect(mediaFailure(status(400), undefined)).toEqual({
+      ok: false,
+      error: 'invalid',
+    });
+    expect(mediaFailure(status(404), { code: 'unsupported_image' })).toEqual({
+      ok: false,
+      error: 'notFound',
+    });
   });
 });

@@ -45,6 +45,7 @@ import {
   variantOptionValues,
 } from './catalog.schema.js';
 import { assertValidComposition, type ComponentInput } from './composition.js';
+import { ProductMediaService, type ProductMediaView } from './media.service.js';
 import {
   assertValidCombination,
   collidesWithout,
@@ -81,6 +82,8 @@ export type ProductWithVariants = Product & {
   variants: VariantWithOptions[];
   taxonIds: string[];
   optionTypeIds: string[];
+  /** Photos in display order (CAT-05). */
+  media: ProductMediaView[];
 };
 
 /** What other modules show about a variant (stock, documents). */
@@ -173,6 +176,7 @@ export class CatalogService implements OnModuleInit {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     private readonly moneySources: MoneySourceRegistry,
+    private readonly media: ProductMediaService,
   ) {}
 
   onModuleInit(): void {
@@ -823,6 +827,8 @@ export class CatalogService implements OnModuleInit {
         .update(productVariants)
         .set({ deletedAt: new Date() })
         .where(eq(productVariants.id, variantId));
+      // Its photos stay and show for the whole product.
+      await this.media.detachVariant(tx, variantId);
     });
   }
 
@@ -1149,6 +1155,7 @@ export class CatalogService implements OnModuleInit {
           )
       : [];
     const priceOf = new Map(priceRows.map((p) => [p.variantId, p.amount]));
+    const mediaOf = await this.media.forProducts(ids);
     return rows.map((row) => {
       const typeIds = typeLinks
         .filter((l) => l.productId === row.id)
@@ -1176,6 +1183,7 @@ export class CatalogService implements OnModuleInit {
         taxonIds: links
           .filter((l) => l.productId === row.id)
           .map((l) => l.taxonId),
+        media: mediaOf.get(row.id) ?? [],
       };
     });
   }
