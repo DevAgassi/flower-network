@@ -17,7 +17,8 @@
     "name": "Name",
     "slug": "Slug",
     "slugHint": "Lowercase letters a-z, digits and single hyphens, for example ecuador-rose.",
-    "notBlank": "Enter more than spaces."
+    "notBlank": "Enter more than spaces.",
+    "reload": "Reload"
   },
   "nav": {
     "menu": "Main navigation",
@@ -28,7 +29,10 @@
     "products": "Products",
     "categories": "Categories",
     "locations": "Locations",
-    "options": "Options"
+    "options": "Options",
+    "stock": "Stock",
+    "goodsReceipts": "Goods receipts",
+    "suppliers": "Suppliers"
   },
   "login": {
     "title": "Sign in",
@@ -53,7 +57,10 @@
       "categories": "Category trees: what the products are grouped by.",
       "locations": "Stores and warehouses, their address and opening hours.",
       "staff": "Add and manage the people who work in the network.",
-      "options": "Option types such as size or color, and their values."
+      "options": "Option types such as size or color, and their values.",
+      "stock": "What each location holds: balances, batches and movements.",
+      "goodsReceipts": "Record deliveries from suppliers and put them on the shelf.",
+      "suppliers": "The companies the network buys from."
     }
   },
   "staff": {
@@ -136,7 +143,9 @@
     "optionTypesConflict": "The options cannot be changed: a product with variants cannot get a new option type, and removing one must not make two variants identical. Delete the variants first.",
     "variantTaken": "This SKU or combination of options is already used by another variant of the product, or the master variant is part of a bouquet recipe.",
     "usedInRecipe": "This item is a component of a bouquet. Remove it from the bouquet's composition first.",
-    "componentCannotBeKit": "This variant is a component of another bouquet, so it cannot be a bouquet itself."
+    "componentCannotBeKit": "This variant is a component of another bouquet, so it cannot be a bouquet itself.",
+    "supplierTaken": "A supplier with this name or tax id already exists.",
+    "documentNotDraft": "This document was posted or cancelled meanwhile. Reload the page."
   },
   "products": {
     "title": "Products",
@@ -382,6 +391,219 @@
       "createTitle": "Add value",
       "editTitle": "Edit value",
       "position": "Position"
+    }
+  },
+  "documents": {
+    "statuses": {
+      "draft": "Draft",
+      "posted": "Posted",
+      "cancelled": "Cancelled"
+    },
+    "money": {
+      "invalid": "Enter an amount like 12 or 12,50.",
+      "tooLarge": "The amount is too large (at most 100 000 000 UAH)."
+    },
+    "variantPicker": {
+      "title": "Add product",
+      "description": "Search by product name and pick a variant.",
+      "search": "Search products",
+      "searchButton": "Search",
+      "empty": "No products found.",
+      "loadFailed": "Could not load products."
+    }
+  },
+  "stock": {
+    "title": "Stock",
+    "location": "Location",
+    "noLocations": "There are no locations you can see stock for.",
+    "loadFailed": "Could not load the stock.",
+    "filteredByVariant": "Filtered by variant",
+    "filteredBySku": "Variant: {sku}",
+    "clearVariant": "Show all variants",
+    "tabs": {
+      "label": "Stock views",
+      "balances": "Balances",
+      "batches": "Batches",
+      "movements": "Movements"
+    },
+    "empty": {
+      "balances": "There is no stock at this location yet.",
+      "batches": "There are no open batches.",
+      "movements": "There are no movements."
+    },
+    "columns": {
+      "product": "Product",
+      "sku": "SKU",
+      "physical": "Physical",
+      "reserved": "Reserved",
+      "available": "Available",
+      "updatedAt": "Updated",
+      "actions": "Actions",
+      "receivedAt": "Received",
+      "received": "Pieces received",
+      "remaining": "Remaining",
+      "unitCost": "Unit cost",
+      "source": "Source",
+      "date": "Date",
+      "type": "Type",
+      "qty": "Change",
+      "qtyAfter": "Balance after",
+      "reason": "Reason"
+    },
+    "movementTypes": {
+      "receipt": "Goods receipt",
+      "sale_online": "Online sale",
+      "sale_pos": "Shop sale",
+      "return": "Return",
+      "write_off": "Write-off",
+      "transfer_out": "Transfer out",
+      "transfer_in": "Transfer in",
+      "transfer_loss": "Transfer loss",
+      "assembly_consume": "Assembly: used",
+      "assembly_produce": "Assembly: produced",
+      "count_adjustment": "Count adjustment"
+    },
+    "sourceTypes": {
+      "goods_receipt": "Goods receipt",
+      "order": "Order",
+      "stock_transfer": "Stock transfer",
+      "stock_count": "Stock count",
+      "return": "Return",
+      "write_off": "Write-off",
+      "assembly": "Assembly"
+    }
+  },
+  "suppliers": {
+    "title": "Suppliers",
+    "add": "Add supplier",
+    "empty": "There are no suppliers yet.",
+    "emptyFiltered": "No suppliers match the search.",
+    "loadFailed": "Could not load the suppliers.",
+    "statuses": {
+      "active": "Active",
+      "archived": "Archived"
+    },
+    "filters": {
+      "search": "Search by name or tax id",
+      "showArchived": "Show archived"
+    },
+    "columns": {
+      "name": "Name",
+      "taxId": "Tax id",
+      "contact": "Contact",
+      "phone": "Phone",
+      "status": "Status"
+    },
+    "create": {
+      "title": "Add supplier",
+      "description": "A company the network buys goods from.",
+      "submit": "Add supplier"
+    },
+    "form": {
+      "name": "Name",
+      "taxId": "Tax id",
+      "taxIdHint": "8 digits (EDRPOU) or 10 digits (RNOKPP).",
+      "contactName": "Contact person",
+      "phone": "Phone",
+      "phoneHint": "Digits, spaces, (), - and a leading +.",
+      "email": "Email",
+      "address": "Address",
+      "note": "Note"
+    },
+    "detail": {
+      "saved": "Saved.",
+      "archivedNote": "This supplier is archived: it is kept for history and cannot get new receipts.",
+      "archive": "Archive",
+      "restore": "Restore",
+      "archiveTitle": "Archive the supplier?",
+      "archiveDescription": "{name} will no longer be offered for new receipts. Its old receipts stay. You can restore it later.",
+      "receipts": "Receipts from this supplier"
+    }
+  },
+  "goodsReceipts": {
+    "title": "Goods receipts",
+    "add": "New receipt",
+    "empty": "There are no goods receipts yet.",
+    "emptyFiltered": "No receipts match the filters.",
+    "loadFailed": "Could not load the receipts.",
+    "filters": {
+      "status": "Status",
+      "anyStatus": "Any status",
+      "location": "Location",
+      "anyLocation": "Any location",
+      "supplier": "Supplier: {name}",
+      "supplierGeneric": "One supplier",
+      "removeSupplier": "Remove the supplier filter",
+      "clear": "Clear filters"
+    },
+    "columns": {
+      "number": "Number",
+      "date": "Date",
+      "supplier": "Supplier",
+      "location": "Location",
+      "lines": "Lines",
+      "total": "Total cost",
+      "status": "Status"
+    },
+    "create": {
+      "title": "New goods receipt",
+      "description": "Record a delivery as a draft. The stock changes when you post it.",
+      "submit": "Save draft"
+    },
+    "supplierPicker": {
+      "choose": "Choose a supplier",
+      "title": "Choose a supplier",
+      "description": "Only active suppliers are offered.",
+      "search": "Search by name or tax id",
+      "searchButton": "Search",
+      "empty": "No suppliers found.",
+      "loadFailed": "Could not load the suppliers."
+    },
+    "form": {
+      "supplier": "Supplier",
+      "location": "Location",
+      "chooseLocation": "Choose a location",
+      "supplierDocument": "Supplier's document number",
+      "receivedAt": "Received at",
+      "receivedAtHint": "Leave empty to use the time of posting.",
+      "note": "Note",
+      "lines": "Lines",
+      "noLines": "Add at least one product.",
+      "addProduct": "Add product",
+      "total": "Total",
+      "fixProblems": "Fix the highlighted fields before saving.",
+      "columns": {
+        "product": "Product",
+        "sku": "SKU",
+        "qty": "Quantity",
+        "unitCost": "Unit cost",
+        "lineTotal": "Line total"
+      },
+      "problems": {
+        "supplier": "Choose a supplier.",
+        "location": "Choose a location.",
+        "noLines": "Add at least one product.",
+        "qty": "A whole number from 1 to {max}.",
+        "receivedAtFuture": "The date cannot be in the future."
+      }
+    },
+    "view": {
+      "createdAt": "Created",
+      "postedAt": "Posted",
+      "cancelledAt": "Cancelled"
+    },
+    "detail": {
+      "saved": "Saved.",
+      "post": "Post",
+      "cancel": "Cancel receipt",
+      "saveBeforePost": "Save the changes before posting.",
+      "postTitle": "Post {number}?",
+      "postDescription": "The stock is added and the receipt can no longer be changed.",
+      "cancelTitle": "Cancel {number}?",
+      "cancelDescription": "The draft is dropped and no stock is added. This cannot be undone."
+    },
+    "errors": {
+      "rejected": "The receipt was rejected. Check that the supplier and the location are active, every product can hold stock and the date is not in the future."
     }
   }
 }

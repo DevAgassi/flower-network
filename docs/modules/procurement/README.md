@@ -37,7 +37,11 @@ flowchart LR
 
 - Data: `suppliers`, `goods_receipts`, `goods_receipt_items`. Only this module reads or writes them.
 - Events: none yet.
-- No staff guide yet: there is no admin screen until ADM-03 ([#50](https://github.com/DevAgassi/flower-network/issues/50)).
+
+## Guides
+
+- [Manage suppliers](guides/suppliers.md): owner and admin.
+- [Receive goods](guides/goods-receipts.md): owner and admin.
 
 ## Journal
 

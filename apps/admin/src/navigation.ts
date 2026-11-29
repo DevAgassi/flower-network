@@ -1,10 +1,13 @@
 import type { ApiSchemas } from '@flower/api-client';
 import {
+  Boxes,
   FolderTree,
   House,
   SlidersHorizontal,
   Package,
+  PackagePlus,
   Store,
+  Truck,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -18,16 +21,30 @@ export interface NavItem {
     | '/taxonomies'
     | '/option-types'
     | '/locations'
+    | '/stock'
+    | '/goods-receipts'
+    | '/suppliers'
     | '/staff';
   /** Key inside the `nav` namespace of the catalog. */
   labelKey:
-    'home' | 'products' | 'categories' | 'options' | 'locations' | 'staff';
+    | 'home'
+    | 'products'
+    | 'categories'
+    | 'options'
+    | 'locations'
+    | 'stock'
+    | 'goodsReceipts'
+    | 'suppliers'
+    | 'staff';
   /** Key inside the `home` namespace: the card description of the section. Not set for Home itself. */
   descriptionKey?:
     | 'descriptions.products'
     | 'descriptions.categories'
     | 'descriptions.options'
     | 'descriptions.locations'
+    | 'descriptions.stock'
+    | 'descriptions.goodsReceipts'
+    | 'descriptions.suppliers'
     | 'descriptions.staff';
   icon: LucideIcon;
   /** Items without a permission are shown to every signed-in user. */
@@ -63,6 +80,27 @@ export const NAV_ITEMS: readonly NavItem[] = [
     descriptionKey: 'descriptions.locations',
     icon: Store,
     permission: 'locations:manage',
+  },
+  {
+    to: '/stock',
+    labelKey: 'stock',
+    descriptionKey: 'descriptions.stock',
+    icon: Boxes,
+    permission: 'inventory:read',
+  },
+  {
+    to: '/goods-receipts',
+    labelKey: 'goodsReceipts',
+    descriptionKey: 'descriptions.goodsReceipts',
+    icon: PackagePlus,
+    permission: 'procurement:read',
+  },
+  {
+    to: '/suppliers',
+    labelKey: 'suppliers',
+    descriptionKey: 'descriptions.suppliers',
+    icon: Truck,
+    permission: 'procurement:read',
   },
   {
     to: '/staff',

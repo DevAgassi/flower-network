@@ -14,11 +14,17 @@ import { Route as AppAuthedRouteImport } from './routes/_app/_authed'
 import { Route as AppLoginRouteImport } from './routes/_app/login'
 import { Route as AppAuthedIndexRouteImport } from './routes/_app/_authed/index'
 import { Route as AppAuthedSplatRouteImport } from './routes/_app/_authed/$'
+import { Route as AppAuthedGoodsReceiptsRouteImport } from './routes/_app/_authed/goods-receipts'
 import { Route as AppAuthedLocationsRouteImport } from './routes/_app/_authed/locations'
 import { Route as AppAuthedOptionTypesRouteImport } from './routes/_app/_authed/option-types'
 import { Route as AppAuthedProductsRouteImport } from './routes/_app/_authed/products'
 import { Route as AppAuthedStaffRouteImport } from './routes/_app/_authed/staff'
+import { Route as AppAuthedStockRouteImport } from './routes/_app/_authed/stock'
+import { Route as AppAuthedSuppliersRouteImport } from './routes/_app/_authed/suppliers'
 import { Route as AppAuthedTaxonomiesRouteImport } from './routes/_app/_authed/taxonomies'
+import { Route as AppAuthedGoodsReceiptsIndexRouteImport } from './routes/_app/_authed/goods-receipts/index'
+import { Route as AppAuthedGoodsReceiptsIdRouteImport } from './routes/_app/_authed/goods-receipts/$id'
+import { Route as AppAuthedGoodsReceiptsNewRouteImport } from './routes/_app/_authed/goods-receipts/new'
 import { Route as AppAuthedLocationsIndexRouteImport } from './routes/_app/_authed/locations/index'
 import { Route as AppAuthedLocationsIdRouteImport } from './routes/_app/_authed/locations/$id'
 import { Route as AppAuthedLocationsNewRouteImport } from './routes/_app/_authed/locations/new'
@@ -28,6 +34,10 @@ import { Route as AppAuthedProductsNewRouteImport } from './routes/_app/_authed/
 import { Route as AppAuthedStaffIndexRouteImport } from './routes/_app/_authed/staff/index'
 import { Route as AppAuthedStaffIdRouteImport } from './routes/_app/_authed/staff/$id'
 import { Route as AppAuthedStaffNewRouteImport } from './routes/_app/_authed/staff/new'
+import { Route as AppAuthedStockIndexRouteImport } from './routes/_app/_authed/stock/index'
+import { Route as AppAuthedSuppliersIndexRouteImport } from './routes/_app/_authed/suppliers/index'
+import { Route as AppAuthedSuppliersIdRouteImport } from './routes/_app/_authed/suppliers/$id'
+import { Route as AppAuthedSuppliersNewRouteImport } from './routes/_app/_authed/suppliers/new'
 import { Route as AppAuthedTaxonomiesIndexRouteImport } from './routes/_app/_authed/taxonomies/index'
 import { Route as AppAuthedTaxonomiesIdRouteImport } from './routes/_app/_authed/taxonomies/$id'
 
@@ -54,6 +64,11 @@ const AppAuthedSplatRoute = AppAuthedSplatRouteImport.update({
   path: '/$',
   getParentRoute: () => AppAuthedRoute,
 } as any)
+const AppAuthedGoodsReceiptsRoute = AppAuthedGoodsReceiptsRouteImport.update({
+  id: '/goods-receipts',
+  path: '/goods-receipts',
+  getParentRoute: () => AppAuthedRoute,
+} as any)
 const AppAuthedLocationsRoute = AppAuthedLocationsRouteImport.update({
   id: '/locations',
   path: '/locations',
@@ -74,11 +89,39 @@ const AppAuthedStaffRoute = AppAuthedStaffRouteImport.update({
   path: '/staff',
   getParentRoute: () => AppAuthedRoute,
 } as any)
+const AppAuthedStockRoute = AppAuthedStockRouteImport.update({
+  id: '/stock',
+  path: '/stock',
+  getParentRoute: () => AppAuthedRoute,
+} as any)
+const AppAuthedSuppliersRoute = AppAuthedSuppliersRouteImport.update({
+  id: '/suppliers',
+  path: '/suppliers',
+  getParentRoute: () => AppAuthedRoute,
+} as any)
 const AppAuthedTaxonomiesRoute = AppAuthedTaxonomiesRouteImport.update({
   id: '/taxonomies',
   path: '/taxonomies',
   getParentRoute: () => AppAuthedRoute,
 } as any)
+const AppAuthedGoodsReceiptsIndexRoute =
+  AppAuthedGoodsReceiptsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AppAuthedGoodsReceiptsRoute,
+  } as any)
+const AppAuthedGoodsReceiptsIdRoute =
+  AppAuthedGoodsReceiptsIdRouteImport.update({
+    id: '/$id',
+    path: '/$id',
+    getParentRoute: () => AppAuthedGoodsReceiptsRoute,
+  } as any)
+const AppAuthedGoodsReceiptsNewRoute =
+  AppAuthedGoodsReceiptsNewRouteImport.update({
+    id: '/new',
+    path: '/new',
+    getParentRoute: () => AppAuthedGoodsReceiptsRoute,
+  } as any)
 const AppAuthedLocationsIndexRoute = AppAuthedLocationsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -124,6 +167,26 @@ const AppAuthedStaffNewRoute = AppAuthedStaffNewRouteImport.update({
   path: '/new',
   getParentRoute: () => AppAuthedStaffRoute,
 } as any)
+const AppAuthedStockIndexRoute = AppAuthedStockIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppAuthedStockRoute,
+} as any)
+const AppAuthedSuppliersIndexRoute = AppAuthedSuppliersIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppAuthedSuppliersRoute,
+} as any)
+const AppAuthedSuppliersIdRoute = AppAuthedSuppliersIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AppAuthedSuppliersRoute,
+} as any)
+const AppAuthedSuppliersNewRoute = AppAuthedSuppliersNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppAuthedSuppliersRoute,
+} as any)
 const AppAuthedTaxonomiesIndexRoute =
   AppAuthedTaxonomiesIndexRouteImport.update({
     id: '/',
@@ -140,21 +203,31 @@ export interface FileRoutesByFullPath {
   '/': typeof AppAuthedIndexRoute
   '/login': typeof AppLoginRoute
   '/$': typeof AppAuthedSplatRoute
+  '/goods-receipts': typeof AppAuthedGoodsReceiptsRouteWithChildren
   '/locations': typeof AppAuthedLocationsRouteWithChildren
   '/option-types': typeof AppAuthedOptionTypesRoute
   '/products': typeof AppAuthedProductsRouteWithChildren
   '/staff': typeof AppAuthedStaffRouteWithChildren
+  '/stock': typeof AppAuthedStockRouteWithChildren
+  '/suppliers': typeof AppAuthedSuppliersRouteWithChildren
   '/taxonomies': typeof AppAuthedTaxonomiesRouteWithChildren
+  '/goods-receipts/$id': typeof AppAuthedGoodsReceiptsIdRoute
+  '/goods-receipts/new': typeof AppAuthedGoodsReceiptsNewRoute
   '/locations/$id': typeof AppAuthedLocationsIdRoute
   '/locations/new': typeof AppAuthedLocationsNewRoute
   '/products/$id': typeof AppAuthedProductsIdRoute
   '/products/new': typeof AppAuthedProductsNewRoute
   '/staff/$id': typeof AppAuthedStaffIdRoute
   '/staff/new': typeof AppAuthedStaffNewRoute
+  '/suppliers/$id': typeof AppAuthedSuppliersIdRoute
+  '/suppliers/new': typeof AppAuthedSuppliersNewRoute
   '/taxonomies/$id': typeof AppAuthedTaxonomiesIdRoute
+  '/goods-receipts/': typeof AppAuthedGoodsReceiptsIndexRoute
   '/locations/': typeof AppAuthedLocationsIndexRoute
   '/products/': typeof AppAuthedProductsIndexRoute
   '/staff/': typeof AppAuthedStaffIndexRoute
+  '/stock/': typeof AppAuthedStockIndexRoute
+  '/suppliers/': typeof AppAuthedSuppliersIndexRoute
   '/taxonomies/': typeof AppAuthedTaxonomiesIndexRoute
 }
 export interface FileRoutesByTo {
@@ -162,16 +235,23 @@ export interface FileRoutesByTo {
   '/login': typeof AppLoginRoute
   '/$': typeof AppAuthedSplatRoute
   '/option-types': typeof AppAuthedOptionTypesRoute
+  '/goods-receipts/$id': typeof AppAuthedGoodsReceiptsIdRoute
+  '/goods-receipts/new': typeof AppAuthedGoodsReceiptsNewRoute
   '/locations/$id': typeof AppAuthedLocationsIdRoute
   '/locations/new': typeof AppAuthedLocationsNewRoute
   '/products/$id': typeof AppAuthedProductsIdRoute
   '/products/new': typeof AppAuthedProductsNewRoute
   '/staff/$id': typeof AppAuthedStaffIdRoute
   '/staff/new': typeof AppAuthedStaffNewRoute
+  '/suppliers/$id': typeof AppAuthedSuppliersIdRoute
+  '/suppliers/new': typeof AppAuthedSuppliersNewRoute
   '/taxonomies/$id': typeof AppAuthedTaxonomiesIdRoute
+  '/goods-receipts': typeof AppAuthedGoodsReceiptsIndexRoute
   '/locations': typeof AppAuthedLocationsIndexRoute
   '/products': typeof AppAuthedProductsIndexRoute
   '/staff': typeof AppAuthedStaffIndexRoute
+  '/stock': typeof AppAuthedStockIndexRoute
+  '/suppliers': typeof AppAuthedSuppliersIndexRoute
   '/taxonomies': typeof AppAuthedTaxonomiesIndexRoute
 }
 export interface FileRoutesById {
@@ -180,22 +260,32 @@ export interface FileRoutesById {
   '/_app/_authed': typeof AppAuthedRouteWithChildren
   '/_app/login': typeof AppLoginRoute
   '/_app/_authed/$': typeof AppAuthedSplatRoute
+  '/_app/_authed/goods-receipts': typeof AppAuthedGoodsReceiptsRouteWithChildren
   '/_app/_authed/locations': typeof AppAuthedLocationsRouteWithChildren
   '/_app/_authed/option-types': typeof AppAuthedOptionTypesRoute
   '/_app/_authed/products': typeof AppAuthedProductsRouteWithChildren
   '/_app/_authed/staff': typeof AppAuthedStaffRouteWithChildren
+  '/_app/_authed/stock': typeof AppAuthedStockRouteWithChildren
+  '/_app/_authed/suppliers': typeof AppAuthedSuppliersRouteWithChildren
   '/_app/_authed/taxonomies': typeof AppAuthedTaxonomiesRouteWithChildren
   '/_app/_authed/': typeof AppAuthedIndexRoute
+  '/_app/_authed/goods-receipts/$id': typeof AppAuthedGoodsReceiptsIdRoute
+  '/_app/_authed/goods-receipts/new': typeof AppAuthedGoodsReceiptsNewRoute
   '/_app/_authed/locations/$id': typeof AppAuthedLocationsIdRoute
   '/_app/_authed/locations/new': typeof AppAuthedLocationsNewRoute
   '/_app/_authed/products/$id': typeof AppAuthedProductsIdRoute
   '/_app/_authed/products/new': typeof AppAuthedProductsNewRoute
   '/_app/_authed/staff/$id': typeof AppAuthedStaffIdRoute
   '/_app/_authed/staff/new': typeof AppAuthedStaffNewRoute
+  '/_app/_authed/suppliers/$id': typeof AppAuthedSuppliersIdRoute
+  '/_app/_authed/suppliers/new': typeof AppAuthedSuppliersNewRoute
   '/_app/_authed/taxonomies/$id': typeof AppAuthedTaxonomiesIdRoute
+  '/_app/_authed/goods-receipts/': typeof AppAuthedGoodsReceiptsIndexRoute
   '/_app/_authed/locations/': typeof AppAuthedLocationsIndexRoute
   '/_app/_authed/products/': typeof AppAuthedProductsIndexRoute
   '/_app/_authed/staff/': typeof AppAuthedStaffIndexRoute
+  '/_app/_authed/stock/': typeof AppAuthedStockIndexRoute
+  '/_app/_authed/suppliers/': typeof AppAuthedSuppliersIndexRoute
   '/_app/_authed/taxonomies/': typeof AppAuthedTaxonomiesIndexRoute
 }
 export interface FileRouteTypes {
@@ -204,21 +294,31 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/$'
+    | '/goods-receipts'
     | '/locations'
     | '/option-types'
     | '/products'
     | '/staff'
+    | '/stock'
+    | '/suppliers'
     | '/taxonomies'
+    | '/goods-receipts/$id'
+    | '/goods-receipts/new'
     | '/locations/$id'
     | '/locations/new'
     | '/products/$id'
     | '/products/new'
     | '/staff/$id'
     | '/staff/new'
+    | '/suppliers/$id'
+    | '/suppliers/new'
     | '/taxonomies/$id'
+    | '/goods-receipts/'
     | '/locations/'
     | '/products/'
     | '/staff/'
+    | '/stock/'
+    | '/suppliers/'
     | '/taxonomies/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -226,16 +326,23 @@ export interface FileRouteTypes {
     | '/login'
     | '/$'
     | '/option-types'
+    | '/goods-receipts/$id'
+    | '/goods-receipts/new'
     | '/locations/$id'
     | '/locations/new'
     | '/products/$id'
     | '/products/new'
     | '/staff/$id'
     | '/staff/new'
+    | '/suppliers/$id'
+    | '/suppliers/new'
     | '/taxonomies/$id'
+    | '/goods-receipts'
     | '/locations'
     | '/products'
     | '/staff'
+    | '/stock'
+    | '/suppliers'
     | '/taxonomies'
   id:
     | '__root__'
@@ -243,22 +350,32 @@ export interface FileRouteTypes {
     | '/_app/_authed'
     | '/_app/login'
     | '/_app/_authed/$'
+    | '/_app/_authed/goods-receipts'
     | '/_app/_authed/locations'
     | '/_app/_authed/option-types'
     | '/_app/_authed/products'
     | '/_app/_authed/staff'
+    | '/_app/_authed/stock'
+    | '/_app/_authed/suppliers'
     | '/_app/_authed/taxonomies'
     | '/_app/_authed/'
+    | '/_app/_authed/goods-receipts/$id'
+    | '/_app/_authed/goods-receipts/new'
     | '/_app/_authed/locations/$id'
     | '/_app/_authed/locations/new'
     | '/_app/_authed/products/$id'
     | '/_app/_authed/products/new'
     | '/_app/_authed/staff/$id'
     | '/_app/_authed/staff/new'
+    | '/_app/_authed/suppliers/$id'
+    | '/_app/_authed/suppliers/new'
     | '/_app/_authed/taxonomies/$id'
+    | '/_app/_authed/goods-receipts/'
     | '/_app/_authed/locations/'
     | '/_app/_authed/products/'
     | '/_app/_authed/staff/'
+    | '/_app/_authed/stock/'
+    | '/_app/_authed/suppliers/'
     | '/_app/_authed/taxonomies/'
   fileRoutesById: FileRoutesById
 }
@@ -303,6 +420,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuthedSplatRouteImport
       parentRoute: typeof AppAuthedRoute
     }
+    '/_app/_authed/goods-receipts': {
+      id: '/_app/_authed/goods-receipts'
+      path: '/goods-receipts'
+      fullPath: '/goods-receipts'
+      preLoaderRoute: typeof AppAuthedGoodsReceiptsRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
     '/_app/_authed/locations': {
       id: '/_app/_authed/locations'
       path: '/locations'
@@ -331,12 +455,47 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuthedStaffRouteImport
       parentRoute: typeof AppAuthedRoute
     }
+    '/_app/_authed/stock': {
+      id: '/_app/_authed/stock'
+      path: '/stock'
+      fullPath: '/stock'
+      preLoaderRoute: typeof AppAuthedStockRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
+    '/_app/_authed/suppliers': {
+      id: '/_app/_authed/suppliers'
+      path: '/suppliers'
+      fullPath: '/suppliers'
+      preLoaderRoute: typeof AppAuthedSuppliersRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
     '/_app/_authed/taxonomies': {
       id: '/_app/_authed/taxonomies'
       path: '/taxonomies'
       fullPath: '/taxonomies'
       preLoaderRoute: typeof AppAuthedTaxonomiesRouteImport
       parentRoute: typeof AppAuthedRoute
+    }
+    '/_app/_authed/goods-receipts/': {
+      id: '/_app/_authed/goods-receipts/'
+      path: '/'
+      fullPath: '/goods-receipts/'
+      preLoaderRoute: typeof AppAuthedGoodsReceiptsIndexRouteImport
+      parentRoute: typeof AppAuthedGoodsReceiptsRoute
+    }
+    '/_app/_authed/goods-receipts/$id': {
+      id: '/_app/_authed/goods-receipts/$id'
+      path: '/$id'
+      fullPath: '/goods-receipts/$id'
+      preLoaderRoute: typeof AppAuthedGoodsReceiptsIdRouteImport
+      parentRoute: typeof AppAuthedGoodsReceiptsRoute
+    }
+    '/_app/_authed/goods-receipts/new': {
+      id: '/_app/_authed/goods-receipts/new'
+      path: '/new'
+      fullPath: '/goods-receipts/new'
+      preLoaderRoute: typeof AppAuthedGoodsReceiptsNewRouteImport
+      parentRoute: typeof AppAuthedGoodsReceiptsRoute
     }
     '/_app/_authed/locations/': {
       id: '/_app/_authed/locations/'
@@ -401,6 +560,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuthedStaffNewRouteImport
       parentRoute: typeof AppAuthedStaffRoute
     }
+    '/_app/_authed/stock/': {
+      id: '/_app/_authed/stock/'
+      path: '/'
+      fullPath: '/stock/'
+      preLoaderRoute: typeof AppAuthedStockIndexRouteImport
+      parentRoute: typeof AppAuthedStockRoute
+    }
+    '/_app/_authed/suppliers/': {
+      id: '/_app/_authed/suppliers/'
+      path: '/'
+      fullPath: '/suppliers/'
+      preLoaderRoute: typeof AppAuthedSuppliersIndexRouteImport
+      parentRoute: typeof AppAuthedSuppliersRoute
+    }
+    '/_app/_authed/suppliers/$id': {
+      id: '/_app/_authed/suppliers/$id'
+      path: '/$id'
+      fullPath: '/suppliers/$id'
+      preLoaderRoute: typeof AppAuthedSuppliersIdRouteImport
+      parentRoute: typeof AppAuthedSuppliersRoute
+    }
+    '/_app/_authed/suppliers/new': {
+      id: '/_app/_authed/suppliers/new'
+      path: '/new'
+      fullPath: '/suppliers/new'
+      preLoaderRoute: typeof AppAuthedSuppliersNewRouteImport
+      parentRoute: typeof AppAuthedSuppliersRoute
+    }
     '/_app/_authed/taxonomies/': {
       id: '/_app/_authed/taxonomies/'
       path: '/'
@@ -417,6 +604,24 @@ declare module '@tanstack/react-router' {
     }
   }
 }
+
+interface AppAuthedGoodsReceiptsRouteChildren {
+  AppAuthedGoodsReceiptsIdRoute: typeof AppAuthedGoodsReceiptsIdRoute
+  AppAuthedGoodsReceiptsNewRoute: typeof AppAuthedGoodsReceiptsNewRoute
+  AppAuthedGoodsReceiptsIndexRoute: typeof AppAuthedGoodsReceiptsIndexRoute
+}
+
+const AppAuthedGoodsReceiptsRouteChildren: AppAuthedGoodsReceiptsRouteChildren =
+  {
+    AppAuthedGoodsReceiptsIdRoute: AppAuthedGoodsReceiptsIdRoute,
+    AppAuthedGoodsReceiptsNewRoute: AppAuthedGoodsReceiptsNewRoute,
+    AppAuthedGoodsReceiptsIndexRoute: AppAuthedGoodsReceiptsIndexRoute,
+  }
+
+const AppAuthedGoodsReceiptsRouteWithChildren =
+  AppAuthedGoodsReceiptsRoute._addFileChildren(
+    AppAuthedGoodsReceiptsRouteChildren,
+  )
 
 interface AppAuthedLocationsRouteChildren {
   AppAuthedLocationsIdRoute: typeof AppAuthedLocationsIdRoute
@@ -464,6 +669,33 @@ const AppAuthedStaffRouteWithChildren = AppAuthedStaffRoute._addFileChildren(
   AppAuthedStaffRouteChildren,
 )
 
+interface AppAuthedStockRouteChildren {
+  AppAuthedStockIndexRoute: typeof AppAuthedStockIndexRoute
+}
+
+const AppAuthedStockRouteChildren: AppAuthedStockRouteChildren = {
+  AppAuthedStockIndexRoute: AppAuthedStockIndexRoute,
+}
+
+const AppAuthedStockRouteWithChildren = AppAuthedStockRoute._addFileChildren(
+  AppAuthedStockRouteChildren,
+)
+
+interface AppAuthedSuppliersRouteChildren {
+  AppAuthedSuppliersIdRoute: typeof AppAuthedSuppliersIdRoute
+  AppAuthedSuppliersNewRoute: typeof AppAuthedSuppliersNewRoute
+  AppAuthedSuppliersIndexRoute: typeof AppAuthedSuppliersIndexRoute
+}
+
+const AppAuthedSuppliersRouteChildren: AppAuthedSuppliersRouteChildren = {
+  AppAuthedSuppliersIdRoute: AppAuthedSuppliersIdRoute,
+  AppAuthedSuppliersNewRoute: AppAuthedSuppliersNewRoute,
+  AppAuthedSuppliersIndexRoute: AppAuthedSuppliersIndexRoute,
+}
+
+const AppAuthedSuppliersRouteWithChildren =
+  AppAuthedSuppliersRoute._addFileChildren(AppAuthedSuppliersRouteChildren)
+
 interface AppAuthedTaxonomiesRouteChildren {
   AppAuthedTaxonomiesIdRoute: typeof AppAuthedTaxonomiesIdRoute
   AppAuthedTaxonomiesIndexRoute: typeof AppAuthedTaxonomiesIndexRoute
@@ -479,20 +711,26 @@ const AppAuthedTaxonomiesRouteWithChildren =
 
 interface AppAuthedRouteChildren {
   AppAuthedSplatRoute: typeof AppAuthedSplatRoute
+  AppAuthedGoodsReceiptsRoute: typeof AppAuthedGoodsReceiptsRouteWithChildren
   AppAuthedLocationsRoute: typeof AppAuthedLocationsRouteWithChildren
   AppAuthedOptionTypesRoute: typeof AppAuthedOptionTypesRoute
   AppAuthedProductsRoute: typeof AppAuthedProductsRouteWithChildren
   AppAuthedStaffRoute: typeof AppAuthedStaffRouteWithChildren
+  AppAuthedStockRoute: typeof AppAuthedStockRouteWithChildren
+  AppAuthedSuppliersRoute: typeof AppAuthedSuppliersRouteWithChildren
   AppAuthedTaxonomiesRoute: typeof AppAuthedTaxonomiesRouteWithChildren
   AppAuthedIndexRoute: typeof AppAuthedIndexRoute
 }
 
 const AppAuthedRouteChildren: AppAuthedRouteChildren = {
   AppAuthedSplatRoute: AppAuthedSplatRoute,
+  AppAuthedGoodsReceiptsRoute: AppAuthedGoodsReceiptsRouteWithChildren,
   AppAuthedLocationsRoute: AppAuthedLocationsRouteWithChildren,
   AppAuthedOptionTypesRoute: AppAuthedOptionTypesRoute,
   AppAuthedProductsRoute: AppAuthedProductsRouteWithChildren,
   AppAuthedStaffRoute: AppAuthedStaffRouteWithChildren,
+  AppAuthedStockRoute: AppAuthedStockRouteWithChildren,
+  AppAuthedSuppliersRoute: AppAuthedSuppliersRouteWithChildren,
   AppAuthedTaxonomiesRoute: AppAuthedTaxonomiesRouteWithChildren,
   AppAuthedIndexRoute: AppAuthedIndexRoute,
 }

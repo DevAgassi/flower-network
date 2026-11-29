@@ -3,6 +3,7 @@ import {
   currencyFractionDigits,
   formatMoney,
   minorToDecimal,
+  parseMoneyInput,
   toMinorUnits,
 } from './money.js';
 
@@ -81,5 +82,44 @@ describe('formatMoney', () => {
 
   it('rejects a non-integer string amount', () => {
     expect(() => formatMoney('12.50', 'UAH', 'en')).toThrow(RangeError);
+  });
+});
+
+describe('parseMoneyInput', () => {
+  it.each([
+    ['12', 2, 1200n],
+    ['12.5', 2, 1250n],
+    ['12,50', 2, 1250n],
+    ['0.05', 2, 5n],
+    ['12.', 2, 1200n],
+    ['1 234,56', 2, 123456n],
+    ['1\u00a0234,56', 2, 123456n],
+    ['1\u202f234,56', 2, 123456n],
+    ['007', 2, 700n],
+    ['99999999999999999999.99', 2, 9999999999999999999999n],
+    ['12', 0, 12n],
+    ['12.', 0, 12n],
+    ['5', 3, 5000n],
+  ])('parses %j with %i digits as %s', (text, digits, expected) => {
+    expect(parseMoneyInput(text, digits)).toBe(expected);
+  });
+
+  it.each([
+    ['-1', 2],
+    ['+1', 2],
+    ['1.234', 2],
+    ['1,234.56', 2],
+    ['1.2.3', 2],
+    ['abc', 2],
+    ['12abc', 2],
+    ['', 2],
+    ['   ', 2],
+    ['.5', 2],
+    ['.', 2],
+    ['12.5', 0],
+    ['12,5', 0],
+    ['1e3', 2],
+  ])('rejects %j with %i digits', (text, digits) => {
+    expect(parseMoneyInput(text, digits)).toBeNull();
   });
 });

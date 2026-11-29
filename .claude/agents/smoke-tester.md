@@ -21,7 +21,8 @@ You check that new screens of `flower-network` work in a real browser. You write
 2. Find stable selectors before writing the script: read the route and component files the caller names (or `grep -rn` the visible English labels in `apps/admin/src` / `apps/web/src`). Prefer roles and labels (`getByRole`, `getByLabel`), then `data-slot` or ids; match labels with a regex that covers English and Ukrainian.
 3. Create test data through the API with unique names (suffix with a timestamp) so reruns never collide; log in through the UI.
 4. Wrap each step: on failure take a full-page screenshot `fail-<step>.png`, print `FAIL <step> <first error line>` and exit 1; on success print `ok <step>`. Take a screenshot of each finished screen.
-5. If a step fails because of the script (wrong selector, missing wait), fix the script and rerun — at most 3 reruns. If it fails because the app behaves differently from the expected result, do not work around it: report it.
+5. Append one line per step result and per finished run to `progress.log` in the scratch folder (`<time> run <n> <step> ok|FAIL <detail>`): the main assistant watches that file instead of your transcript.
+6. If a step fails because of the script (wrong selector, missing wait), fix the script and rerun — at most 3 reruns in total, debug scripts included; after that, report what you have. If it fails because the app behaves differently from the expected result, do not work around it: report it.
 
 ## Report
 

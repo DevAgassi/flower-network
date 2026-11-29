@@ -28,6 +28,9 @@ src/
     _app/_authed/option-types.tsx                                           option types and values (layout: catalog:manage)
     _app/_authed/taxonomies.tsx, taxonomies/index.tsx, $id.tsx              category trees and categories (layout: catalog:manage)
     _app/_authed/locations.tsx, locations/index.tsx, new.tsx, $id.tsx       stores and warehouses (layout: locations:manage)
+    _app/_authed/stock.tsx, stock/index.tsx                                 stock: balances, batches, movements (layout: inventory:read)
+    _app/_authed/suppliers.tsx, suppliers/index.tsx, new.tsx, $id.tsx       suppliers (layout: procurement:read; new: procurement:manage)
+    _app/_authed/goods-receipts.tsx, goods-receipts/index.tsx, new.tsx, $id.tsx   goods receipts (layout: procurement:read; new: procurement:manage)
     _app/_authed/$.tsx      splat: unknown URL inside the layout -> "page not found"
     routeTree.gen.ts        generated; do not edit
   server/                   server only; imported from server functions, never from components
@@ -40,6 +43,9 @@ src/
     option-types.functions.ts option types and values
     taxonomies.functions.ts taxonomies and taxons
     locations.functions.ts  locations, archive and restore
+    stock.functions.ts      balances, batches, movements, variant summary
+    suppliers.functions.ts  suppliers, archive and restore
+    goods-receipts.functions.ts goods receipts: list, get, create, update, post, cancel
     failure.ts              shared mapping of API 400/403/404/409 to a typed failure
   navigation.ts             navigation items and the permission each needs
   lib/require-permission.ts route guard
@@ -49,9 +55,16 @@ src/
   catalog/option-labels.ts  option values of a variant as a label ("60 cm")
   locations/hours.ts        opening hours: form rows to and from the API (00:00 close = 24:00)
   locations/coordinates.ts  coordinate parsing and validation per location kind
+  locations/accessible.ts   locations the user may open (florists: their own)
+  stock/labels.ts           labels and links for movement types and sources
+  suppliers/payload.ts      supplier form to API payload
+  documents/                shared by document screens: money.ts (parseMoneyInput from @flower/i18n, kopecks as bigint),
+                            datetime.ts (date-time input to ISO, "not in the future" check), totals.ts (bigint line and receipt totals)
   session.ts                sessionQuery (TanStack Query)
   components/               shared UI (ui/ = shadcn), language switcher, dialogs, forms (staff, product,
-                            variants, product categories, product option types, option type and value dialog, taxonomy, taxon, location), hours editor
+                            variants, product categories, product option types, option type and value dialog, taxonomy, taxon, location,
+                            supplier, goods receipt), hours editor, stock tabs, supplier picker
+  components/documents/     document-status-badge (draft, posted, cancelled), variant-picker (product search, pick a variant)
   i18n/                     catalog loading, key types, catalog tests
   env.server.ts             server-only environment schema
   server-plugins/           validate-env.ts runs at server start
@@ -77,6 +90,23 @@ messages/<locale>.json      UI catalogs
 4. Add the label to the catalogs.
 
 This is convenience only: the API enforces every permission itself ([Roles](../modules/identity/roles.md)).
+
+## Stock and procurement screens
+
+| Route                    | Permission                                   | What                                                                                                             |
+| ------------------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `/stock`                 | `inventory:read`                             | Location picker, tabs balances, batches, movements, variant filter. The unit cost column needs `inventory:costs` |
+| `/suppliers`             | `procurement:read`                           | List with search and archived toggle; the Add button needs `procurement:manage`                                  |
+| `/suppliers/new`, `/$id` | `procurement:manage` (`new`); read for `$id` | Create; edit, archive, restore (read-only without `procurement:manage`)                                          |
+| `/goods-receipts`        | `procurement:read`                           | List with status, location and supplier filters                                                                  |
+| `/goods-receipts/new`    | `procurement:manage`                         | Draft form: supplier, location, lines                                                                            |
+| `/goods-receipts/$id`    | `procurement:read`                           | Draft: edit, post, cancel (`procurement:manage`); posted and cancelled: read-only                                |
+
+Shared pieces for document screens (later transfers, counts, write-offs and assemblies reuse them): [`components/documents/`](../../apps/admin/src/components/documents/) holds the status badge and the variant picker; [`documents/`](../../apps/admin/src/documents/) holds helpers. Money is typed as `12,50` and parsed by `parseMoneyInput` from `@flower/i18n` into kopecks; totals are summed as `bigint`. An empty "received at" means the time of posting. Staff guides: [stock](../modules/inventory/guides/stock.md), [suppliers](../modules/procurement/guides/suppliers.md), [goods receipts](../modules/procurement/guides/goods-receipts.md).
+
+## Router preload
+
+`defaultPreload: 'intent'` in [`router.tsx`](../../apps/admin/src/router.tsx): hovering a link loads its route. The router keeps preloaded data for its default 30 s. `defaultPreloadStaleTime: 0` (from the Start + Query template) is not set: our loaders call server functions directly, not through TanStack Query, so nothing would cache the preload and every hover would refetch ([journal](../modules/admin-ui/journal.md)). Mutations call `router.invalidate()`, which drops the cache.
 
 ## Rules
 

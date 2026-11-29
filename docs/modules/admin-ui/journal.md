@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### Hovering a link refetched its page every time
+
+- **When:** 2026-11-29 · ADM-03 (#50)
+- **Symptom:** the owner saw a server-function request in DevTools on every hover over a home-page card or navigation link.
+- **Cause:** [`router.tsx`](../../../apps/admin/src/router.tsx) had `defaultPreloadStaleTime: 0` from the TanStack Start + Query template, meant for loaders that read through `queryClient.ensureQueryData`. Our loaders call server functions directly, so nothing cached the preload.
+- **Fix:** removed the option. The router keeps preloaded data for its default 30 s; mutations already call `router.invalidate()`, which drops it.
+- **Lesson:** set `defaultPreloadStaleTime: 0` only together with loaders backed by an external cache.
+
 ### "Two children with the same key" on the product page
 
 - **When:** 2026-11-29 · CAT-06 (#39)
