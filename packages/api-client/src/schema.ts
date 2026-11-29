@@ -974,6 +974,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Availability of variants in the active stores
+         * @description Public. Only storefront-visible variants (live, sellable, of an active product) are answered; other ids are silently left out. Warehouses and archived locations never appear. A `made_to_order` bouquet shows how many the flowers of the store can make.
+         */
+        get: operations["Availability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/suppliers": {
         parameters: {
             query?: never;
@@ -2240,6 +2260,22 @@ export interface components {
             locationId?: string;
             note?: string | null;
             items?: components["schemas"]["StockCountItemInput"][];
+        };
+        /** @description Storefront-visible variants among the requested ones, in request order */
+        Availability: {
+            items: components["schemas"]["AvailabilityItem"][];
+        };
+        AvailabilityItem: {
+            /** Format: uuid */
+            variantId: string;
+            /** @description Active stores with a positive quantity, ordered by id */
+            locations: components["schemas"]["AvailabilityLocation"][];
+        };
+        AvailabilityLocation: {
+            /** Format: uuid */
+            locationId: string;
+            /** @description Pieces the store can sell now */
+            availableQty: number;
         };
         SupplierPage: {
             items: components["schemas"]["Supplier"][];
@@ -6602,6 +6638,47 @@ export interface operations {
             };
             /** @description The stock count is posted */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Availability_get: {
+        parameters: {
+            query: {
+                /** @description Comma-separated variant uuids, 1–50; duplicates are collapsed */
+                variantIds: string;
+                /** @description Only this store; 404 when it is not an active store */
+                locationId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Availability"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not an active store */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

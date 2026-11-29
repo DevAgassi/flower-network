@@ -130,7 +130,7 @@ All routes also answer `401` without a session. Owner, admin and florist hold `i
 - **Cost derived in the planner** (`costOfLines`), not before or after the ledger call.
 - **Archived locations are refused**, as for receipts.
 - **Logs carry ids and numbers only** (`AS-<n>`), never notes.
-- **No outbox event and no metrics yet:** there is no consumer (INV-07 will add `inventory.stock_changed`).
+- **No outbox event and no metrics yet:** there is no consumer (the first one, for example storefront cache invalidation, adds `inventory.stock_changed`).
 
 ## Not done yet
 
@@ -138,5 +138,4 @@ All routes also answer `401` without a session. Owner, admin and florist hold `i
 - Disassembly and reversal of a posted assembly.
 - Recipe deviations (POS-04).
 - Choosing the batch of a component.
-- Availability per location (INV-07).
-- Stock of a kit that was switched away from `stocked`: it stays, and assembling that kit is refused.
+- Stock of a kit that was switched away from `stocked`: it stays, assembling that kit is refused, and [availability](availability.md) ignores it.

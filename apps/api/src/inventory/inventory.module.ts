@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { LocationsModule } from '../locations/locations.module.js';
+import { AvailabilityController } from './availability.controller.js';
+import { AvailabilityService } from './availability.service.js';
 import { AssembliesController } from './assemblies.controller.js';
 import { AssembliesService } from './assemblies.service.js';
 import { InventoryController } from './inventory.controller.js';
@@ -26,6 +28,7 @@ import { WriteOffsService } from './write-offs.service.js';
     AssembliesController,
     StockTransfersController,
     StockCountsController,
+    AvailabilityController,
   ],
   providers: [
     StockLedger,
@@ -34,7 +37,8 @@ import { WriteOffsService } from './write-offs.service.js';
     AssembliesService,
     StockTransfersService,
     StockCountsService,
+    AvailabilityService,
   ],
-  exports: [StockLedger],
+  exports: [StockLedger, AvailabilityService],
 })
 export class InventoryModule {}
