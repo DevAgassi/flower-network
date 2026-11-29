@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### Build log flooded with `MODULE_LEVEL_DIRECTIVE`
+
+- **When:** 2026-11-29 · chore
+- **Symptom:** `pnpm build` (locally and in CI) printed dozens of `[MODULE_LEVEL_DIRECTIVE] … "use client" … may not be preserved when bundling` warnings for Radix UI, TanStack Router and React Query, hiding real warnings.
+- **Cause:** the warnings come only from the nitro server bundle (the third build step after `client` and `ssr`). Rolldown warns about every module-level directive other than `use strict`; React libraries mark their modules `"use client"`, which means nothing without React Server Components.
+- **Fix:** `nitro({ rolldownConfig: { checks: { moduleLevelDirective: false } } })` in [`apps/admin/vite.config.ts`](../../../apps/admin/vite.config.ts) and [`apps/web/vite.config.ts`](../../../apps/web/vite.config.ts). Not an `onwarn` in `rolldownConfig`: nitro merges it over its own `onwarn`, which would drop nitro's list of ignored codes (`EVAL`, `CIRCULAR_DEPENDENCY`, `THIS_IS_UNDEFINED`, `EMPTY_BUNDLE`).
+- **Lesson:** silence a bundler warning with its dedicated `checks` switch, not a catch-all `onwarn` that replaces the framework's own filter; revisit if the apps adopt React Server Components.
+
 ### CI `database` job could not find `@flower/i18n`
 
 - **When:** 2026-11-28 · PLT-15 (#112)
