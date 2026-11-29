@@ -7,9 +7,9 @@ audience: [developer]
 
 # Admin UI
 
-The staff-facing screens of the network, served by the separate app `apps/admin` ([ADR-14](../../../init.md)): sign-in, the layout with navigation that shows each role only what it may use, staff management, and the catalog (products, variants, options, category trees) locations, stock and procurement (suppliers, goods receipts) screens, and the stock transfers and counts screens. Later features (documentation, POS) add screens inside the same frame.
+The staff-facing screens of the network, served by the separate app `apps/admin` ([ADR-14](../../../init.md)): sign-in, the layout with navigation that shows each role only what it may use, staff management, and the catalog (products, variants, options, category trees) locations, stock and procurement (suppliers, goods receipts) screens, and the stock transfers, counts, write-offs and bouquet assembly screens. Later features (documentation, POS) add screens inside the same frame.
 
-Roadmap: ADM-01 ([#48](https://github.com/DevAgassi/flower-network/issues/48)), ADM-02 ([#49](https://github.com/DevAgassi/flower-network/issues/49)), ADM-03 ([#50](https://github.com/DevAgassi/flower-network/issues/50)), ADM-06 ([#140](https://github.com/DevAgassi/flower-network/issues/140)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md](../../../init.md) ADR-14
+Roadmap: ADM-01 ([#48](https://github.com/DevAgassi/flower-network/issues/48)), ADM-02 ([#49](https://github.com/DevAgassi/flower-network/issues/49)), ADM-03 ([#50](https://github.com/DevAgassi/flower-network/issues/50)), ADM-06 ([#140](https://github.com/DevAgassi/flower-network/issues/140)), ADM-07 ([#141](https://github.com/DevAgassi/flower-network/issues/141)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md](../../../init.md) ADR-14
 
 ## Pieces
 
@@ -35,6 +35,9 @@ sequenceDiagram
 
 - Data: none of its own; everything comes from the API. The session token lives only in an `httpOnly` cookie.
 - Events: none.
+- Stock documents: goods receipts, transfers, counts, write-offs (`/write-offs`) and bouquet assembly (`/assemblies`) share the status badge, variant picker and `DocumentError` from [`components/documents/`](../../../apps/admin/src/components/documents/). The detail pages of counts, transfers, write-offs and assemblies use one hook, [`useDocumentActions`](../../../apps/admin/src/documents/use-document-actions.ts), for save, post and cancel: pending state, error, shortages, confirm dialog, and reload after success or a status `409`. Goods receipts do not use it yet.
+- A write-off line has a reason and an optional pinned batch (loaded from the location's open batches). The assembly kit picker asks `GET /products` for `kitType=stocked`, and the draft shows the API's "Components needed" preview.
+- `stockFailure` keeps `insufficient_batch_stock` shortages next to `insufficient_stock`. A batch shortage is named by the line with the same `batchId`, with the batch date taken from the loaded batches when known. For an assembly, short variants are components and are named from the components preview.
 
 ## Guides
 
@@ -50,6 +53,8 @@ sequenceDiagram
 - [Receive goods](../procurement/guides/goods-receipts.md): owner and admin.
 - [Move goods between locations](../inventory/guides/transfers.md): florist, admin and owner.
 - [Count the stock](../inventory/guides/counts.md): florist, admin and owner.
+- [Write off goods](../inventory/guides/write-offs.md): florist, admin and owner.
+- [Assemble bouquets](../inventory/guides/assemblies.md): florist, admin and owner.
 
 ## Journal
 

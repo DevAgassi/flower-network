@@ -13,6 +13,8 @@ import {
 import { Input } from '#/components/ui/input';
 import { listProducts } from '#/server/products.functions';
 
+export type KitType = 'none' | 'stocked' | 'made_to_order';
+
 export interface PickedVariant {
   variantId: string;
   sku: string;
@@ -22,8 +24,10 @@ export interface PickedVariant {
 interface VariantPickerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Variants already on the document: they are not offered. */
+  /** Variants already on the document: they are not offered (pass `[]` to offer all). */
   excludeVariantIds: readonly string[];
+  /** Offer only variants of this kit type (the API filters products, the picker the variants). */
+  kitType?: KitType;
   onPick: (variant: PickedVariant) => void;
 }
 
@@ -37,6 +41,7 @@ export function VariantPicker({
   open,
   onOpenChange,
   excludeVariantIds,
+  kitType,
   onPick,
 }: VariantPickerProps) {
   const t = useTranslations('documents.variantPicker');
@@ -50,6 +55,7 @@ export function VariantPicker({
         {/* Mounted only while open, so the search and its results start empty each time. */}
         <PickerBody
           excludeVariantIds={excludeVariantIds}
+          kitType={kitType}
           onPick={(variant) => {
             onPick(variant);
             onOpenChange(false);
@@ -62,18 +68,19 @@ export function VariantPicker({
 
 function PickerBody({
   excludeVariantIds,
+  kitType,
   onPick,
-}: Pick<VariantPickerProps, 'excludeVariantIds' | 'onPick'>) {
+}: Pick<VariantPickerProps, 'excludeVariantIds' | 'kitType' | 'onPick'>) {
   const t = useTranslations('documents.variantPicker');
   const common = useTranslations('common');
   const list = useServerFn(listProducts);
   const [q, setQ] = useState<string | undefined>(undefined);
 
   const products = useInfiniteQuery({
-    queryKey: ['variant-picker', q],
+    queryKey: ['variant-picker', q, kitType ?? null],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
-      list({ data: { q, cursor: pageParam, limit: 20 } }),
+      list({ data: { q, kitType, cursor: pageParam, limit: 20 } }),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
 
@@ -84,6 +91,7 @@ function PickerBody({
         .filter(
           (variant) =>
             product.sellableVariantIds.includes(variant.id) &&
+            (kitType === undefined || variant.kitType === kitType) &&
             !excludeVariantIds.includes(variant.id),
         )
         .map((variant) => ({
@@ -95,6 +103,10 @@ function PickerBody({
 
   function onSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // The dialog renders in a portal, but React events bubble through the
+    // component tree: without this the document form around the picker
+    // receives the submit and saves the draft.
+    event.stopPropagation();
     const value = new FormData(event.currentTarget).get('q');
     setQ((typeof value === 'string' && value.trim()) || undefined);
   }

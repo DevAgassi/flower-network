@@ -28,6 +28,24 @@ describe('stockFailure', () => {
     });
   });
 
+  it('keeps the batch of an insufficient_batch_stock line', () => {
+    const batchId = '0198a0b0-0000-7000-8000-0000000000b1';
+    expect(
+      stockFailure(
+        status(409),
+        {
+          code: 'insufficient_batch_stock',
+          items: [{ batchId, available: 3, requested: 5 }],
+        },
+        'documentNotDraft',
+      ),
+    ).toEqual({
+      ok: false,
+      error: 'insufficientStock',
+      shortages: [{ batchId, available: 3, requested: 5 }],
+    });
+  });
+
   it('tolerates a body without items', () => {
     expect(
       stockFailure(

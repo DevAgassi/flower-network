@@ -1265,6 +1265,11 @@ export interface components {
          * @enum {string}
          */
         ProductStatus: "draft" | "active";
+        /**
+         * @description `none` is an ordinary item; `stocked` is a bouquet assembled in advance and holds its own stock; `made_to_order` is assembled for each order and holds no stock
+         * @enum {string}
+         */
+        KitType: "none" | "stocked" | "made_to_order";
         ProductPage: {
             items: components["schemas"]["Product"][];
             /**
@@ -1327,11 +1332,6 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
-        /**
-         * @description `none` is an ordinary item; `stocked` is a bouquet assembled in advance and holds its own stock; `made_to_order` is assembled for each order and holds no stock
-         * @enum {string}
-         */
-        KitType: "none" | "stocked" | "made_to_order";
         /** @description Integer amount in minor units of the network currency, as a string so it never passes through a JS number */
         MoneyAmount: string;
         VariantComponent: {
@@ -3026,6 +3026,8 @@ export interface operations {
                 q?: string;
                 /** @description Only products in this taxon or any of its descendants */
                 taxonId?: string;
+                /** @description Only products with at least one live variant of this kit type */
+                kitType?: "none" | "stocked" | "made_to_order";
             };
             header?: never;
             path?: never;

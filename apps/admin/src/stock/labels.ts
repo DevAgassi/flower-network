@@ -43,11 +43,13 @@ export function formatSignedQty(qty: number): string {
 export type SourceLink =
   | { to: '/goods-receipts/$id'; params: { id: string } }
   | { to: '/stock-transfers/$id'; params: { id: string } }
-  | { to: '/stock-counts/$id'; params: { id: string } };
+  | { to: '/stock-counts/$id'; params: { id: string } }
+  | { to: '/write-offs/$id'; params: { id: string } }
+  | { to: '/assemblies/$id'; params: { id: string } };
 
 /**
- * Where a batch or movement source opens. Goods receipts, transfers and
- * counts have a screen, each for users who may read it; null means plain text.
+ * Where a batch or movement source opens. Goods receipts, transfers,
+ * counts, write-offs and assemblies have a screen, each for users who may read it; null means plain text.
  */
 export function sourceHref(
   source: { type: StockSourceType; id: string },
@@ -68,6 +70,12 @@ export function sourceHref(
   }
   if (source.type === 'stock_count' && permissions.includes('inventory:read')) {
     return { to: '/stock-counts/$id', params };
+  }
+  if (source.type === 'write_off' && permissions.includes('inventory:read')) {
+    return { to: '/write-offs/$id', params };
+  }
+  if (source.type === 'assembly' && permissions.includes('inventory:read')) {
+    return { to: '/assemblies/$id', params };
   }
   return null;
 }

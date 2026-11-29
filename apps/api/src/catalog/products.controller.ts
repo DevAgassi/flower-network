@@ -28,6 +28,7 @@ import {
   type CreateVariantRequest,
   createVariantRequestSchema,
   type ListProductsQuery,
+  kitTypeSchema,
   listProductsQuerySchema,
   type ProductDto,
   productIdSchema,
@@ -103,6 +104,13 @@ export class ProductsController {
     required: false,
     type: String,
     description: 'Search in product names and SKUs',
+  })
+  @ApiQuery({
+    name: 'kitType',
+    required: false,
+    enum: kitTypeSchema.options,
+    description:
+      'Only products with at least one live variant of this kit type',
   })
   @ApiResponse({ status: HttpStatus.OK, standardSchema: productPageSchema })
   @ApiResponse(error(HttpStatus.BAD_REQUEST))

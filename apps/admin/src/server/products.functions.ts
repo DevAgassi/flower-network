@@ -64,6 +64,7 @@ export const listProducts = createServerFn({ method: 'GET' })
       q: z.string().trim().min(1).max(100).optional(),
       status: statusSchema.optional(),
       taxonId: idSchema.optional(),
+      kitType: z.enum(['none', 'stocked', 'made_to_order']).optional(),
       cursor: idSchema.optional(),
       limit: z.number().int().min(1).max(200).optional(),
     }),

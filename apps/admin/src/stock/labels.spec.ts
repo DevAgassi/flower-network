@@ -63,9 +63,25 @@ describe('sourceHref', () => {
     expect(sourceHref({ type: 'stock_count', id: 'c1' }, [])).toBeNull();
   });
 
-  it('is plain text for sources without a screen', () => {
+  it('links a write-off and an assembly with inventory:read', () => {
+    expect(
+      sourceHref({ type: 'write_off', id: 'w1' }, ['inventory:read']),
+    ).toEqual({ to: '/write-offs/$id', params: { id: 'w1' } });
+    expect(
+      sourceHref({ type: 'assembly', id: 'a1' }, ['inventory:read']),
+    ).toEqual({ to: '/assemblies/$id', params: { id: 'a1' } });
+  });
+
+  it('is plain text for a write-off or assembly without inventory:read', () => {
     expect(
       sourceHref({ type: 'write_off', id: 'w1' }, ['procurement:read']),
+    ).toBeNull();
+    expect(sourceHref({ type: 'assembly', id: 'a1' }, [])).toBeNull();
+  });
+
+  it('is plain text for sources without a screen', () => {
+    expect(
+      sourceHref({ type: 'order', id: 'o1' }, ['inventory:read']),
     ).toBeNull();
   });
 });

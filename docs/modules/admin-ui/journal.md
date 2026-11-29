@@ -96,3 +96,11 @@ Problems we hit, why they happened and how we solved them. Newest first. Entries
 - **Cause:** the SPA shell prerender runs the **root** route's `loader`, `beforeLoad` and `head` (in router-core `load-server`, in shell mode only the root route loads).
 - **Fix:** [`__root.tsx`](../../../apps/admin/src/routes/__root.tsx) has no loader. The session and i18n load in the pathless `_app` route, whose `head` handles a missing session.
 - **Lesson:** keep the root route of an SPA-mode app free of data loading; put it in a child layout.
+
+### Searching in the product picker saved the document
+
+- **When:** 2026-11-29 · ADM-07 (#141)
+- **Symptom:** on a write-off draft, clicking "Search" in the "Add product" dialog closed it and saved the draft with the lines it had; the second line was never added. Goods receipts, transfers and counts had the same latent bug since ADM-03.
+- **Cause:** the dialog content renders in a portal, outside the document's `<form>` in the DOM, but React synthetic events bubble through the component tree. The picker's search form called `preventDefault()` only, so its `submit` reached the document form's `onSubmit`.
+- **Fix:** [`variant-picker.tsx`](../../../apps/admin/src/components/documents/variant-picker.tsx) also calls `event.stopPropagation()` in its search handler.
+- **Lesson:** a form inside a dialog that a parent form renders is still "nested" for React; stop the propagation of its submit.

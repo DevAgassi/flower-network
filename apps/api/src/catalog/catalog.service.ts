@@ -192,6 +192,7 @@ export class CatalogService implements OnModuleInit {
     status?: ProductStatus;
     q?: string;
     taxonId?: string;
+    kitType?: KitType;
   }): Promise<{ items: ProductWithVariants[]; nextCursor: string | null }> {
     const search = query.q ? likePattern(query.q) : undefined;
     const inTaxon = query.taxonId
@@ -206,6 +207,20 @@ export class CatalogService implements OnModuleInit {
           query.status ? eq(products.status, query.status) : undefined,
           query.cursor ? lt(products.id, query.cursor) : undefined,
           inTaxon,
+          query.kitType
+            ? exists(
+                this.db
+                  .select({ id: productVariants.id })
+                  .from(productVariants)
+                  .where(
+                    and(
+                      eq(productVariants.productId, products.id),
+                      liveVariant,
+                      eq(productVariants.kitType, query.kitType),
+                    ),
+                  ),
+              )
+            : undefined,
           search
             ? or(
                 ilike(products.name, search),

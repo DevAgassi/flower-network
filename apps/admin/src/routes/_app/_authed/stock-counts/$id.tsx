@@ -1,10 +1,4 @@
-import { useState } from 'react';
-import {
-  Link,
-  createFileRoute,
-  notFound,
-  useRouter,
-} from '@tanstack/react-router';
+import { Link, createFileRoute, notFound } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useFormatter, useTranslations } from 'use-intl';
 import { ConfirmDialog } from '#/components/confirm-dialog';
@@ -16,11 +10,10 @@ import {
 } from '#/components/stock-count-form';
 import { StockCountView } from '#/components/stock-count-view';
 import { Button } from '#/components/ui/button';
+import { useDocumentActions } from '#/documents/use-document-actions';
 import { accessibleLocations, canAccessLocation } from '#/locations/accessible';
-import type { ApiError, Failure, Shortage } from '#/server/failure';
 import { listLocations } from '#/server/locations.functions';
 import {
-  type StockCount,
   cancelStockCount,
   getStockCount,
   postStockCount,
@@ -42,7 +35,6 @@ export const Route = createFileRoute('/_app/_authed/stock-counts/$id')({
 });
 
 type Action = 'post' | 'cancel';
-type Result = { ok: true; count: StockCount } | Failure;
 
 function StockCountDetail() {
   const { count, locations } = Route.useLoaderData();
@@ -51,15 +43,18 @@ function StockCountDetail() {
   const rejected = useTranslations('stockCounts.errors')('rejected');
   const common = useTranslations('common');
   const format = useFormatter();
-  const router = useRouter();
   const update = useServerFn(updateStockCount);
   const post = useServerFn(postStockCount);
   const cancel = useServerFn(cancelStockCount);
-  const [error, setError] = useState<ApiError | null>(null);
-  const [shortages, setShortages] = useState<Shortage[]>([]);
-  const [saved, setSaved] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [confirm, setConfirm] = useState<Action | null>(null);
+  const actions = useDocumentActions<Action, CountFormValues>({
+    // The whole document: `items` replaces the lines, `null` clears the note.
+    save: (values) => update({ data: { id: count.id, ...values } }),
+    actions: {
+      post: () => post({ data: { id: count.id } }),
+      cancel: () => cancel({ data: { id: count.id } }),
+    },
+  });
+  const { pending, error, shortages, saved, confirm } = actions;
 
   const editable =
     count.status === 'draft' &&
@@ -71,49 +66,6 @@ function StockCountDetail() {
     count.locationId.slice(0, 8);
   // From the saved lines: Post is only enabled while the form has no unsaved changes.
   const summary = summarizeCount(count.items);
-
-  async function onSubmit(values: CountFormValues) {
-    setSaved(false);
-    setPending(true);
-    setError(null);
-    setShortages([]);
-    try {
-      // The whole document: `items` replaces the lines, `null` clears the note.
-      const result = await update({ data: { id: count.id, ...values } });
-      if (result.ok) {
-        setSaved(true);
-        await router.invalidate();
-      } else {
-        setError(result.error);
-        if (result.error === 'documentNotDraft') await router.invalidate();
-      }
-    } finally {
-      setPending(false);
-    }
-  }
-
-  async function run(action: Action) {
-    setPending(true);
-    setError(null);
-    setShortages([]);
-    try {
-      const result: Result = await (action === 'post' ? post : cancel)({
-        data: { id: count.id },
-      });
-      setConfirm(null);
-      if (!result.ok) {
-        setError(result.error);
-        setShortages(result.shortages ?? []);
-      }
-      // Also after a 409: reload shows what the document became meanwhile.
-      if (result.ok || result.error === 'documentNotDraft') {
-        setSaved(false);
-        await router.invalidate();
-      }
-    } finally {
-      setPending(false);
-    }
-  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -155,17 +107,13 @@ function StockCountDetail() {
             allLocations={locations}
             submitLabel={common('save')}
             pending={pending}
-            onSubmit={onSubmit}
+            onSubmit={actions.save}
             actions={({ dirty }) => (
               <>
                 <Button
                   type="button"
                   disabled={pending || dirty}
-                  onClick={() => {
-                    setError(null);
-                    setShortages([]);
-                    setConfirm('post');
-                  }}
+                  onClick={() => actions.ask('post')}
                 >
                   {t('post')}
                 </Button>
@@ -173,11 +121,7 @@ function StockCountDetail() {
                   type="button"
                   variant="outline"
                   disabled={pending}
-                  onClick={() => {
-                    setError(null);
-                    setShortages([]);
-                    setConfirm('cancel');
-                  }}
+                  onClick={() => actions.ask('cancel')}
                 >
                   {t('cancel')}
                 </Button>
@@ -199,7 +143,7 @@ function StockCountDetail() {
       )}
       <ConfirmDialog
         open={confirm === 'post'}
-        onOpenChange={(open) => !open && setConfirm(null)}
+        onOpenChange={(open) => !open && actions.close()}
         title={t('postTitle', { number: count.number })}
         description={
           summary.differing > 0
@@ -213,16 +157,16 @@ function StockCountDetail() {
         confirmLabel={t('post')}
         destructive={false}
         pending={pending}
-        onConfirm={() => void run('post')}
+        onConfirm={() => void actions.run('post')}
       />
       <ConfirmDialog
         open={confirm === 'cancel'}
-        onOpenChange={(open) => !open && setConfirm(null)}
+        onOpenChange={(open) => !open && actions.close()}
         title={t('cancelTitle', { number: count.number })}
         description={t('cancelDescription')}
         confirmLabel={t('cancel')}
         pending={pending}
-        onConfirm={() => void run('cancel')}
+        onConfirm={() => void actions.run('cancel')}
       />
     </div>
   );

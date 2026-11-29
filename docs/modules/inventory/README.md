@@ -51,8 +51,10 @@ Each document feature calls `applyMovements`. Reservations (ORD-03) change `rese
 ## Guides
 
 - [See the stock](guides/stock.md): owner, admin and florist.
-
-Screens for transfers, counts, write-offs and assemblies are still missing: ADM-06 ([#140](https://github.com/DevAgassi/flower-network/issues/140)) and ADM-07 ([#141](https://github.com/DevAgassi/flower-network/issues/141)).
+- [Move goods between locations](guides/transfers.md): florist, admin and owner.
+- [Count the stock](guides/counts.md): florist, admin and owner.
+- [Write off goods](guides/write-offs.md): florist, admin and owner.
+- [Assemble bouquets](guides/assemblies.md): florist, admin and owner.
 
 ## Journal
 
