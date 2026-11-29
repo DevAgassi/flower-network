@@ -71,6 +71,13 @@
       "when": 1795906541918,
       "tag": "0009_stock_batches",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795909702188,
+      "tag": "0010_procurement_suppliers",
+      "breakpoints": true
     }
   ]
 }

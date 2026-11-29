@@ -14,6 +14,8 @@ export const PERMISSIONS = [
   'catalog:manage',
   'inventory:read',
   'inventory:costs',
+  'procurement:read',
+  'procurement:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -28,6 +30,8 @@ const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'catalog:manage',
     'inventory:read',
     'inventory:costs',
+    'procurement:read',
+    'procurement:manage',
   ],
   florist: ['inventory:read'],
   courier: [],

@@ -10,6 +10,7 @@ import { InventoryModule } from './inventory/inventory.module.js';
 import { LocationsModule } from './locations/locations.module.js';
 import { ObservabilityModule } from './observability/observability.module.js';
 import { AppOutboxModule } from './outbox/outbox.module.js';
+import { ProcurementModule } from './procurement/procurement.module.js';
 import { RedisModule } from './redis/redis.module.js';
 
 @Module({
@@ -25,6 +26,7 @@ import { RedisModule } from './redis/redis.module.js';
     LocationsModule,
     CatalogModule,
     InventoryModule,
+    ProcurementModule,
   ],
   providers: [
     // Validates every parameter declared with a zod schema, e.g.

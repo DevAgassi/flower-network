@@ -214,7 +214,7 @@ The `Issue` column is filled in once the issue is created.
 | CAT-04 | E_CAT_S2 | Prices (UAH, kopecks) | CAT-01 | todo | [#37](https://github.com/DevAgassi/flower-network/issues/37) |
 | CAT-05 | E_CAT_S2 | Media upload to S3 storage | CAT-01, PLT-01 | todo | [#38](https://github.com/DevAgassi/flower-network/issues/38) |
 | CAT-06 | E_CAT_S2 | Bouquet composition (`variant_components`, `kit_type`) | CAT-01 | todo | [#39](https://github.com/DevAgassi/flower-network/issues/39) |
-| PRC-01 | E_PRC_S2 | Suppliers | PLT-03 | todo | [#40](https://github.com/DevAgassi/flower-network/issues/40) |
+| PRC-01 | E_PRC_S2 | Suppliers | PLT-03 | done | [#40](https://github.com/DevAgassi/flower-network/issues/40) |
 | PRC-02 | E_PRC_S2 | Goods receipts with unit cost → `receipt` movement + batch | PRC-01, INV-01, INV-02 | todo | [#43](https://github.com/DevAgassi/flower-network/issues/43) |
 | INV-01 | E_INV_S2 | Stock ledger core: `location_stocks` + `stock_movements` in one transaction | LOC-01, CAT-01, PLT-04 | done | [#41](https://github.com/DevAgassi/flower-network/issues/41) |
 | INV-02 | E_INV_S2 | Stock batches with FIFO consumption | INV-01 | done | [#42](https://github.com/DevAgassi/flower-network/issues/42) |

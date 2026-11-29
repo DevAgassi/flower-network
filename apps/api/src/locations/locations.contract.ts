@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { phoneSchema as phone } from '../openapi/contact.contract.js';
 import { locationKind, locationStatus } from './locations.schema.js';
 
 export const locationKindSchema = z.enum(locationKind.enumValues).meta({
@@ -52,11 +53,6 @@ const hoursSchema = z
 
 const latitude = z.number().min(-90).max(90);
 const longitude = z.number().min(-180).max(180);
-const phone = z
-  .string()
-  .trim()
-  .regex(/^\+?[0-9 ()-]{5,31}$/, 'Digits, spaces, (), - and a leading +')
-  .meta({ example: '+380 44 123 45 67' });
 
 export const locationSchema = z
   .object({
