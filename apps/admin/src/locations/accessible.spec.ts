@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accessibleLocations } from './accessible';
+import { accessibleLocations, canAccessLocation } from './accessible';
 
 const locations = [
   { id: 'a', status: 'active' },
@@ -29,5 +29,17 @@ describe('accessibleLocations', () => {
 
   it('returns nothing for an empty list', () => {
     expect(accessibleLocations(locations, [])).toEqual([]);
+  });
+});
+
+describe('canAccessLocation', () => {
+  it('allows every location for "all"', () => {
+    expect(canAccessLocation('all', 'x')).toBe(true);
+  });
+
+  it('allows only listed locations otherwise', () => {
+    expect(canAccessLocation(['a', 'b'], 'b')).toBe(true);
+    expect(canAccessLocation(['a', 'b'], 'c')).toBe(false);
+    expect(canAccessLocation([], 'a')).toBe(false);
   });
 });

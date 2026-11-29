@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useTranslations } from 'use-intl';
+import { DocumentError } from '#/components/documents/document-error';
 import {
   GoodsReceiptForm,
   type ReceiptFormValues,
 } from '#/components/goods-receipt-form';
-import { ReceiptError } from '#/components/receipt-error';
 import { requirePermission } from '#/lib/require-permission';
 import { accessibleLocations } from '#/locations/accessible';
 import type { ApiError } from '#/server/failure';
@@ -23,6 +23,7 @@ function NewGoodsReceipt() {
   const locations = Route.useLoaderData();
   const { me } = Route.useRouteContext();
   const t = useTranslations('goodsReceipts.create');
+  const rejected = useTranslations('goodsReceipts.errors')('rejected');
   const router = useRouter();
   const create = useServerFn(createGoodsReceipt);
   const [error, setError] = useState<ApiError | null>(null);
@@ -63,7 +64,7 @@ function NewGoodsReceipt() {
         <h1 className="text-2xl font-semibold">{t('title')}</h1>
         <p className="text-muted-foreground">{t('description')}</p>
       </div>
-      <ReceiptError error={error} />
+      <DocumentError error={error} rejectedMessage={rejected} />
       <GoodsReceiptForm
         locations={accessibleLocations(locations, me.locations)}
         submitLabel={t('submit')}

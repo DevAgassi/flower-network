@@ -47,6 +47,22 @@ describe('sourceHref', () => {
     expect(sourceHref(receipt, ['inventory:read'])).toBeNull();
   });
 
+  it('links a transfer and a count with inventory:read', () => {
+    expect(
+      sourceHref({ type: 'stock_transfer', id: 't1' }, ['inventory:read']),
+    ).toEqual({ to: '/stock-transfers/$id', params: { id: 't1' } });
+    expect(
+      sourceHref({ type: 'stock_count', id: 'c1' }, ['inventory:read']),
+    ).toEqual({ to: '/stock-counts/$id', params: { id: 'c1' } });
+  });
+
+  it('is plain text for a transfer or count without inventory:read', () => {
+    expect(
+      sourceHref({ type: 'stock_transfer', id: 't1' }, ['procurement:read']),
+    ).toBeNull();
+    expect(sourceHref({ type: 'stock_count', id: 'c1' }, [])).toBeNull();
+  });
+
   it('is plain text for sources without a screen', () => {
     expect(
       sourceHref({ type: 'write_off', id: 'w1' }, ['procurement:read']),

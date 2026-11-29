@@ -225,7 +225,7 @@ The `Issue` column is filled in once the issue is created.
 | ADM-01 | E_ADM_S2 | Admin app `apps/admin` (ADR-14): login, layout, role-based navigation | IAM-02, PLT-15 | done | [#48](https://github.com/DevAgassi/flower-network/issues/48) |
 | ADM-02 | E_ADM_S2 | Catalog and locations screens | ADM-01, CAT-01, CAT-02, LOC-01 | done | [#49](https://github.com/DevAgassi/flower-network/issues/49) |
 | ADM-03 | E_ADM_S2 | Stock, suppliers and goods receipts screens | ADM-01, INV-02, PRC-02 | done | [#50](https://github.com/DevAgassi/flower-network/issues/50) |
-| ADM-06 | E_ADM_S2 | Stock transfers and counts screens | ADM-03, INV-04, INV-05 | todo | [#140](https://github.com/DevAgassi/flower-network/issues/140) |
+| ADM-06 | E_ADM_S2 | Stock transfers and counts screens | ADM-03, INV-04, INV-05 | done | [#140](https://github.com/DevAgassi/flower-network/issues/140) |
 | ADM-07 | E_ADM_S2 | Write-off and bouquet assembly screens | ADM-03, INV-03, INV-06 | todo | [#141](https://github.com/DevAgassi/flower-network/issues/141) |
 | ADM-04 | E_ADM_S2 | Documentation section: `docs/` rendered in the admin, filtered by role on the server | ADM-01, PLT-12 | todo | [#95](https://github.com/DevAgassi/flower-network/issues/95) |
 | PLT-08 | E_PLT_S2 | Seed data generator (locations, catalog, stock at volume) | LOC-01, CAT-01, INV-01 | done | [#30](https://github.com/DevAgassi/flower-network/issues/30) |
@@ -258,6 +258,7 @@ The `Issue` column is filled in once the issue is created.
 | NTF-02 | E_NTF_S3 | Order & shipment status triggers | NTF-01, ORD-02 | todo | [#66](https://github.com/DevAgassi/flower-network/issues/66) |
 | IAM-03 | E_IAM_S3 | ADR-3: guest checkout by phone, optional customer account | IAM-01 | todo | [#67](https://github.com/DevAgassi/flower-network/issues/67) |
 | PLT-16 | E_PLT_S3 | Translatable catalog and location content (ADR-13) | PLT-15, CAT-01, CAT-02, CAT-03, LOC-01 | todo | [#113](https://github.com/DevAgassi/flower-network/issues/113) |
+| PLT-19 | E_PLT_S3 | Multi-currency: changeable base currency, secondary currencies | PLT-17, CAT-04, PRC-02 | todo | [#147](https://github.com/DevAgassi/flower-network/issues/147) |
 
 ### Stage 4 · POS, Analytics, Hardening
 

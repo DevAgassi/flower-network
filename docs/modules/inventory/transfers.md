@@ -167,7 +167,7 @@ All routes also answer `401` without a session. Owner, admin and florist hold `i
 
 ## Not done yet
 
-- Admin and POS screens: the admin screen comes with ADM-06 ([#140](https://github.com/DevAgassi/flower-network/issues/140)); POS later.
+- POS screens. The admin screen is done (ADM-06, [guide](guides/transfers.md)).
 - Transfer requests from a shop ("please send me 30 roses"), auto-replenishment.
 - Partial receiving in several steps, surplus on arrival (INV-05 count), reversing a received transfer.
 - Choosing batches when shipping; in-transit quantity in the stock list (INV-07 availability).

@@ -18,3 +18,8 @@ export function accessibleLocations<T extends LocationLike>(
       (scope === 'all' || scope.includes(location.id)),
   );
 }
+
+/** Whether the user works at the location (archived or not): always for `'all'`, otherwise only when its id is listed. */
+export function canAccessLocation(scope: Scope, locationId: string): boolean {
+  return scope === 'all' || scope.includes(locationId);
+}

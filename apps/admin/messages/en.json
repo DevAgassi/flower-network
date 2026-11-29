@@ -31,6 +31,8 @@
     "locations": "Locations",
     "options": "Options",
     "stock": "Stock",
+    "stockTransfers": "Transfers",
+    "stockCounts": "Stock counts",
     "goodsReceipts": "Goods receipts",
     "suppliers": "Suppliers",
     "settings": "Settings"
@@ -60,6 +62,8 @@
       "staff": "Add and manage the people who work in the network.",
       "options": "Option types such as size or color, and their values.",
       "stock": "What each location holds: balances, batches and movements.",
+      "stockTransfers": "Move goods between locations and review shortfalls.",
+      "stockCounts": "Count the shelf and bring the stock back in line.",
       "goodsReceipts": "Record deliveries from suppliers and put them on the shelf.",
       "suppliers": "The companies the network buys from.",
       "settings": "Currency, country, time zone and default language of the network."
@@ -147,8 +151,10 @@
     "usedInRecipe": "This item is a component of a bouquet. Remove it from the bouquet's composition first.",
     "componentCannotBeKit": "This variant is a component of another bouquet, so it cannot be a bouquet itself.",
     "supplierTaken": "A supplier with this name or tax id already exists.",
-    "documentNotDraft": "This document was posted or cancelled meanwhile. Reload the page.",
-    "currencyLocked": "The currency cannot be changed after money has been recorded."
+    "documentNotDraft": "This document is no longer a draft: someone changed it meanwhile. Reload the page.",
+    "currencyLocked": "The currency cannot be changed after money has been recorded.",
+    "documentStatusChanged": "This document changed status meanwhile. Reload the page.",
+    "insufficientStock": "There is not enough stock for these lines:"
   },
   "products": {
     "title": "Products",
@@ -407,7 +413,10 @@
     "statuses": {
       "draft": "Draft",
       "posted": "Posted",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "shipped": "In transit",
+      "received": "Awaiting review",
+      "closed": "Closed"
     },
     "money": {
       "invalid": "Enter an amount like 12 or 12,50.",
@@ -420,7 +429,9 @@
       "searchButton": "Search",
       "empty": "No products found.",
       "loadFailed": "Could not load products."
-    }
+    },
+    "shortage": "{name} ({sku}): available {available}, needed {requested}",
+    "shortageUnnamed": "{id}: available {available}, needed {requested}"
   },
   "stock": {
     "title": "Stock",
@@ -640,5 +651,189 @@
     "search": "Search",
     "noMatches": "Nothing matches the search.",
     "loadFailed": "Could not load the settings."
+  },
+  "stockTransfers": {
+    "title": "Stock transfers",
+    "add": "New transfer",
+    "empty": "There are no transfers yet.",
+    "emptyFiltered": "No transfers match the filters.",
+    "loadFailed": "Could not load the transfers.",
+    "filters": {
+      "status": "Status",
+      "anyStatus": "Any status",
+      "location": "Location (either end)",
+      "anyLocation": "Any location",
+      "clear": "Clear filters"
+    },
+    "columns": {
+      "number": "Number",
+      "status": "Status",
+      "route": "From → to",
+      "lines": "Lines",
+      "shippedAt": "Shipped",
+      "receivedAt": "Received",
+      "lossCost": "Loss cost"
+    },
+    "create": {
+      "title": "New transfer",
+      "description": "Record goods leaving your location as a draft. The stock changes when you ship it.",
+      "submit": "Save draft"
+    },
+    "form": {
+      "from": "From",
+      "to": "To",
+      "chooseLocation": "Choose a location",
+      "note": "Note",
+      "lines": "Lines",
+      "noLines": "Add at least one product.",
+      "addProduct": "Add product",
+      "fixProblems": "Fix the highlighted fields before saving.",
+      "columns": {
+        "product": "Product",
+        "sku": "SKU",
+        "qty": "Quantity"
+      },
+      "problems": {
+        "from": "Choose the sender.",
+        "to": "Choose the receiver.",
+        "noLines": "Add at least one product.",
+        "qty": "A whole number from 1 to {max}."
+      }
+    },
+    "view": {
+      "createdAt": "Created",
+      "shippedAt": "Shipped",
+      "receivedAt": "Received",
+      "closedAt": "Closed",
+      "cancelledAt": "Cancelled",
+      "closeNote": "Closing note",
+      "lossCost": "Loss cost",
+      "inTransit": "In transit: the receiving location has not counted the goods yet.",
+      "awaitingReview": "Received with a shortfall: an owner or admin has to review and close it.",
+      "columns": {
+        "sent": "Sent",
+        "received": "Received",
+        "missing": "Missing",
+        "lossCost": "Loss cost"
+      },
+      "total": "Total loss cost"
+    },
+    "detail": {
+      "saved": "Saved.",
+      "ship": "Ship",
+      "cancel": "Cancel transfer",
+      "saveBeforeShip": "Save the changes before shipping.",
+      "shipTitle": "Ship {number}?",
+      "shipDescription": "The pieces leave the sender stock and travel to the receiver. The transfer can no longer be changed.",
+      "cancelTitle": "Cancel {number}?",
+      "cancelDescription": "The draft is dropped and no stock moves. This cannot be undone."
+    },
+    "receive": {
+      "title": "Receive the goods",
+      "description": "Count what arrived. Each line starts with the sent quantity.",
+      "received": "Received",
+      "missing": "Missing",
+      "submit": "Receive",
+      "confirmTitle": "Receive {number}?",
+      "confirmMissing": "Some pieces are missing and will be booked as a loss:",
+      "missingLine": "{name} ({sku}): {count} missing",
+      "confirmComplete": "Everything arrived, the transfer will be closed.",
+      "problems": {
+        "received": "0 to {max}"
+      },
+      "fixProblems": "Enter a whole number from 0 to the sent quantity on every line."
+    },
+    "close": {
+      "button": "Close transfer",
+      "title": "Close {number}?",
+      "description": "Confirm that you reviewed the shortfall. No stock moves.",
+      "note": "Note (optional)",
+      "submit": "Close transfer"
+    },
+    "errors": {
+      "rejected": "The transfer was rejected. Check that both locations are active and different, and that every product can hold stock."
+    }
+  },
+  "stockCounts": {
+    "title": "Stock counts",
+    "add": "New count",
+    "empty": "There are no counts yet.",
+    "emptyFiltered": "No counts match the filters.",
+    "loadFailed": "Could not load the counts.",
+    "filters": {
+      "status": "Status",
+      "anyStatus": "Any status",
+      "location": "Location",
+      "anyLocation": "Any location",
+      "clear": "Clear filters"
+    },
+    "columns": {
+      "number": "Number",
+      "status": "Status",
+      "location": "Location",
+      "lines": "Lines",
+      "countedAt": "Counted",
+      "postedAt": "Posted",
+      "shortage": "Shortage",
+      "surplus": "Surplus"
+    },
+    "create": {
+      "title": "New stock count",
+      "description": "Record what you counted as a draft. The stock changes when you post it.",
+      "submit": "Save draft"
+    },
+    "form": {
+      "location": "Location",
+      "chooseLocation": "Choose a location",
+      "note": "Note",
+      "lines": "Lines",
+      "noLines": "Add at least one product.",
+      "addProduct": "Add product",
+      "addAll": "Add all stock",
+      "addAllNeedsLocation": "Choose a location first.",
+      "addAllDone": "{count, plural, =0 {No new lines to add.} one {# line added.} other {# lines added.}}",
+      "addAllTruncated": "Only the first {max} lines fit in one count.",
+      "addAllFailed": "Could not load the stock of the location.",
+      "fixProblems": "Fix the highlighted fields before saving.",
+      "columns": {
+        "product": "Product",
+        "sku": "SKU",
+        "expected": "Expected",
+        "counted": "Counted",
+        "difference": "Difference",
+        "reason": "Reason"
+      },
+      "problems": {
+        "location": "Choose a location.",
+        "noLines": "Add at least one product.",
+        "counted": "A whole number from 0 to {max}."
+      }
+    },
+    "view": {
+      "createdAt": "Created",
+      "countedAt": "Counted",
+      "postedAt": "Posted",
+      "cancelledAt": "Cancelled",
+      "columns": {
+        "cost": "Cost"
+      },
+      "shortage": "Shortage cost",
+      "surplus": "Surplus cost"
+    },
+    "detail": {
+      "saved": "Saved.",
+      "countedAt": "Expected quantities taken at {date}. Post soon after counting.",
+      "post": "Post",
+      "cancel": "Cancel count",
+      "saveBeforePost": "Save the changes before posting.",
+      "postTitle": "Post {number}?",
+      "postDifferences": "{lines, plural, one {# line differs} other {# lines differ}}: {short} pcs short, {found} pcs found. The differences are applied to the current stock.",
+      "postNoDifferences": "No differences, the stock stays as is.",
+      "cancelTitle": "Cancel {number}?",
+      "cancelDescription": "The draft is dropped and no stock changes. This cannot be undone."
+    },
+    "errors": {
+      "rejected": "The count was rejected. Check that the location is active and every product can hold stock."
+    }
   }
 }

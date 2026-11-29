@@ -15,5 +15,20 @@ export const apiErrorSchema = z
       description: 'Machine-readable reason, set by some conflicts',
       example: 'currency_locked',
     }),
+    items: z
+      .array(
+        z.object({
+          locationId: z.uuid().optional(),
+          variantId: z.uuid().optional(),
+          batchId: z.uuid().optional(),
+          available: z.number().int(),
+          requested: z.number().int(),
+        }),
+      )
+      .optional()
+      .meta({
+        description:
+          'Lines that are short, set by insufficient_stock and insufficient_batch_stock conflicts',
+      }),
   })
   .meta({ id: 'ApiError' });

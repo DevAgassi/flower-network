@@ -1138,6 +1138,17 @@ export interface components {
              * @example currency_locked
              */
             code?: string;
+            /** @description Lines that are short, set by insufficient_stock and insufficient_batch_stock conflicts */
+            items?: {
+                /** Format: uuid */
+                locationId?: string;
+                /** Format: uuid */
+                variantId?: string;
+                /** Format: uuid */
+                batchId?: string;
+                available: number;
+                requested: number;
+            }[];
         };
         UpdateMeRequest: {
             /** @description One of the configured locales (LOCALES), compared case-insensitively; null clears the choice */

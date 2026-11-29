@@ -1,6 +1,8 @@
 import type { ApiSchemas } from '@flower/api-client';
 import {
+  ArrowLeftRight,
   Boxes,
+  ClipboardCheck,
   FolderTree,
   House,
   SlidersHorizontal,
@@ -23,6 +25,8 @@ export interface NavItem {
     | '/option-types'
     | '/locations'
     | '/stock'
+    | '/stock-transfers'
+    | '/stock-counts'
     | '/goods-receipts'
     | '/suppliers'
     | '/staff'
@@ -35,6 +39,8 @@ export interface NavItem {
     | 'options'
     | 'locations'
     | 'stock'
+    | 'stockTransfers'
+    | 'stockCounts'
     | 'goodsReceipts'
     | 'suppliers'
     | 'staff'
@@ -46,6 +52,8 @@ export interface NavItem {
     | 'descriptions.options'
     | 'descriptions.locations'
     | 'descriptions.stock'
+    | 'descriptions.stockTransfers'
+    | 'descriptions.stockCounts'
     | 'descriptions.goodsReceipts'
     | 'descriptions.suppliers'
     | 'descriptions.staff'
@@ -90,6 +98,20 @@ export const NAV_ITEMS: readonly NavItem[] = [
     labelKey: 'stock',
     descriptionKey: 'descriptions.stock',
     icon: Boxes,
+    permission: 'inventory:read',
+  },
+  {
+    to: '/stock-transfers',
+    labelKey: 'stockTransfers',
+    descriptionKey: 'descriptions.stockTransfers',
+    icon: ArrowLeftRight,
+    permission: 'inventory:read',
+  },
+  {
+    to: '/stock-counts',
+    labelKey: 'stockCounts',
+    descriptionKey: 'descriptions.stockCounts',
+    icon: ClipboardCheck,
     permission: 'inventory:read',
   },
   {
