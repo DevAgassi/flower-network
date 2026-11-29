@@ -133,10 +133,13 @@ export class LocationsService {
    * For other modules binding something to locations (staff, stock): every
    * id must be an existing, active location, otherwise `400`.
    */
-  async assertActive(ids: readonly string[]): Promise<void> {
+  async assertActive(
+    ids: readonly string[],
+    db: Database | Transaction = this.db,
+  ): Promise<void> {
     const unique = [...new Set(ids)];
     if (!unique.length) return;
-    const rows = await this.db
+    const rows = await db
       .select({ id: locations.id })
       .from(locations)
       .where(

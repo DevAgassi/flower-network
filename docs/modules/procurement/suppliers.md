@@ -20,7 +20,7 @@ The database enforces:
 
 ## Rules
 
-- **Never deleted.** Goods receipts (PRC-02) will reference a supplier, so there is no delete. `status: archived` hides it from the default list and, later, from new receipts; existing references stay valid. `status: active` restores it.
+- **Never deleted.** [Goods receipts](goods-receipts.md) reference a supplier, so there is no delete. `status: archived` hides it from the default list, and `SuppliersService.assertActive` makes receipts refuse it (`400`) at create, change and posting; existing references stay valid. `status: active` restores it.
 - **Duplicates give `409`.** The service checks the name and the tax id first, then the unique indexes catch a race between two requests; both paths return `409`.
 - `PATCH` with `null` clears an optional field; an empty body is `400`.
 - Text fields are trimmed; empty strings are rejected.
@@ -58,5 +58,4 @@ Contact name, phone and email are personal data. They are never written to logs:
 
 ## Not done yet
 
-- Goods receipts and unit cost: PRC-02 ([#43](https://github.com/DevAgassi/flower-network/issues/43)).
 - Admin screens: ADM-03 ([#50](https://github.com/DevAgassi/flower-network/issues/50)).

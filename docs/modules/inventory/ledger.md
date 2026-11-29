@@ -20,7 +20,7 @@ Issue: [#41](https://github.com/DevAgassi/flower-network/issues/41). Batches add
 **`stock_movements`** — the ledger, immutable (never updated or deleted): `id` (UUIDv7), `location_id`, `variant_id`, `type`, `qty` (signed, never 0), `qty_after` (physical quantity right after the movement), `source_type`, `source_id`, `reason` (up to 500 characters, optional), `user_id` (null for system jobs), `created_at`.
 
 - CHECK: `qty_after >= 0`, and the sign of `qty` follows the type.
-- `source_id` has no foreign key: the document tables do not exist yet, and each document feature checks its own ids.
+- `source_id` has no foreign key: it points to different document tables, and each document feature checks its own ids. The first document is the [goods receipt](../procurement/goods-receipts.md).
 - No uniqueness on `(source, variant)`: one document may hold the same variant twice.
 
 ### Movement types

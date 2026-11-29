@@ -269,6 +269,57 @@ export class CatalogService {
     );
   }
 
+  /**
+   * For documents that put stock on a shelf (receipts): every id must be a
+   * live variant of a live product that can be sold (`sellableVariants`: a
+   * master only while the product has no other live variants), otherwise
+   * `400` listing the ids.
+   */
+  async assertStockable(
+    ids: readonly string[],
+    db: Database | Transaction = this.db,
+  ): Promise<void> {
+    const unique = [...new Set(ids)];
+    if (!unique.length) return;
+    const rows = await db
+      .select({
+        id: productVariants.id,
+        productId: productVariants.productId,
+        isMaster: productVariants.isMaster,
+      })
+      .from(productVariants)
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .where(and(inArray(productVariants.id, unique), liveVariant, live));
+    const masterProductIds = rows
+      .filter((r) => r.isMaster)
+      .map((r) => r.productId);
+    const withOptions = new Set<string>();
+    if (masterProductIds.length) {
+      const others = await db
+        .select({ productId: productVariants.productId })
+        .from(productVariants)
+        .where(
+          and(
+            inArray(productVariants.productId, masterProductIds),
+            eq(productVariants.isMaster, false),
+            liveVariant,
+          ),
+        );
+      for (const o of others) withOptions.add(o.productId);
+    }
+    const ok = new Set(
+      rows
+        .filter((r) => !r.isMaster || !withOptions.has(r.productId))
+        .map((r) => r.id),
+    );
+    const bad = unique.filter((id) => !ok.has(id));
+    if (bad.length) {
+      throw new BadRequestException(
+        `Variants that cannot hold stock (unknown, deleted or not sellable): ${bad.join(', ')}`,
+      );
+    }
+  }
+
   /** Soft-deletes the product and its variants; history keeps the rows. */
   async remove(id: string): Promise<void> {
     const now = new Date();

@@ -32,7 +32,7 @@ flowchart LR
 
 - Data: `location_stocks` and `stock_movements`. Only this module reads or writes them. Other modules never update stock directly; they call `StockLedger.applyMovements` inside their own transaction.
 - Every adding movement creates a batch (age, unit cost); every removing one consumes batches FIFO: [Stock batches](batches.md).
-- There is no write endpoint: every movement comes from a document.
+- There is no write endpoint: every movement comes from a document. The first one is the [goods receipt](../procurement/goods-receipts.md).
 - Events: none yet. The first consumer (availability, INV-07) adds `inventory.stock_changed`.
 
 ## Planned

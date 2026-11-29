@@ -1,12 +1,17 @@
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { and, desc, eq, ilike, lt, ne, or, sql } from 'drizzle-orm';
-import { DATABASE, type Database } from '../database/database.module.js';
+import { and, desc, eq, ilike, inArray, lt, ne, or, sql } from 'drizzle-orm';
+import {
+  DATABASE,
+  type Database,
+  type Transaction,
+} from '../database/database.module.js';
 import { toPage } from '../openapi/pagination.contract.js';
 import {
   type Supplier,
@@ -123,6 +128,28 @@ export class SuppliersService {
     } catch (error) {
       return conflictOnDuplicate(error);
     }
+  }
+
+  /** For documents naming a supplier: it must exist and be active, else `400`. */
+  async assertActive(
+    id: string,
+    db: Database | Transaction = this.db,
+  ): Promise<void> {
+    const [row] = await db
+      .select({ id: suppliers.id })
+      .from(suppliers)
+      .where(and(eq(suppliers.id, id), eq(suppliers.status, 'active')));
+    if (!row) throw new BadRequestException('Unknown or archived supplier');
+  }
+
+  /** Names of the given suppliers, archived ones included. */
+  async names(ids: readonly string[]): Promise<Map<string, string>> {
+    if (!ids.length) return new Map();
+    const rows = await this.db
+      .select({ id: suppliers.id, name: suppliers.name })
+      .from(suppliers)
+      .where(inArray(suppliers.id, [...ids]));
+    return new Map(rows.map((r) => [r.id, r.name]));
   }
 
   private async assertFree(
