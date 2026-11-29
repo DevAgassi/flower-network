@@ -10,7 +10,13 @@ export default defineConfig({
   plugins: [
     devtools(),
     // validate-env runs once at server start and exits on invalid configuration.
-    nitro({ plugins: ['./src/server-plugins/validate-env.ts'] }),
+    nitro({
+      plugins: ['./src/server-plugins/validate-env.ts'],
+      // React libraries mark modules "use client"; the server bundle has no
+      // server components, so dropping the directive is correct and the
+      // warning per module is noise.
+      rolldownConfig: { checks: { moduleLevelDirective: false } },
+    }),
     tailwindcss(),
     tanstackStart(),
     viteReact(),
