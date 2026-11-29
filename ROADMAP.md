@@ -227,7 +227,7 @@ The `Issue` column is filled in once the issue is created.
 | ADM-03 | E_ADM_S2 | Stock, suppliers and goods receipts screens | ADM-01, INV-02, PRC-02 | done | [#50](https://github.com/DevAgassi/flower-network/issues/50) |
 | ADM-06 | E_ADM_S2 | Stock transfers and counts screens | ADM-03, INV-04, INV-05 | done | [#140](https://github.com/DevAgassi/flower-network/issues/140) |
 | ADM-07 | E_ADM_S2 | Write-off and bouquet assembly screens | ADM-03, INV-03, INV-06 | done | [#141](https://github.com/DevAgassi/flower-network/issues/141) |
-| ADM-04 | E_ADM_S2 | Documentation section: `docs/` rendered in the admin, filtered by role on the server | ADM-01, PLT-12 | todo | [#95](https://github.com/DevAgassi/flower-network/issues/95) |
+| ADM-04 | E_ADM_S2 | Documentation section: `docs/` rendered in the admin, filtered by role on the server | ADM-01, PLT-12 | done | [#95](https://github.com/DevAgassi/flower-network/issues/95) |
 | PLT-08 | E_PLT_S2 | Seed data generator (locations, catalog, stock at volume) | LOC-01, CAT-01, INV-01 | done | [#30](https://github.com/DevAgassi/flower-network/issues/30) |
 | PLT-15 | E_PLT_S2 | Localization foundation: locales, UI message catalogs, `Intl` formatting | PLT-02 | done | [#112](https://github.com/DevAgassi/flower-network/issues/112) |
 | PLT-17 | E_PLT_S2 | Network settings: currency, country, time zone, default locale | PLT-15, ADM-01 | done | [#143](https://github.com/DevAgassi/flower-network/issues/143) |

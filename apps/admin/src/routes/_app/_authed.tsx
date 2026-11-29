@@ -3,11 +3,12 @@ import {
   Outlet,
   createFileRoute,
   redirect,
+  useLocation,
   useRouter,
 } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useQueryClient } from '@tanstack/react-query';
-import { ChevronsUpDown, LogOut } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronsUpDown, CircleHelp, LogOut } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { LanguageSwitcher } from '#/components/language-switcher';
 import { RouteError } from '#/components/route-error';
@@ -20,7 +21,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#/components/ui/dropdown-menu';
-import { visibleNavItems } from '#/navigation';
+import { docsIndexQuery } from '#/docs/query';
+import { sectionOf, visibleNavItems } from '#/navigation';
 import { logout } from '#/server/auth.functions';
 
 export const Route = createFileRoute('/_app/_authed')({
@@ -40,6 +42,12 @@ function AuthedLayout() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const signOut = useServerFn(logout);
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const docs = useQuery(docsIndexQuery(me));
+  // Help opens the section's guide, only when the user may read it.
+  const guide = sectionOf(pathname)?.guide;
+  const help =
+    guide && docs.data?.some((doc) => doc.path === guide) ? guide : undefined;
 
   async function onSignOut() {
     await signOut();
@@ -78,6 +86,14 @@ function AuthedLayout() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
+            {help && (
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/docs/$" params={{ _splat: help }}>
+                  <CircleHelp />
+                  {t('help')}
+                </Link>
+              </Button>
+            )}
             {/* Next to the menu, not inside it: a Select inside a dropdown fights over focus. */}
             <LanguageSwitcher />
             <DropdownMenu>

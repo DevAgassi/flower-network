@@ -1,6 +1,7 @@
 import type { ApiSchemas } from '@flower/api-client';
 import {
   ArrowLeftRight,
+  BookOpen,
   Boxes,
   ClipboardCheck,
   Flower2,
@@ -34,7 +35,8 @@ export interface NavItem {
     | '/goods-receipts'
     | '/suppliers'
     | '/staff'
-    | '/settings';
+    | '/settings'
+    | '/docs';
   /** Key inside the `nav` namespace of the catalog. */
   labelKey:
     | 'home'
@@ -50,7 +52,8 @@ export interface NavItem {
     | 'goodsReceipts'
     | 'suppliers'
     | 'staff'
-    | 'settings';
+    | 'settings'
+    | 'docs';
   /** Key inside the `home` namespace: the card description of the section. Not set for Home itself. */
   descriptionKey?:
     | 'descriptions.products'
@@ -65,10 +68,16 @@ export interface NavItem {
     | 'descriptions.goodsReceipts'
     | 'descriptions.suppliers'
     | 'descriptions.staff'
-    | 'descriptions.settings';
+    | 'descriptions.settings'
+    | 'descriptions.docs';
   icon: LucideIcon;
   /** Items without a permission are shown to every signed-in user. */
   permission?: Permission;
+  /**
+   * The section's guide: a document path relative to docs/ without `.md`.
+   * Its pages show a Help button when the user may read the guide.
+   */
+  guide?: string;
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -79,6 +88,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     descriptionKey: 'descriptions.products',
     icon: Package,
     permission: 'catalog:manage',
+    guide: 'modules/catalog/guides/products',
   },
   {
     to: '/taxonomies',
@@ -86,6 +96,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     descriptionKey: 'descriptions.categories',
     icon: FolderTree,
     permission: 'catalog:manage',
+    guide: 'modules/catalog/guides/categories',
   },
   {
     to: '/option-types',
@@ -93,6 +104,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     descriptionKey: 'descriptions.options',
     icon: SlidersHorizontal,
     permission: 'catalog:manage',
+    guide: 'modules/catalog/guides/options',
   },
   {
     to: '/locations',
@@ -100,6 +112,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     descriptionKey: 'descriptions.locations',
     icon: Store,
     permission: 'locations:manage',
+    guide: 'modules/locations/guides/locations',
   },
   {
     to: '/stock',
@@ -107,6 +120,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     descriptionKey: 'descriptions.stock',
     icon: Boxes,
     permission: 'inventory:read',
+    guide: 'modules/inventory/guides/stock',
   },
   {
     to: '/stock-transfers',
@@ -114,6 +128,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     descriptionKey: 'descriptions.stockTransfers',
     icon: ArrowLeftRight,
     permission: 'inventory:read',
+    guide: 'modules/inventory/guides/transfers',
   },
   {
     to: '/stock-counts',
@@ -121,6 +136,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     descriptionKey: 'descriptions.stockCounts',
     icon: ClipboardCheck,
     permission: 'inventory:read',
+    guide: 'modules/inventory/guides/counts',
   },
   {
     to: '/write-offs',
@@ -128,6 +144,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     descriptionKey: 'descriptions.writeOffs',
     icon: PackageMinus,
     permission: 'inventory:read',
+    guide: 'modules/inventory/guides/write-offs',
   },
   {
     to: '/assemblies',
@@ -135,6 +152,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     descriptionKey: 'descriptions.assemblies',
     icon: Flower2,
     permission: 'inventory:read',
+    guide: 'modules/inventory/guides/assemblies',
   },
   {
     to: '/goods-receipts',
@@ -142,6 +160,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     descriptionKey: 'descriptions.goodsReceipts',
     icon: PackagePlus,
     permission: 'procurement:read',
+    guide: 'modules/procurement/guides/goods-receipts',
   },
   {
     to: '/suppliers',
@@ -149,6 +168,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     descriptionKey: 'descriptions.suppliers',
     icon: Truck,
     permission: 'procurement:read',
+    guide: 'modules/procurement/guides/suppliers',
   },
   {
     to: '/staff',
@@ -156,6 +176,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     descriptionKey: 'descriptions.staff',
     icon: Users,
     permission: 'staff:read',
+    guide: 'modules/admin-ui/guides/staff',
   },
   {
     to: '/settings',
@@ -163,6 +184,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     descriptionKey: 'descriptions.settings',
     icon: Settings,
     permission: 'settings:manage',
+    guide: 'modules/platform/guides/owner-settings',
+  },
+  {
+    to: '/docs',
+    labelKey: 'docs',
+    descriptionKey: 'descriptions.docs',
+    icon: BookOpen,
+    guide: 'modules/admin-ui/guides/docs',
   },
 ];
 
@@ -173,5 +202,17 @@ export function visibleNavItems(
 ): NavItem[] {
   return items.filter(
     (item) => !item.permission || permissions.includes(item.permission),
+  );
+}
+
+/** The section a URL belongs to (`/goods-receipts/new` -> Goods receipts); undefined for Home and unknown URLs. */
+export function sectionOf(
+  pathname: string,
+  items: readonly NavItem[] = NAV_ITEMS,
+): NavItem | undefined {
+  return items.find(
+    (item) =>
+      item.to !== '/' &&
+      (pathname === item.to || pathname.startsWith(`${item.to}/`)),
   );
 }

@@ -1,9 +1,26 @@
-import { defineConfig } from 'vite';
+import { join } from 'node:path';
+import { type Plugin, defineConfig } from 'vite';
 import { devtools } from '@tanstack/devtools-vite';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import viteReact from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { nitro } from 'nitro/vite';
+import { readDocsFolder } from './src/docs/folder.ts';
+import { createLibrary } from './src/docs/library.ts';
+
+/**
+ * The admin bundles the repository's docs/ (src/server/docs.ts). An invalid
+ * document (frontmatter) fails `vite build` here, instead of the page at run time.
+ */
+function validateDocs(): Plugin {
+  return {
+    name: 'flower:validate-docs',
+    apply: 'build',
+    buildStart() {
+      createLibrary(readDocsFolder(join(import.meta.dirname, '../../docs')));
+    },
+  };
+}
 
 export default defineConfig(({ command }) => {
   // `vite build` prerenders the SPA shell with a preview server in production
@@ -14,6 +31,7 @@ export default defineConfig(({ command }) => {
   return {
     resolve: { tsconfigPaths: true },
     plugins: [
+      validateDocs(),
       devtools(),
       // validate-env runs once at server start and exits on invalid configuration.
       nitro({
