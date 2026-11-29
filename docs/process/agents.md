@@ -60,6 +60,15 @@ Measured on 2026-11-28 over five features ([metrics](agents-log.md)): the main a
 
 Target per feature: at most 50 main calls and 6M cached tokens read (2026-11-28 average: 68 calls, 8.8M). These rules never apply to L3 code or to the design of a feature: those are read in full. After 5–10 features under these rules, compare quality (review findings, rework, bugs found later) and tokens with the features before; relax a rule that cost quality.
 
+## Supervising background agents
+
+A background agent is never left alone for long (ADM-03: a `smoke-tester` ran about 40 minutes over its rerun limit before anyone looked).
+
+1. **Heartbeat.** When an agent that may run longer than ~5 minutes starts (`implementer`, `smoke-tester`, `test-writer`, `check-runner` with e2e), the main assistant arms a `Monitor` that ticks every 7 minutes (timeout 30 minutes, re-armed while the agent runs) and stops it when the agent reports.
+2. **Check without the transcript.** On a tick, look only at what the agent leaves on disk: the scratch folder and its `progress.log` (`smoke-tester`), `git status --short` and `git diff --stat` (`implementer`, `test-writer`). Never read the agent's JSONL transcript. Tell the owner one line of status.
+3. **Stuck → steer, then stop.** No new file for two ticks, or the same failure across three runs: `SendMessage` the agent with hints and a "finish in one more run" limit. If the next tick still shows no progress, stop it with `TaskStop` and report what was done.
+4. **Limits in the prompt.** Every brief names the stop condition (`smoke-tester`: at most 3 reruns, then report).
+
 ## Code complexity levels
 
 Every task in the technical brief is marked **L1**, **L2** or **L3**. The level decides who writes the code and how closely the main assistant reviews it. A feature usually mixes levels: one L3 function inside an otherwise L1 module.

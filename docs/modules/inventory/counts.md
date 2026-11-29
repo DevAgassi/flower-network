@@ -145,6 +145,6 @@ All routes also answer `401` without a session. Owner, admin and florist hold `i
 
 ## Not done yet
 
-- Admin and POS screens: ADM-03 ([#50](https://github.com/DevAgassi/flower-network/issues/50)).
+- Admin and POS screens: the admin screen comes with ADM-06 ([#140](https://github.com/DevAgassi/flower-network/issues/140)); POS later.
 - Full counts, blind counts (hide `expected_qty` from the counter), counting by batch.
 - Approval workflow, per-role limits, reversing a posted count.

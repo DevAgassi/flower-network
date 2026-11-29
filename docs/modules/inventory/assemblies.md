@@ -134,7 +134,7 @@ All routes also answer `401` without a session. Owner, admin and florist hold `i
 
 ## Not done yet
 
-- Admin and POS screens: ADM-03 ([#50](https://github.com/DevAgassi/flower-network/issues/50)).
+- Admin and POS screens: the admin screen comes with ADM-07 ([#141](https://github.com/DevAgassi/flower-network/issues/141)); POS later.
 - Disassembly and reversal of a posted assembly.
 - Recipe deviations (POS-04).
 - Choosing the batch of a component.

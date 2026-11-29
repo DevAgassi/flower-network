@@ -78,5 +78,5 @@ Contract: [`inventory.contract.ts`](../../../apps/api/src/inventory/inventory.co
 ## Not done yet
 
 - Batch shares in the movements list.
-- Batch screens (ADM-03); expiry dates.
+- Expiry dates. The batches tab of the stock screen exists ([guide](guides/stock.md)).
 - Reconciliation (INV-08) will also check batches against `physical_qty`.

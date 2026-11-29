@@ -13,7 +13,9 @@ export type ApiError =
   | 'optionTypesConflict'
   | 'variantTaken'
   | 'usedInRecipe'
-  | 'componentCannotBeKit';
+  | 'componentCannotBeKit'
+  | 'supplierTaken'
+  | 'documentNotDraft';
 
 /** Errors a 409 can map to. */
 export type ConflictError = Exclude<

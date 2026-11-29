@@ -48,6 +48,12 @@ flowchart LR
 
 Each document feature calls `applyMovements`. Reservations (ORD-03) change `reserved_qty` and lock rows with `lockStocks`.
 
+## Guides
+
+- [See the stock](guides/stock.md): owner, admin and florist.
+
+Screens for transfers, counts, write-offs and assemblies are still missing: ADM-06 ([#140](https://github.com/DevAgassi/flower-network/issues/140)) and ADM-07 ([#141](https://github.com/DevAgassi/flower-network/issues/141)).
+
 ## Journal
 
 Problems and their solutions: [journal.md](journal.md).

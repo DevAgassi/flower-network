@@ -104,14 +104,15 @@ All routes also answer `401` without a session. Owner and admin hold both permis
 
 - **Draft, then post.** Staff check a delivery before stock changes, and the draft id gives idempotency.
 - **Posted is final.** Mistakes are fixed by [write-offs](../inventory/write-offs.md) or counts (INV-05).
-- **Florists have no access.** Receipts carry purchase prices, which florists must not see (`inventory:costs`). Revisit with ADM-03 and POS if shops receive deliveries themselves.
+- **Florists have no access.** Receipts carry purchase prices, which florists must not see (`inventory:costs`). Revisit with POS if shops receive deliveries themselves.
 - **Costs are visible to `procurement:read`.** A role with this permission sees purchase prices.
 - **Logs carry ids and numbers only** (`GR-<n>`), never notes or supplier documents.
 - **No outbox event and no metrics yet:** there is no consumer, as with the ledger.
 
 ## Not done yet
 
-- Admin screens: ADM-03 ([#50](https://github.com/DevAgassi/flower-network/issues/50)).
 - Reversing a posted receipt, partial posting, receipts from a purchase order.
 - A receiving flow for florists (quantities only).
 - Outbox event `procurement.receipt_posted`.
+
+Screens: [Receive goods](guides/goods-receipts.md).

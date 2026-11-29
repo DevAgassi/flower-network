@@ -56,6 +56,6 @@ Contact name, phone and email are personal data. They are never written to logs:
 
 `phone` and `email` use the shared `phoneSchema` and `emailSchema` from [`contact.contract.ts`](../../../apps/api/src/openapi/contact.contract.ts), which other modules reuse. The email is trimmed before the format check.
 
-## Not done yet
+## Screens
 
-- Admin screens: ADM-03 ([#50](https://github.com/DevAgassi/flower-network/issues/50)).
+[Manage suppliers](guides/suppliers.md).

@@ -7,9 +7,9 @@ audience: [developer]
 
 # Admin UI
 
-The staff-facing screens of the network, served by the separate app `apps/admin` ([ADR-14](../../../init.md)): sign-in, the layout with navigation that shows each role only what it may use, staff management, and the catalog (products, variants, options, category trees) and locations screens. Later features (stock, documentation, POS) add screens inside the same frame.
+The staff-facing screens of the network, served by the separate app `apps/admin` ([ADR-14](../../../init.md)): sign-in, the layout with navigation that shows each role only what it may use, staff management, and the catalog (products, variants, options, category trees) locations, stock and procurement (suppliers, goods receipts) screens. Later features (documentation, POS) add screens inside the same frame.
 
-Roadmap: ADM-01 ([#48](https://github.com/DevAgassi/flower-network/issues/48)), ADM-02 ([#49](https://github.com/DevAgassi/flower-network/issues/49)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md](../../../init.md) ADR-14
+Roadmap: ADM-01 ([#48](https://github.com/DevAgassi/flower-network/issues/48)), ADM-02 ([#49](https://github.com/DevAgassi/flower-network/issues/49)), ADM-03 ([#50](https://github.com/DevAgassi/flower-network/issues/50)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md](../../../init.md) ADR-14
 
 ## Pieces
 
@@ -45,6 +45,9 @@ sequenceDiagram
 - [Manage options](../catalog/guides/options.md): owner and admin.
 - [Set up bouquets](../catalog/guides/bouquets.md): owner and admin.
 - [Manage locations](../locations/guides/locations.md): owner and admin.
+- [See the stock](../inventory/guides/stock.md): owner, admin and florist.
+- [Manage suppliers](../procurement/guides/suppliers.md): owner and admin.
+- [Receive goods](../procurement/guides/goods-receipts.md): owner and admin.
 
 ## Journal
 

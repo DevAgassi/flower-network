@@ -91,3 +91,28 @@ export function formatMoney(
     decimal as Intl.StringNumericLiteral,
   );
 }
+
+const MONEY_INPUT = /^\d+(?:[.,](\d*))?$/;
+
+/**
+ * Parses a money amount typed by a person into minor units:
+ * `parseMoneyInput('12,50', 2)` → `1250n`. Returns null for anything else.
+ *
+ * Whitespace (including the no-break spaces `uk` groups digits with) is
+ * ignored; one `.` or `,` separates the fraction. A sign, letters, a second
+ * separator or more fraction digits than `fractionDigits` give null: nothing
+ * is rounded. The arithmetic is on strings and `bigint`, never `number`.
+ * There is no upper bound here; the caller checks its own limit.
+ */
+export function parseMoneyInput(
+  text: string,
+  fractionDigits: number,
+): bigint | null {
+  const compact = text.replace(/\s/g, '');
+  const match = MONEY_INPUT.exec(compact);
+  if (!match) return null;
+  const fraction = match[1] ?? '';
+  if (fraction.length > fractionDigits) return null;
+  const whole = compact.split(/[.,]/)[0] ?? '';
+  return BigInt(whole + fraction.padEnd(fractionDigits, '0'));
+}

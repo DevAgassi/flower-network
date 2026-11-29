@@ -143,7 +143,7 @@ All routes also answer `401` without a session. Owner, admin and florist hold `i
 
 ## Not done yet
 
-- Admin and POS screens: ADM-03 ([#50](https://github.com/DevAgassi/flower-network/issues/50)).
+- Admin and POS screens: the admin screen comes with ADM-07 ([#141](https://github.com/DevAgassi/flower-network/issues/141)); POS later.
 - Reversing a posted write-off, approval workflow, per-role limits.
 - Photos of spoiled flowers; automatic write-offs of expired batches.
 - Write-offs from returns (ORD-04 writes `write_off` movements with `source = return` itself).
