@@ -36,7 +36,7 @@ flowchart LR
   inv[inventory, INV-01] -. variant ids .-> svc
 ```
 
-- Data: `products`, `product_variants`, `taxonomies`, `taxons`, `product_taxons`, `option_types`, `option_values`, `product_option_types`, `variant_option_values`, `variant_components`, `prices`, `product_media`. Only this module reads or writes them; other modules call `CatalogService` (methods are added with their first consumer: `variantSummaries` — SKU and product name by variant id, soft-deleted included — for inventory; `assertStockable` — live, sellable, not `made_to_order` variants only, `400` otherwise — for goods receipts).
+- Data: `products`, `product_variants`, `taxonomies`, `taxons`, `product_taxons`, `option_types`, `option_values`, `product_option_types`, `variant_option_values`, `variant_components`, `prices`, `product_media`. Only this module reads or writes them; other modules call `CatalogService` (methods are added with their first consumer: `variantSummaries` — SKU and product name by variant id, soft-deleted included — for inventory; `assertStockable` — live, sellable, not `made_to_order` variants only, `400` otherwise — for goods receipts; `sellingPrices` — current selling price by variant id — for pricing).
 - Events: `catalog.media.deleted` (a photo was deleted; its object is removed from S3 by the handler `catalog-media-object-cleanup`, see [Product photos](media.md#deleting-a-photo)).
 
 ## Guides

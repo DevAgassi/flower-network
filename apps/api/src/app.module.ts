@@ -10,6 +10,7 @@ import { InventoryModule } from './inventory/inventory.module.js';
 import { LocationsModule } from './locations/locations.module.js';
 import { ObservabilityModule } from './observability/observability.module.js';
 import { AppOutboxModule } from './outbox/outbox.module.js';
+import { PricingModule } from './pricing/pricing.module.js';
 import { ProcurementModule } from './procurement/procurement.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { StorageModule } from './storage/storage.module.js';
@@ -30,6 +31,7 @@ import { SettingsModule } from './settings/settings.module.js';
     CatalogModule,
     InventoryModule,
     ProcurementModule,
+    PricingModule,
     SettingsModule,
   ],
   providers: [

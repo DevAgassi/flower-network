@@ -379,6 +379,28 @@ export class CatalogService implements OnModuleInit {
   }
 
   /**
+   * Current selling price of the given variants, for `PriceCalculator`: live
+   * variants of live products that have a `prices` row, one query. Unknown,
+   * deleted and unpriced ids are absent. Product status is not checked —
+   * visibility is `storefrontVisible`'s job. Pass the caller's transaction to
+   * read the price inside it.
+   */
+  async sellingPrices(
+    ids: readonly string[],
+    db: Database | Transaction = this.db,
+  ): Promise<Map<string, bigint>> {
+    const unique = [...new Set(ids)];
+    if (!unique.length) return new Map();
+    const rows = await db
+      .select({ id: productVariants.id, amount: prices.amount })
+      .from(prices)
+      .innerJoin(productVariants, eq(productVariants.id, prices.variantId))
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .where(and(inArray(prices.variantId, unique), liveVariant, live));
+    return new Map(rows.map((r) => [r.id, r.amount]));
+  }
+
+  /**
    * Kit type and recipe (components in recipe order) of the given variants,
    * soft-deleted ones included; two queries. Ids that are not variants are
    * absent from the result. Does not lock: a recipe changed meanwhile is a

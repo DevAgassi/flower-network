@@ -240,7 +240,7 @@ The `Issue` column is filled in once the issue is created.
 | STF-01 | E_STF_S3 | Catalog pages: SSR, slugs, sitemap, typed search params | CAT-01…CAT-05, PLT-06, PLT-16 | todo | [#52](https://github.com/DevAgassi/flower-network/issues/52) |
 | STF-02 | E_STF_S3 | Filter by availability in a selected store | STF-01, INV-07 | todo | [#53](https://github.com/DevAgassi/flower-network/issues/53) |
 | STF-03 | E_STF_S3 | Checkout UI: pickup / delivery, recipient, card message, slot | CRT-01, FUL-01…FUL-04 | todo | [#60](https://github.com/DevAgassi/flower-network/issues/60) |
-| PRI-01 | E_PRI_S3 | Shared `PriceCalculator`: line totals, adjustments, delivery cost | CAT-04 | todo | [#83](https://github.com/DevAgassi/flower-network/issues/83) |
+| PRI-01 | E_PRI_S3 | Shared `PriceCalculator`: line totals, adjustments, delivery cost | CAT-04 | done | [#83](https://github.com/DevAgassi/flower-network/issues/83) |
 | PRI-02 | E_PRI_S3 | Promo codes: promotions, rules, actions, coupon codes | PRI-01 | todo | [#84](https://github.com/DevAgassi/flower-network/issues/84) |
 | CRT-01 | E_CRT_S3 | Cart module: PostgreSQL `carts` / `cart_items` behind `CartRepository`, expiry cleanup, re-check at checkout (ADR-9) | CAT-04, INV-07, PRI-01 | todo | [#54](https://github.com/DevAgassi/flower-network/issues/54) |
 | ORD-01 | E_ORD_S3 | Order model: `number`, `token`, items snapshot (incl. cost), adjustments by level & source | CRT-01 | todo | [#55](https://github.com/DevAgassi/flower-network/issues/55) |
