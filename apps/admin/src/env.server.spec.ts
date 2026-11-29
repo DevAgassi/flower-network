@@ -16,7 +16,6 @@ describe('envSchema', () => {
       API_URL: 'http://localhost:3001',
       LOCALES: ['en', 'uk'],
       DEFAULT_LOCALE: 'en',
-      TIME_ZONE: 'Europe/Kyiv',
     });
   });
 
@@ -55,16 +54,6 @@ describe('envSchema', () => {
     expect(issuePaths({ LOCALES: 'uk', DEFAULT_LOCALE: 'uk-UA' })).toContain(
       'DEFAULT_LOCALE',
     );
-  });
-
-  it('rejects an unknown TIME_ZONE', () => {
-    expect(issuePaths({ TIME_ZONE: 'Mars/Base' })).toContain('TIME_ZONE');
-  });
-
-  it.each(['UTC', 'America/New_York'])('accepts the TIME_ZONE %s', (zone) => {
-    const result = envSchema.safeParse({ TIME_ZONE: zone });
-    expect(result.success).toBe(true);
-    expect(result.data?.TIME_ZONE).toBe(zone);
   });
 
   it('requires API_URL in production', () => {

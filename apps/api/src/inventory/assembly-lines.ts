@@ -65,7 +65,7 @@ export function assemblyLedgerLines(
   return { lines, layout };
 }
 
-/** Kopecks: the sum of `qty × unitCost` over the shares. */
+/** Minor units: the sum of `qty × unitCost` over the shares. */
 export function sharesCost(shares: readonly BatchShare[]): bigint {
   return shares.reduce((sum, s) => sum + BigInt(s.qty) * s.unitCost, 0n);
 }

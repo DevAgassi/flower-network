@@ -48,7 +48,7 @@ const hoursSchema = z
   )
   .meta({
     description:
-      'Weekly schedule in Europe/Kyiv local time. A missing weekday is a day off; 00:00–24:00 is around the clock',
+      'Weekly schedule in the network time zone (settings). A missing weekday is a day off; 00:00–24:00 is around the clock',
   });
 
 const latitude = z.number().min(-90).max(90);

@@ -3,16 +3,36 @@ import { Logger } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import type { Database } from '../database/database.module.js';
 import { generatePassword } from '../identity/password.js';
+import { settings } from '../settings/settings.schema.js';
 import { backdateMasterData, backdateStockRows } from './backdate.js';
 import { createMasterData } from './master-data.js';
 import { PROFILES, type ProfileName } from './profiles.js';
 import { Random } from './random.js';
 import { SEED_STAFF_DOMAIN } from './reset.js';
 import { resolveServices } from './services.js';
-import { addDays, kyivTime, utcDay } from './simulation/clock.js';
+import { addDays, localTime, utcDay } from './simulation/clock.js';
 import { simulateHistory } from './simulation/run.js';
 
 const logger = new Logger('Seed');
+
+/** Demo data of the simulated network: Ukraine, hryvnia, Kyiv time. */
+const SEED_SETTINGS = {
+  currency: 'UAH',
+  country: 'UA',
+  timeZone: 'Europe/Kyiv',
+} as const;
+
+/**
+ * Writes the network settings of the simulated network into the one settings
+ * row (the migration inserted it; reset keeps it) and returns its time zone.
+ */
+async function applySeedSettings(db: Database): Promise<string> {
+  const [row] = await db
+    .update(settings)
+    .set({ ...SEED_SETTINGS, configuredAt: new Date(), updatedAt: new Date() })
+    .returning({ timeZone: settings.timeZone });
+  return row.timeZone;
+}
 
 export interface SeedOptions {
   profile: ProfileName;
@@ -72,6 +92,7 @@ export async function runSeed(
   logger.log(
     `Profile ${profile.name}, seed ${options.seed}, ${days} days of history`,
   );
+  const timeZone = await applySeedSettings(db);
   const staffPassword = generatePassword();
   const master = await createMasterData(
     services,
@@ -84,7 +105,7 @@ export async function runSeed(
   );
   await backdateMasterData(
     db,
-    kyivTime(addDays(today, -days - 1), 10),
+    localTime(timeZone, addDays(today, -days - 1), 10),
     SEED_STAFF_DOMAIN,
   );
   const documents = await simulateHistory(
@@ -93,7 +114,7 @@ export async function runSeed(
     master,
     profile,
     random.fork('history'),
-    { days, today },
+    { days, today, timeZone },
   );
   await backdateStockRows(db);
   logger.log(`History done: ${documents} documents`);

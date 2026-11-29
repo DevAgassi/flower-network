@@ -120,6 +120,13 @@
       "when": 1795963333830,
       "tag": "0016_inventory_assemblies",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795970809480,
+      "tag": "0017_settings",
+      "breakpoints": true
     }
   ]
 }

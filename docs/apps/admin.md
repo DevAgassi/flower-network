@@ -58,7 +58,7 @@ src/
   locations/accessible.ts   locations the user may open (florists: their own)
   stock/labels.ts           labels and links for movement types and sources
   suppliers/payload.ts      supplier form to API payload
-  documents/                shared by document screens: money.ts (parseMoneyInput from @flower/i18n, kopecks as bigint),
+  documents/                shared by document screens: money.ts (parseMoneyInput from @flower/i18n, minor units as bigint, parseCost(text, currency)),
                             datetime.ts (date-time input to ISO, "not in the future" check), totals.ts (bigint line and receipt totals)
   session.ts                sessionQuery (TanStack Query)
   components/               shared UI (ui/ = shadcn), language switcher, dialogs, forms (staff, product,
@@ -93,16 +93,17 @@ This is convenience only: the API enforces every permission itself ([Roles](../m
 
 ## Stock and procurement screens
 
-| Route                    | Permission                                   | What                                                                                                             |
-| ------------------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `/stock`                 | `inventory:read`                             | Location picker, tabs balances, batches, movements, variant filter. The unit cost column needs `inventory:costs` |
-| `/suppliers`             | `procurement:read`                           | List with search and archived toggle; the Add button needs `procurement:manage`                                  |
-| `/suppliers/new`, `/$id` | `procurement:manage` (`new`); read for `$id` | Create; edit, archive, restore (read-only without `procurement:manage`)                                          |
-| `/goods-receipts`        | `procurement:read`                           | List with status, location and supplier filters                                                                  |
-| `/goods-receipts/new`    | `procurement:manage`                         | Draft form: supplier, location, lines                                                                            |
-| `/goods-receipts/$id`    | `procurement:read`                           | Draft: edit, post, cancel (`procurement:manage`); posted and cancelled: read-only                                |
+| Route                    | Permission                                   | What                                                                                                                                                             |
+| ------------------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/stock`                 | `inventory:read`                             | Location picker, tabs balances, batches, movements, variant filter. The unit cost column needs `inventory:costs`                                                 |
+| `/suppliers`             | `procurement:read`                           | List with search and archived toggle; the Add button needs `procurement:manage`                                                                                  |
+| `/suppliers/new`, `/$id` | `procurement:manage` (`new`); read for `$id` | Create; edit, archive, restore (read-only without `procurement:manage`)                                                                                          |
+| `/goods-receipts`        | `procurement:read`                           | List with status, location and supplier filters                                                                                                                  |
+| `/goods-receipts/new`    | `procurement:manage`                         | Draft form: supplier, location, lines                                                                                                                            |
+| `/settings`              | `settings:manage` (owner)                    | Currency, country, time zone, default language; the currency is disabled with an explanation once locked ([guide](../modules/platform/guides/owner-settings.md)) |
+| `/goods-receipts/$id`    | `procurement:read`                           | Draft: edit, post, cancel (`procurement:manage`); posted and cancelled: read-only                                                                                |
 
-Shared pieces for document screens (later transfers, counts, write-offs and assemblies reuse them): [`components/documents/`](../../apps/admin/src/components/documents/) holds the status badge and the variant picker; [`documents/`](../../apps/admin/src/documents/) holds helpers. Money is typed as `12,50` and parsed by `parseMoneyInput` from `@flower/i18n` into kopecks; totals are summed as `bigint`. An empty "received at" means the time of posting. Staff guides: [stock](../modules/inventory/guides/stock.md), [suppliers](../modules/procurement/guides/suppliers.md), [goods receipts](../modules/procurement/guides/goods-receipts.md).
+Shared pieces for document screens (later transfers, counts, write-offs and assemblies reuse them): [`components/documents/`](../../apps/admin/src/components/documents/) holds the status badge and the variant picker; [`documents/`](../../apps/admin/src/documents/) holds helpers. Money is typed as `12,50` and parsed by `parseMoneyInput` from `@flower/i18n` into minor units of the network currency (`useCurrency()`); totals are summed as `bigint`. An empty "received at" means the time of posting. Staff guides: [stock](../modules/inventory/guides/stock.md), [suppliers](../modules/procurement/guides/suppliers.md), [goods receipts](../modules/procurement/guides/goods-receipts.md).
 
 ## Router preload
 
@@ -132,4 +133,4 @@ Shared pieces for document screens (later transfers, counts, write-offs and asse
 
 UI texts live in `messages/<locale>.json` (next to `src/`), with the same rules as the storefront: English is the source, other catalogs may miss keys, `catalog.spec.ts` checks them, and the server exits at start if a configured locale has no catalog. The locale comes from `users.locale`, then the `locale` cookie, `Accept-Language` and `DEFAULT_LOCALE`; the switcher saves it with `PATCH /auth/me` when signed in. Details: [Localization](../modules/platform/localization.md).
 
-Environment variables (`API_URL`, `LOCALES`, `DEFAULT_LOCALE`, `TIME_ZONE`, the same as the storefront): [Configuration](../modules/platform/configuration.md#variables).
+Environment variables (`API_URL`, `LOCALES`, `DEFAULT_LOCALE`, the same as the storefront; the time zone and currency come from [network settings](../modules/platform/settings.md)): [Configuration](../modules/platform/configuration.md#variables).

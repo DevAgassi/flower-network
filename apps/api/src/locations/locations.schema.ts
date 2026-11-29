@@ -63,7 +63,7 @@ export const locations = pgTable(
 );
 
 /**
- * Weekly opening hours, Europe/Kyiv local time: one interval per ISO weekday
+ * Weekly opening hours, network time zone (settings): one interval per ISO weekday
  * (1 = Monday). No row = day off; `00:00–24:00` = around the clock.
  */
 export const locationHours = pgTable(

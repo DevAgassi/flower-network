@@ -16,7 +16,7 @@ Issue: [#45](https://github.com/DevAgassi/flower-network/issues/45). A transfer 
 - `number` is an identity column (`generated always`, unique). The API shows it as `TR-<n>`. Numbers may have gaps.
 - `status`: `draft`, `shipped`, `received`, `closed`, `cancelled`.
 - `note` and `close_note` are optional, 1…2000 characters after trimming.
-- `loss_cost` (kopecks, `bigint`) is null until received, then the sum of the line loss costs (0 when nothing is missing).
+- `loss_cost` (minor units, `bigint`) is null until received, then the sum of the line loss costs (0 when nothing is missing).
 - CHECKs: sender and receiver differ; `loss_cost >= 0`; `shipped_at` is set exactly when the status is `shipped`, `received` or `closed`; `received_at` exactly for `received` and `closed`; `closed_at` exactly for `closed`; `cancelled_at` exactly for `cancelled`; each `*_by` is set exactly when its `*_at` is; `loss_cost` is set exactly when `received_at` is.
 - Indexes `(from_location_id, id)`, `(to_location_id, id)`, `(status, id)` serve the list filters.
 
@@ -138,7 +138,7 @@ All routes also answer `401` without a session. Owner, admin and florist hold `i
 - **Create:** `fromLocationId`, `toLocationId` and `items` are required, `note` is optional. A line is `{ variantId, qty }`.
 - **Change:** any field may be sent; `null` clears `note`; `items` replaces the whole list; an empty body is `400`.
 - **Receive:** `{ items: [{ variantId, qtyReceived }] }`. **Close:** `{ note? }`.
-- **Response:** `id`, `number` (`TR-<n>`), `status`, `fromLocationId`, `toLocationId`, `note`, `lossCost`, `createdBy`, `shippedBy`, `shippedAt`, `receivedBy`, `receivedAt`, `closedBy`, `closedAt`, `closeNote`, `cancelledAt`, timestamps, and `items`: `id`, `variantId`, `sku`, `productName`, `qtySent`, `qtyReceived`, `qtyLost`, `lossCost`, `outMovementId`, `batches` (`{ batchId, qty, receivedAt, unitCost }` shipped shares, empty in a draft). Money is a string of kopecks.
+- **Response:** `id`, `number` (`TR-<n>`), `status`, `fromLocationId`, `toLocationId`, `note`, `lossCost`, `createdBy`, `shippedBy`, `shippedAt`, `receivedBy`, `receivedAt`, `closedBy`, `closedAt`, `closeNote`, `cancelledAt`, timestamps, and `items`: `id`, `variantId`, `sku`, `productName`, `qtySent`, `qtyReceived`, `qtyLost`, `lossCost`, `outMovementId`, `batches` (`{ batchId, qty, receivedAt, unitCost }` shipped shares, empty in a draft). Money is a string of minor units.
 
 ```json
 {

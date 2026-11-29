@@ -74,11 +74,10 @@ $env:DATABASE_URL="postgres://flower:flower@localhost:5433/flower"; $env:API_URL
 | `TRUST_PROXY`                 | api                | `loopback`                                                            | off                             | Proxies whose `X-Forwarded-For` the API believes for `request.ip`; see below                                  |
 | `API_URL`                     | web, admin         | `http://localhost:3001`                                               | **required**                    | API base URL used by server functions                                                                         |
 | `LOCALES`                     | api, web, admin    | `en,uk`                                                               | optional                        | Supported locales: comma-separated BCP 47 tags, canonicalized, deduplicated ([Localization](localization.md)) |
-| `DEFAULT_LOCALE`              | api, web, admin    | `en`                                                                  | optional                        | Fallback locale; must be one of `LOCALES`                                                                     |
-| `TIME_ZONE`                   | web, admin         | `Europe/Kyiv`                                                         | optional                        | IANA time zone for displaying dates                                                                           |
+| `DEFAULT_LOCALE`              | api, web, admin    | `en`                                                                  | optional                        | Fallback locale; must be one of `LOCALES`. The network setting `defaultLocale` wins when the app supports it  |
 | `PORT`                        | web (built server) | `3000`                                                                | optional                        | HTTP port of the built web server                                                                             |
 
-An empty value (`FOO=` in `.env`) counts as not set. `apps/admin` reads `API_URL`, `LOCALES`, `DEFAULT_LOCALE` and `TIME_ZONE` with the same meaning as the storefront ([Admin](../../apps/admin.md)); its dev port is 3002.
+An empty value (`FOO=` in `.env`) counts as not set. `apps/admin` reads `API_URL`, `LOCALES` and `DEFAULT_LOCALE` with the same meaning as the storefront ([Admin](../../apps/admin.md)); its dev port is 3002.
 
 ### `TRUST_PROXY`
 

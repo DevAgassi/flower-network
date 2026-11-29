@@ -17,7 +17,7 @@ The database enforces: latitude in −90…90, longitude in −180…180, both o
 
 **`location_hours`** — weekly opening hours: `location_id`, `weekday` (ISO, 1 = Monday … 7 = Sunday), `opens_at`, `closes_at` (`time`), primary key `(location_id, weekday)`, check `opens_at < closes_at`.
 
-- Times are **Europe/Kyiv local time** (init.md §4.1); no time zone is stored.
+- Times are local time in the **network time zone** ([settings](../platform/settings.md), default Europe/Kyiv); no time zone is stored per location.
 - One interval per day. A weekday without a row is a day off.
 - `00:00–24:00` is open around the clock: PostgreSQL `time` accepts `24:00`. Intervals past midnight are not supported.
 

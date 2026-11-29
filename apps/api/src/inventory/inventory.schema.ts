@@ -166,7 +166,7 @@ export const stockBatches = pgTable(
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull(),
     qtyReceived: integer('qty_received').notNull(),
     qtyRemaining: integer('qty_remaining').notNull(),
-    /** Kopecks per piece. */
+    /** Minor units per piece. */
     unitCost: bigint('unit_cost', { mode: 'bigint' }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
@@ -269,7 +269,7 @@ export const writeOffs = pgTable(
       .references(() => locations.id),
     /** Required when any line has the reason `other`. */
     note: text('note'),
-    /** Cost of the consumed batch shares, kopecks; set at posting. */
+    /** Cost of the consumed batch shares, minor units; set at posting. */
     totalCost: bigint('total_cost', { mode: 'bigint' }),
     createdBy: uuid('created_by')
       .notNull()
@@ -321,7 +321,7 @@ export const writeOffItems = pgTable(
     /** The batch the pieces come from; null = FIFO. */
     batchId: uuid('batch_id').references(() => stockBatches.id),
     movementId: uuid('movement_id').references(() => stockMovements.id),
-    /** Cost of the consumed shares, kopecks; set at posting. */
+    /** Cost of the consumed shares, minor units; set at posting. */
     cost: bigint('cost', { mode: 'bigint' }),
   },
   (t) => [
@@ -358,7 +358,7 @@ export const assemblies = pgTable(
       .notNull()
       .references(() => locations.id),
     note: text('note'),
-    /** Cost of the consumed component shares, kopecks; set at posting. */
+    /** Cost of the consumed component shares, minor units; set at posting. */
     totalCost: bigint('total_cost', { mode: 'bigint' }),
     createdBy: uuid('created_by')
       .notNull()
@@ -409,9 +409,9 @@ export const assemblyItems = pgTable(
     qty: integer('qty').notNull(),
     /** The `assembly_produce` movement. */
     movementId: uuid('movement_id').references(() => stockMovements.id),
-    /** Kopecks per bouquet (the produced batch's unit cost). */
+    /** Minor units per bouquet (the produced batch's unit cost). */
     unitCost: bigint('unit_cost', { mode: 'bigint' }),
-    /** Exact cost of the consumed components, kopecks. */
+    /** Exact cost of the consumed components, minor units. */
     cost: bigint('cost', { mode: 'bigint' }),
   },
   (t) => [
@@ -492,7 +492,7 @@ export const stockTransfers = pgTable(
       .notNull()
       .references(() => locations.id),
     note: text('note'),
-    /** Cost of the pieces lost on the way, kopecks; set at receiving. */
+    /** Cost of the pieces lost on the way, minor units; set at receiving. */
     lossCost: bigint('loss_cost', { mode: 'bigint' }),
     createdBy: uuid('created_by')
       .notNull()
@@ -569,7 +569,7 @@ export const stockTransferItems = pgTable(
     qtyReceived: integer('qty_received'),
     /** The `transfer_out` movement at the sender; set at shipping. */
     outMovementId: uuid('out_movement_id').references(() => stockMovements.id),
-    /** Cost of the pieces lost on the way, kopecks; set at receiving. */
+    /** Cost of the pieces lost on the way, minor units; set at receiving. */
     lossCost: bigint('loss_cost', { mode: 'bigint' }),
   },
   (t) => [
@@ -618,9 +618,9 @@ export const stockCounts = pgTable(
     note: text('note'),
     /** When the lines were last saved, i.e. when `expected_qty` was read. */
     countedAt: timestamp('counted_at', { withTimezone: true }).notNull(),
-    /** Cost of the missing pieces, kopecks; set at posting. */
+    /** Cost of the missing pieces, minor units; set at posting. */
     shortageCost: bigint('shortage_cost', { mode: 'bigint' }),
-    /** Cost of the found pieces, kopecks; set at posting. */
+    /** Cost of the found pieces, minor units; set at posting. */
     surplusCost: bigint('surplus_cost', { mode: 'bigint' }),
     createdBy: uuid('created_by')
       .notNull()
@@ -674,7 +674,7 @@ export const stockCountItems = pgTable(
     reason: varchar('reason', { length: 500 }),
     /** The `count_adjustment` movement; null for an equal line and in a draft. */
     movementId: uuid('movement_id').references(() => stockMovements.id),
-    /** Cost of the missing or found pieces, kopecks; set at posting. */
+    /** Cost of the missing or found pieces, minor units; set at posting. */
     cost: bigint('cost', { mode: 'bigint' }),
   },
   (t) => [

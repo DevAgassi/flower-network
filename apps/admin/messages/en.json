@@ -32,7 +32,8 @@
     "options": "Options",
     "stock": "Stock",
     "goodsReceipts": "Goods receipts",
-    "suppliers": "Suppliers"
+    "suppliers": "Suppliers",
+    "settings": "Settings"
   },
   "login": {
     "title": "Sign in",
@@ -60,7 +61,8 @@
       "options": "Option types such as size or color, and their values.",
       "stock": "What each location holds: balances, batches and movements.",
       "goodsReceipts": "Record deliveries from suppliers and put them on the shelf.",
-      "suppliers": "The companies the network buys from."
+      "suppliers": "The companies the network buys from.",
+      "settings": "Currency, country, time zone and default language of the network."
     }
   },
   "staff": {
@@ -145,7 +147,8 @@
     "usedInRecipe": "This item is a component of a bouquet. Remove it from the bouquet's composition first.",
     "componentCannotBeKit": "This variant is a component of another bouquet, so it cannot be a bouquet itself.",
     "supplierTaken": "A supplier with this name or tax id already exists.",
-    "documentNotDraft": "This document was posted or cancelled meanwhile. Reload the page."
+    "documentNotDraft": "This document was posted or cancelled meanwhile. Reload the page.",
+    "currencyLocked": "The currency cannot be changed after money has been recorded."
   },
   "products": {
     "title": "Products",
@@ -605,5 +608,30 @@
     "errors": {
       "rejected": "The receipt was rejected. Check that the supplier and the location are active, every product can hold stock and the date is not in the future."
     }
+  },
+  "settings": {
+    "title": "Network settings",
+    "description": "Business facts of the whole network. They apply to every store, screen and the storefront.",
+    "saved": "Settings saved. The storefront picks them up within a minute.",
+    "currency": {
+      "label": "Currency",
+      "hint": "Amounts are stored in the smallest unit of this currency.",
+      "locked": "The currency cannot be changed after money has been recorded."
+    },
+    "country": {
+      "label": "Country"
+    },
+    "timeZone": {
+      "label": "Time zone",
+      "hint": "Opening hours, dates and day boundaries use this time zone."
+    },
+    "defaultLocale": {
+      "label": "Default language",
+      "hint": "Shown to visitors who have not chosen a language.",
+      "appDefault": "Use the app default"
+    },
+    "search": "Search",
+    "noMatches": "Nothing matches the search.",
+    "loadFailed": "Could not load the settings."
   }
 }

@@ -37,7 +37,7 @@ export interface StockMovementLine {
  */
 export type BatchInput = { receivedAt?: Date } & (
   | {
-      /** Kopecks per piece, `>= 0`. */
+      /** Minor units per piece, `>= 0`. */
       unitCost: bigint;
       costOfLines?: never;
     }
@@ -46,7 +46,7 @@ export type BatchInput = { receivedAt?: Date } & (
        * Indexes of earlier removing lines of the same call, of any location
        * and variant: the batch's unit cost is the cost of the pieces they
        * took (their batch shares), divided by this line's quantity and
-       * rounded half up to a kopeck. An assembled bouquet costs what its
+       * rounded half up to a minor unit. An assembled bouquet costs what its
        * flowers cost.
        */
       costOfLines: readonly number[];

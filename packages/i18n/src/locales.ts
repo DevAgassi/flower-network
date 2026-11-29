@@ -145,3 +145,18 @@ export function resolveLocale(
   }
   return config.defaultLocale;
 }
+
+/**
+ * The network default language when this app deploys it (exact match against
+ * its LOCALES), else the app's own `DEFAULT_LOCALE`.
+ */
+export function pickDefaultLocale(
+  networkDefault: string | null,
+  locales: readonly string[],
+  fallback: string,
+): string {
+  return (
+    (networkDefault ? exactLocale(networkDefault, locales) : undefined) ??
+    fallback
+  );
+}

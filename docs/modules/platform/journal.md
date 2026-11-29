@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### Currency hard-coded as UAH
+
+- **When:** 2026-11-29 · PLT-17 (#143)
+- **Symptom:** the admin formatted every amount as UAH and parsed typed costs in kopecks, and CAT-04 was planned with UAH prices. A network in another country could not use the product without code changes.
+- **Cause:** currency, country and time zone were treated as constants of the code (and `TIME_ZONE` as an environment variable), although they are business facts the owner decides after installation.
+- **Fix:** a single-row `settings` table with `GET /settings` and an owner-only `PATCH` ([`settings/`](../../../apps/api/src/settings/)); money is minor units of the network currency; the currency locks once any money exists, checked through a `MoneySourceRegistry` that money-holding modules register with; the apps read the settings with a 60 s cache. Details: [Network settings](settings.md).
+- **Lesson:** business facts of an installation belong in the database, deployment facts in the environment. A module that stores money must register a money source, or the currency lock misses its data.
+
 ### UNION of document statuses failed on different enum types
 
 - **When:** 2026-11-29 · PLT-08 (#30)

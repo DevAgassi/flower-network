@@ -8,7 +8,7 @@ describe('lineTotal', () => {
   });
 
   it('stays exact beyond 2^53', () => {
-    // 1 000 000 pieces x 10 000 000 000 kopecks = 10^16 > 2^53
+    // 1 000 000 pieces x 10 000 000 000 minor units = 10^16 > 2^53
     expect(lineTotal(1_000_000, 10_000_000_000n)).toBe(10_000_000_000_000_000n);
     expect(lineTotal(999_999, 9_999_999_999n)).toBe(9_999_989_999_000_001n);
   });

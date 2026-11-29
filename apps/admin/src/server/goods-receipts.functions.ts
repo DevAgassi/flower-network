@@ -13,7 +13,7 @@ export type GoodsReceiptPage = {
 };
 
 // Validators mirror apps/api/src/procurement/goods-receipts.contract.ts.
-// Money crosses the server-function boundary as a string of kopecks.
+// Money crosses the server-function boundary as a string of minor units.
 const idSchema = z.uuid();
 const statusSchema = z.enum(['draft', 'posted', 'cancelled']);
 const itemSchema = z.object({

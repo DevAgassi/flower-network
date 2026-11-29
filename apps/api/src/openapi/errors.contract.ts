@@ -11,5 +11,9 @@ export const apiErrorSchema = z
       .union([z.string(), z.array(z.string())])
       .meta({ description: 'One message, or one per problem (validation)' }),
     error: z.string().optional().meta({ example: 'Unauthorized' }),
+    code: z.string().optional().meta({
+      description: 'Machine-readable reason, set by some conflicts',
+      example: 'currency_locked',
+    }),
   })
   .meta({ id: 'ApiError' });

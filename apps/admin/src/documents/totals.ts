@@ -1,7 +1,7 @@
-/** Line and document totals in kopecks. Exact `bigint` arithmetic; money never goes through `number`. */
+/** Line and document totals in minor units. Exact `bigint` arithmetic; money never goes through `number`. */
 
-export function lineTotal(qty: number, unitCostKopecks: bigint): bigint {
-  return BigInt(qty) * unitCostKopecks;
+export function lineTotal(qty: number, unitCost: bigint): bigint {
+  return BigInt(qty) * unitCost;
 }
 
 export function documentTotal(

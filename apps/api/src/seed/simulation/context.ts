@@ -26,6 +26,8 @@ export interface SimContext {
   db: Database;
   master: MasterData;
   profile: SeedProfile;
+  /** IANA time zone of the network (settings): the clock of the simulation. */
+  timeZone: string;
   random: Random;
   variantById: Map<string, StockableVariant>;
   /** Store -> variant -> level the store keeps. */

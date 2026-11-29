@@ -16,11 +16,11 @@ Issue: [#44](https://github.com/DevAgassi/flower-network/issues/44). A write-off
 - `number` is an identity column (`generated always`, unique). The API shows it as `WO-<n>` (init.md §4.1). Numbers may have gaps.
 - `status`: `draft`, `posted`, `cancelled`.
 - `note` is optional, 1…2000 characters after trimming; required when any line has reason `other`.
-- `total_cost` (kopecks, `bigint`) is null until posted, then the sum of the line costs.
+- `total_cost` (minor units, `bigint`) is null until posted, then the sum of the line costs.
 - CHECKs: `total_cost >= 0`; `total_cost` and `posted_at` are set exactly when `status = posted`, `posted_by` exactly when `posted_at` is set; `cancelled_at` is set exactly when `status = cancelled`.
 - Indexes `(location_id, id)`, `(status, id)` serve the list filters.
 
-**`write_off_items`** — `id`, `write_off_id`, `position`, `variant_id`, `qty`, `reason`, `batch_id` (null = FIFO), `movement_id` (null until posting, unique), `cost` (kopecks, null until posted).
+**`write_off_items`** — `id`, `write_off_id`, `position`, `variant_id`, `qty`, `reason`, `batch_id` (null = FIFO), `movement_id` (null until posting, unique), `cost` (minor units, null until posted).
 
 - CHECKs: `qty > 0`, `cost >= 0`. No uniqueness on the variant: one document may hold 5 wilted and 2 damaged pieces of the same rose.
 - `write_off_id` cascades on delete; only draft lines are ever replaced.
@@ -109,7 +109,7 @@ All routes also answer `401` without a session. Owner, admin and florist hold `i
 - **List:** cursor pagination, newest first ([API contract](../platform/api-contract.md#pagination)). Items carry no lines, only `itemCount` and `totalCost`. A user who does not work at every location sees only their own locations; asking for another one is `403`.
 - **Create:** `locationId` and `items` are required, `note` is optional. A line is `{ variantId, qty, reason, batchId? }`.
 - **Change:** any field may be sent; `null` clears `note`; `items` replaces the whole list; an empty body is `400`.
-- **Response:** `id`, `number` (`WO-<n>`), `status`, `locationId`, `note`, `totalCost`, `createdBy`, `postedBy`, `postedAt`, `cancelledAt`, timestamps, and `items`: `id`, `variantId`, `sku`, `productName`, `qty`, `reason`, `batchId`, `movementId`, `cost`, `batches` (`{ batchId, qty, receivedAt, unitCost }` consumed shares, empty in a draft). Money is a string of kopecks.
+- **Response:** `id`, `number` (`WO-<n>`), `status`, `locationId`, `note`, `totalCost`, `createdBy`, `postedBy`, `postedAt`, `cancelledAt`, timestamps, and `items`: `id`, `variantId`, `sku`, `productName`, `qty`, `reason`, `batchId`, `movementId`, `cost`, `batches` (`{ batchId, qty, receivedAt, unitCost }` consumed shares, empty in a draft). Money is a string of minor units.
 
 ```json
 {

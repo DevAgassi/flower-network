@@ -6,6 +6,7 @@ import {
   SlidersHorizontal,
   Package,
   PackagePlus,
+  Settings,
   Store,
   Truck,
   Users,
@@ -24,7 +25,8 @@ export interface NavItem {
     | '/stock'
     | '/goods-receipts'
     | '/suppliers'
-    | '/staff';
+    | '/staff'
+    | '/settings';
   /** Key inside the `nav` namespace of the catalog. */
   labelKey:
     | 'home'
@@ -35,7 +37,8 @@ export interface NavItem {
     | 'stock'
     | 'goodsReceipts'
     | 'suppliers'
-    | 'staff';
+    | 'staff'
+    | 'settings';
   /** Key inside the `home` namespace: the card description of the section. Not set for Home itself. */
   descriptionKey?:
     | 'descriptions.products'
@@ -45,7 +48,8 @@ export interface NavItem {
     | 'descriptions.stock'
     | 'descriptions.goodsReceipts'
     | 'descriptions.suppliers'
-    | 'descriptions.staff';
+    | 'descriptions.staff'
+    | 'descriptions.settings';
   icon: LucideIcon;
   /** Items without a permission are shown to every signed-in user. */
   permission?: Permission;
@@ -108,6 +112,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
     descriptionKey: 'descriptions.staff',
     icon: Users,
     permission: 'staff:read',
+  },
+  {
+    to: '/settings',
+    labelKey: 'settings',
+    descriptionKey: 'descriptions.settings',
+    icon: Settings,
+    permission: 'settings:manage',
   },
 ];
 

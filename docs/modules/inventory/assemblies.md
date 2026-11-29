@@ -16,16 +16,16 @@ Issue: [#47](https://github.com/DevAgassi/flower-network/issues/47). An assembly
 - `number` is an identity column (`generated always`, unique). The API shows it as `AS-<n>`. Numbers may have gaps.
 - `status`: `draft`, `posted`, `cancelled`.
 - `note` is optional, 1…2000 characters after trimming.
-- `total_cost` (kopecks, `bigint`) is null until posted, then the sum of the item costs.
+- `total_cost` (minor units, `bigint`) is null until posted, then the sum of the item costs.
 - CHECKs: `total_cost >= 0`; `total_cost` and `posted_at` are set exactly when `status = posted`, `posted_by` exactly when `posted_at` is set; `cancelled_at` is set exactly when `status = cancelled`.
 - Indexes `(location_id, id)`, `(status, id)` serve the list filters.
 
-**`assembly_items`** — `id`, `assembly_id`, `position`, `variant_id` (the kit), `qty` (bouquets), `movement_id` (the `assembly_produce` movement; null until posted, unique), `unit_cost`, `cost` (kopecks, null until posted).
+**`assembly_items`** — `id`, `assembly_id`, `position`, `variant_id` (the kit), `qty` (bouquets), `movement_id` (the `assembly_produce` movement; null until posted, unique), `unit_cost`, `cost` (minor units, null until posted).
 
 - CHECKs: `qty > 0`, `unit_cost >= 0`, `cost >= 0`. Unique `(assembly_id, variant_id)`: each kit once.
 - `assembly_id` cascades on delete; only draft lines are ever replaced.
 
-**`assembly_components`** — the snapshot of what posting consumed: `id`, `assembly_item_id`, `position`, `variant_id`, `qty_per_kit`, `qty` (pieces consumed, `qty_per_kit × bouquets`), `movement_id` (the `assembly_consume` movement, unique), `cost` (kopecks).
+**`assembly_components`** — the snapshot of what posting consumed: `id`, `assembly_item_id`, `position`, `variant_id`, `qty_per_kit`, `qty` (pieces consumed, `qty_per_kit × bouquets`), `movement_id` (the `assembly_consume` movement, unique), `cost` (minor units).
 
 - Written **only at posting**, from the recipe read at that moment, so a later recipe change does not rewrite history. CHECKs: `qty_per_kit > 0`, `qty > 0`, `cost >= 0`. Cascades with its item.
 
@@ -82,7 +82,7 @@ Posting a posted assembly answers `200` with the same document and writes nothin
 A bouquet costs what its flowers cost. Which batches FIFO consumes is decided inside the ledger call, so the produce line cannot name a unit cost in advance: it carries `costOfLines` and the planner derives the cost ([Stock batches](batches.md#fifo-rules), [journal](journal.md)).
 
 - Component cost = sum of `qty × unit_cost` of the consumed batch shares. Item `cost` = sum of its component costs. `total_cost` = sum of the item costs. These totals are **exact**.
-- The produced batch `unit_cost` = item cost ÷ bouquets, **rounded half up** to a kopeck, so `unit_cost × qty` may differ from `cost` by up to half a kopeck per bouquet. The document keeps the exact numbers.
+- The produced batch `unit_cost` = item cost ÷ bouquets, **rounded half up** to a minor unit, so `unit_cost × qty` may differ from `cost` by up to half a minor unit per bouquet. The document keeps the exact numbers.
 - Components are consumed FIFO only: a line cannot name a batch. The recipe cannot be changed for one assembly (deviations belong to the POS, POS-04).
 
 ## API
@@ -101,7 +101,7 @@ All routes also answer `401` without a session. Owner, admin and florist hold `i
 - **List:** cursor pagination, newest first ([API contract](../platform/api-contract.md#pagination)). Items carry no lines, only `itemCount` and `totalCost`. A user who does not work at every location sees only their own locations; asking for another one is `403`.
 - **Create:** `locationId` and `items` are required, `note` is optional. A line is `{ variantId, qty }`.
 - **Change:** any field may be sent; `null` clears `note`; `items` replaces the whole list; an empty body is `400`.
-- **Response:** `id`, `number` (`AS-<n>`), `status`, `locationId`, `note`, `totalCost`, `createdBy`, `postedBy`, `postedAt`, `cancelledAt`, timestamps, and `items`: `id`, `variantId`, `sku`, `productName`, `qty`, `movementId`, `batchId` (the produced batch), `unitCost`, `cost`, `components`: `variantId`, `sku`, `productName`, `qtyPerKit`, `qty`, `movementId`, `cost`, `batches` (`{ batchId, qty, receivedAt, unitCost }` consumed shares). Money is a string of kopecks.
+- **Response:** `id`, `number` (`AS-<n>`), `status`, `locationId`, `note`, `totalCost`, `createdBy`, `postedBy`, `postedAt`, `cancelledAt`, timestamps, and `items`: `id`, `variantId`, `sku`, `productName`, `qty`, `movementId`, `batchId` (the produced batch), `unitCost`, `cost`, `components`: `variantId`, `sku`, `productName`, `qtyPerKit`, `qty`, `movementId`, `cost`, `batches` (`{ batchId, qty, receivedAt, unitCost }` consumed shares). Money is a string of minor units.
 - **Preview:** a draft or cancelled assembly shows `components` computed from the **current** recipe (`qtyPerKit`, `qty`; `movementId` and `cost` null, `batches` empty). A posted one shows the stored snapshot.
 
 ```json

@@ -15,11 +15,11 @@ Code: [`packages/i18n/`](../../../packages/i18n/) · Web [`apps/web/src/i18n/`](
 
 `@flower/i18n` has three entries; import only through them.
 
-| Entry       | Content                                                                                                                                                    | Used by       |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `.`         | Zero dependencies: `parseLocaleList`, `exactLocale`, `matchLocale`, `parseAcceptLanguage`, `resolveLocale`, `mergeMessages`, `formatMoney` and its helpers | API and web   |
-| `./react`   | `I18nProvider`, `useFormatMoney`                                                                                                                           | web           |
-| `./catalog` | `checkCatalog`, `missingKeys`; test time only                                                                                                              | catalog tests |
+| Entry       | Content                                                                                                                                                                         | Used by       |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `.`         | Zero dependencies: `parseLocaleList`, `exactLocale`, `matchLocale`, `parseAcceptLanguage`, `resolveLocale`, `pickDefaultLocale`, `mergeMessages`, `formatMoney` and its helpers | API and web   |
+| `./react`   | `I18nProvider`, `useFormatMoney`                                                                                                                                                | web           |
+| `./catalog` | `checkCatalog`, `missingKeys`; test time only                                                                                                                                   | catalog tests |
 
 ## Choosing the locale
 
@@ -28,7 +28,7 @@ First match wins:
 1. the user's setting: `users.locale` for staff (customers: IAM-03);
 2. the `locale` cookie;
 3. the `Accept-Language` header, in q-order: `uk-UA` matches `uk`, and a supported regional tag matches its base language;
-4. `DEFAULT_LOCALE`.
+4. the network default language (`defaultLocale` in [settings](settings.md); skipped when null or not in `LOCALES` of the app), then `DEFAULT_LOCALE`.
 
 An unsupported or invalid value falls through to the next step; it never causes an error.
 
@@ -46,7 +46,7 @@ The URL locale (`/uk/…`) is deferred to STF-01. `resolveLocale` takes a list o
 
 ### Time zone and "now" come from the server
 
-SSR and the browser must print identical dates, or hydration shows a mismatch. So the time zone (`TIME_ZONE`) and `now` are decided by the server and sent to the client. `now` is the time of the first load and stays fixed during client navigation: fine for absolute dates; relative text ("5 minutes ago") will need a fresh value later.
+SSR and the browser must print identical dates, or hydration shows a mismatch. So the time zone (the network time zone from [settings](settings.md), cached 60 s per process) and `now` are decided by the server and sent to the client. `now` is the time of the first load and stays fixed during client navigation: fine for absolute dates; relative text ("5 minutes ago") will need a fresh value later.
 
 ### Caching
 
@@ -54,11 +54,11 @@ The HTML depends on the `Cookie` and `Accept-Language` headers. A CDN or cache i
 
 ## Money
 
-Amounts are minor units (`bigint` or an integer string). They are turned into an exact decimal string with `bigint` arithmetic and passed to `Intl.NumberFormat`, which since ES2023 formats decimal strings exactly (Chrome 106+, Firefox 116+, Safari 15.4+, Node 19+). Older engines coerce to `Number`; precision is then lost only above 2^53 kopecks. Fraction digits per currency come from `Intl` (ISO 4217).
+Amounts are minor units of the network currency ([settings](settings.md)), passed as `bigint` or an integer string together with the currency code. They are turned into an exact decimal string with `bigint` arithmetic and passed to `Intl.NumberFormat`, which since ES2023 formats decimal strings exactly (Chrome 106+, Firefox 116+, Safari 15.4+, Node 19+). Older engines coerce to `Number`; precision is then lost only above 2^53 minor units. Fraction digits per currency come from `Intl` (ISO 4217).
 
 ```tsx
 const formatMoney = useFormatMoney();
-formatMoney(125000n, 'UAH');
+formatMoney(125000n, currency); // the network currency from settings (useCurrency() in the admin)
 ```
 
 Money never passes through `number`, not even for display ([journal](journal.md)).

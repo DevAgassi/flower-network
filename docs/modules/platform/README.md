@@ -9,7 +9,7 @@ audience: [developer]
 
 The technical foundation every business module stands on: repository and build, configuration, database access, events between modules and local infrastructure. It holds no business logic.
 
-Roadmap: PLT-01…PLT-12 in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §2–3](../../../init.md)
+Roadmap: PLT-01…PLT-18 in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §2–3](../../../init.md)
 
 ## Pieces
 
@@ -24,6 +24,7 @@ Roadmap: PLT-01…PLT-12 in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md 
 | Local infrastructure  | [`compose.yaml`](../../../compose.yaml), [`infra/`](../../../infra/)                                                                | [Local infrastructure](local-infrastructure.md)  |
 | Seed data, invariants | [`apps/api/src/seed/`](../../../apps/api/src/seed/)                                                                                 | [Seed data](seed-data.md)                        |
 | Localization          | [`packages/i18n/`](../../../packages/i18n/), [`apps/web/src/i18n/`](../../../apps/web/src/i18n/)                                    | [Localization](localization.md)                  |
+| Network settings      | [`apps/api/src/settings/`](../../../apps/api/src/settings/)                                                                         | [Network settings](settings.md)                  |
 | Health check          | [`apps/api/src/health/`](../../../apps/api/src/health/)                                                                             | [API and worker](../../apps/api.md#health-check) |
 
 ## How it fits together

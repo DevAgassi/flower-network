@@ -9,7 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from '#/components/ui/table';
-import { CURRENCY } from '#/documents/money';
+import { useCurrency } from '#/documents/currency';
 import type { GoodsReceipt } from '#/server/goods-receipts.functions';
 
 interface GoodsReceiptViewProps {
@@ -27,6 +27,7 @@ export function GoodsReceiptView({
   const form = useTranslations('goodsReceipts.form');
   const format = useFormatter();
   const formatMoney = useFormatMoney();
+  const currency = useCurrency();
   const dateTime = (iso: string) =>
     format.dateTime(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -88,9 +89,9 @@ export function GoodsReceiptView({
                 </TableCell>
                 <TableCell>{item.sku}</TableCell>
                 <TableCell>{item.qty}</TableCell>
-                <TableCell>{formatMoney(item.unitCost, CURRENCY)}</TableCell>
+                <TableCell>{formatMoney(item.unitCost, currency)}</TableCell>
                 <TableCell className="text-right">
-                  {formatMoney(item.lineTotal, CURRENCY)}
+                  {formatMoney(item.lineTotal, currency)}
                 </TableCell>
               </TableRow>
             ))}
@@ -101,7 +102,7 @@ export function GoodsReceiptView({
                 {form('total')}
               </TableCell>
               <TableCell className="text-right font-medium">
-                {formatMoney(receipt.totalCost, CURRENCY)}
+                {formatMoney(receipt.totalCost, currency)}
               </TableCell>
             </TableRow>
           </TableFooter>

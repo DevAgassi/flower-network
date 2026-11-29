@@ -74,7 +74,7 @@ export const stockBatchSchema = z
       .meta({ description: 'Always above 0' }),
     unitCost: moneyAmount.nullable().meta({
       description:
-        'Cost per piece in kopecks. Null unless the caller has the `inventory:costs` permission',
+        'Cost per piece in minor units. Null unless the caller has the `inventory:costs` permission',
     }),
     source: z
       .object({ type: stockSourceTypeSchema, id: z.uuid() })

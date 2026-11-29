@@ -14,7 +14,7 @@ Issue: [#42](https://github.com/DevAgassi/flower-network/issues/42). Batches ans
 **`stock_batches`** — one row per incoming movement: `id` (UUIDv7), `location_id`, `variant_id`, `movement_id` (unique, foreign key to the incoming movement that created the batch), `received_at`, `qty_received`, `qty_remaining`, `unit_cost`, `created_at`.
 
 - `received_at` is when the pieces first arrived **in the network**. It is the FIFO key and the age of the flowers. A transfer keeps the sender's date, so moving stock does not make it look fresh.
-- `unit_cost` is `bigint` kopecks, `>= 0`.
+- `unit_cost` is `bigint` minor units, `>= 0`.
 - CHECK: `qty_received > 0`, `0 <= qty_remaining <= qty_received`.
 - A full index `(location_id, variant_id, received_at, id)` finds the latest batch of a variant at a location, closed ones included ([stock counts](counts.md#cost-of-found-pieces)).
 - Partial indexes `WHERE qty_remaining > 0`: `(location_id, variant_id, received_at, id)` for FIFO consumption and `(location_id, received_at, id)` for the read API. Closed batches stay in the table but out of the indexes.
@@ -70,7 +70,7 @@ No backfill migration: INV-01 had no write path, so no stock exists without batc
 
 - Permissions: `inventory:read` and access to the location ([roles](../identity/roles.md)); `403` comes before `404`. Answers `200`, `400`, `401`, `403`, `404`.
 - Item: `id`, `variantId`, `sku`, `productName`, `receivedAt`, `qtyReceived`, `qtyRemaining`, `unitCost`, `source { type, id }` (that of the incoming movement). SKU and product name come from `CatalogService.variantSummaries`.
-- `unitCost` is `null` unless the caller has `inventory:costs` (owner and admin; not florist, not courier). It is a [`MoneyAmount`](../platform/api-contract.md#money): a string of kopecks.
+- `unitCost` is `null` unless the caller has `inventory:costs` (owner and admin; not florist, not courier). It is a [`MoneyAmount`](../platform/api-contract.md#money): a string of minor units.
 - Cursor pagination, `cursor` is the id of the last batch. Its position is looked up without the `qty_remaining > 0` filter, so a batch that closed between two pages does not break the next request.
 
 Contract: [`inventory.contract.ts`](../../../apps/api/src/inventory/inventory.contract.ts).

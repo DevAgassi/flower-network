@@ -1,20 +1,29 @@
-const TIME_ZONE = 'Europe/Kyiv';
+const formatters = new Map<string, Intl.DateTimeFormat>();
 
-const formatter = new Intl.DateTimeFormat('en-US', {
-  timeZone: TIME_ZONE,
-  hourCycle: 'h23',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-});
+function formatterFor(timeZone: string): Intl.DateTimeFormat {
+  let formatter = formatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    formatters.set(timeZone, formatter);
+  }
+  return formatter;
+}
 
-/** Offset of Europe/Kyiv from UTC at `instant`, in milliseconds (DST aware). */
-export function kyivOffsetMs(instant: Date): number {
+/** Offset of `timeZone` from UTC at `instant`, in milliseconds (DST aware). */
+export function zoneOffsetMs(timeZone: string, instant: Date): number {
   const parts = Object.fromEntries(
-    formatter.formatToParts(instant).map((p) => [p.type, Number(p.value)]),
+    formatterFor(timeZone)
+      .formatToParts(instant)
+      .map((p) => [p.type, Number(p.value)]),
   );
   const wall = Date.UTC(
     parts.year,
@@ -28,14 +37,20 @@ export function kyivOffsetMs(instant: Date): number {
 }
 
 /**
- * The instant at which the Kyiv wall clock shows `hour:minute` on the
- * calendar day of `day` (a UTC midnight standing for a date). Two passes
- * settle the offset around the DST switches.
+ * The instant at which the wall clock of `timeZone` (the network time zone
+ * from settings) shows `hour:minute` on the calendar day of `day` (a UTC
+ * midnight standing for a date). Two passes settle the offset around the DST
+ * switches.
  */
-export function kyivTime(day: Date, hour: number, minute = 0): Date {
+export function localTime(
+  timeZone: string,
+  day: Date,
+  hour: number,
+  minute = 0,
+): Date {
   const wall = day.getTime() + (hour * 60 + minute) * 60_000;
-  let instant = wall - kyivOffsetMs(new Date(wall));
-  instant = wall - kyivOffsetMs(new Date(instant));
+  let instant = wall - zoneOffsetMs(timeZone, new Date(wall));
+  instant = wall - zoneOffsetMs(timeZone, new Date(instant));
   return new Date(instant);
 }
 

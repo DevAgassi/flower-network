@@ -103,7 +103,7 @@ flowchart TB
 
   subgraph S2["Stage 2 · Catalog, Inventory, Procurement"]
     E_LOC_S2["LOC · Locations"]
-    E_PLT_S2["PLT · Seed data, localization"]
+    E_PLT_S2["PLT · Seed data, localization, settings"]
     E_CAT_S2["CAT · Catalog & bouquets"]
     E_PRC_S2["PRC · Procurement"]
     E_INV_S2["INV · Inventory"]
@@ -130,7 +130,7 @@ flowchart TB
     E_PAY_S4["PAY · Refunds"]
     E_ANL_S4["ANL · Analytics"]
     E_INV_S4["INV · Reconciliation"]
-    E_PLT_S4["PLT · Load tests & deploy"]
+    E_PLT_S4["PLT · Load tests, deploy, setup"]
     E_ADM_S4["ADM · Docs editing"]
     E_AI_S4["AI · Assistant"]
   end
@@ -155,7 +155,7 @@ flowchart TB
 | E_PLT_S1 | Platform | [#1](https://github.com/DevAgassi/flower-network/issues/1) |
 | E_IAM_S1 | Auth & roles | [#2](https://github.com/DevAgassi/flower-network/issues/2) |
 | E_LOC_S2 | Locations | [#3](https://github.com/DevAgassi/flower-network/issues/3) |
-| E_PLT_S2 | Seed data, localization | [#103](https://github.com/DevAgassi/flower-network/issues/103) |
+| E_PLT_S2 | Seed data, localization, settings | [#103](https://github.com/DevAgassi/flower-network/issues/103) |
 | E_CAT_S2 | Catalog & bouquets | [#4](https://github.com/DevAgassi/flower-network/issues/4) |
 | E_PRC_S2 | Procurement | [#5](https://github.com/DevAgassi/flower-network/issues/5) |
 | E_INV_S2 | Inventory | [#6](https://github.com/DevAgassi/flower-network/issues/6) |
@@ -176,7 +176,7 @@ flowchart TB
 | E_PAY_S4 | Refunds | [#19](https://github.com/DevAgassi/flower-network/issues/19) |
 | E_ANL_S4 | Analytics | [#20](https://github.com/DevAgassi/flower-network/issues/20) |
 | E_INV_S4 | Reconciliation | [#21](https://github.com/DevAgassi/flower-network/issues/21) |
-| E_PLT_S4 | Load tests & deploy | [#22](https://github.com/DevAgassi/flower-network/issues/22) |
+| E_PLT_S4 | Load tests, deploy, setup | [#22](https://github.com/DevAgassi/flower-network/issues/22) |
 | E_ADM_S4 | Docs editing | [#110](https://github.com/DevAgassi/flower-network/issues/110) |
 | E_AI_S4 | Assistant | [#111](https://github.com/DevAgassi/flower-network/issues/111) |
 <!-- epics:end -->
@@ -211,7 +211,7 @@ The `Issue` column is filled in once the issue is created.
 | CAT-01 | E_CAT_S2 | Products & variants (master variant) | PLT-03 | done | [#34](https://github.com/DevAgassi/flower-network/issues/34) |
 | CAT-02 | E_CAT_S2 | Taxonomies (multiple trees: category, occasion) and taxons on `ltree` | CAT-01 | done | [#35](https://github.com/DevAgassi/flower-network/issues/35) |
 | CAT-03 | E_CAT_S2 | Option types / attributes | CAT-01 | done | [#36](https://github.com/DevAgassi/flower-network/issues/36) |
-| CAT-04 | E_CAT_S2 | Prices (UAH, kopecks) | CAT-01 | todo | [#37](https://github.com/DevAgassi/flower-network/issues/37) |
+| CAT-04 | E_CAT_S2 | Prices in the network currency | CAT-01, PLT-17 | todo | [#37](https://github.com/DevAgassi/flower-network/issues/37) |
 | CAT-05 | E_CAT_S2 | Media upload to S3 storage | CAT-01, PLT-01 | todo | [#38](https://github.com/DevAgassi/flower-network/issues/38) |
 | CAT-06 | E_CAT_S2 | Bouquet composition (`variant_components`, `kit_type`) | CAT-01 | done | [#39](https://github.com/DevAgassi/flower-network/issues/39) |
 | PRC-01 | E_PRC_S2 | Suppliers | PLT-03 | done | [#40](https://github.com/DevAgassi/flower-network/issues/40) |
@@ -230,6 +230,7 @@ The `Issue` column is filled in once the issue is created.
 | ADM-04 | E_ADM_S2 | Documentation section: `docs/` rendered in the admin, filtered by role on the server | ADM-01, PLT-12 | todo | [#95](https://github.com/DevAgassi/flower-network/issues/95) |
 | PLT-08 | E_PLT_S2 | Seed data generator (locations, catalog, stock at volume) | LOC-01, CAT-01, INV-01 | done | [#30](https://github.com/DevAgassi/flower-network/issues/30) |
 | PLT-15 | E_PLT_S2 | Localization foundation: locales, UI message catalogs, `Intl` formatting | PLT-02 | done | [#112](https://github.com/DevAgassi/flower-network/issues/112) |
+| PLT-17 | E_PLT_S2 | Network settings: currency, country, time zone, default locale | PLT-15, ADM-01 | done | [#143](https://github.com/DevAgassi/flower-network/issues/143) |
 
 ### Stage 3 · Storefront, Checkout, Payments, Delivery
 
@@ -278,6 +279,7 @@ The `Issue` column is filled in once the issue is created.
 | PLT-10 | E_PLT_S4 | ADR-7: deployment target, PostgreSQL backups | — | todo | [#81](https://github.com/DevAgassi/flower-network/issues/81) |
 | PLT-13 | E_PLT_S4 | NestJS spans: add `@opentelemetry/instrumentation-nestjs-core` once it supports Nest 12 (blocked upstream) | PLT-05 | todo | [#98](https://github.com/DevAgassi/flower-network/issues/98) |
 | PLT-14 | E_PLT_S4 | Retire `init.md`: migrate spec, rules and ADRs into `docs/` and `CLAUDE.md`, then delete it | — | todo | [#99](https://github.com/DevAgassi/flower-network/issues/99) |
+| PLT-18 | E_PLT_S4 | First-run setup wizard: network settings, first owner, optional demo data | PLT-17, PLT-10 | todo | [#144](https://github.com/DevAgassi/flower-network/issues/144) |
 | ADM-05 | E_ADM_S4 | Edit documentation in the admin: saving a page opens a GitHub pull request with the change | ADM-04 | todo | [#114](https://github.com/DevAgassi/flower-network/issues/114) |
 | AI-01 | E_AI_S4 | AI foundation: provider settings, assistant tools, MCP server | STF-01, INV-07, CAT-04 | todo | [#115](https://github.com/DevAgassi/flower-network/issues/115) |
 | AI-02 | E_AI_S4 | Storefront AI chat (hidden while AI is off) | AI-01, PLT-15 | todo | [#116](https://github.com/DevAgassi/flower-network/issues/116) |

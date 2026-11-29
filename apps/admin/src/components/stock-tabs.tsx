@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '#/components/ui/table';
-import { CURRENCY } from '#/documents/money';
+import { useCurrency } from '#/documents/currency';
 import type { Permission } from '#/navigation';
 import {
   formatSignedQty,
@@ -207,6 +207,7 @@ export function BatchesTab({
   const t = useTranslations('stock');
   const dateTime = useDateTime();
   const formatMoney = useFormatMoney();
+  const currency = useCurrency();
   const fetchBatches = useServerFn(listBatches);
   const showCosts = permissions.includes('inventory:costs');
   return (
@@ -243,7 +244,7 @@ export function BatchesTab({
             <TableCell className="text-right">
               {item.unitCost === null
                 ? '—'
-                : formatMoney(item.unitCost, CURRENCY)}
+                : formatMoney(item.unitCost, currency)}
             </TableCell>
           )}
           <TableCell>

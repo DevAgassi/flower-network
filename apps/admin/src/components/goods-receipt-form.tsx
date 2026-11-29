@@ -34,7 +34,8 @@ import {
   isInFuture,
   toDateTimeLocal,
 } from '#/documents/datetime';
-import { CURRENCY, parseCost } from '#/documents/money';
+import { useCurrency } from '#/documents/currency';
+import { parseCost } from '#/documents/money';
 import { documentTotal, lineTotal } from '#/documents/totals';
 import type { GoodsReceipt } from '#/server/goods-receipts.functions';
 
@@ -49,7 +50,7 @@ interface LineState {
   cost: string;
 }
 
-/** What the form hands over once its own checks pass. Empty optional fields are `null`; money is kopecks as a string. */
+/** What the form hands over once its own checks pass. Empty optional fields are `null`; money is minor units as a string. */
 export interface ReceiptFormValues {
   supplierId: string;
   locationId: string;
@@ -125,6 +126,7 @@ export function GoodsReceiptForm({
   const money = useTranslations('documents.money');
   const common = useTranslations('common');
   const formatMoney = useFormatMoney();
+  const currency = useCurrency();
 
   const [supplier, setSupplier] = useState<SupplierRef | null>(
     receipt ? { id: receipt.supplier.id, name: receipt.supplier.name } : null,
@@ -187,12 +189,12 @@ export function GoodsReceiptForm({
 
   const parsed = lines.map((line) => {
     const qty = parseQty(line.qty);
-    const cost = parseCost(line.cost);
+    const cost = parseCost(line.cost, currency);
     return { qty, cost };
   });
   const total = documentTotal(
     parsed.flatMap(({ qty, cost }) =>
-      qty !== null && cost.ok ? [{ qty, unitCost: cost.kopecks }] : [],
+      qty !== null && cost.ok ? [{ qty, unitCost: cost.amount }] : [],
     ),
   );
   const receivedAtIso = receivedAtForSave(receivedAt, receipt?.receivedAt);
@@ -232,7 +234,7 @@ export function GoodsReceiptForm({
               {
                 variantId: line.variantId,
                 qty,
-                unitCost: cost.kopecks.toString(),
+                unitCost: cost.amount.toString(),
               },
             ]
           : [];
@@ -411,7 +413,7 @@ export function GoodsReceiptForm({
                     </TableCell>
                     <TableCell className="text-right">
                       {qty !== null && cost.ok
-                        ? formatMoney(lineTotal(qty, cost.kopecks), CURRENCY)
+                        ? formatMoney(lineTotal(qty, cost.amount), currency)
                         : '—'}
                     </TableCell>
                     <TableCell>
@@ -439,7 +441,7 @@ export function GoodsReceiptForm({
                   {t('total')}
                 </TableCell>
                 <TableCell className="text-right font-medium">
-                  {formatMoney(total, CURRENCY)}
+                  {formatMoney(total, currency)}
                 </TableCell>
                 <TableCell />
               </TableRow>

@@ -39,6 +39,7 @@ pnpm db:verify [--database <name>]
 ## What is generated
 
 - **Network:** warehouses and stores.
+- **Settings:** the single `settings` row is written with UAH, UA, Europe/Kyiv and `configured_at` set. `--reset` keeps the table. The simulation clock uses the settings time zone.
 - **Staff:** an admin, florists per store and couriers, all with one random password printed once at the end of the run (`admin@seed.flower.test`, `florist.<n>@…`, `courier.<n>@…`).
 - **Suppliers, taxonomies and option types.**
 - **Catalog:** products with variants and bouquets; kits are `stocked` or `made_to_order`. A small share of products stays draft.
@@ -46,7 +47,7 @@ pnpm db:verify [--database <name>]
   - goods receipts at warehouses;
   - transfers to stores, including transfers that arrive short (a loss) and transfers still in transit;
   - write-offs for wilted and damaged goods;
-  - [bouquet assemblies](../inventory/assemblies.md) at 15:00 Kyiv time, after the day's receipts and transfers: each store has an assembly on 80% of days, a florist puts together 1-3 stocked kits, 1-4 bouquets each, as far as the shelf holds the components (planned from the stock in the database, shared components counted once). The bouquets stay on the shelf: nothing sells them yet;
+  - [bouquet assemblies](../inventory/assemblies.md) at 15:00 network time (Kyiv by default), after the day's receipts and transfers: each store has an assembly on 80% of days, a florist puts together 1-3 stocked kits, 1-4 bouquets each, as far as the shelf holds the components (planned from the stock in the database, shared components counted once). The bouquets stay on the shelf: nothing sells them yet;
   - weekly counts at stores and monthly counts at warehouses;
   - some drafts and cancelled documents.
 
@@ -95,6 +96,8 @@ There are no sales or orders yet, so stores lose stock only by wilting. Wilted l
 | `kits_not_nested`                     | a kit component is not itself a kit                                                                                                                                                                                                   |
 | `components_only_on_kits`             | only kit variants have components                                                                                                                                                                                                     |
 | `made_to_order_has_no_stock`          | made-to-order variants have no movements                                                                                                                                                                                              |
+| `settings_single_row`                 | exactly one `settings` row exists                                                                                                                                                                                                     |
+| `settings_valid`                      | the currency and country are well-formed and the time zone is known to PostgreSQL                                                                                                                                                     |
 | `no_future_timestamps`                | documents, movements and batches are not dated in the future                                                                                                                                                                          |
 | `ledger_times_match_documents`        | a movement is stamped at the step of its document (assemblies: posted); its batch and consumptions at the movement time                                                                                                               |
 | `ledger_time_follows_order`           | within a stock key, movement time does not go backwards in id order                                                                                                                                                                   |

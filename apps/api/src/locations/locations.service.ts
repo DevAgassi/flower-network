@@ -21,7 +21,7 @@ import {
   locations,
 } from './locations.schema.js';
 
-/** A location with its weekly hours (`HH:MM`, Europe/Kyiv). */
+/** A location with its weekly hours (`HH:MM`, network time zone). */
 export type LocationWithHours = Location & { hours: OpeningHours[] };
 
 export interface NewLocation {

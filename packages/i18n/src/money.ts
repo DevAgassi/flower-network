@@ -1,5 +1,5 @@
 /**
- * Money formatting. Amounts are stored in minor units (kopecks for UAH) as
+ * Money formatting. Amounts are stored in minor units (the smallest unit: cents, pence) as
  * integers, and they never pass through a JavaScript `number` here: the
  * amount is turned into an exact decimal string with bigint arithmetic and
  * handed to `Intl.NumberFormat`, which formats decimal strings without

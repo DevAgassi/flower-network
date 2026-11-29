@@ -18,11 +18,11 @@ A goods receipt is the document that puts flowers on a location's shelf with wha
 - `number` is an identity column (`generated always`, unique). The API shows it as `GR-<n>` (init.md §4.1). An identity can skip a value on rollback, so numbers may have gaps.
 - `status`: `draft`, `posted`, `cancelled`.
 - `received_at` is optional in a draft. It becomes the `received_at` of the batches (the FIFO key); posting fills it with the current time when empty.
-- `total_cost` is the sum of `qty × unit_cost` in kopecks (`bigint`), recomputed on every write.
+- `total_cost` is the sum of `qty × unit_cost` in minor units (`bigint`), recomputed on every write.
 - CHECKs: `total_cost >= 0`; `posted_at` is set exactly when `status = posted`, and `posted_by` exactly when `posted_at` is set; `cancelled_at` is set exactly when `status = cancelled`.
 - Indexes `(location_id, id)`, `(supplier_id, id)`, `(status, id)` serve the list filters.
 
-**`goods_receipt_items`** — `id`, `receipt_id`, `position` (order on the document), `variant_id`, `qty`, `unit_cost` (kopecks), `movement_id` (null until posting, unique).
+**`goods_receipt_items`** — `id`, `receipt_id`, `position` (order on the document), `variant_id`, `qty`, `unit_cost` (minor units), `movement_id` (null until posting, unique).
 
 - CHECKs: `qty > 0`, `unit_cost >= 0`. Unique `(receipt_id, variant_id)`: one line per variant.
 - `receipt_id` cascades on delete; only draft lines are ever replaced.
@@ -51,7 +51,7 @@ Checked at create, at every change and again at posting (the data may have chang
 - The location is active (`LocationsService.assertActive`) and the user has access to it (`assertLocationAccess`, `403`).
 - Every variant can hold stock (`CatalogService.assertStockable`): the variant and its product are not deleted, and the variant is sellable (a master variant only while the product has no other live variants). The error lists the ids.
 - `receivedAt` is not in the future.
-- The body: 1…500 lines, no duplicate variant, `qty` 1…1 000 000, `unitCost` a non-negative `MoneyAmount` (string of kopecks) of at most 10 000 000 000 (100 million UAH).
+- The body: 1…500 lines, no duplicate variant, `qty` 1…1 000 000, `unitCost` a non-negative `MoneyAmount` (string of kopecks) of at most 10 000 000 000 (100 million major units of the network currency).
 
 Inside a transaction the checks run on the transaction's connection (the helpers take an optional `db`), so a locked receipt never waits for a second pool connection.
 
@@ -89,7 +89,7 @@ All routes also answer `401` without a session. Owner and admin hold both permis
 - **List:** cursor pagination, newest first ([API contract](../platform/api-contract.md#pagination)). Items carry no lines, only `itemCount` and `totalCost`. A user who does not work at every location sees only the receipts of their own locations; asking for another location is `403`.
 - **Create:** `supplierId`, `locationId`, `items` are required; `supplierDocument`, `receivedAt`, `note` are optional.
 - **Change:** any field may be sent; `null` clears an optional field; `items` replaces the whole list; an empty body is `400`.
-- **Response:** `id`, `number` (`GR-<n>`), `status`, `locationId`, `supplier { id, name }`, `supplierDocument`, `receivedAt`, `note`, `totalCost`, `createdBy`, `postedBy`, `postedAt`, `cancelledAt`, timestamps, and `items`: `id`, `variantId`, `sku`, `productName`, `qty`, `unitCost`, `lineTotal`, `movementId`. Money is a string of kopecks.
+- **Response:** `id`, `number` (`GR-<n>`), `status`, `locationId`, `supplier { id, name }`, `supplierDocument`, `receivedAt`, `note`, `totalCost`, `createdBy`, `postedBy`, `postedAt`, `cancelledAt`, timestamps, and `items`: `id`, `variantId`, `sku`, `productName`, `qty`, `unitCost`, `lineTotal`, `movementId`. Money is a string of minor units.
 
 ```json
 {

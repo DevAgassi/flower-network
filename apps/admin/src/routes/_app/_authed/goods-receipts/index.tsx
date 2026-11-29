@@ -22,7 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from '#/components/ui/table';
-import { CURRENCY } from '#/documents/money';
+import { useCurrency } from '#/documents/currency';
 import { accessibleLocations } from '#/locations/accessible';
 import { listGoodsReceipts } from '#/server/goods-receipts.functions';
 import { listLocations } from '#/server/locations.functions';
@@ -55,6 +55,7 @@ function GoodsReceiptList() {
   const statuses = useTranslations('documents.statuses');
   const format = useFormatter();
   const formatMoney = useFormatMoney();
+  const currency = useCurrency();
   const list = useServerFn(listGoodsReceipts);
 
   const receipts = useInfiniteQuery({
@@ -209,7 +210,7 @@ function GoodsReceiptList() {
                   <TableCell>{locationName(receipt.locationId)}</TableCell>
                   <TableCell>{receipt.itemCount}</TableCell>
                   <TableCell className="text-right">
-                    {formatMoney(receipt.totalCost, CURRENCY)}
+                    {formatMoney(receipt.totalCost, currency)}
                   </TableCell>
                   <TableCell>
                     <DocumentStatusBadge status={receipt.status} />

@@ -50,7 +50,11 @@ describe('OpenAPI document', () => {
   it('requires a bearer session on every operation except the public ones', () => {
     // Public routes (@Public()) must be listed here; anything else without a
     // security requirement means @ApiBearerAuth() was forgotten.
-    const publicOperations = ['GET /health', 'POST /auth/login'];
+    const publicOperations = [
+      'GET /health',
+      'GET /settings',
+      'POST /auth/login',
+    ];
     const unsecured = Object.entries(document.paths).flatMap(([path, item]) =>
       Object.entries(item)
         .filter(([, op]) => !(op as { security?: unknown[] }).security?.length)
