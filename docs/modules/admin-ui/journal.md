@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### "No QueryClient set" from the Query devtools panel
+
+- **When:** 2026-11-30 · found during CRT-01 (#54)
+- **Symptom:** in development the browser console showed `Error: No QueryClient set, use QueryClientProvider to set one` in `<ReactQueryDevtoolsPanel>`, caught by the root error boundary.
+- **Cause:** [`__root.tsx`](../../../apps/admin/src/routes/__root.tsx) rendered `<TanStackDevtools>` next to `<QueryClientProvider>`, not inside it. The devtools mount their plugin panels with React portals, which keep the React context of where they are rendered — outside the provider there was no client.
+- **Fix:** moved `<TanStackDevtools>` inside `<QueryClientProvider>`.
+- **Lesson:** a component that reads a context (devtools panels included) must sit inside its provider, even when it is drawn elsewhere on the page through a portal.
+
 ### A changed document would have been served from Turborepo's cache
 
 - **When:** 2026-11-29 · ADM-04 (#95)
