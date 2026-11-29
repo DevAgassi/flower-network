@@ -1,0 +1,183 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  createParamDecorator,
+  Delete,
+  type ExecutionContext,
+  Get,
+  HttpStatus,
+  Param,
+  Post,
+  Put,
+} from '@nestjs/common';
+import { ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import type { Request } from 'express';
+import { Public } from '../identity/auth.decorators.js';
+import { apiErrorSchema } from '../openapi/errors.contract.js';
+import type { CartView } from './cart-view.js';
+import {
+  CART_TOKEN_HEADER,
+  type CartDto,
+  cartSchema,
+  cartTokenSchema,
+  type CreateCartRequest,
+  createCartRequestSchema,
+  type CreatedCartDto,
+  createdCartSchema,
+  type SetCartItemRequest,
+  setCartItemRequestSchema,
+  type SetCartLocationRequest,
+  setCartLocationRequestSchema,
+  variantIdParamSchema,
+} from './cart.contract.js';
+import { CartService, MAX_CART_LINES } from './cart.service.js';
+
+const error = (status: HttpStatus, description?: string) =>
+  ({ status, description, standardSchema: apiErrorSchema }) as const;
+
+/** The cart token from the `X-Cart-Token` header; `400` when missing or malformed. */
+const CartToken = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext): string => {
+    const value = ctx.switchToHttp().getRequest<Request>().headers[
+      CART_TOKEN_HEADER
+    ];
+    const parsed = cartTokenSchema.safeParse(value);
+    if (!parsed.success) {
+      throw new BadRequestException('Missing or malformed X-Cart-Token header');
+    }
+    return parsed.data;
+  },
+);
+
+const tokenHeader = ApiHeader({
+  name: 'X-Cart-Token',
+  required: true,
+  description: 'The token `POST /cart` returned',
+});
+
+/**
+ * Public storefront cart (CRT-01). Whoever holds the token owns the cart; no
+ * session is needed. Every write answers with the fresh cart.
+ */
+@ApiTags('cart')
+@Controller('cart')
+@Public()
+export class CartController {
+  constructor(private readonly carts: CartService) {}
+
+  @Post()
+  @ApiOperation({
+    summary: 'Create an empty cart',
+    description:
+      'Public. The token is returned only in this response; keep it on the server side (cookie) and send it as `X-Cart-Token`.',
+  })
+  @ApiResponse({
+    status: HttpStatus.CREATED,
+    standardSchema: createdCartSchema,
+  })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(error(HttpStatus.NOT_FOUND, 'Not an active store'))
+  async create(
+    @Body({ schema: createCartRequestSchema }) body: CreateCartRequest,
+  ): Promise<CreatedCartDto> {
+    const { token, cart } = await this.carts.create(body.locationId);
+    return { token, cart: toDto(cart) };
+  }
+
+  @Get()
+  @tokenHeader
+  @ApiOperation({
+    summary: 'The cart with live prices, availability and issues',
+    description: 'Public. Reading does not extend the expiry.',
+  })
+  @ApiResponse({ status: HttpStatus.OK, standardSchema: cartSchema })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(error(HttpStatus.NOT_FOUND, 'Unknown or expired cart'))
+  async get(@CartToken() token: string): Promise<CartDto> {
+    return toDto(await this.carts.view(token));
+  }
+
+  @Put('location')
+  @tokenHeader
+  @ApiOperation({ summary: 'Choose the store to buy from' })
+  @ApiResponse({ status: HttpStatus.OK, standardSchema: cartSchema })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(
+    error(
+      HttpStatus.NOT_FOUND,
+      'Unknown or expired cart, or not an active store',
+    ),
+  )
+  async setLocation(
+    @CartToken() token: string,
+    @Body({ schema: setCartLocationRequestSchema })
+    body: SetCartLocationRequest,
+  ): Promise<CartDto> {
+    return toDto(await this.carts.setLocation(token, body.locationId));
+  }
+
+  @Put('items/:variantId')
+  @tokenHeader
+  @ApiOperation({
+    summary: 'Set the quantity of a line (adds it when missing)',
+    description: `Idempotent: the quantity replaces the current one. Only a variant the storefront shows and that has a price; stock is reported in the cart, not checked here. At most ${MAX_CART_LINES} lines.`,
+  })
+  @ApiResponse({ status: HttpStatus.OK, standardSchema: cartSchema })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST, 'Invalid input or not for sale'))
+  @ApiResponse(error(HttpStatus.NOT_FOUND, 'Unknown or expired cart'))
+  @ApiResponse(error(HttpStatus.CONFLICT, 'The cart is full'))
+  async setItem(
+    @CartToken() token: string,
+    @Param('variantId', { schema: variantIdParamSchema }) variantId: string,
+    @Body({ schema: setCartItemRequestSchema }) body: SetCartItemRequest,
+  ): Promise<CartDto> {
+    return toDto(
+      await this.carts.setItem(token, variantId.toLowerCase(), body.qty),
+    );
+  }
+
+  @Delete('items/:variantId')
+  @tokenHeader
+  @ApiOperation({
+    summary: 'Remove a line',
+    description: 'Also succeeds when the line is not in the cart.',
+  })
+  @ApiResponse({ status: HttpStatus.OK, standardSchema: cartSchema })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(error(HttpStatus.NOT_FOUND, 'Unknown or expired cart'))
+  async removeItem(
+    @CartToken() token: string,
+    @Param('variantId', { schema: variantIdParamSchema }) variantId: string,
+  ): Promise<CartDto> {
+    return toDto(await this.carts.removeItem(token, variantId.toLowerCase()));
+  }
+}
+
+const money = (v: bigint | null) => (v === null ? null : v.toString());
+
+function toDto(cart: CartView): CartDto {
+  return {
+    locationId: cart.locationId,
+    expiresAt: cart.expiresAt.toISOString(),
+    items: cart.items.map((i) => ({
+      variantId: i.variantId,
+      productId: i.productId,
+      productName: i.productName,
+      sku: i.sku,
+      qty: i.qty,
+      unitPrice: money(i.unitPrice),
+      amount: money(i.amount),
+      total: money(i.total),
+      availableQty: i.availableQty,
+      issues: i.issues,
+    })),
+    itemTotal: cart.itemTotal.toString(),
+    adjustmentTotal: cart.adjustmentTotal.toString(),
+    promoTotal: cart.promoTotal.toString(),
+    shipmentTotal: cart.shipmentTotal.toString(),
+    total: cart.total.toString(),
+    issues: cart.issues,
+    checkoutReady: cart.checkoutReady,
+  };
+}

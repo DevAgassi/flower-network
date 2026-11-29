@@ -64,6 +64,8 @@ await this.locations.assertActive(locationIds); // 400 "Unknown or archived loca
 ```
 
 - `assertActive(ids)` — before binding anything to locations (staff, stock). Identity uses it for `POST/PATCH /staff`.
+- `isActiveStore(id, db?)` — whether a location is an active store, read in the caller's transaction when given. The cart uses it for its chosen store.
+- `activeStoreIds(onlyId?)` — ids of the active stores (storefront availability).
 - `list()` / `get(id)` — read the directory; never query the tables directly.
 - A foreign key to `locations.id` in your own `*.schema.ts` is allowed ([database conventions](../platform/database.md#conventions)); `staff_locations.location_id` has one.
 - Who may work with which location is decided by identity: `assertLocationAccess(user, locationId)` ([location scope](../identity/roles.md#location-scope)).

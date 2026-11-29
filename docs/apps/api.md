@@ -9,10 +9,10 @@ audience: [developer]
 
 One NestJS 12 application with two entry points over the same modules ([`AppModule`](../../apps/api/src/app.module.ts)):
 
-| Process | Entry point                                     | What it runs                                                                         | Development                            | Production                            |
-| ------- | ----------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------- | ------------------------------------- |
-| API     | [`src/main.ts`](../../apps/api/src/main.ts)     | HTTP server on `PORT` (3001), including `/metrics`                                   | `pnpm dev`; also runs the outbox relay | `start`, with `OUTBOX_RELAY=off`      |
-| Worker  | [`src/worker.ts`](../../apps/api/src/worker.ts) | Outbox relay, its handlers, scheduled jobs; only `/metrics` on `METRICS_PORT` (9464) | not needed (`dev:worker` to test it)   | `start:worker`, one or more instances |
+| Process | Entry point                                     | What it runs                                                                                                             | Development                            | Production                            |
+| ------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- | ------------------------------------- |
+| API     | [`src/main.ts`](../../apps/api/src/main.ts)     | HTTP server on `PORT` (3001), including `/metrics`                                                                       | `pnpm dev`; also runs the outbox relay | `start`, with `OUTBOX_RELAY=off`      |
+| Worker  | [`src/worker.ts`](../../apps/api/src/worker.ts) | Outbox relay, its handlers, scheduled jobs (inbox prune, expired-cart cleanup); only `/metrics` on `METRICS_PORT` (9464) | not needed (`dev:worker` to test it)   | `start:worker`, one or more instances |
 
 Each entry point first calls `startTracing()` and then imports the process code from `src/processes/` dynamically, so OpenTelemetry can patch libraries as they load ([Observability](../modules/platform/observability.md)).
 
