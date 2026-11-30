@@ -1,14 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
+  type ShipmentMethod,
+  shipmentMethod,
+  type ShipmentState,
+  shipmentState,
+} from '../fulfillment/fulfillment.schema.js';
+import { nextShipmentState } from '../fulfillment/shipment-state-machine.js';
+import {
   nextOrderState,
   nextPaymentState,
   ORDER_EVENTS,
   type OrderEvent,
   PAYMENT_EVENTS,
   type PaymentEvent,
+  SHIPMENT_EVENT_OF,
 } from './order-state-machine.js';
 import {
   orderPaymentState,
+  orderShipmentState,
   orderState,
   type OrderPaymentState,
   type OrderState,
@@ -62,6 +71,73 @@ describe('order state machine', () => {
         ORDER_EVENTS.map(() => null),
       );
     }
+  });
+});
+
+/**
+ * The shipment state each order state implies, per method (`null`: the order
+ * cannot be in that state with that method). `db:verify` checks the same.
+ */
+const SHIPMENT_STATE_OF: Record<
+  ShipmentMethod,
+  Record<OrderState, ShipmentState | null>
+> = {
+  pickup: {
+    placed: 'pending',
+    confirmed: 'pending',
+    assembling: 'pending',
+    ready_for_pickup: 'ready',
+    in_delivery: null,
+    completed: 'delivered',
+    cancelled: 'cancelled',
+    pickup_expired: 'cancelled',
+  },
+  courier: {
+    placed: 'pending',
+    confirmed: 'pending',
+    assembling: 'pending',
+    ready_for_pickup: null,
+    in_delivery: 'shipped',
+    completed: 'delivered',
+    cancelled: 'cancelled',
+    pickup_expired: null,
+  },
+};
+
+describe('order events moving the shipment', () => {
+  const cases = shipmentMethod.enumValues.flatMap((method) =>
+    orderState.enumValues.flatMap((state) =>
+      ORDER_EVENTS.map((event) => [method, state, event] as const),
+    ),
+  );
+
+  // From every reachable (method, order state), an event either is refused
+  // by one of the machines or lands both in a consistent pair.
+  it.each(cases)('%s: %s + %s', (method, state, event) => {
+    const shipment = SHIPMENT_STATE_OF[method][state];
+    if (!shipment) return;
+    const nextOrder = nextOrderState(state, event);
+    if (!nextOrder) return;
+    const shipmentEvent = SHIPMENT_EVENT_OF[event];
+    const nextShipment = shipmentEvent
+      ? nextShipmentState(shipment, method, shipmentEvent)
+      : shipment;
+    const expected = SHIPMENT_STATE_OF[method][nextOrder];
+    // Refused by the shipment ⇔ the order state is impossible for the method.
+    expect(nextShipment).toBe(expected);
+  });
+
+  it('guards mark_ready and dispatch by the method', () => {
+    const after = (method: ShipmentMethod, event: 'mark_ready' | 'dispatch') =>
+      nextShipmentState('pending', method, SHIPMENT_EVENT_OF[event]);
+    expect(after('pickup', 'mark_ready')).toBe('ready');
+    expect(after('pickup', 'dispatch')).toBeNull();
+    expect(after('courier', 'dispatch')).toBe('shipped');
+    expect(after('courier', 'mark_ready')).toBeNull();
+  });
+
+  it('keeps the order-level shipment states equal to the shipment states', () => {
+    expect(orderShipmentState.enumValues).toEqual(shipmentState.enumValues);
   });
 });
 

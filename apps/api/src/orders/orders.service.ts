@@ -13,6 +13,8 @@ import {
   type Database,
   type Transaction,
 } from '../database/database.module.js';
+import type { ShipmentRow } from '../fulfillment/fulfillment.schema.js';
+import { ShipmentsService } from '../fulfillment/shipments.service.js';
 import type { AuthenticatedUser } from '../identity/authenticated-user.js';
 import { assertLocationAccess } from '../identity/location-scope.js';
 import { toPage } from '../openapi/pagination.contract.js';
@@ -30,12 +32,17 @@ import { buildOrderRows, type OrderContact } from './order-snapshot.js';
 import type { OrderEvent } from './order-state-machine.js';
 import { OrderTransitions } from './order-transitions.service.js';
 
-/** An order with its lines and adjustments, lines in placement order. */
+/** An order with its lines, adjustments and shipment, lines in placement order. */
 export interface OrderView {
   order: OrderRow;
   items: OrderItemRow[];
   adjustments: OrderAdjustmentRow[];
+  shipment: ShipmentRow;
 }
+
+/** How the customer chose to receive the order. */
+export type ShipmentChoice =
+  { method: 'pickup' } | { method: 'courier'; address: string };
 
 /** Attempts at a free random `number` before giving up (10⁹ numbers). */
 const NUMBER_ATTEMPTS = 5;
@@ -59,6 +66,7 @@ export class OrdersService implements OnModuleInit {
     private readonly catalog: CatalogService,
     private readonly moneySources: MoneySourceRegistry,
     private readonly transitions: OrderTransitions,
+    private readonly shipments: ShipmentsService,
   ) {}
 
   onModuleInit(): void {
@@ -74,13 +82,15 @@ export class OrdersService implements OnModuleInit {
 
   /**
    * Turns the cart into an order in one transaction: re-check (`404` / `409`
-   * from `CartService.checkout`), snapshot, totals from the same quote, cart
-   * deleted. The cart token is the idempotency key: once the order exists,
-   * the same token returns it instead of `404`.
+   * from `CartService.checkout`), snapshot, totals from the same quote, the
+   * shipment from the cart's store, cart deleted. The cart token is the
+   * idempotency key: once the order exists, the same token returns it
+   * instead of `404` (with its own shipment, whatever a retry asked for).
    */
   async placeFromCart(
     cartToken: string,
     contact: OrderContact,
+    shipment: ShipmentChoice,
   ): Promise<{ token: string; view: OrderView }> {
     const cartTokenHash = hashCartToken(cartToken);
     return this.db.transaction(async (tx) => {
@@ -137,8 +147,17 @@ export class OrdersService implements OnModuleInit {
             )
             .returning()
         : [];
+      const created = await this.shipments.create(tx, {
+        orderId: order.id,
+        locationId: order.locationId,
+        method: shipment.method,
+        address: shipment.method === 'courier' ? shipment.address : undefined,
+      });
       await this.carts.complete(checkout.cartId, tx);
-      return { token, view: { order, items, adjustments } };
+      return {
+        token,
+        view: { order, items, adjustments, shipment: created },
+      };
     });
   }
 
@@ -255,7 +274,8 @@ export class OrdersService implements OnModuleInit {
       .from(orderAdjustments)
       .where(eq(orderAdjustments.orderId, order.id))
       .orderBy(asc(orderAdjustments.id));
-    return { order, items, adjustments };
+    const shipment = await this.shipments.forOrder(db, order.id);
+    return { order, items, adjustments, shipment };
   }
 }
 

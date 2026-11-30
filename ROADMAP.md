@@ -250,7 +250,7 @@ The `Issue` column is filled in once the issue is created.
 | ORD-03 | E_ORD_S3 | Stock reservations: 15 min online / pickup window, BullMQ expiry, `pickup_expired` | ORD-02, INV-01 | todo | [#62](https://github.com/DevAgassi/flower-network/issues/62) |
 | PAY-01 | E_PAY_S3 | Payments model and `PaymentProvider` interface | ORD-01 | todo | [#63](https://github.com/DevAgassi/flower-network/issues/63) |
 | PAY-02 | E_PAY_S3 | ADR-4: provider integration, idempotent webhooks (`payment_events`) | PAY-01, PLT-04 | todo | [#64](https://github.com/DevAgassi/flower-network/issues/64) |
-| FUL-01 | E_FUL_S3 | Shipments: pickup / courier, single fulfilling location (ADR-2) | ORD-01, LOC-01 | todo | [#56](https://github.com/DevAgassi/flower-network/issues/56) |
+| FUL-01 | E_FUL_S3 | Shipments: pickup / courier, single fulfilling location (ADR-2) | ORD-01, LOC-01 | done | [#56](https://github.com/DevAgassi/flower-network/issues/56) |
 | FUL-02 | E_FUL_S3 | Delivery zones & pricing (ADR-8), `shipping_rates` with selected rate | FUL-01 | todo | [#57](https://github.com/DevAgassi/flower-network/issues/57) |
 | FUL-03 | E_FUL_S3 | Delivery time slots with capacity | FUL-01 | todo | [#58](https://github.com/DevAgassi/flower-network/issues/58) |
 | FUL-04 | E_FUL_S3 | Recipient fields, card message, anonymous delivery | FUL-01 | todo | [#59](https://github.com/DevAgassi/flower-network/issues/59) |

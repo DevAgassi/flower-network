@@ -8257,7 +8257,7 @@
     },
     "/orders/{number}/transitions": {
       "post": {
-        "description": "Applies a state machine event; `409` when the event is not allowed from the current state (also for the loser of two concurrent calls). Returns the updated order.",
+        "description": "Applies a state machine event and moves the shipment with it; `409` when the event is not allowed from the current state (also for the loser of two concurrent calls) or for the shipment method (`mark_ready` is pickup only, `dispatch` courier only). Returns the updated order.",
         "operationId": "Orders_transition",
         "parameters": [
           {
@@ -8333,7 +8333,7 @@
             }
           },
           "409": {
-            "description": "Event not allowed from the current state",
+            "description": "Event not allowed from the current state or for the shipment method",
             "content": {
               "application/json": {
                 "schema": {
@@ -13965,11 +13965,55 @@
               "name",
               "phone"
             ]
+          },
+          "shipment": {
+            "$ref": "#/components/schemas/ShipmentChoice"
           }
         },
         "required": [
-          "contact"
+          "contact",
+          "shipment"
         ]
+      },
+      "ShipmentChoice": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "method": {
+                "type": "string",
+                "enum": [
+                  "pickup"
+                ]
+              }
+            },
+            "required": [
+              "method"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "method": {
+                "type": "string",
+                "enum": [
+                  "courier"
+                ]
+              },
+              "address": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "Delivery address as the customer wrote it"
+              }
+            },
+            "required": [
+              "method",
+              "address"
+            ]
+          }
+        ],
+        "description": "How the order reaches the customer; the store of the cart assembles it either way"
       },
       "PlacedOrder": {
         "type": "object",
@@ -14002,6 +14046,9 @@
           },
           "paymentState": {
             "$ref": "#/components/schemas/OrderPaymentState"
+          },
+          "shipmentState": {
+            "$ref": "#/components/schemas/OrderShipmentState"
           },
           "locationId": {
             "type": "string",
@@ -14038,6 +14085,9 @@
           "paymentTotal": {
             "$ref": "#/components/schemas/MoneyAmount"
           },
+          "shipment": {
+            "$ref": "#/components/schemas/GuestShipment"
+          },
           "items": {
             "type": "array",
             "items": {
@@ -14049,6 +14099,7 @@
           "number",
           "state",
           "paymentState",
+          "shipmentState",
           "locationId",
           "placedAt",
           "adjustments",
@@ -14058,10 +14109,11 @@
           "shipmentTotal",
           "total",
           "paymentTotal",
+          "shipment",
           "items"
         ],
         "additionalProperties": false,
-        "description": "What the holder of the order token sees; no contact data"
+        "description": "What the holder of the order token sees; no contact data or address"
       },
       "OrderState": {
         "type": "string",
@@ -14087,6 +14139,17 @@
           "partially_refunded"
         ],
         "description": "Payment state; a new order is `pending`"
+      },
+      "OrderShipmentState": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "ready",
+          "shipped",
+          "delivered",
+          "cancelled"
+        ],
+        "description": "Shipment state; a new order is `pending`, a pickup becomes `ready`, a courier delivery `shipped`, both end `delivered` or `cancelled`"
       },
       "OrderAdjustment": {
         "type": "object",
@@ -14125,6 +14188,31 @@
           "amount"
         ],
         "additionalProperties": false
+      },
+      "GuestShipment": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "$ref": "#/components/schemas/ShipmentMethod"
+          },
+          "state": {
+            "$ref": "#/components/schemas/OrderShipmentState"
+          }
+        },
+        "required": [
+          "method",
+          "state"
+        ],
+        "additionalProperties": false,
+        "description": "How the order reaches the customer; no address"
+      },
+      "ShipmentMethod": {
+        "type": "string",
+        "enum": [
+          "pickup",
+          "courier"
+        ],
+        "description": "pickup: the customer collects at the store; courier: delivery"
       },
       "OrderItem": {
         "type": "object",
@@ -14238,6 +14326,9 @@
           "paymentState": {
             "$ref": "#/components/schemas/OrderPaymentState"
           },
+          "shipmentState": {
+            "$ref": "#/components/schemas/OrderShipmentState"
+          },
           "locationId": {
             "type": "string",
             "format": "uuid",
@@ -14260,6 +14351,7 @@
           "channel",
           "state",
           "paymentState",
+          "shipmentState",
           "locationId",
           "contactName",
           "total",
@@ -14287,6 +14379,9 @@
           },
           "paymentState": {
             "$ref": "#/components/schemas/OrderPaymentState"
+          },
+          "shipmentState": {
+            "$ref": "#/components/schemas/OrderShipmentState"
           },
           "locationId": {
             "type": "string",
@@ -14329,6 +14424,9 @@
           "contact": {
             "$ref": "#/components/schemas/OrderContact"
           },
+          "shipment": {
+            "$ref": "#/components/schemas/StaffShipment"
+          },
           "items": {
             "type": "array",
             "items": {
@@ -14340,6 +14438,7 @@
           "number",
           "state",
           "paymentState",
+          "shipmentState",
           "locationId",
           "placedAt",
           "adjustments",
@@ -14351,6 +14450,7 @@
           "paymentTotal",
           "channel",
           "contact",
+          "shipment",
           "items"
         ],
         "additionalProperties": false
@@ -14373,6 +14473,28 @@
           "name",
           "phone",
           "email"
+        ],
+        "additionalProperties": false
+      },
+      "StaffShipment": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "$ref": "#/components/schemas/ShipmentMethod"
+          },
+          "state": {
+            "$ref": "#/components/schemas/OrderShipmentState"
+          },
+          "address": {
+            "nullable": true,
+            "description": "Delivery address; null for a pickup",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "state",
+          "address"
         ],
         "additionalProperties": false
       },
@@ -14488,7 +14610,7 @@
           "dispatch",
           "complete"
         ],
-        "description": "confirm: placed → confirmed; start_assembly: confirmed → assembling; mark_ready: assembling → ready_for_pickup; dispatch: assembling → in_delivery; complete: ready_for_pickup / in_delivery → completed"
+        "description": "confirm: placed → confirmed; start_assembly: confirmed → assembling; mark_ready (pickup only): assembling → ready_for_pickup; dispatch (courier only): assembling → in_delivery; complete: ready_for_pickup / in_delivery → completed"
       },
       "Settings": {
         "type": "object",

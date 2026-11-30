@@ -9,7 +9,7 @@ audience: [developer]
 
 What a customer bought, from which store, at which price. A cart (ADR-9) becomes an order at checkout; from then on the order keeps its own snapshot of names, SKUs and prices, so catalog changes never rewrite history. Every discount or charge is a separate adjustment row with its level and source.
 
-Roadmap: ORD-01 ([#55](https://github.com/DevAgassi/flower-network/issues/55)), ORD-02 ([#61](https://github.com/DevAgassi/flower-network/issues/61)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §4.5.3–4.5.6, §8.8, ADR-2, ADR-3](../../../init.md)
+Roadmap: ORD-01 ([#55](https://github.com/DevAgassi/flower-network/issues/55)), ORD-02 ([#61](https://github.com/DevAgassi/flower-network/issues/61)), FUL-01 ([#56](https://github.com/DevAgassi/flower-network/issues/56), shipments) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §4.5.3–4.5.6, §8.8, ADR-2, ADR-3](../../../init.md)
 
 ## Pieces
 
@@ -36,7 +36,9 @@ flowchart LR
   cart -->|quote| pr[PriceCalculator]
   svc -->|variantSummaries| cat[CatalogService]
   svc -->|transition| tr[OrderTransitions]
+  tr -->|shipment event, same tx| ful[ShipmentsService<br/>fulfillment]
   tr --> db
+  svc -->|create shipment| ful
   svc --> db[(orders, order_items,<br/>order_adjustments)]
 ```
 
@@ -45,15 +47,15 @@ flowchart LR
 - An order is created only from a cart, in the cart's checkout transaction (`CartService.checkout` → write → `complete`).
 - Totals come from the `PriceCalculator` quote computed in that transaction; the order adds nothing up itself (rule §8.8).
 - The internal `id` is never shown: customers and staff see `number`, the guest link carries `token`.
-- Placing initialises the states (`placed`, `pending`); after that only `OrderTransitions` changes them, through the [state machines](orders.md#states), never a direct `UPDATE`.
+- Placing initialises the states (`placed`, `pending`, `pending`) and creates the order's [shipment](../fulfillment/shipments.md); after that only `OrderTransitions` changes the states, through the [state machines](orders.md#states), never a direct `UPDATE`. It moves the shipment in the same transaction.
 - Staff reads require `orders:read`, transitions `orders:fulfil`, cancelling `orders:cancel`; all are limited to the user's locations; costs need `inventory:costs`.
 
 ## Not yet
 
 - History of transitions (`state_changes`): ORD-05. Stock reservations at placement, their release on cancel and the `expire_pickup` worker: ORD-03.
-- `shipment_state` and its machine: FUL-01. Payment guard and automatic `confirm`: PAY-01.
+- Payment guard and automatic `confirm`: PAY-01.
 - `OrderUpdater` recalculating totals after a change: ORD-06.
-- Payments and payment method: PAY-01. Shipments, delivery cost, recipient, slots: FUL-01…FUL-04 (`shipment_id` on adjustments arrives with shipments).
+- Payments and payment method: PAY-01. Delivery cost, zones, slots, recipient: FUL-02…FUL-04 (`shipment_id` on adjustments arrives with the first shipping adjustment, FUL-02). Shipments themselves: [Fulfillment](../fulfillment/README.md).
 - Customer accounts (`customer_id`): IAM-03. POS sales (`channel = pos`): POS-01.
 - Outbox events on placement and on transitions (first consumers: NTF-02, POS-03); an admin orders screen; seed orders.
 

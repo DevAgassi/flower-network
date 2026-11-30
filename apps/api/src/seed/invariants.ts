@@ -505,6 +505,41 @@ export const INVARIANTS: readonly Invariant[] = [
     `,
   },
   {
+    name: 'orders_have_their_shipment',
+    description:
+      'every order has its one shipment (ADR-2), at the order store, and orders.shipment_state equals the shipment state',
+    query: sql`
+      select o.id as order_id, s.id as shipment_id, o.location_id,
+        s.location_id as shipment_location_id,
+        o.shipment_state, s.state as shipment_state_actual
+      from orders o
+      left join shipments s on s.order_id = o.id
+      where s.id is null
+        or s.location_id <> o.location_id
+        or o.shipment_state::text <> s.state::text
+    `,
+  },
+  {
+    name: 'order_state_matches_shipment',
+    description:
+      'the order state fits the shipment method and state: ready_for_pickup only for a ready pickup, in_delivery only for a shipped courier, completed ⇔ delivered, cancelled / pickup_expired ⇔ cancelled, earlier states ⇔ pending',
+    query: sql`
+      select o.id as order_id, o.state, s.method, s.state as shipment_state
+      from orders o
+      join shipments s on s.order_id = o.id
+      where (o.state::text, s.method::text, s.state::text) not in (
+        ('placed', 'pickup', 'pending'), ('placed', 'courier', 'pending'),
+        ('confirmed', 'pickup', 'pending'), ('confirmed', 'courier', 'pending'),
+        ('assembling', 'pickup', 'pending'), ('assembling', 'courier', 'pending'),
+        ('ready_for_pickup', 'pickup', 'ready'),
+        ('in_delivery', 'courier', 'shipped'),
+        ('completed', 'pickup', 'delivered'), ('completed', 'courier', 'delivered'),
+        ('cancelled', 'pickup', 'cancelled'), ('cancelled', 'courier', 'cancelled'),
+        ('pickup_expired', 'pickup', 'cancelled')
+      )
+    `,
+  },
+  {
     name: 'settings_single_row',
     description: 'exactly one settings row exists',
     query: sql`

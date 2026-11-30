@@ -2,11 +2,13 @@ import { z } from 'zod';
 import { emailSchema, phoneSchema } from '../openapi/contact.contract.js';
 import { moneyAmount } from '../openapi/money.contract.js';
 import { pageSchema, paginationQuery } from '../openapi/pagination.contract.js';
+import { shipmentMethod } from '../fulfillment/fulfillment.schema.js';
 import type { OrderEvent } from './order-state-machine.js';
 import {
   adjustmentSource,
   orderChannel,
   orderPaymentState,
+  orderShipmentState,
   orderState,
 } from './orders.schema.js';
 
@@ -34,6 +36,32 @@ const orderChannelSchema = z
   .enum(orderChannel.enumValues)
   .meta({ id: 'OrderChannel' });
 
+const orderShipmentStateSchema = z.enum(orderShipmentState.enumValues).meta({
+  id: 'OrderShipmentState',
+  description:
+    'Shipment state; a new order is `pending`, a pickup becomes `ready`, a courier delivery `shipped`, both end `delivered` or `cancelled`',
+});
+const shipmentMethodSchema = z.enum(shipmentMethod.enumValues).meta({
+  id: 'ShipmentMethod',
+  description: 'pickup: the customer collects at the store; courier: delivery',
+});
+
+const shipmentChoiceSchema = z
+  .discriminatedUnion('method', [
+    z.object({ method: z.literal('pickup') }),
+    z.object({
+      method: z.literal('courier'),
+      address: z.string().trim().min(1).max(500).meta({
+        description: 'Delivery address as the customer wrote it',
+      }),
+    }),
+  ])
+  .meta({
+    id: 'ShipmentChoice',
+    description:
+      'How the order reaches the customer; the store of the cart assembles it either way',
+  });
+
 export const placeOrderRequestSchema = z
   .object({
     contact: z.object({
@@ -41,6 +69,7 @@ export const placeOrderRequestSchema = z
       phone: phoneSchema,
       email: emailSchema.optional(),
     }),
+    shipment: shipmentChoiceSchema,
   })
   .meta({ id: 'PlaceOrderRequest' });
 export type PlaceOrderRequest = z.infer<typeof placeOrderRequestSchema>;
@@ -79,10 +108,26 @@ export const orderAdjustmentSchema = z
   })
   .meta({ id: 'OrderAdjustment' });
 
+const guestShipmentSchema = z
+  .object({ method: shipmentMethodSchema, state: orderShipmentStateSchema })
+  .meta({
+    id: 'GuestShipment',
+    description: 'How the order reaches the customer; no address',
+  });
+
+const staffShipmentSchema = guestShipmentSchema
+  .extend({
+    address: z.string().nullable().meta({
+      description: 'Delivery address; null for a pickup',
+    }),
+  })
+  .meta({ id: 'StaffShipment' });
+
 const orderFields = {
   number: orderNumberSchema,
   state: orderStateSchema,
   paymentState: orderPaymentStateSchema,
+  shipmentState: orderShipmentStateSchema,
   locationId: z
     .uuid()
     .meta({ description: 'The store that fulfils the order' }),
@@ -97,10 +142,15 @@ const orderFields = {
 };
 
 export const guestOrderSchema = z
-  .object({ ...orderFields, items: z.array(orderItemSchema) })
+  .object({
+    ...orderFields,
+    shipment: guestShipmentSchema,
+    items: z.array(orderItemSchema),
+  })
   .meta({
     id: 'GuestOrder',
-    description: 'What the holder of the order token sees; no contact data',
+    description:
+      'What the holder of the order token sees; no contact data or address',
   });
 export type GuestOrderDto = z.infer<typeof guestOrderSchema>;
 
@@ -141,6 +191,7 @@ export const staffOrderSchema = z
     ...orderFields,
     channel: orderChannelSchema,
     contact: contactSchema,
+    shipment: staffShipmentSchema,
     items: z.array(staffOrderItemSchema),
   })
   .meta({ id: 'StaffOrder' });
@@ -152,6 +203,7 @@ export const orderSummarySchema = z
     channel: orderChannelSchema,
     state: orderStateSchema,
     paymentState: orderPaymentStateSchema,
+    shipmentState: orderShipmentStateSchema,
     locationId: z.uuid(),
     contactName: z.string(),
     total: moneyAmount,
@@ -187,7 +239,7 @@ export const orderTransitionRequestSchema = z
     event: z.enum(STAFF_ORDER_EVENTS).meta({
       id: 'StaffOrderEvent',
       description:
-        'confirm: placed → confirmed; start_assembly: confirmed → assembling; mark_ready: assembling → ready_for_pickup; dispatch: assembling → in_delivery; complete: ready_for_pickup / in_delivery → completed',
+        'confirm: placed → confirmed; start_assembly: confirmed → assembling; mark_ready (pickup only): assembling → ready_for_pickup; dispatch (courier only): assembling → in_delivery; complete: ready_for_pickup / in_delivery → completed',
     }),
   })
   .meta({ id: 'OrderTransitionRequest' });

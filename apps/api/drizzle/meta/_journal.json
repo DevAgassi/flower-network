@@ -162,6 +162,13 @@
       "when": 1796036623572,
       "tag": "0022_content-translations",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796059568133,
+      "tag": "0023_shipments",
+      "breakpoints": true
     }
   ]
 }
