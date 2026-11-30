@@ -93,6 +93,7 @@ New photos go to the end of the list (`max(position) + 1`).
 | `DELETE /products/:id/media/:mediaId` | `catalog:manage` | —                                                          | `204`; `400`, `403`, `404`                                                              |
 
 - `ProductMedia = { id, url, width, height, alt, variantId, position }`.
+- `PATCH /products/:id/media/:mediaId` also takes `translations` (`alt` per locale); `ProductMedia` always returns it. A photo's translations are deleted with it. Rules: [Content translations](../platform/localization.md#content-translations).
 - Photos are read with the product: `GET /products` and `GET /products/:id` return `media: ProductMedia[]` in display order ([Products](products.md#api)). Any staff member can read them.
 - The multipart text fields are validated by `StandardSchemaValidationPipe` by hand in the controller; see [API contract](../platform/api-contract.md#multipart-uploads).
 - Every write locks the live product row; a deleted product answers `404`.

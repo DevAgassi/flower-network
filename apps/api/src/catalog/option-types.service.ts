@@ -7,6 +7,13 @@ import {
 } from '@nestjs/common';
 import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { DATABASE, type Database } from '../database/database.module.js';
+import { ContentLocales } from '../i18n/content-locales.js';
+import {
+  readTranslations,
+  type Translations,
+  type TranslationsPatch,
+  writeTranslations,
+} from '../i18n/content-translations.js';
 import {
   type OptionType,
   type OptionValue,
@@ -17,9 +24,29 @@ import {
   productVariants,
   variantOptionValues,
 } from './catalog.schema.js';
+import {
+  OPTION_TYPE_TRANSLATIONS,
+  OPTION_VALUE_TRANSLATIONS,
+} from './catalog.translations.js';
 
-/** An option type with its live values, as the API returns it. */
-export type OptionTypeWithValues = OptionType & { values: OptionValue[] };
+/** An option value with its stored translations, as the API returns it. */
+export type OptionValueView = OptionValue & {
+  translations: Translations<'name'>;
+};
+
+/** An option type with its live values and translations, as the API returns it. */
+export type OptionTypeWithValues = OptionType & {
+  translations: Translations<'name'>;
+  values: OptionValueView[];
+};
+
+/** Changes of an option type or value: base fields and translations. */
+interface NameChanges {
+  name?: string;
+  slug?: string;
+  position?: number;
+  translations?: TranslationsPatch<'name'>;
+}
 
 function conflictOnDuplicate(message: string) {
   return (error: unknown): never => {
@@ -47,7 +74,10 @@ const liveValue = isNull(optionValues.deletedAt);
 export class OptionTypeService {
   private readonly logger = new Logger(OptionTypeService.name);
 
-  constructor(@Inject(DATABASE) private readonly db: Database) {}
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    private readonly contentLocales: ContentLocales,
+  ) {}
 
   async list(): Promise<OptionTypeWithValues[]> {
     const types = await this.db
@@ -69,10 +99,7 @@ export class OptionTypeService {
         ),
       )
       .orderBy(asc(optionValues.position), asc(optionValues.id));
-    return types.map((type) => ({
-      ...type,
-      values: values.filter((v) => v.optionTypeId === type.id),
-    }));
+    return this.withTranslations(types, values);
   }
 
   async getType(id: string): Promise<OptionTypeWithValues> {
@@ -86,7 +113,8 @@ export class OptionTypeService {
       .from(optionValues)
       .where(and(eq(optionValues.optionTypeId, id), liveValue))
       .orderBy(asc(optionValues.position), asc(optionValues.id));
-    return { ...type, values };
+    const [withValues] = await this.withTranslations([type], values);
+    return withValues;
   }
 
   async createType(input: {
@@ -101,19 +129,31 @@ export class OptionTypeService {
       .returning()
       .catch(conflictOnDuplicate(TYPE_SLUG_TAKEN));
     this.logger.log(`Option type ${row.id} created`);
-    return { ...row, values: [] };
+    return { ...row, translations: {}, values: [] };
   }
 
+  /** Base fields and translations change in one transaction. */
   async updateType(
     id: string,
-    changes: { name?: string; slug?: string; position?: number },
+    changes: NameChanges,
   ): Promise<OptionTypeWithValues> {
+    const { translations: patch, ...fields } = changes;
+    const translationChanges = this.contentLocales.changes(patch, ['name']);
     await this.getType(id);
-    if (changes.slug) await this.assertTypeSlugFree(changes.slug, id);
+    if (fields.slug) await this.assertTypeSlugFree(fields.slug, id);
     await this.db
-      .update(optionTypes)
-      .set(changes)
-      .where(eq(optionTypes.id, id))
+      .transaction(async (tx) => {
+        await tx
+          .update(optionTypes)
+          .set({ ...fields, updatedAt: new Date() })
+          .where(eq(optionTypes.id, id));
+        await writeTranslations(
+          tx,
+          OPTION_TYPE_TRANSLATIONS,
+          id,
+          translationChanges,
+        );
+      })
       .catch(conflictOnDuplicate(TYPE_SLUG_TAKEN));
     return this.getType(id);
   }
@@ -157,7 +197,7 @@ export class OptionTypeService {
   async createValue(
     optionTypeId: string,
     input: { name: string; slug: string; position: number },
-  ): Promise<OptionValue> {
+  ): Promise<OptionValueView> {
     const row = await this.db
       .transaction(async (tx) => {
         // A shared lock: the type cannot be deleted under the new value.
@@ -176,33 +216,51 @@ export class OptionTypeService {
       })
       .catch(conflictOnDuplicate(VALUE_SLUG_TAKEN));
     this.logger.log(`Option value ${row.id} created`);
-    return row;
+    return { ...row, translations: {} };
   }
 
+  /** Base fields and translations change in one transaction. */
   async updateValue(
     id: string,
-    changes: { name?: string; slug?: string; position?: number },
-  ): Promise<OptionValue> {
+    changes: NameChanges,
+  ): Promise<OptionValueView> {
+    const { translations: patch, ...fields } = changes;
+    const translationChanges = this.contentLocales.changes(patch, ['name']);
     const [current] = await this.db
       .select()
       .from(optionValues)
       .where(and(eq(optionValues.id, id), liveValue));
     if (!current) throw new NotFoundException('Option value not found');
-    if (changes.slug) {
+    if (fields.slug) {
       await this.assertValueSlugFree(
         this.db,
         current.optionTypeId,
-        changes.slug,
+        fields.slug,
         id,
       );
     }
-    const [row] = await this.db
-      .update(optionValues)
-      .set(changes)
-      .where(eq(optionValues.id, id))
-      .returning()
+    const row = await this.db
+      .transaction(async (tx) => {
+        const [updated] = await tx
+          .update(optionValues)
+          .set({ ...fields, updatedAt: new Date() })
+          .where(eq(optionValues.id, id))
+          .returning();
+        await writeTranslations(
+          tx,
+          OPTION_VALUE_TRANSLATIONS,
+          id,
+          translationChanges,
+        );
+        return updated;
+      })
       .catch(conflictOnDuplicate(VALUE_SLUG_TAKEN));
-    return row;
+    const translations = await readTranslations(
+      this.db,
+      OPTION_VALUE_TRANSLATIONS,
+      [id],
+    );
+    return { ...row, translations: translations.get(id) ?? {} };
   }
 
   /** Not allowed while a live variant of a live product has it. */
@@ -239,6 +297,33 @@ export class OptionTypeService {
         .where(eq(optionValues.id, id));
     });
     this.logger.log(`Option value ${id} deleted`);
+  }
+
+  /** Attaches stored translations to types and their values (grouped by type). */
+  private async withTranslations(
+    types: OptionType[],
+    values: OptionValue[],
+  ): Promise<OptionTypeWithValues[]> {
+    const typeTranslations = await readTranslations(
+      this.db,
+      OPTION_TYPE_TRANSLATIONS,
+      types.map((t) => t.id),
+    );
+    const valueTranslations = await readTranslations(
+      this.db,
+      OPTION_VALUE_TRANSLATIONS,
+      values.map((v) => v.id),
+    );
+    return types.map((type) => ({
+      ...type,
+      translations: typeTranslations.get(type.id) ?? {},
+      values: values
+        .filter((v) => v.optionTypeId === type.id)
+        .map((v) => ({
+          ...v,
+          translations: valueTranslations.get(v.id) ?? {},
+        })),
+    }));
   }
 
   private async assertTypeSlugFree(

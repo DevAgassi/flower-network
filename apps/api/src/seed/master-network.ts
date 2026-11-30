@@ -3,7 +3,10 @@ import {
   type AuthenticatedUser,
 } from '../identity/authenticated-user.js';
 import { createStaffRequestSchema } from '../identity/identity.contract.js';
-import { createLocationRequestSchema } from '../locations/locations.contract.js';
+import {
+  createLocationRequestSchema,
+  updateLocationRequestSchema,
+} from '../locations/locations.contract.js';
 import { createSupplierRequestSchema } from '../procurement/procurement.contract.js';
 import { buildLocations, buildSuppliers, staffName } from './network-data.js';
 import type { SeedProfile } from './profiles.js';
@@ -26,12 +29,23 @@ export async function createNetwork(
   profile: SeedProfile,
   random: Random,
   password: string,
+  /** Locale of the English translations (as in LOCALES), or null for none. */
+  en: string | null,
 ): Promise<Network> {
   const created = [];
   for (const draft of buildLocations(profile, random)) {
-    created.push(
-      await services.locations.create(createLocationRequestSchema.parse(draft)),
+    const location = await services.locations.create(
+      createLocationRequestSchema.parse(draft),
     );
+    if (en) {
+      await services.locations.update(
+        location.id,
+        updateLocationRequestSchema.parse({
+          translations: { [en]: { name: draft.nameEn } },
+        }),
+      );
+    }
+    created.push(location);
   }
   const warehouses: SeedWarehouse[] = created
     .filter((l) => l.kind === 'warehouse')

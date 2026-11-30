@@ -26,6 +26,13 @@ import {
   type Database,
   type Transaction,
 } from '../database/database.module.js';
+import { ContentLocales } from '../i18n/content-locales.js';
+import {
+  readTranslations,
+  type Translations,
+  type TranslationsPatch,
+  writeTranslations,
+} from '../i18n/content-translations.js';
 import { toPage } from '../openapi/pagination.contract.js';
 import { MoneySourceRegistry } from '../settings/money-source.registry.js';
 import {
@@ -44,6 +51,7 @@ import {
   variantComponents,
   variantOptionValues,
 } from './catalog.schema.js';
+import { PRODUCT_TRANSLATIONS } from './catalog.translations.js';
 import { assertValidComposition, type ComponentInput } from './composition.js';
 import { ProductMediaService, type ProductMediaView } from './media.service.js';
 import {
@@ -84,6 +92,8 @@ export type ProductWithVariants = Product & {
   optionTypeIds: string[];
   /** Photos in display order (CAT-05). */
   media: ProductMediaView[];
+  /** Stored translations by locale (PLT-16); only when reading one product. */
+  translations?: Translations<'name' | 'description'>;
 };
 
 /** What other modules show about a variant (stock, documents). */
@@ -117,6 +127,7 @@ export interface ProductChanges {
   status?: ProductStatus;
   publicMetadata?: Metadata;
   privateMetadata?: Metadata;
+  translations?: TranslationsPatch<'name' | 'description'>;
 }
 
 export interface VariantInput {
@@ -177,6 +188,7 @@ export class CatalogService implements OnModuleInit {
     @Inject(DATABASE) private readonly db: Database,
     private readonly moneySources: MoneySourceRegistry,
     private readonly media: ProductMediaService,
+    private readonly contentLocales: ContentLocales,
   ) {}
 
   onModuleInit(): void {
@@ -257,7 +269,10 @@ export class CatalogService implements OnModuleInit {
       .where(and(eq(products.id, id), live));
     if (!row) throw new NotFoundException('Product not found');
     const [product] = await this.withVariants([row]);
-    return product;
+    const translations = await readTranslations(this.db, PRODUCT_TRANSLATIONS, [
+      id,
+    ]);
+    return { ...product, translations: translations.get(id) ?? {} };
   }
 
   async create(input: NewProduct): Promise<ProductWithVariants> {
@@ -295,12 +310,27 @@ export class CatalogService implements OnModuleInit {
     id: string,
     changes: ProductChanges,
   ): Promise<ProductWithVariants> {
+    const { translations: patch, ...fields } = changes;
+    // Validated first: an unsupported locale changes nothing.
+    const translationChanges = this.contentLocales.changes(
+      patch,
+      PRODUCT_TRANSLATIONS.fields,
+    );
     await this.get(id);
-    if (changes.slug) await this.assertSlugFree(changes.slug, id);
+    if (fields.slug) await this.assertSlugFree(fields.slug, id);
     await this.db
-      .update(products)
-      .set(changes)
-      .where(eq(products.id, id))
+      .transaction(async (tx) => {
+        await tx
+          .update(products)
+          .set({ ...fields, updatedAt: new Date() })
+          .where(eq(products.id, id));
+        await writeTranslations(
+          tx,
+          PRODUCT_TRANSLATIONS,
+          id,
+          translationChanges,
+        );
+      })
       .catch(conflictOnDuplicate);
     this.logger.log(
       `Product ${id} changed: ${Object.keys(changes).join(', ')}`,

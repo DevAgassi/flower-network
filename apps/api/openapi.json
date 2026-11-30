@@ -813,7 +813,7 @@
         ]
       },
       "patch": {
-        "description": "Locations are never deleted: set `status: archived`.",
+        "description": "Locations are never deleted: set `status: archived`. `translations` adds, replaces or deletes translations by locale in the same transaction as the other fields; a locale not in LOCALES is `400` with `code: unsupported_locale` and changes nothing.",
         "operationId": "Locations_update",
         "parameters": [
           {
@@ -849,7 +849,7 @@
             }
           },
           "400": {
-            "description": "",
+            "description": "Invalid body or unsupported_locale",
             "content": {
               "application/json": {
                 "schema": {
@@ -1179,6 +1179,7 @@
         ]
       },
       "patch": {
+        "description": "`translations` adds, replaces or deletes translations by locale in the same transaction as the other fields; a locale not in LOCALES is `400` with `code: unsupported_locale` and changes nothing.",
         "operationId": "Products_update",
         "parameters": [
           {
@@ -1214,7 +1215,7 @@
             }
           },
           "400": {
-            "description": "",
+            "description": "Invalid body or unsupported_locale",
             "content": {
               "application/json": {
                 "schema": {
@@ -2160,7 +2161,7 @@
     },
     "/products/{id}/media/{mediaId}": {
       "patch": {
-        "description": "`variantId: null` binds the photo to the whole product.",
+        "description": "`variantId: null` binds the photo to the whole product. `translations` adds, replaces or deletes translations by locale in the same transaction as the other fields; a locale not in LOCALES is `400` with `code: unsupported_locale` and changes nothing.",
         "operationId": "ProductMedia_update",
         "parameters": [
           {
@@ -2206,7 +2207,7 @@
             }
           },
           "400": {
-            "description": "Nothing to change, or a foreign variant",
+            "description": "Nothing to change, a foreign variant, or unsupported_locale",
             "content": {
               "application/json": {
                 "schema": {
@@ -2251,7 +2252,7 @@
             "bearer": []
           }
         ],
-        "summary": "Change the alt text or the variant of a photo",
+        "summary": "Change the alt text, the variant or the translations of a photo",
         "tags": [
           "catalog"
         ],
@@ -2457,6 +2458,7 @@
     },
     "/taxonomies/{id}": {
       "patch": {
+        "description": "`translations` adds, replaces or deletes translations by locale in the same transaction as the other fields; a locale not in LOCALES is `400` with `code: unsupported_locale` and changes nothing.",
         "operationId": "Taxonomies_update",
         "parameters": [
           {
@@ -2492,7 +2494,7 @@
             }
           },
           "400": {
-            "description": "",
+            "description": "Invalid body or unsupported_locale",
             "content": {
               "application/json": {
                 "schema": {
@@ -2796,7 +2798,7 @@
     },
     "/taxons/{id}": {
       "patch": {
-        "description": "A new slug or parent rewrites the paths of the whole subtree. Moving into its own subtree is rejected.",
+        "description": "A new slug or parent rewrites the paths of the whole subtree. Moving into its own subtree is rejected. `translations` adds, replaces or deletes translations by locale in the same transaction as the other fields; a locale not in LOCALES is `400` with `code: unsupported_locale` and changes nothing.",
         "operationId": "Taxons_update",
         "parameters": [
           {
@@ -2832,7 +2834,7 @@
             }
           },
           "400": {
-            "description": "Move into own subtree, or unknown parent",
+            "description": "Move into own subtree, unknown parent, or unsupported_locale",
             "content": {
               "application/json": {
                 "schema": {
@@ -3084,6 +3086,7 @@
     },
     "/option-types/{id}": {
       "patch": {
+        "description": "`translations` adds, replaces or deletes translations by locale in the same transaction as the other fields; a locale not in LOCALES is `400` with `code: unsupported_locale` and changes nothing.",
         "operationId": "OptionTypes_update",
         "parameters": [
           {
@@ -3119,7 +3122,7 @@
             }
           },
           "400": {
-            "description": "",
+            "description": "Invalid body or unsupported_locale",
             "content": {
               "application/json": {
                 "schema": {
@@ -3363,6 +3366,7 @@
     },
     "/option-values/{id}": {
       "patch": {
+        "description": "`translations` adds, replaces or deletes translations by locale in the same transaction as the other fields; a locale not in LOCALES is `400` with `code: unsupported_locale` and changes nothing.",
         "operationId": "OptionValues_update",
         "parameters": [
           {
@@ -3398,7 +3402,7 @@
             }
           },
           "400": {
-            "description": "",
+            "description": "Invalid body or unsupported_locale",
             "content": {
               "application/json": {
                 "schema": {
@@ -8729,6 +8733,13 @@
               "$ref": "#/components/schemas/OpeningHours"
             }
           },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LocationTranslation"
+            },
+            "description": "Every stored translation by locale; a null field falls back to the base value"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -8750,6 +8761,7 @@
           "longitude",
           "phone",
           "hours",
+          "translations",
           "createdAt",
           "updatedAt"
         ],
@@ -8795,6 +8807,24 @@
           "weekday",
           "opens",
           "closes"
+        ],
+        "additionalProperties": false
+      },
+      "LocationTranslation": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "nullable": true,
+            "type": "string"
+          },
+          "address": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "address"
         ],
         "additionalProperties": false
       },
@@ -8897,8 +8927,37 @@
               "$ref": "#/components/schemas/OpeningHours"
             },
             "description": "Replaces the whole week"
+          },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LocationTranslationInput"
+            },
+            "description": "Translations by locale (one of LOCALES). An object replaces that locale (omitted or empty fields become null, so the base value shows); null or an object with every field empty deletes it; locales not named stay",
+            "example": {
+              "en": {
+                "name": "Red rose"
+              }
+            }
           }
         }
+      },
+      "LocationTranslationInput": {
+        "nullable": true,
+        "type": "object",
+        "properties": {
+          "name": {
+            "nullable": true,
+            "type": "string",
+            "maxLength": 200
+          },
+          "address": {
+            "nullable": true,
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "additionalProperties": false
       },
       "ProductStatus": {
         "type": "string",
@@ -9011,6 +9070,13 @@
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             },
             "description": "What can be sold: the non-master variants, or the master when there are none"
+          },
+          "translations": {
+            "description": "Every stored translation by locale; in responses about one product, not in the list",
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProductTranslation"
+            }
           },
           "createdAt": {
             "type": "string",
@@ -9198,6 +9264,13 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
             "description": "Display order, from 0"
+          },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MediaTranslation"
+            },
+            "description": "Every stored translation by locale; a null field falls back to the base value"
           }
         },
         "required": [
@@ -9207,7 +9280,39 @@
           "height",
           "alt",
           "variantId",
-          "position"
+          "position",
+          "translations"
+        ],
+        "additionalProperties": false
+      },
+      "MediaTranslation": {
+        "type": "object",
+        "properties": {
+          "alt": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "alt"
+        ],
+        "additionalProperties": false
+      },
+      "ProductTranslation": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "nullable": true,
+            "type": "string"
+          },
+          "description": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description"
         ],
         "additionalProperties": false
       },
@@ -9304,8 +9409,37 @@
             "type": "object",
             "additionalProperties": {},
             "description": "Internal data, never shown to customers"
+          },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProductTranslationInput"
+            },
+            "description": "Translations by locale (one of LOCALES). An object replaces that locale (omitted or empty fields become null, so the base value shows); null or an object with every field empty deletes it; locales not named stay",
+            "example": {
+              "en": {
+                "name": "Red rose"
+              }
+            }
           }
         }
+      },
+      "ProductTranslationInput": {
+        "nullable": true,
+        "type": "object",
+        "properties": {
+          "name": {
+            "nullable": true,
+            "type": "string",
+            "maxLength": 200
+          },
+          "description": {
+            "nullable": true,
+            "type": "string",
+            "maxLength": 10000
+          }
+        },
+        "additionalProperties": false
       },
       "SetProductTaxonsRequest": {
         "type": "object",
@@ -9503,8 +9637,32 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MediaTranslationInput"
+            },
+            "description": "Translations by locale (one of LOCALES). An object replaces that locale (omitted or empty fields become null, so the base value shows); null or an object with every field empty deletes it; locales not named stay",
+            "example": {
+              "en": {
+                "name": "Red rose"
+              }
+            }
           }
         }
+      },
+      "MediaTranslationInput": {
+        "nullable": true,
+        "type": "object",
+        "properties": {
+          "alt": {
+            "nullable": true,
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "additionalProperties": false
       },
       "Taxonomy": {
         "type": "object",
@@ -9524,16 +9682,37 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NameTranslation"
+            },
+            "description": "Every stored translation by locale; a null field falls back to the base value"
           }
         },
         "required": [
           "id",
           "name",
           "slug",
-          "position"
+          "position",
+          "translations"
         ],
         "additionalProperties": false,
         "description": "An independent tree of categories"
+      },
+      "NameTranslation": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
       },
       "CreateTaxonomyRequest": {
         "type": "object",
@@ -9581,8 +9760,32 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 10000
+          },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NameTranslationInput"
+            },
+            "description": "Translations by locale (one of LOCALES). An object replaces that locale (omitted or empty fields become null, so the base value shows); null or an object with every field empty deletes it; locales not named stay",
+            "example": {
+              "en": {
+                "name": "Red rose"
+              }
+            }
           }
         }
+      },
+      "NameTranslationInput": {
+        "nullable": true,
+        "type": "object",
+        "properties": {
+          "name": {
+            "nullable": true,
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "additionalProperties": false
       },
       "Taxon": {
         "type": "object",
@@ -9624,6 +9827,13 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NameTranslation"
+            },
+            "description": "Every stored translation by locale; a null field falls back to the base value"
           }
         },
         "required": [
@@ -9634,7 +9844,8 @@
           "slug",
           "path",
           "depth",
-          "position"
+          "position",
+          "translations"
         ],
         "additionalProperties": false
       },
@@ -9697,6 +9908,18 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 10000
+          },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NameTranslationInput"
+            },
+            "description": "Translations by locale (one of LOCALES). An object replaces that locale (omitted or empty fields become null, so the base value shows); null or an object with every field empty deletes it; locales not named stay",
+            "example": {
+              "en": {
+                "name": "Red rose"
+              }
+            }
           }
         }
       },
@@ -9719,6 +9942,13 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NameTranslation"
+            },
+            "description": "Every stored translation by locale; a null field falls back to the base value"
+          },
           "values": {
             "type": "array",
             "items": {
@@ -9732,6 +9962,7 @@
           "name",
           "slug",
           "position",
+          "translations",
           "values"
         ],
         "additionalProperties": false,
@@ -9760,6 +9991,13 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NameTranslation"
+            },
+            "description": "Every stored translation by locale; a null field falls back to the base value"
           }
         },
         "required": [
@@ -9767,7 +10005,8 @@
           "optionTypeId",
           "name",
           "slug",
-          "position"
+          "position",
+          "translations"
         ],
         "additionalProperties": false,
         "description": "One choice: 60 cm, M"
@@ -9818,6 +10057,18 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 10000
+          },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NameTranslationInput"
+            },
+            "description": "Translations by locale (one of LOCALES). An object replaces that locale (omitted or empty fields become null, so the base value shows); null or an object with every field empty deletes it; locales not named stay",
+            "example": {
+              "en": {
+                "name": "Red rose"
+              }
+            }
           }
         }
       },
@@ -9867,6 +10118,18 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 10000
+          },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/NameTranslationInput"
+            },
+            "description": "Translations by locale (one of LOCALES). An object replaces that locale (omitted or empty fields become null, so the base value shows); null or an object with every field empty deletes it; locales not named stay",
+            "example": {
+              "en": {
+                "name": "Red rose"
+              }
+            }
           }
         }
       },

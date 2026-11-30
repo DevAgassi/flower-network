@@ -15,9 +15,9 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { TRANSLATIONS_NOTE } from '../i18n/translations.contract.js';
 import { RequirePermission } from '../identity/auth.decorators.js';
 import { apiErrorSchema } from '../openapi/errors.contract.js';
-import type { Taxonomy } from './catalog.schema.js';
 import {
   type CreateTaxonomyRequest,
   createTaxonomyRequestSchema,
@@ -34,7 +34,11 @@ import {
   type UpdateTaxonRequest,
   updateTaxonRequestSchema,
 } from './catalog.contract.js';
-import { type TaxonNode, TaxonomyService } from './taxonomy.service.js';
+import {
+  type TaxonNode,
+  TaxonomyService,
+  type TaxonomyView,
+} from './taxonomy.service.js';
 
 const error = (status: HttpStatus, description?: string) =>
   ({ status, description, standardSchema: apiErrorSchema }) as const;
@@ -71,9 +75,14 @@ export class TaxonomiesController {
 
   @Patch(':id')
   @RequirePermission('catalog:manage')
-  @ApiOperation({ summary: 'Change a taxonomy' })
+  @ApiOperation({
+    summary: 'Change a taxonomy',
+    description: TRANSLATIONS_NOTE,
+  })
   @ApiResponse({ status: HttpStatus.OK, standardSchema: taxonomySchema })
-  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(
+    error(HttpStatus.BAD_REQUEST, 'Invalid body or unsupported_locale'),
+  )
   @ApiResponse(error(HttpStatus.NOT_FOUND))
   @ApiResponse(error(HttpStatus.CONFLICT, 'Slug already used'))
   async update(
@@ -141,12 +150,14 @@ export class TaxonsController {
   @RequirePermission('catalog:manage')
   @ApiOperation({
     summary: 'Rename, move or reorder a taxon',
-    description:
-      'A new slug or parent rewrites the paths of the whole subtree. Moving into its own subtree is rejected.',
+    description: `A new slug or parent rewrites the paths of the whole subtree. Moving into its own subtree is rejected. ${TRANSLATIONS_NOTE}`,
   })
   @ApiResponse({ status: HttpStatus.OK, standardSchema: taxonSchema })
   @ApiResponse(
-    error(HttpStatus.BAD_REQUEST, 'Move into own subtree, or unknown parent'),
+    error(
+      HttpStatus.BAD_REQUEST,
+      'Move into own subtree, unknown parent, or unsupported_locale',
+    ),
   )
   @ApiResponse(error(HttpStatus.NOT_FOUND))
   @ApiResponse(error(HttpStatus.CONFLICT, 'A sibling uses this slug'))
@@ -174,12 +185,13 @@ export class TaxonsController {
   }
 }
 
-function toTaxonomyDto(taxonomy: Taxonomy): TaxonomyDto {
+function toTaxonomyDto(taxonomy: TaxonomyView): TaxonomyDto {
   return {
     id: taxonomy.id,
     name: taxonomy.name,
     slug: taxonomy.slug,
     position: taxonomy.position,
+    translations: taxonomy.translations,
   };
 }
 
@@ -193,5 +205,6 @@ function toTaxonDto(taxon: TaxonNode): TaxonDto {
     path: taxon.path,
     depth: taxon.depth,
     position: taxon.position,
+    translations: taxon.translations,
   };
 }

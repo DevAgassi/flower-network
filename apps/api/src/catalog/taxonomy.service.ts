@@ -12,6 +12,13 @@ import {
   type Database,
   type Transaction,
 } from '../database/database.module.js';
+import { ContentLocales } from '../i18n/content-locales.js';
+import {
+  readTranslations,
+  type Translations,
+  type TranslationsPatch,
+  writeTranslations,
+} from '../i18n/content-translations.js';
 import {
   productTaxons,
   type Taxon,
@@ -20,9 +27,27 @@ import {
   taxons,
 } from './catalog.schema.js';
 import { CatalogService, type ProductWithVariants } from './catalog.service.js';
+import {
+  TAXON_TRANSLATIONS,
+  TAXONOMY_TRANSLATIONS,
+} from './catalog.translations.js';
 
-/** A taxon with its depth, as the API returns it. */
-export type TaxonNode = Taxon & { depth: number };
+/** A taxonomy with its stored translations, as the API returns it. */
+export type TaxonomyView = Taxonomy & { translations: Translations<'name'> };
+
+/** A taxon with its depth and stored translations, as the API returns it. */
+export type TaxonNode = Taxon & {
+  depth: number;
+  translations: Translations<'name'>;
+};
+
+/** Changes of a taxonomy or a taxon name: base fields and translations. */
+interface NameChanges {
+  name?: string;
+  slug?: string;
+  position?: number;
+  translations?: TranslationsPatch<'name'>;
+}
 
 /** `true` when `path` is `ancestor` or lies below it. */
 export function isWithin(path: string, ancestor: string): boolean {
@@ -33,12 +58,14 @@ export function isWithin(path: string, ancestor: string): boolean {
  * Depth-first order (parent before children, siblings by position, then
  * name), the order a UI draws a tree in.
  */
-export function depthFirst(rows: Taxon[]): TaxonNode[] {
-  const children = new Map<string | null, Taxon[]>();
+export function depthFirst<T extends Taxon>(
+  rows: T[],
+): (T & { depth: number })[] {
+  const children = new Map<string | null, T[]>();
   for (const row of rows) {
     children.set(row.parentId, [...(children.get(row.parentId) ?? []), row]);
   }
-  const ordered: TaxonNode[] = [];
+  const ordered: (T & { depth: number })[] = [];
   const visit = (parentId: string | null, depth: number) => {
     const siblings = (children.get(parentId) ?? []).sort(
       (a, b) => a.position - b.position || a.name.localeCompare(b.name),
@@ -77,14 +104,24 @@ export class TaxonomyService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     private readonly catalog: CatalogService,
+    private readonly contentLocales: ContentLocales,
   ) {}
 
-  listTaxonomies(): Promise<Taxonomy[]> {
-    return this.db
+  async listTaxonomies(): Promise<TaxonomyView[]> {
+    const rows = await this.db
       .select()
       .from(taxonomies)
       .where(liveTaxonomy)
       .orderBy(asc(taxonomies.position), asc(taxonomies.name));
+    const translations = await readTranslations(
+      this.db,
+      TAXONOMY_TRANSLATIONS,
+      rows.map((r) => r.id),
+    );
+    return rows.map((row) => ({
+      ...row,
+      translations: translations.get(row.id) ?? {},
+    }));
   }
 
   async getTaxonomy(id: string): Promise<Taxonomy> {
@@ -100,28 +137,46 @@ export class TaxonomyService {
     name: string;
     slug: string;
     position: number;
-  }): Promise<Taxonomy> {
+  }): Promise<TaxonomyView> {
     const [row] = await this.db
       .insert(taxonomies)
       .values(input)
       .returning()
       .catch(conflictOnDuplicate('This taxonomy slug is already used'));
     this.logger.log(`Taxonomy ${row.id} created`);
-    return row;
+    return { ...row, translations: {} };
   }
 
+  /** Base fields and translations change in one transaction. */
   async updateTaxonomy(
     id: string,
-    changes: { name?: string; slug?: string; position?: number },
-  ): Promise<Taxonomy> {
+    changes: NameChanges,
+  ): Promise<TaxonomyView> {
+    const { translations: patch, ...fields } = changes;
+    const translationChanges = this.contentLocales.changes(patch, ['name']);
     await this.getTaxonomy(id);
-    const [row] = await this.db
-      .update(taxonomies)
-      .set(changes)
-      .where(eq(taxonomies.id, id))
-      .returning()
+    const row = await this.db
+      .transaction(async (tx) => {
+        const [updated] = await tx
+          .update(taxonomies)
+          .set({ ...fields, updatedAt: new Date() })
+          .where(eq(taxonomies.id, id))
+          .returning();
+        await writeTranslations(
+          tx,
+          TAXONOMY_TRANSLATIONS,
+          id,
+          translationChanges,
+        );
+        return updated;
+      })
       .catch(conflictOnDuplicate('This taxonomy slug is already used'));
-    return row;
+    const translations = await readTranslations(
+      this.db,
+      TAXONOMY_TRANSLATIONS,
+      [id],
+    );
+    return { ...row, translations: translations.get(id) ?? {} };
   }
 
   /** Soft-deletes the taxonomy with all its taxons; unlinks their products. */
@@ -149,7 +204,17 @@ export class TaxonomyService {
       .select()
       .from(taxons)
       .where(and(eq(taxons.taxonomyId, taxonomyId), liveTaxon));
-    return depthFirst(rows);
+    const translations = await readTranslations(
+      this.db,
+      TAXON_TRANSLATIONS,
+      rows.map((r) => r.id),
+    );
+    return depthFirst(
+      rows.map((row) => ({
+        ...row,
+        translations: translations.get(row.id) ?? {},
+      })),
+    );
   }
 
   async getTaxon(id: string): Promise<TaxonNode> {
@@ -158,7 +223,14 @@ export class TaxonomyService {
       .from(taxons)
       .where(and(eq(taxons.id, id), liveTaxon));
     if (!row) throw new NotFoundException('Taxon not found');
-    return { ...row, depth: row.path.split('.').length };
+    const translations = await readTranslations(this.db, TAXON_TRANSLATIONS, [
+      id,
+    ]);
+    return {
+      ...row,
+      depth: row.path.split('.').length,
+      translations: translations.get(id) ?? {},
+    };
   }
 
   async createTaxon(
@@ -184,13 +256,12 @@ export class TaxonomyService {
    */
   async updateTaxon(
     id: string,
-    changes: {
-      name?: string;
-      slug?: string;
-      parentId?: string | null;
-      position?: number;
-    },
+    changes: NameChanges & { parentId?: string | null },
   ): Promise<TaxonNode> {
+    const translationChanges = this.contentLocales.changes(
+      changes.translations,
+      ['name'],
+    );
     const current = await this.getTaxon(id);
     const slug = changes.slug ?? current.slug;
     let parentPath = current.path.split('.').slice(0, -1).join('.');
@@ -224,6 +295,7 @@ export class TaxonomyService {
             parentId,
           })
           .where(eq(taxons.id, id));
+        await writeTranslations(tx, TAXON_TRANSLATIONS, id, translationChanges);
         if (path !== current.path) {
           // The node itself gets the new path; each descendant gets the new
           // prefix + its part below the old one. (subltree/subpath with an

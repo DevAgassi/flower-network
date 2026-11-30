@@ -379,6 +379,37 @@ export const INVARIANTS: readonly Invariant[] = [
     `,
   },
   {
+    // The CHECK constraints say the same; this catches one dropped by mistake.
+    name: 'translations_not_empty',
+    description:
+      'a content translation row has at least one translated field and no blank one',
+    query: sql`
+      select 'product' as entity, product_id as owner_id, locale
+      from product_translations
+      where num_nonnulls(name, description) = 0 or btrim(name) = ''
+      union all
+      select 'taxonomy', taxonomy_id, locale from taxonomy_translations
+      where name is null or btrim(name) = ''
+      union all
+      select 'taxon', taxon_id, locale from taxon_translations
+      where name is null or btrim(name) = ''
+      union all
+      select 'option_type', option_type_id, locale from option_type_translations
+      where name is null or btrim(name) = ''
+      union all
+      select 'option_value', option_value_id, locale
+      from option_value_translations
+      where name is null or btrim(name) = ''
+      union all
+      select 'media', media_id, locale from product_media_translations
+      where alt is null or btrim(alt) = ''
+      union all
+      select 'location', location_id, locale from location_translations
+      where num_nonnulls(name, address) = 0
+        or btrim(name) = '' or btrim(address) = ''
+    `,
+  },
+  {
     name: 'no_future_timestamps',
     description: 'documents and movements are not dated in the future',
     query: sql`

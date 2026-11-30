@@ -38,7 +38,7 @@ Money everywhere is `bigint` in **minor units of this currency** (the number of 
 - `currency`: upper-case code known to `Intl` (ISO 4217).
 - `country`: upper-case alpha-2 code known to `Intl`, except `ZZ`.
 - `timeZone`: a zone `Intl` accepts (IANA).
-- `defaultLocale`: one of the API `LOCALES` (stored as spelled there), or `null` to fall back to `DEFAULT_LOCALE`. An unsupported tag is `400`.
+- `defaultLocale`: one of the API `LOCALES` (stored as spelled there), or `null` to fall back to `DEFAULT_LOCALE`. An unsupported tag is `400`. Changing it moves no text: the base columns of [translatable content](localization.md#content-translations) stay in the language they were written in.
 
 The change runs in one transaction that locks the row with `FOR UPDATE`, so two concurrent changes cannot interleave with the lock check. The first successful `PATCH` sets `configured_at`; later ones keep it.
 

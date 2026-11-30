@@ -8,6 +8,11 @@ import {
   setCompositionRequestSchema,
   setProductOptionTypesRequestSchema,
   setProductTaxonsRequestSchema,
+  updateOptionTypeRequestSchema,
+  updateOptionValueRequestSchema,
+  updateProductRequestSchema,
+  updateTaxonomyRequestSchema,
+  updateTaxonRequestSchema,
 } from '../catalog/catalog.contract.js';
 import {
   buildCatalog,
@@ -26,6 +31,11 @@ import type { ProfileName } from './profiles.js';
 import type { Random } from './random.js';
 import type { StockableVariant } from './seed-types.js';
 import type { SeedServices } from './services.js';
+import { humanize, optionValueNameEn, taxonNameEn } from './translations-en.js';
+
+/** A `translations` patch with one English name, or none without a locale. */
+const englishName = (en: string | null, name: string | null) =>
+  en && name ? { translations: { [en]: { name } } } : null;
 
 /** option key -> option type id, and "<key>:<value slug>" -> option value id. */
 interface OptionIds {
@@ -33,7 +43,10 @@ interface OptionIds {
   values: Map<string, string>;
 }
 
-async function createOptions(services: SeedServices): Promise<OptionIds> {
+async function createOptions(
+  services: SeedServices,
+  en: string | null,
+): Promise<OptionIds> {
   const ids: OptionIds = { types: new Map(), values: new Map() };
   for (const [position, def] of OPTION_TYPES.entries()) {
     const type = await services.optionTypes.createType(
@@ -44,6 +57,13 @@ async function createOptions(services: SeedServices): Promise<OptionIds> {
       }),
     );
     ids.types.set(def.key, type.id);
+    const typeEn = englishName(en, humanize(def.slug));
+    if (typeEn) {
+      await services.optionTypes.updateType(
+        type.id,
+        updateOptionTypeRequestSchema.parse(typeEn),
+      );
+    }
     for (const [valuePosition, value] of def.values.entries()) {
       const created = await services.optionTypes.createValue(
         type.id,
@@ -53,6 +73,13 @@ async function createOptions(services: SeedServices): Promise<OptionIds> {
         }),
       );
       ids.values.set(`${def.key}:${value.slug}`, created.id);
+      const valueEn = englishName(en, optionValueNameEn(def.slug, value.slug));
+      if (valueEn) {
+        await services.optionTypes.updateValue(
+          created.id,
+          updateOptionValueRequestSchema.parse(valueEn),
+        );
+      }
     }
   }
   return ids;
@@ -61,8 +88,28 @@ async function createOptions(services: SeedServices): Promise<OptionIds> {
 /** Taxon path (`flowers.roses`, `occasion.birthday`) -> taxon id. */
 async function createTaxonomies(
   services: SeedServices,
+  en: string | null,
 ): Promise<Map<string, string>> {
   const taxons = new Map<string, string>();
+  const translate = async (
+    kind: 'taxonomy' | 'taxon',
+    id: string,
+    name: string,
+  ) => {
+    const patch = englishName(en, name);
+    if (!patch) return;
+    if (kind === 'taxonomy') {
+      await services.taxonomy.updateTaxonomy(
+        id,
+        updateTaxonomyRequestSchema.parse(patch),
+      );
+    } else {
+      await services.taxonomy.updateTaxon(
+        id,
+        updateTaxonRequestSchema.parse(patch),
+      );
+    }
+  };
   const categories = await services.taxonomy.createTaxonomy(
     createTaxonomyRequestSchema.parse({
       name: 'Категорії',
@@ -70,6 +117,7 @@ async function createTaxonomies(
       position: 0,
     }),
   );
+  await translate('taxonomy', categories.id, 'Categories');
   for (const [position, top] of CATEGORY_TREE.entries()) {
     const parent = await services.taxonomy.createTaxon(
       categories.id,
@@ -80,6 +128,7 @@ async function createTaxonomies(
       }),
     );
     taxons.set(top.slug, parent.id);
+    await translate('taxon', parent.id, taxonNameEn(top.slug));
     for (const [childPosition, [name, slug]] of top.children.entries()) {
       const child = await services.taxonomy.createTaxon(
         categories.id,
@@ -91,6 +140,7 @@ async function createTaxonomies(
         }),
       );
       taxons.set(`${top.slug}.${slug}`, child.id);
+      await translate('taxon', child.id, taxonNameEn(`${top.slug}.${slug}`));
     }
   }
   const occasions = await services.taxonomy.createTaxonomy(
@@ -100,12 +150,14 @@ async function createTaxonomies(
       position: 1,
     }),
   );
+  await translate('taxonomy', occasions.id, 'Occasions');
   for (const [position, [name, slug]] of OCCASIONS.entries()) {
     const taxon = await services.taxonomy.createTaxon(
       occasions.id,
       createTaxonRequestSchema.parse({ name, slug, position }),
     );
     taxons.set(`occasion.${slug}`, taxon.id);
+    await translate('taxon', taxon.id, taxonNameEn(`occasion.${slug}`));
   }
   return taxons;
 }
@@ -123,15 +175,17 @@ export async function createCatalog(
   services: SeedServices,
   size: ProfileName,
   random: Random,
+  /** Locale of the English translations (as in LOCALES), or null for none. */
+  en: string | null,
 ): Promise<CatalogResult> {
-  const options = await createOptions(services);
-  const taxons = await createTaxonomies(services);
+  const options = await createOptions(services, en);
+  const taxons = await createTaxonomies(services, en);
   const drafts = buildCatalog(size, random);
 
   const variantIds = new Map<string, string>();
   const productIds = new Map<string, string>();
   const stockable: StockableVariant[] = [];
-  for (const draft of drafts) {
+  for (const [index, draft] of drafts.entries()) {
     const productId = await createProduct(
       services,
       draft,
@@ -140,6 +194,14 @@ export async function createCatalog(
       variantIds,
     );
     productIds.set(draft.sku, productId);
+    // Every other product: the rest shows the fallback to the base name.
+    const productEn = index % 2 === 0 ? englishName(en, draft.nameEn) : null;
+    if (productEn) {
+      await services.catalog.update(
+        productId,
+        updateProductRequestSchema.parse(productEn),
+      );
+    }
     // One placeholder photo per product; volume skips it (thousands of uploads).
     if (size !== 'volume') {
       await services.media.upload(

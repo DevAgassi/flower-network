@@ -1,3 +1,4 @@
+import { exactLocale } from '@flower/i18n';
 import { createCatalog } from './master-catalog.js';
 import { createNetwork } from './master-network.js';
 import type { SeedProfile } from './profiles.js';
@@ -17,16 +18,23 @@ export async function createMasterData(
   random: Random,
   staffPassword: string,
 ): Promise<MasterData & { kits: number }> {
+  // English translations (PLT-16): not in tiny, and only when LOCALES has en.
+  const en =
+    profile.name === 'tiny'
+      ? null
+      : (exactLocale('en', services.contentLocales.locales) ?? null);
   const network = await createNetwork(
     services,
     profile,
     random.fork('network'),
     staffPassword,
+    en,
   );
   const catalog = await createCatalog(
     services,
     profile.catalog,
     random.fork('catalog'),
+    en,
   );
   return { ...network, variants: catalog.variants, kits: catalog.kits };
 }

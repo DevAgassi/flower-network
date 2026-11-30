@@ -71,6 +71,85 @@ Money never passes through `number`, not even for display ([journal](journal.md)
 - The web server exits at start if a configured locale has no catalog ([`validate-env.ts`](../../../apps/web/src/server-plugins/validate-env.ts)).
 - [`catalog.spec.ts`](../../../apps/web/src/i18n/catalog.spec.ts) fails on unknown keys, ICU parse errors, and placeholder or argument mismatch with English. Missing keys are allowed (English fallback).
 
+## Content translations
+
+Catalog and location texts can be translated (ADR-13, issue [#113](https://github.com/DevAgassi/flower-network/issues/113)). The application supports several languages; the translations themselves are added by the project that uses it.
+
+### Storage
+
+Seven tables, each owned by its module's schema. Migration [`0022_content-translations.sql`](../../../apps/api/drizzle/0022_content-translations.sql).
+
+| Table                        | Owner column      | Translated fields                                |
+| ---------------------------- | ----------------- | ------------------------------------------------ |
+| `product_translations`       | `product_id`      | `name` varchar(200), `description` text (null)   |
+| `taxonomy_translations`      | `taxonomy_id`     | `name` (null)                                    |
+| `taxon_translations`         | `taxon_id`        | `name` (null)                                    |
+| `option_type_translations`   | `option_type_id`  | `name` (null)                                    |
+| `option_value_translations`  | `option_value_id` | `name` varchar(100), NOT NULL                    |
+| `product_media_translations` | `media_id`        | `alt` varchar(300), NOT NULL                     |
+| `location_translations`      | `location_id`     | `name` varchar(200), `address` varchar(500) null |
+
+- Primary key `(owner id, locale)`; the owner foreign key is `ON DELETE CASCADE`; `locale varchar(35)` is spelled as in the API `LOCALES`; `created_at`, `updated_at`.
+- CHECK constraints: a row has at least one translated field (`num_nonnulls`) and no field is blank (`btrim(x) <> ''`). Tables with a single translated field keep it NOT NULL, so a row always has it. The `translations_not_empty` invariant of [`db:verify`](seed-data.md#invariants-pnpm-dbverify) repeats the rules and catches a dropped constraint.
+- Products, taxons, taxonomies and option types and values are soft-deleted, so their translations stay with the soft-deleted row. Media rows are hard-deleted and their translations cascade. Locations are never deleted.
+- The base columns (`products.name`, `locations.address`, ...) are the default content. They carry no language tag. Slugs are not translated.
+
+### Fallback
+
+Reading in locale `L` is per field: `coalesce(t.field, base.field)` with a `LEFT JOIN` on `t.locale = L`. There is one level only (requested locale, then base). Callers resolve the tag first; a missing, invalid or unsupported tag means base content, never an error.
+
+### Writing
+
+The existing `PATCH` of each resource accepts an optional `translations`: `/products/{id}`, `/taxonomies/{id}`, `/taxons/{id}`, `/option-types/{id}`, `/option-values/{id}`, `/products/{id}/media/{mediaId}` and `/locations/{id}`. The permission is that of the rest of the `PATCH` (`catalog:manage`, `locations:manage`).
+
+```json
+PATCH /products/{id}
+{ "translations": { "en": { "name": "Red rose" }, "pl": null } }
+```
+
+- An object replaces the row of that locale; omitted, empty or whitespace fields become null.
+- `null`, or an object whose fields are all empty, deletes the row. Locales not named stay as they are.
+- Strings are trimmed. At most 20 locales per patch.
+- The locale must equal one of `LOCALES` (case-insensitive, no base-language matching: `en-US` is not `en`). Otherwise `400` with `code: unsupported_locale`. A locale given twice (`en` and `EN`) is `400` too. Validation runs before any write; base fields and translations are written in one transaction, so a failure changes nothing.
+- A translations-only `PATCH` bumps the entity's `updatedAt`.
+
+### Reading in the admin
+
+Responses carry `translations: Record<locale, { fields }>` with every stored locale; a null field falls back to the base text. Present on: `Product` in single-product responses (omitted in the `GET /products` list), `ProductMedia` (always, also inside list items), `Taxonomy`, `Taxon`, `OptionType` with its `values`, `OptionValue` and `Location`. OpenAPI components: `ProductTranslation`, `NameTranslation`, `MediaTranslation`, `LocationTranslation` and the inputs `ProductTranslationInput`, `NameTranslationInput`, `MediaTranslationInput`, `LocationTranslationInput`.
+
+### The helper
+
+Code: [`apps/api/src/i18n/`](../../../apps/api/src/i18n/).
+
+- `content-translations.ts`: the types `Translations<F>`, `TranslationsPatch<F>` and `TranslationTable<F>` (table, owner property, fields; each module declares its own, e.g. [`catalog.translations.ts`](../../../apps/api/src/catalog/catalog.translations.ts) and `LOCATION_TRANSLATIONS` in `locations.service.ts`); `normalizeTranslations`; `writeTranslations(tx, def, ownerId, changes)` (upsert or delete, call it inside the entity's update transaction); `readTranslations(db, def, ownerIds)`; `resolveContentLocale(tag, locales)` (uses `matchLocale`); `translationJoin(def, ownerColumn, locale)` (the join condition; a null locale matches nothing); `localizedColumn(translationCol, baseCol)` (the `coalesce`); `UnsupportedLocaleException`.
+- `content-locales.ts`: the injectable `ContentLocales` (`locales`, `resolve(tag)`, `changes(patch, fields)`) and `I18nModule`, which modules with translated content import.
+- `translations.contract.ts`: `translationsPatch(fields, id)`, `translationsView(fields, id)`, `localeQuery` (the zod `locale` query parameter) with `localeApiQuery` for `@ApiQuery`, and `TRANSLATIONS_NOTE`.
+
+A localized read:
+
+```ts
+db.select({ name: localizedColumn(productTranslations.name, products.name) })
+  .from(products)
+  .leftJoin(
+    productTranslations,
+    translationJoin(PRODUCT_TRANSLATIONS, products.id, locale),
+  );
+```
+
+Add a translated entity: create the `<entity>_translations` table in the module schema (composite key, cascade, the two CHECKs), declare its `TranslationTable`, import `I18nModule`, add `translations` to the `PATCH` contract (`translationsPatch`) and the response (`translationsView`), call `writeTranslations` in the update transaction and `readTranslations` when building the response, and add the table to the `translations_not_empty` invariant.
+
+### The locale query parameter
+
+Public endpoints (STF-01 onward) take the content locale as a `locale` query parameter, not `Accept-Language`, so a response stays cacheable by its URL. No public endpoint uses it yet.
+
+### Limitations
+
+- Changing `defaultLocale` in [settings](settings.md) moves no text: the base columns stay as they are, in whatever language they were written.
+- Not translated yet: the cart (it holds ids only), order snapshots (they keep the base name), notifications and search. Those features decide it.
+- No admin screen edits translations yet; proposed follow-up ADM-08.
+
+Seed data: [Seed data](seed-data.md#what-is-generated).
+
 ## How to
 
 Add a language (adopter):
@@ -87,7 +166,7 @@ Add strings (developer):
 
 ## Not done yet
 
-- Translatable catalog and location content: PLT-16 (ADR-13).
+- Admin screens for content translations (proposed ADM-08); translated cart, orders, notifications and search.
 - URL locale: STF-01.
 - Customer locale: IAM-03.
 - The API returns error codes, not texts; frontends translate them. Documents in `docs/` stay English.

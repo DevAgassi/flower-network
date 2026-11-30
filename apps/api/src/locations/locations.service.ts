@@ -12,6 +12,14 @@ import {
   type Database,
   type Transaction,
 } from '../database/database.module.js';
+import { ContentLocales } from '../i18n/content-locales.js';
+import {
+  readTranslations,
+  type TranslationTable,
+  type Translations,
+  type TranslationsPatch,
+  writeTranslations,
+} from '../i18n/content-translations.js';
 import type { OpeningHours } from './locations.contract.js';
 import {
   type Location,
@@ -19,10 +27,24 @@ import {
   type LocationStatus,
   locationHours,
   locations,
+  locationTranslations,
 } from './locations.schema.js';
 
-/** A location with its weekly hours (`HH:MM`, network time zone). */
-export type LocationWithHours = Location & { hours: OpeningHours[] };
+/** Where translated names and addresses live (PLT-16). */
+export const LOCATION_TRANSLATIONS: TranslationTable<'name' | 'address'> = {
+  table: locationTranslations,
+  owner: 'locationId',
+  fields: ['name', 'address'],
+};
+
+/**
+ * A location with its weekly hours (`HH:MM`, network time zone) and its
+ * stored translations by locale.
+ */
+export type LocationWithHours = Location & {
+  hours: OpeningHours[];
+  translations: Translations<'name' | 'address'>;
+};
 
 export interface NewLocation {
   name: string;
@@ -44,6 +66,7 @@ export interface LocationChanges {
   phone?: string | null;
   /** Replaces the whole week. */
   hours?: OpeningHours[];
+  translations?: TranslationsPatch<'name' | 'address'>;
 }
 
 /**
@@ -54,7 +77,10 @@ export interface LocationChanges {
 export class LocationsService {
   private readonly logger = new Logger(LocationsService.name);
 
-  constructor(@Inject(DATABASE) private readonly db: Database) {}
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    private readonly contentLocales: ContentLocales,
+  ) {}
 
   async list(options: {
     includeArchived: boolean;
@@ -142,6 +168,12 @@ export class LocationsService {
     id: string,
     changes: LocationChanges,
   ): Promise<LocationWithHours> {
+    const { hours, translations: patch, ...fields } = changes;
+    // Validated first: an unsupported locale changes nothing.
+    const translationChanges = this.contentLocales.changes(
+      patch,
+      LOCATION_TRANSLATIONS.fields,
+    );
     const current = await this.get(id);
     assertCoordinates(
       changes.kind ?? current.kind,
@@ -150,15 +182,21 @@ export class LocationsService {
     );
     if (changes.name) await this.assertNameFree(changes.name, id);
 
-    const { hours, ...fields } = changes;
     await this.db.transaction(async (tx) => {
-      if (Object.keys(fields).length) {
-        await tx.update(locations).set(fields).where(eq(locations.id, id));
-      }
+      await tx
+        .update(locations)
+        .set({ ...fields, updatedAt: new Date() })
+        .where(eq(locations.id, id));
       if (hours) {
         await tx.delete(locationHours).where(eq(locationHours.locationId, id));
         await insertHours(tx, id, hours);
       }
+      await writeTranslations(
+        tx,
+        LOCATION_TRANSLATIONS,
+        id,
+        translationChanges,
+      );
     });
     this.logger.log(
       `Location ${id} changed: ${Object.keys(changes).join(', ')}`,
@@ -218,8 +256,14 @@ export class LocationsService {
         ),
       )
       .orderBy(asc(locationHours.weekday));
+    const translations = await readTranslations(
+      this.db,
+      LOCATION_TRANSLATIONS,
+      rows.map((r) => r.id),
+    );
     return rows.map((row) => ({
       ...row,
+      translations: translations.get(row.id) ?? {},
       hours: hours
         .filter((h) => h.locationId === row.id)
         .map((h) => ({

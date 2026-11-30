@@ -393,6 +393,134 @@ export const productMedia = pgTable(
   ],
 );
 
+// ---- Content translations (PLT-16, ADR-13) ----
+// One table per translated entity: the base columns above hold the default
+// content, a row here overrides some of its fields in one locale. `locale` is
+// spelled as in the API's LOCALES. A row with every translated field null is
+// never stored; translations of soft-deleted rows stay with them.
+
+const translationTimestamps = {
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+};
+
+const locale = varchar('locale', { length: 35 }).notNull();
+
+export const productTranslations = pgTable(
+  'product_translations',
+  {
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    locale,
+    name: varchar('name', { length: 200 }),
+    description: text('description'),
+    ...translationTimestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.productId, t.locale] }),
+    check(
+      'product_translations_not_empty',
+      sql`num_nonnulls(${t.name}, ${t.description}) > 0`,
+    ),
+    check('product_translations_name_not_blank', sql`btrim(${t.name}) <> ''`),
+  ],
+);
+
+export const taxonomyTranslations = pgTable(
+  'taxonomy_translations',
+  {
+    taxonomyId: uuid('taxonomy_id')
+      .notNull()
+      .references(() => taxonomies.id, { onDelete: 'cascade' }),
+    locale,
+    name: varchar('name', { length: 100 }).notNull(),
+    ...translationTimestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.taxonomyId, t.locale] }),
+    check('taxonomy_translations_name_not_blank', sql`btrim(${t.name}) <> ''`),
+  ],
+);
+
+export const taxonTranslations = pgTable(
+  'taxon_translations',
+  {
+    taxonId: uuid('taxon_id')
+      .notNull()
+      .references(() => taxons.id, { onDelete: 'cascade' }),
+    locale,
+    name: varchar('name', { length: 100 }).notNull(),
+    ...translationTimestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.taxonId, t.locale] }),
+    check('taxon_translations_name_not_blank', sql`btrim(${t.name}) <> ''`),
+  ],
+);
+
+export const optionTypeTranslations = pgTable(
+  'option_type_translations',
+  {
+    optionTypeId: uuid('option_type_id')
+      .notNull()
+      .references(() => optionTypes.id, { onDelete: 'cascade' }),
+    locale,
+    name: varchar('name', { length: 100 }).notNull(),
+    ...translationTimestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.optionTypeId, t.locale] }),
+    check(
+      'option_type_translations_name_not_blank',
+      sql`btrim(${t.name}) <> ''`,
+    ),
+  ],
+);
+
+export const optionValueTranslations = pgTable(
+  'option_value_translations',
+  {
+    optionValueId: uuid('option_value_id')
+      .notNull()
+      .references(() => optionValues.id, { onDelete: 'cascade' }),
+    locale,
+    name: varchar('name', { length: 100 }).notNull(),
+    ...translationTimestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.optionValueId, t.locale] }),
+    check(
+      'option_value_translations_name_not_blank',
+      sql`btrim(${t.name}) <> ''`,
+    ),
+  ],
+);
+
+export const productMediaTranslations = pgTable(
+  'product_media_translations',
+  {
+    mediaId: uuid('media_id')
+      .notNull()
+      .references(() => productMedia.id, { onDelete: 'cascade' }),
+    locale,
+    alt: varchar('alt', { length: 300 }).notNull(),
+    ...translationTimestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.mediaId, t.locale] }),
+    check(
+      'product_media_translations_alt_not_blank',
+      sql`btrim(${t.alt}) <> ''`,
+    ),
+  ],
+);
+
 export type Product = typeof products.$inferSelect;
 export type ProductMedia = typeof productMedia.$inferSelect;
 export type ProductVariant = typeof productVariants.$inferSelect;

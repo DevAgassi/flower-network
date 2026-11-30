@@ -3,6 +3,7 @@ import type { NewLocation } from '../locations/locations.service.js';
 import type { NewSupplier } from '../procurement/suppliers.service.js';
 import type { SeedProfile } from './profiles.js';
 import type { Random } from './random.js';
+import { DISTRICTS_EN, WAREHOUSE_NAMES_EN } from './translations-en.js';
 
 /** What a supplier delivers; the history plans receipts per group. */
 export type StockGroup =
@@ -80,17 +81,20 @@ const WAREHOUSE_HOURS: OpeningHours[] = [1, 2, 3, 4, 5, 6].map((weekday) => ({
 }));
 
 /** Stores are named by district; numbered when the list of districts wraps. */
-export function storeName(index: number): string {
-  const district = DISTRICTS[index % DISTRICTS.length];
-  const round = Math.floor(index / DISTRICTS.length);
-  return round === 0 ? `Квіти ${district}` : `Квіти ${district} ${round + 1}`;
+export function storeName(index: number, english = false): string {
+  const districts = english ? DISTRICTS_EN : DISTRICTS;
+  const district = districts[index % districts.length];
+  const round = Math.floor(index / districts.length);
+  const name = english ? `Flowers ${district}` : `Квіти ${district}`;
+  return round === 0 ? name : `${name} ${round + 1}`;
 }
 
-export function warehouseName(index: number): string {
-  const base = WAREHOUSE_NAMES[index % WAREHOUSE_NAMES.length];
-  return index < WAREHOUSE_NAMES.length
+export function warehouseName(index: number, english = false): string {
+  const names = english ? WAREHOUSE_NAMES_EN : WAREHOUSE_NAMES;
+  const base = names[index % names.length];
+  return index < names.length
     ? base
-    : `${base} ${Math.floor(index / WAREHOUSE_NAMES.length) + 1}`;
+    : `${base} ${Math.floor(index / names.length) + 1}`;
 }
 
 function point(random: Random): { latitude: number; longitude: number } {
@@ -108,13 +112,18 @@ function address(random: Random): string {
   return `${random.pick(STREETS)}, ${random.int(1, 140)}, Київ`;
 }
 
-/** Warehouses first, then stores; names and addresses are fictional. */
+/**
+ * Warehouses first, then stores; names and addresses are fictional.
+ * `nameEn` is the English name (the address stays untranslated, so it shows
+ * the per-field fallback).
+ */
 export function buildLocations(
   profile: SeedProfile,
   random: Random,
-): NewLocation[] {
+): (NewLocation & { nameEn: string })[] {
   const warehouses = Array.from({ length: profile.warehouses }, (_, i) => ({
     name: warehouseName(i),
+    nameEn: warehouseName(i, true),
     kind: 'warehouse' as const,
     address: address(random),
     ...point(random),
@@ -123,6 +132,7 @@ export function buildLocations(
   }));
   const stores = Array.from({ length: profile.stores }, (_, i) => ({
     name: storeName(i),
+    nameEn: storeName(i, true),
     kind: 'store' as const,
     address: address(random),
     ...point(random),

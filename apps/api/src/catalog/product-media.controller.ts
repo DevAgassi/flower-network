@@ -27,6 +27,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { catchError, type Observable, throwError } from 'rxjs';
+import { TRANSLATIONS_NOTE } from '../i18n/translations.contract.js';
 import { RequirePermission } from '../identity/auth.decorators.js';
 import { apiErrorSchema } from '../openapi/errors.contract.js';
 import {
@@ -171,12 +172,15 @@ export class ProductMediaController {
   @Patch(':mediaId')
   @RequirePermission('catalog:manage')
   @ApiOperation({
-    summary: 'Change the alt text or the variant of a photo',
-    description: '`variantId: null` binds the photo to the whole product.',
+    summary: 'Change the alt text, the variant or the translations of a photo',
+    description: `\`variantId: null\` binds the photo to the whole product. ${TRANSLATIONS_NOTE}`,
   })
   @ApiResponse({ status: HttpStatus.OK, standardSchema: productMediaSchema })
   @ApiResponse(
-    error(HttpStatus.BAD_REQUEST, 'Nothing to change, or a foreign variant'),
+    error(
+      HttpStatus.BAD_REQUEST,
+      'Nothing to change, a foreign variant, or unsupported_locale',
+    ),
   )
   @ApiResponse(error(HttpStatus.FORBIDDEN))
   @ApiResponse(error(HttpStatus.NOT_FOUND, 'Product or photo not found'))

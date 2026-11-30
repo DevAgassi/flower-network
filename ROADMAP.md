@@ -257,7 +257,7 @@ The `Issue` column is filled in once the issue is created.
 | NTF-01 | E_NTF_S3 | ADR-5: `NotificationChannel` interface, templates | PLT-04 | todo | [#65](https://github.com/DevAgassi/flower-network/issues/65) |
 | NTF-02 | E_NTF_S3 | Order & shipment status triggers | NTF-01, ORD-02 | todo | [#66](https://github.com/DevAgassi/flower-network/issues/66) |
 | IAM-03 | E_IAM_S3 | ADR-3: guest checkout by phone, optional customer account | IAM-01 | todo | [#67](https://github.com/DevAgassi/flower-network/issues/67) |
-| PLT-16 | E_PLT_S3 | Translatable catalog and location content (ADR-13) | PLT-15, CAT-01, CAT-02, CAT-03, LOC-01 | todo | [#113](https://github.com/DevAgassi/flower-network/issues/113) |
+| PLT-16 | E_PLT_S3 | Translatable catalog and location content (ADR-13) | PLT-15, CAT-01, CAT-02, CAT-03, LOC-01 | done | [#113](https://github.com/DevAgassi/flower-network/issues/113) |
 | PLT-19 | E_PLT_S3 | Multi-currency: changeable base currency, secondary currencies | PLT-17, CAT-04, PRC-02 | todo | [#147](https://github.com/DevAgassi/flower-network/issues/147) |
 
 ### Stage 4 · POS, Analytics, Hardening
