@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### `localizedColumn` typed as nullable inside `select`
+
+- **When:** 2026-11-30 · STF-01 (#52)
+- **Symptom:** `tsc` said the localized `name` from `select({ name: localizedColumn(t.name, base.name) })` is `string | null`, although the base column is NOT NULL.
+- **Cause:** `localizedColumn<T extends string | null = string>` has no argument to infer `T` from. Inside `db.select({...})` TypeScript takes `T` from the contextual type and widens it to the constraint `string | null` instead of the default.
+- **Fix:** pass the type explicitly, `localizedColumn<string>(...)` ([`storefront.service.ts`](../../../apps/api/src/catalog/storefront.service.ts)).
+- **Lesson:** a generic parameter that only appears in the return type takes the contextual type, not its default; give it explicitly in object literals passed to generic APIs.
+
 ### Seed crashed: Nest could not resolve Outbox
 
 - **When:** 2026-11-29 · CAT-05 (#38)

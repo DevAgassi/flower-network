@@ -104,4 +104,4 @@ New photos go to the end of the list (`max(position) + 1`).
 
 ## Not yet
 
-Responsive sizes and an image resizer or CDN (storefront, STF-01), video and documents, taxon and location images, presigned direct uploads, a sweep of orphaned objects, image editing.
+Responsive sizes and an image resizer or CDN, video and documents, taxon and location images, presigned direct uploads, a sweep of orphaned objects, image editing.

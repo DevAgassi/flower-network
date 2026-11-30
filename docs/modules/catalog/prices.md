@@ -25,7 +25,7 @@ The selling price of a variant: what a customer pays for one piece before discou
 
 ## Rules
 
-- A price is optional. A variant without one is a valid catalog entry; the storefront and the cart will treat it as not for sale (STF-01, CRT-01). `sellableVariantIds` does not look at prices.
+- A price is optional. A variant without one is a valid catalog entry; the storefront hides it ([Storefront](../storefront/README.md#visibility)) and the cart will treat it as not for sale (CRT-01). `sellableVariantIds` does not look at prices.
 - Only a [sellable variant](products.md#master-variant) carries a price. Pricing a master whose product has other live variants is `400`.
 - Adding the first non-master variant deletes the master's price in the same transaction (the master stops being sold). Deleting the last non-master variant makes the master sellable again **without** a price: an old price never comes back silently.
 - Kits (bouquets) have their own price; it is not computed from their components ([composition](composition.md)).

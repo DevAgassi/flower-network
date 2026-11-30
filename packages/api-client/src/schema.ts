@@ -564,6 +564,106 @@ export interface paths {
         patch: operations["OptionValues_update"];
         trace?: never;
     };
+    "/storefront/taxonomies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Category trees
+         * @description Public. Every taxonomy in position order with its taxons depth-first; names in the requested locale.
+         */
+        get: operations["Storefront_taxonomies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storefront/option-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Option types and their values
+         * @description Public. What products vary by ("Length", "Size"), for the product filter; names in the requested locale.
+         */
+        get: operations["Storefront_optionTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storefront/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Products for the storefront, newest first
+         * @description Public. Only visible products: live, `active`, with at least one variant a customer can buy (live, sellable, priced). Filters combine with AND.
+         */
+        get: operations["Storefront_products"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storefront/products/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One product by its slug
+         * @description Public. Only visible products: live, `active`, with at least one variant a customer can buy (live, sellable, priced). Any other slug is 404.
+         */
+        get: operations["Storefront_product"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storefront/sitemap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Visible products for the sitemap, newest first
+         * @description Public. Only visible products: live, `active`, with at least one variant a customer can buy (live, sellable, priced).
+         */
+        get: operations["Storefront_sitemap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/locations/{locationId}/stock": {
         parameters: {
             query?: never;
@@ -1986,6 +2086,152 @@ export interface components {
             translations?: {
                 [key: string]: components["schemas"]["NameTranslationInput"];
             };
+        };
+        StorefrontTaxonomyList: {
+            items: components["schemas"]["StorefrontTaxonomy"][];
+        };
+        StorefrontTaxonomy: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            name: string;
+            /** @description Depth-first: parent before children, siblings by position */
+            taxons: components["schemas"]["StorefrontTaxon"][];
+        };
+        StorefrontTaxon: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            parentId: string | null;
+            slug: string;
+            /**
+             * @description Slugs from the top joined by dots
+             * @example flowers.roses
+             */
+            path: string;
+            name: string;
+            position: number;
+            /** @description From 1 */
+            depth: number;
+        };
+        StorefrontOptionTypeList: {
+            items: components["schemas"]["StorefrontOptionType"][];
+        };
+        StorefrontOptionType: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            name: string;
+            /** @description In position order */
+            values: components["schemas"]["StorefrontOptionValue"][];
+        };
+        StorefrontOptionValue: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            name: string;
+        };
+        StorefrontProductPage: {
+            items: components["schemas"]["StorefrontProductCard"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        StorefrontProductCard: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            name: string;
+            /** @description The first photo; null when the product has none */
+            image: components["schemas"]["StorefrontImage"] | null;
+            /** @description Lowest price of its variants, minor units */
+            priceMin: components["schemas"]["MoneyAmount"];
+            /** @description Highest price of its variants, minor units */
+            priceMax: components["schemas"]["MoneyAmount"];
+        };
+        StorefrontImage: {
+            /**
+             * Format: uri
+             * @description Anonymous public URL of the WebP image
+             */
+            url: string;
+            width: number;
+            height: number;
+            alt: string | null;
+        };
+        StorefrontProduct: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            name: string;
+            description: string | null;
+            /** @description Photos in display order */
+            media: components["schemas"]["StorefrontMedia"][];
+            /** @description Option types the product varies by, in order, each with only the values its variants use */
+            optionTypes: components["schemas"]["StorefrontOptionType"][];
+            /** @description Variants a customer can buy, by position */
+            variants: components["schemas"]["StorefrontVariant"][];
+            /** @description Taxons the product is in, for breadcrumbs */
+            taxons: components["schemas"]["StorefrontProductTaxon"][];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        StorefrontMedia: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uri
+             * @description Anonymous public URL of the WebP image
+             */
+            url: string;
+            width: number;
+            height: number;
+            alt: string | null;
+            /**
+             * Format: uuid
+             * @description Variant the photo belongs to; null for the whole product
+             */
+            variantId: string | null;
+        };
+        StorefrontVariant: {
+            /** Format: uuid */
+            id: string;
+            sku: string;
+            kitType: components["schemas"]["KitType"];
+            /** @description One value per option type, in the order of `optionTypes`; empty when the product has none */
+            optionValueIds: string[];
+            /** @description Selling price per piece, minor units */
+            price: components["schemas"]["MoneyAmount"];
+        };
+        StorefrontProductTaxon: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            taxonomyId: string;
+            taxonomySlug: string;
+            /**
+             * @description Slugs from the top joined by dots
+             * @example flowers.roses
+             */
+            path: string;
+            name: string;
+        };
+        SitemapPage: {
+            items: components["schemas"]["SitemapProduct"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        SitemapProduct: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            /** Format: date-time */
+            updatedAt: string;
         };
         StockPage: {
             items: components["schemas"]["StockItem"][];
@@ -5452,6 +5698,178 @@ export interface operations {
             };
             /** @description Slug already used in the type */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Storefront_taxonomies: {
+        parameters: {
+            query?: {
+                /** @description Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content */
+                locale?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorefrontTaxonomyList"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Storefront_optionTypes: {
+        parameters: {
+            query?: {
+                /** @description Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content */
+                locale?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorefrontOptionTypeList"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Storefront_products: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+                /** @description Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content */
+                locale?: string;
+                /** @description Only products in this taxon or any of its descendants; 400 when unknown */
+                taxonId?: string;
+                /** @description Comma-separated option value uuids, 1–20: the product has one variant with, for every option type named, one of its given values (OR inside a type, AND across types). Unknown or deleted ids are ignored; when all are, nothing matches */
+                optionValueIds?: string;
+                /** @description Search in product names in the requested locale, 2–100 characters */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorefrontProductPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Storefront_product: {
+        parameters: {
+            query?: {
+                /** @description Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content */
+                locale?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorefrontProduct"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Storefront_sitemap: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–1000 (default 1000) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SitemapPage"];
+                };
+            };
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

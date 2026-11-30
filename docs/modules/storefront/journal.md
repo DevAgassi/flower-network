@@ -1,0 +1,26 @@
+---
+title: Storefront journal
+module: storefront
+kind: journal
+audience: [developer]
+---
+
+# Storefront journal
+
+Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
+
+### Hydration mismatch on every `/uk` page with a price
+
+- **When:** 2026-11-30 · STF-01 (#52)
+- **Symptom:** the browser console on `/uk/…` pages: "Hydration failed because the server rendered text didn't match the client"; `/en/…` pages were clean.
+- **Cause:** prices were formatted with `Intl.NumberFormat` on both sides. Node (ICU 78) prints `uk` UAH as `167,00 ₴`, Chrome as `167,00 грн`: the CLDR data differs. `en` prints the code `UAH` in both, so it hid the problem.
+- **Fix:** the server functions in [`catalog.functions.ts`](../../../apps/web/src/catalog/catalog.functions.ts) return `priceMinText` / `priceText`; components render that text. Client navigation calls the same server functions, so every page shows the server's format.
+- **Lesson:** in SSR, CLDR-dependent text (currency, units, display names) must be produced on one side only. Test SSR pages in every locale in a real browser, not only with curl.
+
+### Head translator typed every key as `never`
+
+- **When:** 2026-11-30 · STF-01 (#52)
+- **Symptom:** `createTranslator({ locale, messages })` in `head` functions rejected every key.
+- **Cause:** `I18nState.messages` is the generic `Messages` type, so use-intl cannot derive keys. React's `useTranslations` gets them from the `AppConfig` augmentation instead.
+- **Fix:** `translatorOf` casts the merged catalog to `EnglishMessages` (catalogs are merged over English, so the keys exist) in [`locale-data.ts`](../../../apps/web/src/catalog/locale-data.ts).
+- **Lesson:** outside React, pass a typed catalog to `createTranslator`.

@@ -2,12 +2,11 @@ import {
   HeadContent,
   Scripts,
   createRootRouteWithContext,
+  useMatch,
 } from '@tanstack/react-router';
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
 import { TanStackDevtools } from '@tanstack/react-devtools';
 import { I18nProvider } from '@flower/i18n/react';
-import { createTranslator } from 'use-intl/core';
-import { getI18n } from '../i18n/i18n.functions';
 import '../i18n/messages';
 
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools';
@@ -21,10 +20,7 @@ interface MyRouterContext {
 }
 
 export const Route = createRootRouteWithContext<MyRouterContext>()({
-  // The locale is decided once per navigation on the server (cookie, then Accept-Language).
-  loader: () => getI18n(),
-  staleTime: Infinity,
-  head: ({ loaderData }) => ({
+  head: () => ({
     meta: [
       {
         charSet: 'utf-8',
@@ -33,15 +29,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
         name: 'viewport',
         content: 'width=device-width, initial-scale=1',
       },
-      {
-        title: loaderData
-          ? createTranslator({
-              locale: loaderData.locale,
-              messages: loaderData.messages,
-              namespace: 'meta',
-            })('title')
-          : 'Flower Network',
-      },
+      { title: 'Flower Network' },
     ],
     links: [
       {
@@ -51,10 +39,27 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
     ],
   }),
   shellComponent: RootDocument,
+  // Outside a locale (`/de/…`, `/nope`): no catalog is loaded, so the text
+  // is not translated.
+  notFoundComponent: () => (
+    <main className="p-8">
+      <h1 className="text-2xl font-bold">Page not found</h1>
+      <p className="mt-4">
+        <a className="underline" href="/">
+          Flower Network
+        </a>
+      </p>
+    </main>
+  ),
 });
 
 function RootDocument({ children }: { children: React.ReactNode }) {
-  const i18n = Route.useLoaderData();
+  // The locale lives in the URL (STF-01): the `/$locale` layout loads it.
+  const i18n = useMatch({
+    from: '/$locale',
+    shouldThrow: false,
+    select: (match) => match.loaderData,
+  });
   return (
     <html lang={i18n?.locale ?? 'en'}>
       <head>

@@ -1,0 +1,113 @@
+import { Link, useNavigate } from '@tanstack/react-router';
+import { useTranslations } from 'use-intl';
+import type { OptionType, ProductPage } from '#/catalog/catalog.functions';
+import { type ListingSearch, normalizeOptions } from '#/catalog/catalog-paths';
+import { ProductGrid } from './product-card';
+
+interface ProductListingProps {
+  page: ProductPage;
+  optionTypes: OptionType[];
+  search: ListingSearch;
+}
+
+/**
+ * Filters, products and paging of a listing page. Every control only changes
+ * the URL search params; the route loader reads them (init.md §8.4).
+ */
+export function ProductListing({
+  page,
+  optionTypes,
+  search,
+}: ProductListingProps) {
+  const t = useTranslations('listing');
+  const navigate = useNavigate();
+  const selected = new Set(search.options?.split(',') ?? []);
+  const filtered = Boolean(search.q || search.options);
+
+  return (
+    <div className="grid gap-8 md:grid-cols-[14rem_1fr]">
+      <form
+        aria-label={t('filters')}
+        // Remount when the URL changes, so the checkboxes follow back/forward.
+        key={`${search.q ?? ''}|${search.options ?? ''}`}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          const q = String(form.get('q') ?? '').trim();
+          const options = normalizeOptions(form.getAll('option').map(String));
+          void navigate({
+            to: '.',
+            search: {
+              ...(q.length >= 2 ? { q } : {}),
+              ...(options.length ? { options: options.join(',') } : {}),
+            },
+          });
+        }}
+        className="space-y-4 text-sm"
+      >
+        <h2 className="font-semibold">{t('filters')}</h2>
+        <input
+          name="q"
+          type="search"
+          defaultValue={search.q}
+          minLength={2}
+          maxLength={100}
+          aria-label={t('search')}
+          placeholder={t('search')}
+          className="w-full rounded border px-2 py-1"
+        />
+        {optionTypes
+          .filter((type) => type.values.length)
+          .map((type) => (
+            <fieldset key={type.id}>
+              <legend className="font-medium">{type.name}</legend>
+              {type.values.map((value) => (
+                <label key={value.id} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    name="option"
+                    value={value.id}
+                    defaultChecked={selected.has(value.id)}
+                  />
+                  {value.name}
+                </label>
+              ))}
+            </fieldset>
+          ))}
+        <div className="flex gap-2">
+          <button type="submit" className="rounded border px-3 py-1">
+            {t('apply')}
+          </button>
+          {filtered && (
+            <Link to="." search={{}} className="px-3 py-1 underline">
+              {t('reset')}
+            </Link>
+          )}
+        </div>
+      </form>
+      <section>
+        <ProductGrid products={page.items} />
+        <nav className="mt-8 flex gap-4" aria-label={t('paging')}>
+          {search.cursor && (
+            <Link
+              to="."
+              search={{ ...search, cursor: undefined }}
+              className="underline"
+            >
+              {t('first')}
+            </Link>
+          )}
+          {page.nextCursor && (
+            <Link
+              to="."
+              search={{ ...search, cursor: page.nextCursor }}
+              className="underline"
+            >
+              {t('next')}
+            </Link>
+          )}
+        </nav>
+      </section>
+    </div>
+  );
+}

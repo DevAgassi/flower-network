@@ -65,6 +65,8 @@ The `CASE` is needed: `subpath`/`subltree` with an empty remainder fails with `i
 
 `PATCH /taxonomies/:id` and `PATCH /taxons/:id` take `translations` (`name` per locale); `Taxonomy` and `Taxon` return it. Rules: [Content translations](../platform/localization.md#content-translations). Slugs are not translated.
 
+Storefront category pages (`/{locale}/c/…`) are done in STF-01: [Storefront](../storefront/README.md#pages).
+
 ## Not yet
 
-Reordering products inside a taxon and storefront category pages (STF-01), taxon images and SEO texts, seed taxonomies (PLT-08).
+Reordering products inside a taxon, taxon images and SEO texts, seed taxonomies (PLT-08).

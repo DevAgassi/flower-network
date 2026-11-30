@@ -34,15 +34,15 @@ An unsupported or invalid value falls through to the next step; it never causes 
 
 Explicit choices (`PATCH /auth/me`, the web `setLocale`, `DEFAULT_LOCALE`) use `exactLocale`: case-insensitive, no base-language matching, and the value is stored as spelled in `LOCALES`.
 
-The URL locale (`/uk/…`) is deferred to STF-01. `resolveLocale` takes a list of candidates, so the URL value can be put first later.
+The storefront puts the locale in the URL (`/uk/…`, STF-01): the value must equal one of `LOCALES` exactly, otherwise the page is `404`. The URL wins over every step above. Only `/` uses the steps: it redirects (302) to the preferred locale through the server function `getPreferredLocale`.
 
 ## Web flow
 
-- The root route loader calls the server function `getI18n`. It resolves the locale, loads the catalog and returns `locale`, `locales`, `messages`, `timeZone` and `now`.
+- The `/$locale` layout route ([`routes/$locale/route.tsx`](../../../apps/web/src/routes/$locale/route.tsx)) calls the server function `getI18n({ locale })` with the URL locale. It returns null when the locale is not exactly in `LOCALES` (the page is `404`); otherwise `locale`, `locales`, `defaultLocale`, `messages`, `timeZone`, `now` and `siteUrl`. The same loader loads the taxonomies.
 - English is imported statically; other locales load lazily (`import.meta.glob`) and are merged over English, so a missing key shows English.
-- The root sets `<html lang>` and wraps the app in `I18nProvider`.
-- The loader has `staleTime: Infinity`: it runs once. `setLocale` (a POST server function) sets the `locale` cookie (httpOnly, SameSite=Lax, path `/`, one year, `Secure` in production) and calls `router.invalidate()`.
-- The language switcher shows native names through `Intl.DisplayNames`.
+- The root shell reads the layout with `useMatch({ from: '/$locale' })`, sets `<html lang>` and wraps the app in `I18nProvider`.
+- The loader has `staleTime: Infinity`: it runs once. `setLocale` (a POST server function) sets the `locale` cookie (httpOnly, SameSite=Lax, path `/`, one year, `Secure` in production); the cookie only feeds the redirect from `/`.
+- The language switcher shows native names through `Intl.DisplayNames`. It navigates to the same path with the other locale (search kept) and sets the cookie.
 
 ### Time zone and "now" come from the server
 
@@ -50,7 +50,7 @@ SSR and the browser must print identical dates, or hydration shows a mismatch. S
 
 ### Caching
 
-The HTML depends on the `Cookie` and `Accept-Language` headers. A CDN or cache in front of the storefront must `Vary` on both, or not cache HTML.
+Pages under `/{locale}/` do not depend on `Cookie` or `Accept-Language`: their HTML can be cached by URL. Only `/` varies on both headers; a cache in front of it must `Vary` on them, or not cache the redirect.
 
 ## Money
 
@@ -62,6 +62,8 @@ formatMoney(125000n, currency); // the network currency from settings (useCurren
 ```
 
 Money never passes through `number`, not even for display ([journal](journal.md)).
+
+Server-rendered pages must not format money (or any CLDR-dependent text) on both server and client: Node and the browser ship different locale data, e.g. `uk` UAH is `₴` in Node 26 (ICU 78) and `грн` in Chrome, and the mismatch breaks hydration. The storefront formats prices inside its server functions and renders the text ([Storefront journal](../storefront/journal.md)). The admin is a SPA and formats in the browser.
 
 ## Catalogs
 
@@ -140,7 +142,7 @@ Add a translated entity: create the `<entity>_translations` table in the module 
 
 ### The locale query parameter
 
-Public endpoints (STF-01 onward) take the content locale as a `locale` query parameter, not `Accept-Language`, so a response stays cacheable by its URL. No public endpoint uses it yet.
+Public endpoints take the content locale as a `locale` query parameter, not `Accept-Language`, so a response stays cacheable by its URL. The `/storefront` endpoints use it ([Storefront](../storefront/README.md#api)).
 
 ### Limitations
 
@@ -167,7 +169,6 @@ Add strings (developer):
 ## Not done yet
 
 - Admin screens for content translations (proposed ADM-08); translated cart, orders, notifications and search.
-- URL locale: STF-01.
 - Customer locale: IAM-03.
 - The API returns error codes, not texts; frontends translate them. Documents in `docs/` stay English.
 

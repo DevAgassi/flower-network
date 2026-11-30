@@ -1,0 +1,216 @@
+import { z } from 'zod';
+import { localeQuery } from '../i18n/translations.contract.js';
+import { moneyAmount } from '../openapi/money.contract.js';
+import { pageSchema, paginationQuery } from '../openapi/pagination.contract.js';
+import { kitTypeSchema } from './catalog.contract.js';
+
+/** Most option values one product filter may name. */
+export const MAX_FILTER_OPTION_VALUES = 20;
+/** Largest page of `GET /storefront/sitemap`. */
+export const MAX_SITEMAP_PAGE = 1000;
+
+export const storefrontProductsQuerySchema = z.object({
+  ...paginationQuery,
+  ...localeQuery,
+  taxonId: z.uuid().optional().meta({
+    description: 'Only products in this taxon or any of its descendants',
+  }),
+  optionValueIds: z
+    .string()
+    // Ids are stored lowercase; compare and dedupe them that way.
+    .transform((s) => [
+      ...new Set(s.split(',').map((id) => id.trim().toLowerCase())),
+    ])
+    .pipe(z.array(z.uuid()).min(1).max(MAX_FILTER_OPTION_VALUES))
+    .optional(),
+  q: z.string().trim().min(2).max(100).optional().meta({
+    description: 'Search in product names in the requested locale',
+  }),
+});
+export type StorefrontProductsQuery = z.infer<
+  typeof storefrontProductsQuerySchema
+>;
+
+export const storefrontLocaleQuerySchema = z.object(localeQuery);
+export type StorefrontLocaleQuery = z.infer<typeof storefrontLocaleQuerySchema>;
+
+export const storefrontSlugSchema = z.string().trim().min(1).max(200);
+
+export const sitemapQuerySchema = z.object({
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_SITEMAP_PAGE)
+    .default(MAX_SITEMAP_PAGE),
+  cursor: paginationQuery.cursor,
+});
+export type SitemapQuery = z.infer<typeof sitemapQuerySchema>;
+
+const imageFields = {
+  url: z.url().meta({ description: 'Anonymous public URL of the WebP image' }),
+  width: z.number().int(),
+  height: z.number().int(),
+  alt: z.string().nullable(),
+};
+
+export const storefrontImageSchema = z
+  .object(imageFields)
+  .meta({ id: 'StorefrontImage' });
+
+export const storefrontProductCardSchema = z
+  .object({
+    id: z.uuid(),
+    slug: z.string(),
+    name: z.string(),
+    image: storefrontImageSchema.nullable().meta({
+      description: 'The first photo; null when the product has none',
+    }),
+    priceMin: moneyAmount.meta({
+      description: 'Lowest price of its variants, minor units',
+    }),
+    priceMax: moneyAmount.meta({
+      description: 'Highest price of its variants, minor units',
+    }),
+  })
+  .meta({ id: 'StorefrontProductCard' });
+
+export const storefrontProductPageSchema = pageSchema(
+  storefrontProductCardSchema,
+  'StorefrontProductPage',
+);
+
+const optionValueSchema = z
+  .object({ id: z.uuid(), slug: z.string(), name: z.string() })
+  .meta({ id: 'StorefrontOptionValue' });
+
+export const storefrontOptionTypeSchema = z
+  .object({
+    id: z.uuid(),
+    slug: z.string(),
+    name: z.string(),
+    values: z
+      .array(optionValueSchema)
+      .meta({ description: 'In position order' }),
+  })
+  .meta({ id: 'StorefrontOptionType' });
+
+export const storefrontOptionTypeListSchema = z
+  .object({ items: z.array(storefrontOptionTypeSchema) })
+  .meta({ id: 'StorefrontOptionTypeList' });
+
+export const storefrontProductSchema = z
+  .object({
+    id: z.uuid(),
+    slug: z.string(),
+    name: z.string(),
+    description: z.string().nullable(),
+    media: z
+      .array(
+        z
+          .object({
+            id: z.uuid(),
+            ...imageFields,
+            variantId: z.uuid().nullable().meta({
+              description:
+                'Variant the photo belongs to; null for the whole product',
+            }),
+          })
+          .meta({ id: 'StorefrontMedia' }),
+      )
+      .meta({ description: 'Photos in display order' }),
+    optionTypes: z.array(storefrontOptionTypeSchema).meta({
+      description:
+        'Option types the product varies by, in order, each with only the values its variants use',
+    }),
+    variants: z
+      .array(
+        z
+          .object({
+            id: z.uuid(),
+            sku: z.string(),
+            kitType: kitTypeSchema,
+            optionValueIds: z.array(z.uuid()).meta({
+              description:
+                'One value per option type, in the order of `optionTypes`; empty when the product has none',
+            }),
+            price: moneyAmount.meta({
+              description: 'Selling price per piece, minor units',
+            }),
+          })
+          .meta({ id: 'StorefrontVariant' }),
+      )
+      .meta({ description: 'Variants a customer can buy, by position' }),
+    taxons: z
+      .array(
+        z
+          .object({
+            id: z.uuid(),
+            taxonomyId: z.uuid(),
+            taxonomySlug: z.string(),
+            path: z.string().meta({
+              description: 'Slugs from the top joined by dots',
+              example: 'flowers.roses',
+            }),
+            name: z.string(),
+          })
+          .meta({ id: 'StorefrontProductTaxon' }),
+      )
+      .meta({ description: 'Taxons the product is in, for breadcrumbs' }),
+    updatedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'StorefrontProduct' });
+
+export const storefrontTaxonomyListSchema = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          id: z.uuid(),
+          slug: z.string(),
+          name: z.string(),
+          taxons: z
+            .array(
+              z
+                .object({
+                  id: z.uuid(),
+                  parentId: z.uuid().nullable(),
+                  slug: z.string(),
+                  path: z.string().meta({
+                    description: 'Slugs from the top joined by dots',
+                    example: 'flowers.roses',
+                  }),
+                  name: z.string(),
+                  position: z.number().int(),
+                  depth: z.number().int().meta({ description: 'From 1' }),
+                })
+                .meta({ id: 'StorefrontTaxon' }),
+            )
+            .meta({
+              description:
+                'Depth-first: parent before children, siblings by position',
+            }),
+        })
+        .meta({ id: 'StorefrontTaxonomy' }),
+    ),
+  })
+  .meta({ id: 'StorefrontTaxonomyList' });
+
+export const sitemapPageSchema = pageSchema(
+  z
+    .object({ id: z.uuid(), slug: z.string(), updatedAt: z.iso.datetime() })
+    .meta({ id: 'SitemapProduct' }),
+  'SitemapPage',
+);
+
+export type StorefrontProductPageDto = z.infer<
+  typeof storefrontProductPageSchema
+>;
+export type StorefrontProductDto = z.infer<typeof storefrontProductSchema>;
+export type StorefrontTaxonomyListDto = z.infer<
+  typeof storefrontTaxonomyListSchema
+>;
+export type StorefrontOptionTypeListDto = z.infer<
+  typeof storefrontOptionTypeListSchema
+>;
+export type SitemapPageDto = z.infer<typeof sitemapPageSchema>;

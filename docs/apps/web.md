@@ -14,10 +14,13 @@ TanStack Start 1 on Vite with Nitro 3 as the server: the storefront. The admin p
 ```
 src/
   routes/                 file-based routes; routeTree.gen.ts is generated — do not edit
+                          $locale/ (home, products, c/$, p/$slug), sitemap[.]xml.ts, robots[.]txt.ts
   integrations/           TanStack Query provider and devtools
   lib/                    helpers (cn() for class names)
-  components/             shared UI components (language switcher)
-  i18n/                   server function getI18n/setLocale, catalog loading, key types, catalog tests
+  components/             site-header, product-card, product-listing, not-found-page, language switcher
+  catalog/                server functions over the API (catalog.functions.ts), path and search helpers (catalog-paths.ts), locale-data.ts
+  seo/                    seoHead and buildSitemap
+  i18n/                   server functions getI18n/getPreferredLocale/setLocale, catalog loading, key types, catalog tests
   env.server.ts           server-only environment schema
   server-plugins/         Nitro plugins (validate-env.ts runs at server start)
   router.tsx              router setup
@@ -26,7 +29,7 @@ src/
 
 ## Talking to the API
 
-Server functions (`createServerFn`) call the API through the typed client from `@flower/api-client` with `getServerEnv().API_URL`, so the API address never reaches the browser bundle. Paths, bodies and responses are typed from the API's OpenAPI document; when the API changes a shape, the web stops type-checking until it is updated ([API contract](../modules/platform/api-contract.md)). The home page ([`routes/index.tsx`](../../apps/web/src/routes/index.tsx)) shows the API health this way.
+Server functions (`createServerFn`) call the API through the typed client from `@flower/api-client` with `getServerEnv().API_URL`, so the API address never reaches the browser bundle. Paths, bodies and responses are typed from the API's OpenAPI document; when the API changes a shape, the web stops type-checking until it is updated ([API contract](../modules/platform/api-contract.md)). The catalog pages call the public `/storefront` endpoints this way ([`catalog.functions.ts`](../../apps/web/src/catalog/catalog.functions.ts)); `/` only redirects to the preferred locale, and the old API-health page is gone. Pages and URLs: [Storefront](../modules/storefront/README.md).
 
 ## Rules
 
