@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  latitudeSchema,
+  longitudeSchema,
+  shippingOptionSchema,
+} from '../fulfillment/fulfillment.contract.js';
 import { moneyAmount } from '../openapi/money.contract.js';
 import { MAX_CART_QTY } from './cart.schema.js';
 
@@ -112,3 +117,21 @@ export const createdCartSchema = z
   })
   .meta({ id: 'CreatedCart' });
 export type CreatedCartDto = z.infer<typeof createdCartSchema>;
+
+/** A coordinate in a query string: a plain decimal number. */
+const coordinateQuery = (range: z.ZodNumber) =>
+  z
+    .string()
+    .trim()
+    .regex(/^-?\d{1,3}(\.\d{1,20})?$/, 'Decimal degrees')
+    .transform(Number)
+    .pipe(range)
+    .optional();
+
+export const latitudeQuerySchema = coordinateQuery(latitudeSchema);
+export const longitudeQuerySchema = coordinateQuery(longitudeSchema);
+
+export const cartShippingOptionsSchema = z
+  .object({ options: z.array(shippingOptionSchema) })
+  .meta({ id: 'CartShippingOptions' });
+export type CartShippingOptionsDto = z.infer<typeof cartShippingOptionsSchema>;

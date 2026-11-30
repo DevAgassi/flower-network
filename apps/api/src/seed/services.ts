@@ -3,6 +3,7 @@ import { CatalogService } from '../catalog/catalog.service.js';
 import { ProductMediaService } from '../catalog/media.service.js';
 import { OptionTypeService } from '../catalog/option-types.service.js';
 import { TaxonomyService } from '../catalog/taxonomy.service.js';
+import { DeliveryZonesService } from '../fulfillment/delivery-zones.service.js';
 import { UsersService } from '../identity/users.service.js';
 import { ContentLocales } from '../i18n/content-locales.js';
 import { AssembliesService } from '../inventory/assemblies.service.js';
@@ -16,6 +17,7 @@ import { SuppliersService } from '../procurement/suppliers.service.js';
 /** The services the seed writes through: the same ones the HTTP layer calls. */
 export interface SeedServices {
   locations: LocationsService;
+  deliveryZones: DeliveryZonesService;
   users: UsersService;
   suppliers: SuppliersService;
   catalog: CatalogService;
@@ -36,6 +38,7 @@ export function resolveServices(app: INestApplicationContext): SeedServices {
     app.get(token, { strict: false });
   return {
     locations: get(LocationsService),
+    deliveryZones: get(DeliveryZonesService),
     users: get(UsersService),
     suppliers: get(SuppliersService),
     catalog: get(CatalogService),

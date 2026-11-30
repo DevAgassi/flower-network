@@ -14,6 +14,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { v7 as uuidv7 } from 'uuid';
 import { productVariants } from '../catalog/catalog.schema.js';
+import { shipments } from '../fulfillment/fulfillment.schema.js';
 import { locations } from '../locations/locations.schema.js';
 
 /** Where the order was taken: the storefront or the shop's POS (POS-01). */
@@ -203,9 +204,9 @@ export const orderItems = pgTable(
 
 /**
  * A discount or charge on an order (Spree-style adjustments): bound to the
- * order and, for a line-level one, to the line; `shipment_id` arrives with
- * shipments (FUL-01), so `shipping` is rejected until then. `amount` is the
- * applied amount after clamping.
+ * order and, for a line-level one, to the line; a shipment-level one (the
+ * delivery cost, FUL-02) to the shipment. `amount` is the applied amount
+ * after clamping.
  */
 export const orderAdjustments = pgTable(
   'order_adjustments',
@@ -218,6 +219,8 @@ export const orderAdjustments = pgTable(
       .references(() => orders.id),
     /** Null for an order-level adjustment. */
     orderItemId: uuid('order_item_id').references(() => orderItems.id),
+    /** Set for a shipment-level adjustment; always set for `shipping`. */
+    shipmentId: uuid('shipment_id').references(() => shipments.id),
     sourceType: adjustmentSource('source_type').notNull(),
     /** Id of the promotion, shipping rate… that produced it, if any. */
     sourceId: uuid('source_id'),
@@ -230,8 +233,8 @@ export const orderAdjustments = pgTable(
   (t) => [
     index('order_adjustments_order_id_idx').on(t.orderId),
     check(
-      'order_adjustments_no_shipping_yet',
-      sql`${t.sourceType} <> 'shipping'`,
+      'order_adjustments_target',
+      sql`(${t.sourceType} <> 'shipping' or ${t.shipmentId} is not null) and (${t.shipmentId} is null or ${t.orderItemId} is null)`,
     ),
     check(
       'order_adjustments_promotion_discount',

@@ -9,6 +9,7 @@ import { Outbox } from '@nestjs/outbox';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
 import { CatalogModule } from '../catalog/catalog.module.js';
+import { FulfillmentModule } from '../fulfillment/fulfillment.module.js';
 import { AppConfigModule } from '../config/app-config.module.js';
 import {
   createPool,
@@ -94,6 +95,7 @@ export class SeedModule {
         SeedDatabaseModule.forUrl(url),
         SeedOutboxModule,
         LocationsModule,
+        FulfillmentModule,
         CatalogModule,
         InventoryModule,
         ProcurementModule,

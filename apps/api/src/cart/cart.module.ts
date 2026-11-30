@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CatalogModule } from '../catalog/catalog.module.js';
+import { FulfillmentModule } from '../fulfillment/fulfillment.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { LocationsModule } from '../locations/locations.module.js';
 import { PricingModule } from '../pricing/pricing.module.js';
@@ -14,7 +15,13 @@ import { CartService } from './cart.service.js';
  * imports this module and uses `CartService.checkout` / `complete`.
  */
 @Module({
-  imports: [CatalogModule, InventoryModule, LocationsModule, PricingModule],
+  imports: [
+    CatalogModule,
+    FulfillmentModule,
+    InventoryModule,
+    LocationsModule,
+    PricingModule,
+  ],
   controllers: [CartController],
   providers: [
     { provide: CART_REPOSITORY, useClass: PgCartRepository },

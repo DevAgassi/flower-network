@@ -1,5 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import {
+  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
@@ -13,11 +14,24 @@ import {
   type Database,
   type Transaction,
 } from '../database/database.module.js';
-import type { ShipmentRow } from '../fulfillment/fulfillment.schema.js';
+import { DeliveryZonesService } from '../fulfillment/delivery-zones.service.js';
+import type {
+  ShipmentRow,
+  ShippingRateRow,
+} from '../fulfillment/fulfillment.schema.js';
 import { ShipmentsService } from '../fulfillment/shipments.service.js';
+import {
+  type AvailableShippingOption,
+  courierRefusalMessage,
+  type GeoPoint,
+} from '../fulfillment/shipping-options.js';
 import type { AuthenticatedUser } from '../identity/authenticated-user.js';
 import { assertLocationAccess } from '../identity/location-scope.js';
 import { toPage } from '../openapi/pagination.contract.js';
+import {
+  PriceCalculator,
+  type Quote,
+} from '../pricing/price-calculator.service.js';
 import { MoneySourceRegistry } from '../settings/money-source.registry.js';
 import {
   type OrderAdjustmentRow,
@@ -32,17 +46,24 @@ import { buildOrderRows, type OrderContact } from './order-snapshot.js';
 import type { OrderEvent } from './order-state-machine.js';
 import { OrderTransitions } from './order-transitions.service.js';
 
-/** An order with its lines, adjustments and shipment, lines in placement order. */
+/**
+ * An order with its lines, adjustments, shipment and the shipment's selected
+ * rate; lines in placement order.
+ */
 export interface OrderView {
   order: OrderRow;
   items: OrderItemRow[];
   adjustments: OrderAdjustmentRow[];
   shipment: ShipmentRow;
+  selectedRate: ShippingRateRow;
 }
 
 /** How the customer chose to receive the order. */
 export type ShipmentChoice =
-  { method: 'pickup' } | { method: 'courier'; address: string };
+  { method: 'pickup' } | ({ method: 'courier'; address: string } & GeoPoint);
+
+/** Label of the delivery cost adjustment. */
+const DELIVERY_LABEL = 'Delivery';
 
 /** Attempts at a free random `number` before giving up (10⁹ numbers). */
 const NUMBER_ATTEMPTS = 5;
@@ -67,6 +88,8 @@ export class OrdersService implements OnModuleInit {
     private readonly moneySources: MoneySourceRegistry,
     private readonly transitions: OrderTransitions,
     private readonly shipments: ShipmentsService,
+    private readonly deliveryZones: DeliveryZonesService,
+    private readonly pricing: PriceCalculator,
   ) {}
 
   onModuleInit(): void {
@@ -82,8 +105,10 @@ export class OrdersService implements OnModuleInit {
 
   /**
    * Turns the cart into an order in one transaction: re-check (`404` / `409`
-   * from `CartService.checkout`), snapshot, totals from the same quote, the
-   * shipment from the cart's store, cart deleted. The cart token is the
+   * from `CartService.checkout`), delivery options of the cart's store
+   * (`409` when the chosen method is not available), snapshot, totals from
+   * the same quote plus the delivery cost, the shipment with its frozen
+   * rates, cart deleted. The cart token is the
    * idempotency key: once the order exists, the same token returns it
    * instead of `404` (with its own shipment, whatever a retry asked for).
    */
@@ -109,13 +134,31 @@ export class OrdersService implements OnModuleInit {
         return { token: placed.token, view: await this.view(tx, placed) };
       }
 
+      const courier = shipment.method === 'courier';
+      const point = courier
+        ? { latitude: shipment.latitude, longitude: shipment.longitude }
+        : undefined;
+      const options = await this.deliveryZones.options(tx, {
+        locationId: checkout.locationId,
+        point,
+        goodsTotal: checkout.quote.itemTotal + checkout.quote.adjustmentTotal,
+      });
+      const chosen = options.find((o) => o.method === shipment.method)!;
+      if (!chosen.available) {
+        throw new ConflictException(courierRefusalMessage(chosen));
+      }
+      const rates = options.filter(
+        (o): o is AvailableShippingOption => o.available,
+      );
+      const quote = this.withDelivery(checkout.quote, chosen.cost);
+
       const summaries = await this.catalog.variantSummaries(
-        checkout.quote.lines.map((l) => l.variantId),
+        quote.lines.map((l) => l.variantId),
         tx,
       );
       const token = randomBytes(32).toString('base64url');
       const rows = buildOrderRows({
-        quote: checkout.quote,
+        quote,
         summaries,
         contact,
       });
@@ -134,29 +177,43 @@ export class OrdersService implements OnModuleInit {
       const itemIdByKey = new Map(
         rows.items.map((i, index) => [i.key, items[index]!.id]),
       );
-      const adjustments = rows.adjustments.length
-        ? await tx
-            .insert(orderAdjustments)
-            .values(
-              rows.adjustments.map(({ lineKey, row }) => ({
-                ...row,
-                orderId: order.id,
-                orderItemId:
-                  lineKey === null ? null : itemIdByKey.get(lineKey)!,
-              })),
-            )
-            .returning()
-        : [];
       const created = await this.shipments.create(tx, {
         orderId: order.id,
         locationId: order.locationId,
         method: shipment.method,
-        address: shipment.method === 'courier' ? shipment.address : undefined,
+        address: courier ? shipment.address : undefined,
+        point,
+        rates,
       });
+      const adjustments = rows.adjustments.length
+        ? await tx
+            .insert(orderAdjustments)
+            .values(
+              rows.adjustments.map(({ lineKey, onShipment, row }) => ({
+                ...row,
+                // The delivery cost comes from the selected rate.
+                sourceId:
+                  row.sourceType === 'shipping'
+                    ? created.selectedRate.id
+                    : row.sourceId,
+                orderId: order.id,
+                orderItemId:
+                  lineKey === null ? null : itemIdByKey.get(lineKey)!,
+                shipmentId: onShipment ? created.shipment.id : null,
+              })),
+            )
+            .returning()
+        : [];
       await this.carts.complete(checkout.cartId, tx);
       return {
         token,
-        view: { order, items, adjustments, shipment: created },
+        view: {
+          order,
+          items,
+          adjustments,
+          shipment: created.shipment,
+          selectedRate: created.selectedRate,
+        },
       };
     });
   }
@@ -241,6 +298,31 @@ export class OrdersService implements OnModuleInit {
   }
 
   /**
+   * The checkout quote with the delivery cost added as a shipping adjustment
+   * on the shipment; unchanged for a free delivery or a pickup.
+   */
+  private withDelivery(quote: Quote, cost: bigint): Quote {
+    if (cost === 0n) return quote;
+    const breakdown = this.pricing.calculate(quote.lines, [
+      ...quote.adjustments.map((a) => ({
+        source: a.source,
+        sourceId: a.sourceId,
+        label: a.label,
+        target: a.target,
+        amount: a.requestedAmount,
+      })),
+      {
+        source: 'shipping',
+        sourceId: null,
+        label: DELIVERY_LABEL,
+        target: { kind: 'shipment' },
+        amount: cost,
+      },
+    ]);
+    return { ...breakdown, unpriced: quote.unpriced };
+  }
+
+  /**
    * Inserts the order with a fresh random number, retrying on a number
    * collision; `ON CONFLICT DO NOTHING` keeps the transaction usable.
    */
@@ -274,8 +356,11 @@ export class OrdersService implements OnModuleInit {
       .from(orderAdjustments)
       .where(eq(orderAdjustments.orderId, order.id))
       .orderBy(asc(orderAdjustments.id));
-    const shipment = await this.shipments.forOrder(db, order.id);
-    return { order, items, adjustments, shipment };
+    const { shipment, selectedRate } = await this.shipments.forOrder(
+      db,
+      order.id,
+    );
+    return { order, items, adjustments, shipment, selectedRate };
   }
 }
 

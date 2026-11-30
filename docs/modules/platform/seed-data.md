@@ -38,7 +38,7 @@ pnpm db:verify [--database <name>]
 
 ## What is generated
 
-- **Network:** warehouses and stores.
+- **Network:** warehouses and stores. Every store gets three delivery zones (`DELIVERY_ZONES` in `network-data.ts`): 3 km for 80.00, 7 km for 150.00 with a minimum order of 500.00, 12 km for 250.00 with a minimum of 1000.00 (in the network currency).
 - **Settings:** the single `settings` row is written with UAH, UA, Europe/Kyiv and `configured_at` set. `--reset` keeps the table. The simulation clock uses the settings time zone.
 - **Staff:** an admin, florists per store and couriers, all with one random password printed once at the end of the run (`admin@seed.flower.test`, `florist.<n>@…`, `courier.<n>@…`).
 - **Suppliers, taxonomies and option types.**
@@ -106,6 +106,8 @@ There are no sales or orders yet, so stores lose stock only by wilting. Wilted l
 | `translations_not_empty`              | a translation row has at least one field and no blank one (repeats the CHECK constraints, catches a dropped one)                                                                                                                      |
 | `orders_have_their_shipment`          | every order has its one shipment at the order's store, and `orders.shipment_state` equals the shipment state                                                                                                                          |
 | `order_state_matches_shipment`        | the order state fits the shipment method and state (allowed triples of order state, method and shipment state)                                                                                                                        |
+| `shipments_have_their_selected_rate`  | every shipment has exactly one selected rate, of its own method                                                                                                                                                                       |
+| `order_shipping_matches_rate`         | `orders.shipment_total` equals the selected rate's cost and the sum of the order's `shipping` adjustments; shipment-level adjustments belong to the order's own shipment                                                              |
 | `settings_single_row`                 | exactly one `settings` row exists                                                                                                                                                                                                     |
 | `settings_valid`                      | the currency and country are well-formed and the time zone is known to PostgreSQL                                                                                                                                                     |
 | `no_future_timestamps`                | documents, movements and batches are not dated in the future                                                                                                                                                                          |

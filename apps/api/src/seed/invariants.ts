@@ -540,6 +540,39 @@ export const INVARIANTS: readonly Invariant[] = [
     `,
   },
   {
+    name: 'shipments_have_their_selected_rate',
+    description:
+      'every shipment has exactly one selected shipping rate, of its own method (FUL-02)',
+    query: sql`
+      select s.id as shipment_id, s.method,
+        count(r.id) filter (where r.is_selected)::int as selected,
+        count(r.id) filter (where r.is_selected and r.method <> s.method)::int as wrong_method
+      from shipments s
+      left join shipping_rates r on r.shipment_id = s.id
+      group by s.id, s.method
+      having count(r.id) filter (where r.is_selected) <> 1
+        or count(r.id) filter (where r.is_selected and r.method <> s.method) > 0
+    `,
+  },
+  {
+    name: 'order_shipping_matches_rate',
+    description:
+      'orders.shipment_total equals the cost of the selected rate and the sum of shipping adjustments; every shipment-level adjustment is on the order own shipment (FUL-02)',
+    query: sql`
+      select o.id as order_id, o.shipment_total, r.cost as selected_cost,
+        coalesce(sum(a.amount) filter (where a.source_type = 'shipping'), 0) as shipping_adjustments,
+        count(a.id) filter (where a.shipment_id is not null and a.shipment_id <> s.id)::int as foreign_adjustments
+      from orders o
+      join shipments s on s.order_id = o.id
+      join shipping_rates r on r.shipment_id = s.id and r.is_selected
+      left join order_adjustments a on a.order_id = o.id
+      group by o.id, s.id, r.cost
+      having o.shipment_total <> r.cost
+        or o.shipment_total <> coalesce(sum(a.amount) filter (where a.source_type = 'shipping'), 0)
+        or count(a.id) filter (where a.shipment_id is not null and a.shipment_id <> s.id) > 0
+    `,
+  },
+  {
     name: 'settings_single_row',
     description: 'exactly one settings row exists',
     query: sql`

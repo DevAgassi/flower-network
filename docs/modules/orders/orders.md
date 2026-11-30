@@ -25,17 +25,17 @@ The token is **stored as is**, unlike the cart token (SHA-256 only). Notificatio
 
 Tag `orders`.
 
-| Method | Path                           | Access                         | What                                                                                                                           |
-| ------ | ------------------------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `POST` | `/orders`                      | public, header `X-Cart-Token`  | place the cart → `201 { token, order }` (guest view); body `{ contact: { name, phone, email? }, shipment }`                    |
-| `GET`  | `/orders/guest`                | public, header `X-Order-Token` | guest view: number, states, store, lines, adjustments, totals, `shipment: { method, state }` — **no contact data, no address** |
-| `GET`  | `/orders`                      | `orders:read`                  | cursor page of summaries (with `shipmentState`), newest first; `?locationId`, `?state`                                         |
-| `GET`  | `/orders/{number}`             | `orders:read`                  | staff view: guest view + `channel`, `contact`, line `unitCost` / `cost`, `shipment: { method, state, address }`                |
-| `POST` | `/orders/{number}/transitions` | `orders:fulfil`                | body `{ event }`: `confirm`, `start_assembly`, `mark_ready`, `dispatch`, `complete` → staff view                               |
-| `POST` | `/orders/{number}/cancel`      | `orders:cancel`                | cancel → staff view                                                                                                            |
+| Method | Path                           | Access                         | What                                                                                                                                                  |
+| ------ | ------------------------------ | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST` | `/orders`                      | public, header `X-Cart-Token`  | place the cart → `201 { token, order }` (guest view); body `{ contact: { name, phone, email? }, shipment }`                                           |
+| `GET`  | `/orders/guest`                | public, header `X-Order-Token` | guest view: number, states, store, lines, adjustments, totals, `shipment: { method, state, cost }` — **no contact data, no address**                  |
+| `GET`  | `/orders`                      | `orders:read`                  | cursor page of summaries (with `shipmentState`), newest first; `?locationId`, `?state`                                                                |
+| `GET`  | `/orders/{number}`             | `orders:read`                  | staff view: guest view + `channel`, `contact`, line `unitCost` / `cost`, `shipment: { method, state, address, cost, latitude, longitude, distanceM }` |
+| `POST` | `/orders/{number}/transitions` | `orders:fulfil`                | body `{ event }`: `confirm`, `start_assembly`, `mark_ready`, `dispatch`, `complete` → staff view                                                      |
+| `POST` | `/orders/{number}/cancel`      | `orders:cancel`                | cancel → staff view                                                                                                                                   |
 
-- `shipment` is `{ method: 'pickup' }` or `{ method: 'courier', address }` (1–500 characters, trimmed); see [Shipments](../fulfillment/shipments.md#placing).
-- `POST /orders`: `400` bad header or body (including a missing or invalid `shipment`); `404` unknown or expired cart with no order from it; `409` the cart is not ready, the message lists the cart and line issues (`location_required`, `insufficient_stock (<variantId>)`, …).
+- `shipment` is `{ method: 'pickup' }` or `{ method: 'courier', address, latitude, longitude }` (address 1–500 characters, trimmed; the point is where the courier goes); see [Shipments](../fulfillment/shipments.md#placing). The delivery cost is part of `shipmentTotal` and `total`; see [Delivery zones](../fulfillment/delivery-zones.md#delivery-cost-in-the-order).
+- `POST /orders`: `400` bad header or body (including a missing or invalid `shipment`); `404` unknown or expired cart with no order from it; `409` the cart is not ready, the message lists the cart and line issues (`location_required`, `insufficient_stock (<variantId>)`, …), or the chosen delivery is refused (the store does not deliver, the address is outside the zones, the goods total is below the zone's minimum); nothing is written and the cart is kept.
 - The guest view leaves out the contact because status links get forwarded (to the recipient, in a chat).
 - Transitions and cancel: `403` outside the user's locations, `404` unknown number, `409` the event is not allowed from the current [state](#states) (also the loser of two concurrent calls) or not for the shipment's method (`dispatch` on a pickup order, `mark_ready` on a courier order).
 - Staff reads: a florist sees only their locations (`403` for another location's order or `?locationId`); `unitCost` / `cost` are `null` without `inventory:costs`, and until the sale is posted.
@@ -46,8 +46,8 @@ Tag `orders`.
 
 1. `CartService.checkout(token, tx)` locks the cart and checks it again (visibility, prices, availability read in `tx`).
 2. `CatalogService.variantSummaries(ids, tx)` gives the name and SKU to [snapshot](#snapshot).
-3. Insert `orders` (`channel = online`, `state = placed`, `payment_state = pending`, `shipment_state = pending`, `location_id` = the cart's store), `order_items`, `order_adjustments`.
-4. `ShipmentsService.create(tx, …)` makes the order's [shipment](../fulfillment/shipments.md) from the body's `shipment` (the cart's store, `pending`).
+3. `DeliveryZonesService.options(tx, …)` computes the shipping options from the cart's goods total; the chosen method unavailable → `409`. A courier cost above 0 is added as a `shipping` adjustment (`Delivery`, targeting the shipment) through `PriceCalculator.calculate`, so the totals include it.
+4. Insert, in this order: `orders` (`channel = online`, `state = placed`, `payment_state = pending`, `shipment_state = pending`, `location_id` = the cart's store), `order_items`, the [shipment](../fulfillment/shipments.md) with its rates (`ShipmentsService.create(tx, …)`, from the body's `shipment`, the cart's store, `pending`), then `order_adjustments` (the shipping one gets `shipment_id` and `source_id` = the selected rate id).
 5. `CartService.complete(cartId, tx)` deletes the cart.
 
 ORD-03 adds the stock reservation to the same transaction.
@@ -134,16 +134,16 @@ The machine lives with the shipment, in [Fulfillment](../fulfillment/shipments.m
 - per adjustment: `source_type`, `source_id`, `label` and the **applied** `amount` (after clamping), bound to its line or to the order;
 - order totals: `item_total`, `adjustment_total`, `promo_total`, `shipment_total`, `total` straight from the quote.
 
-It throws on what an order cannot hold (a caller bug): an unpriced line, a missing variant summary, a shipment-level adjustment (shipping cost arrives with FUL-02).
+It throws on what an order cannot hold (a caller bug): an unpriced line, a missing variant summary. Shipment-level adjustments are allowed: they carry the `shipment_id` of the order's shipment.
 
 **Cost.** Cost is FIFO over stock batches: known only when the sale consumes them. `unit_cost` and `cost` stay `null` at placement and are set when the sale movement is posted (ORD-03 / completion), like `write_off_items.cost`.
 
 ## Tables
 
-| Table               | Key columns                                                                                                                                                                              | Constraints                                                                                                            |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `orders`            | `number`, `token`, `channel`, `location_id`, `state`, `payment_state`, `shipment_state`, `contact_*`, totals, `payment_total` (default 0), `cart_token_hash?`, `*_metadata`, `placed_at` | unique `number`, `token`, `cart_token_hash`; `total = item_total + shipment_total + adjustment_total`, signs of totals |
-| `order_items`       | `order_id`, `variant_id`, `product_name`, `sku`, `qty`, `unit_price`, `amount`, `adjustment_total`, `total`, `unit_cost?`, `cost?`                                                       | `amount = unit_price × qty`, `total = amount + adjustment_total ≥ 0`, cost pair both null or both set                  |
-| `order_adjustments` | `order_id`, `order_item_id?` (null = order level), `source_type`, `source_id?`, `label`, `amount`                                                                                        | `shipping` rejected until FUL-02 adds `shipment_id`; a `promotion` is `≤ 0`                                            |
+| Table               | Key columns                                                                                                                                                                              | Constraints                                                                                                                                         |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `orders`            | `number`, `token`, `channel`, `location_id`, `state`, `payment_state`, `shipment_state`, `contact_*`, totals, `payment_total` (default 0), `cart_token_hash?`, `*_metadata`, `placed_at` | unique `number`, `token`, `cart_token_hash`; `total = item_total + shipment_total + adjustment_total`, signs of totals                              |
+| `order_items`       | `order_id`, `variant_id`, `product_name`, `sku`, `qty`, `unit_price`, `amount`, `adjustment_total`, `total`, `unit_cost?`, `cost?`                                                       | `amount = unit_price × qty`, `total = amount + adjustment_total ≥ 0`, cost pair both null or both set                                               |
+| `order_adjustments` | `order_id`, `order_item_id?` (null = order level), `shipment_id?` (FK), `source_type`, `source_id?`, `label`, `amount`                                                                   | `order_adjustments_target`: a `shipping` adjustment has `shipment_id`; `shipment_id` and `order_item_id` are never both set; a `promotion` is `≤ 0` |
 
 Enums: `order_state` (all states of init.md §4.5.3, see [States](#states)), `order_payment_state`, `order_shipment_state`, `order_channel` (`online`, `pos`), `adjustment_source`. Orders and their rows are never deleted. Any order locks the network currency (`MoneySourceRegistry`, source `orders`).

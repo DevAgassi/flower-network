@@ -7,26 +7,27 @@ audience: [developer]
 
 # Shipments
 
-The shipment of an order: its method, state and address. Overview: [Fulfillment module](README.md).
+The shipment of an order: its method, state, address and delivery point. Overview: [Fulfillment module](README.md).
 
 ## Table
 
 `shipments` ([`fulfillment.schema.ts`](../../../apps/api/src/fulfillment/fulfillment.schema.ts)):
 
-| Column                                | Meaning                                                                                  |
-| ------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `id`                                  | UUIDv7                                                                                   |
-| `order_id`                            | the order; unique, so one shipment per order (ADR-2)                                     |
-| `location_id`                         | the store that assembles and hands over the order (= the order's store)                  |
-| `method`                              | enum `shipment_method`: `pickup`, `courier`                                              |
-| `state`                               | enum `shipment_state`: `pending` (default), `ready`, `shipped`, `delivered`, `cancelled` |
-| `delivery_address`                    | `varchar(500)`; required for `courier`, null for `pickup`                                |
-| `public_metadata`, `private_metadata` | `jsonb`, default `{}`                                                                    |
-| `created_at`, `updated_at`            | `timestamptz`                                                                            |
+| Column                                    | Meaning                                                                                  |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `id`                                      | UUIDv7                                                                                   |
+| `order_id`                                | the order; unique, so one shipment per order (ADR-2)                                     |
+| `location_id`                             | the store that assembles and hands over the order (= the order's store)                  |
+| `method`                                  | enum `shipment_method`: `pickup`, `courier`                                              |
+| `state`                                   | enum `shipment_state`: `pending` (default), `ready`, `shipped`, `delivered`, `cancelled` |
+| `delivery_address`                        | `varchar(500)`; required for `courier`, null for `pickup`                                |
+| `delivery_latitude`, `delivery_longitude` | the delivery point; courier only; null on courier shipments placed before FUL-02         |
+| `public_metadata`, `private_metadata`     | `jsonb`, default `{}`                                                                    |
+| `created_at`, `updated_at`                | `timestamptz`                                                                            |
 
-CHECK `shipments_delivery_address`: the address exists exactly when the method is `courier`, and is not blank. Shipments are never deleted.
+CHECK `shipments_delivery_address`: the address exists exactly when the method is `courier`, and is not blank. CHECK `shipments_delivery_point`: the two coordinates are both null or both set, only for `courier`, within latitude and longitude ranges. Shipments are never deleted.
 
-The address is one text field for now. Coordinates for the zone check (ADR-8) come with FUL-02; slot columns with FUL-03; recipient columns with FUL-04.
+The address is one text field; the coordinates feed the zone check ([Delivery zones](delivery-zones.md)). Each shipment has [`shipping_rates`](delivery-zones.md#frozen-rates), one of them selected. Slot columns come with FUL-03; recipient columns with FUL-04.
 
 ## States
 
@@ -56,9 +57,9 @@ stateDiagram-v2
 
 [`shipments.service.ts`](../../../apps/api/src/fulfillment/shipments.service.ts). Every method runs in the caller's transaction.
 
-- `create(tx, { orderId, locationId, method, address })`: inserts a `pending` shipment.
+- `create(tx, { orderId, locationId, method, address, point, rates })`: inserts a `pending` shipment and one rate per available option in `rates`, the chosen method selected. Returns `{ shipment, rates, selectedRate }`.
 - `apply(tx, orderId, event)`: locks the shipment row `FOR UPDATE`, asks the machine and updates the state. Returns `{ applied, shipment }`. A refused event does not throw: the caller explains it.
-- `forOrder(db, orderId)`: reads the order's shipment.
+- `forOrder(db, orderId)`: reads the order's shipment and its selected rate: `{ shipment, selectedRate }`.
 
 `FulfillmentModule` exports the service and does not import the orders module; `OrdersModule` imports it.
 
@@ -86,19 +87,19 @@ Unit tests check that every order event and the shipment machine agree ("order e
 `POST /orders` requires `shipment` in the body ([`orders.contract.ts`](../../../apps/api/src/orders/orders.contract.ts), OpenAPI `ShipmentChoice`):
 
 - `{ "method": "pickup" }`, or
-- `{ "method": "courier", "address": "<1–500 characters, trimmed>" }`.
+- `{ "method": "courier", "address": "<1–500 characters, trimmed>", "latitude": <number>, "longitude": <number> }`.
 
-Anything else is `400`. `OrdersService.placeFromCart` creates the shipment (the cart's store, `pending`) in the checkout transaction after the order. An idempotent retry returns the existing order with its own shipment, whatever the retry's body says.
+Anything else is `400`. `OrdersService.placeFromCart` computes the [shipping options](delivery-zones.md#options) in the checkout transaction. A chosen method that is not available is `409` with the refusal message (`This store does not deliver`, `The address is outside the store's delivery zones (N m away)`, `Delivery to this address needs a goods total of at least N (minor units)`); nothing is written and the cart is kept. Otherwise it inserts, in this order: the order, its items, the shipment with its rates (the cart's store, `pending`), then the adjustments. A courier cost above 0 adds a `shipping` adjustment labelled `Delivery` bound to the shipment ([details](delivery-zones.md#delivery-cost-in-the-order)); a cost of 0 adds none. Pickup without a point stores only the pickup rate. An idempotent retry returns the existing order with its own shipment, whatever the retry's body says.
 
 ## Views
 
-| View                           | Shipment data                                                        |
-| ------------------------------ | -------------------------------------------------------------------- |
-| Guest (`GET /orders/guest`)    | `shipmentState`, `shipment: { method, state }`, **no address**       |
-| Staff (`GET /orders/{number}`) | `shipment: { method, state, address }`; address is `null` for pickup |
-| Summaries (`GET /orders`)      | `shipmentState`                                                      |
+| View                           | Shipment data                                                                                                                                                          |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Guest (`GET /orders/guest`)    | `shipmentState`, `shipment: { method, state, cost }`, **no address, no coordinates**                                                                                   |
+| Staff (`GET /orders/{number}`) | `shipment: { method, state, address, cost, latitude, longitude, distanceM }`; address and point are `null` for pickup (and for courier shipments placed before FUL-02) |
+| Summaries (`GET /orders`)      | `shipmentState`                                                                                                                                                        |
 
-The guest view leaves out the address for the same reason as the contact: status links get forwarded.
+`cost` is the selected rate's frozen cost. Every adjustment, in both views, carries `shipmentId`. The guest view leaves out the address for the same reason as the contact: status links get forwarded.
 
 ## Migration backfill
 
@@ -108,6 +109,8 @@ The guest view leaves out the address for the same reason as the contact: status
 - the state follows the order state: `ready_for_pickup` to `ready`, `in_delivery` to `shipped`, `completed` to `delivered`, `cancelled` and `pickup_expired` to `cancelled`, the rest to `pending`;
 - the shipment id reuses the order's UUIDv7 (PostgreSQL 17 has no `uuidv7()`), then `orders.shipment_state` is set from it.
 
+[`0024_delivery-zones.sql`](../../../apps/api/drizzle/0024_delivery-zones.sql) gives every existing shipment one selected rate (its method, cost 0). The rate id reuses the shipment's UUIDv7, the same trick as above.
+
 ## Invariants
 
-`pnpm db:verify` checks `orders_have_their_shipment` and `order_state_matches_shipment` ([Seed data](../platform/seed-data.md)). The seed creates no orders.
+`pnpm db:verify` checks `orders_have_their_shipment`, `order_state_matches_shipment`, `shipments_have_their_selected_rate` and `order_shipping_matches_rate` ([Seed data](../platform/seed-data.md)). The seed creates no orders.

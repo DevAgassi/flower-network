@@ -97,6 +97,16 @@ export function warehouseName(index: number, english = false): string {
     : `${base} ${Math.floor(index / names.length) + 1}`;
 }
 
+/**
+ * Delivery zones of every store (FUL-02): radius bands with a cost and a
+ * minimum goods total, minor units of the network currency.
+ */
+export const DELIVERY_ZONES = [
+  { radiusM: 3000, cost: 8000n, minOrderTotal: 0n },
+  { radiusM: 7000, cost: 15000n, minOrderTotal: 50000n },
+  { radiusM: 12000, cost: 25000n, minOrderTotal: 100000n },
+] as const;
+
 function point(random: Random): { latitude: number; longitude: number } {
   return {
     latitude: Number(random.float(50.36, 50.53).toFixed(6)),

@@ -1,7 +1,11 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
+  boolean,
   check,
+  doublePrecision,
   index,
+  integer,
   jsonb,
   pgEnum,
   pgTable,
@@ -32,9 +36,10 @@ export const shipmentState = pgEnum('shipment_state', [
 
 /**
  * How an order leaves its store (FUL-01): picked up or delivered by courier.
- * One shipment per order (ADR-2), assembled by the order's store. Slots
- * (FUL-03) and the recipient (FUL-04) arrive with the features that write
- * them. Never deleted, like orders.
+ * One shipment per order (ADR-2), assembled by the order's store; its
+ * delivery options are `shipping_rates` (FUL-02). Slots (FUL-03) and the
+ * recipient (FUL-04) arrive with the features that write them. Never
+ * deleted, like orders.
  */
 export const shipments = pgTable(
   'shipments',
@@ -53,6 +58,12 @@ export const shipments = pgTable(
     state: shipmentState('state').notNull().default('pending'),
     /** Where the courier delivers; null for a pickup. */
     deliveryAddress: varchar('delivery_address', { length: 500 }),
+    /**
+     * WGS 84 point of the delivery address (FUL-02), used for the zone check.
+     * Courier only; null on courier shipments placed before FUL-02.
+     */
+    deliveryLatitude: doublePrecision('delivery_latitude'),
+    deliveryLongitude: doublePrecision('delivery_longitude'),
     publicMetadata: jsonb('public_metadata')
       .$type<Record<string, unknown>>()
       .notNull()
@@ -77,9 +88,98 @@ export const shipments = pgTable(
       'shipments_delivery_address',
       sql`(${t.method} = 'courier') = (${t.deliveryAddress} is not null) and coalesce(length(trim(${t.deliveryAddress})), 1) > 0`,
     ),
+    check(
+      'shipments_delivery_point',
+      sql`(${t.deliveryLatitude} is null) = (${t.deliveryLongitude} is null) and (${t.method} = 'courier' or ${t.deliveryLatitude} is null) and coalesce(${t.deliveryLatitude}, 0) between -90 and 90 and coalesce(${t.deliveryLongitude}, 0) between -180 and 180`,
+    ),
+  ],
+);
+
+const money = (name: string) => bigint(name, { mode: 'bigint' }).notNull();
+
+/**
+ * A delivery zone of a store (FUL-02, ADR-8): a radius band around the store.
+ * An address belongs to the smallest zone whose radius covers it; a store
+ * without zones does not deliver. Replaced as a whole set, so placed orders
+ * copy what they need into `shipping_rates` instead of referencing a zone.
+ */
+export const deliveryZones = pgTable(
+  'delivery_zones',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    /** Outer radius, straight-line meters from the store. */
+    radiusM: integer('radius_m').notNull(),
+    /** Delivery cost, minor units of the network currency. */
+    cost: money('cost'),
+    /** Goods total (lines after discounts) needed for delivery to this zone. */
+    minOrderTotal: money('min_order_total').default(sql`0`),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex('delivery_zones_location_radius_unique').on(
+      t.locationId,
+      t.radiusM,
+    ),
+    check('delivery_zones_radius', sql`${t.radiusM} between 1 and 100000`),
+    check('delivery_zones_cost', sql`${t.cost} >= 0`),
+    check('delivery_zones_min_order_total', sql`${t.minOrderTotal} >= 0`),
+  ],
+);
+
+/**
+ * A delivery option computed at checkout (FUL-02, init.md §4.7): one per
+ * available method, the chosen one selected. The cost is frozen here, so
+ * changing zones never changes a placed order.
+ */
+export const shippingRates = pgTable(
+  'shipping_rates',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    shipmentId: uuid('shipment_id')
+      .notNull()
+      .references(() => shipments.id),
+    method: shipmentMethod('method').notNull(),
+    cost: money('cost'),
+    isSelected: boolean('is_selected').notNull().default(false),
+    /** Radius of the matched zone (courier); a copy, not a reference. */
+    zoneRadiusM: integer('zone_radius_m'),
+    /** Straight-line meters from the store to the address (courier). */
+    distanceM: integer('distance_m'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('shipping_rates_shipment_method_unique').on(
+      t.shipmentId,
+      t.method,
+    ),
+    uniqueIndex('shipping_rates_one_selected')
+      .on(t.shipmentId)
+      .where(sql`${t.isSelected}`),
+    check('shipping_rates_cost', sql`${t.cost} >= 0`),
+    check(
+      'shipping_rates_zone',
+      sql`(${t.zoneRadiusM} is null) = (${t.distanceM} is null) and (${t.method} = 'courier' or ${t.zoneRadiusM} is null) and coalesce(${t.distanceM}, 0) <= coalesce(${t.zoneRadiusM}, 0)`,
+    ),
   ],
 );
 
 export type ShipmentRow = typeof shipments.$inferSelect;
+export type DeliveryZoneRow = typeof deliveryZones.$inferSelect;
+export type ShippingRateRow = typeof shippingRates.$inferSelect;
 export type ShipmentMethod = (typeof shipmentMethod.enumValues)[number];
 export type ShipmentState = (typeof shipmentState.enumValues)[number];

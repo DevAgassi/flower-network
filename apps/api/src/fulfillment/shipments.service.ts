@@ -1,11 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { Database, Transaction } from '../database/database.module.js';
 import {
   type ShipmentMethod,
   type ShipmentRow,
+  type ShippingRateRow,
   shipments,
+  shippingRates,
 } from './fulfillment.schema.js';
+import type { AvailableShippingOption, GeoPoint } from './shipping-options.js';
 import {
   nextShipmentState,
   type ShipmentEvent,
@@ -18,6 +21,20 @@ export interface NewShipment {
   method: ShipmentMethod;
   /** Required for `courier`, ignored for `pickup`. */
   address?: string;
+  /** The delivery point; required for `courier`, ignored for `pickup`. */
+  point?: GeoPoint;
+  /**
+   * The available options computed at checkout; stored as the shipment's
+   * rates, the one of `method` selected. Must contain `method`.
+   */
+  rates: readonly AvailableShippingOption[];
+}
+
+/** A new shipment with its frozen rates. */
+export interface CreatedShipment {
+  shipment: ShipmentRow;
+  rates: ShippingRateRow[];
+  selectedRate: ShippingRateRow;
 }
 
 /** Result of applying an event: the updated row, or the refused one. */
@@ -26,27 +43,53 @@ export type ShipmentApplyResult =
   | { applied: false; shipment: ShipmentRow };
 
 /**
- * Shipments of orders (FUL-01). Every method runs in the caller's
+ * Shipments of orders (FUL-01) with their frozen rates (FUL-02). Every method runs in the caller's
  * transaction: the orders module creates the shipment while placing and moves
  * it while transitioning the order, so both commit together.
  */
 @Injectable()
 export class ShipmentsService {
-  /** Inserts the order's shipment, `pending`. */
-  async create(tx: Transaction, input: NewShipment): Promise<ShipmentRow> {
-    if (input.method === 'courier' && !input.address) {
-      throw new Error('A courier shipment needs an address');
+  /**
+   * Inserts the order's shipment, `pending`, with its rates; the rate of the
+   * chosen method is selected and its cost is what the order charges.
+   */
+  async create(tx: Transaction, input: NewShipment): Promise<CreatedShipment> {
+    const courier = input.method === 'courier';
+    if (courier && (!input.address || !input.point)) {
+      throw new Error('A courier shipment needs an address and a point');
     }
-    const [row] = await tx
+    if (!input.rates.some((r) => r.method === input.method)) {
+      throw new Error(`No ${input.method} rate to select`);
+    }
+    const [shipment] = await tx
       .insert(shipments)
       .values({
         orderId: input.orderId,
         locationId: input.locationId,
         method: input.method,
-        deliveryAddress: input.method === 'courier' ? input.address! : null,
+        deliveryAddress: courier ? input.address! : null,
+        deliveryLatitude: courier ? input.point!.latitude : null,
+        deliveryLongitude: courier ? input.point!.longitude : null,
       })
       .returning();
-    return row!;
+    const rates = await tx
+      .insert(shippingRates)
+      .values(
+        input.rates.map((r) => ({
+          shipmentId: shipment!.id,
+          method: r.method,
+          cost: r.cost,
+          isSelected: r.method === input.method,
+          zoneRadiusM: r.method === 'courier' ? r.zoneRadiusM : null,
+          distanceM: r.method === 'courier' ? r.distanceM : null,
+        })),
+      )
+      .returning();
+    return {
+      shipment: shipment!,
+      rates,
+      selectedRate: rates.find((r) => r.isSelected)!,
+    };
   }
 
   /**
@@ -76,16 +119,29 @@ export class ShipmentsService {
     return { applied: true, shipment: updated! };
   }
 
-  /** The order's shipment; throws when missing (see `apply`). */
+  /**
+   * The order's shipment with its selected rate; throws when either is
+   * missing (every order gets both at placement or by the FUL-02 backfill).
+   */
   async forOrder(
     db: Database | Transaction,
     orderId: string,
-  ): Promise<ShipmentRow> {
-    const [shipment] = await db
-      .select()
+  ): Promise<{ shipment: ShipmentRow; selectedRate: ShippingRateRow }> {
+    const [row] = await db
+      .select({ shipment: shipments, selectedRate: shippingRates })
       .from(shipments)
+      .leftJoin(
+        shippingRates,
+        and(
+          eq(shippingRates.shipmentId, shipments.id),
+          eq(shippingRates.isSelected, true),
+        ),
+      )
       .where(eq(shipments.orderId, orderId));
-    if (!shipment) throw new Error(`Order ${orderId} has no shipment`);
-    return shipment;
+    if (!row) throw new Error(`Order ${orderId} has no shipment`);
+    if (!row.selectedRate) {
+      throw new Error(`Shipment ${row.shipment.id} has no selected rate`);
+    }
+    return { shipment: row.shipment, selectedRate: row.selectedRate };
   }
 }

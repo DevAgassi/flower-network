@@ -50,7 +50,7 @@ Details: [Price calculator](calculator.md).
 ## Not yet
 
 - Promotions, rules, coupon codes, percentage discounts and their rounding: PRI-02.
-- Delivery zones and rates: FUL-02.
+- Delivery zones and rates: done in [Fulfillment](../fulfillment/delivery-zones.md) (FUL-02).
 - Storing totals and adjustments (`orders` columns, `order_adjustments`): ORD-01, ORD-06.
 - Taxes (prices are tax-inclusive), price lists per location or channel, multi-currency.
 - Spreading an order-level discount over lines (partial refunds): ORD-04, PAY-03.

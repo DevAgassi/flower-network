@@ -25,14 +25,24 @@ import {
   orderItems,
   orders,
 } from '../src/orders/orders.schema.js';
-import { shipments } from '../src/fulfillment/fulfillment.schema.js';
+import {
+  deliveryZones,
+  shipments,
+  shippingRates,
+} from '../src/fulfillment/fulfillment.schema.js';
 
 /** Every slug, SKU and location name made here starts with the run's tag. */
 const TAG = `e2e${randomUUID().slice(0, 8)}`;
 
 const contact = { name: 'Olena Test', phone: '+380 44 000 00 00' };
 const pickup = { method: 'pickup' };
-const courier = { method: 'courier', address: 'Khreshchatyk 1, apt 5, Kyiv' };
+/** About 1.1 km north of the test shops, inside their free 5 km zone. */
+const courier = {
+  method: 'courier',
+  address: 'Khreshchatyk 1, apt 5, Kyiv',
+  latitude: 50.46,
+  longitude: 30.52,
+};
 
 describe('Orders (e2e)', () => {
   let app: INestApplication<App>;
@@ -149,6 +159,15 @@ describe('Orders (e2e)', () => {
     await staff('admin', 'admin', []);
     await staff('florist', 'florist', [SHOP]);
     await staff('courier', 'courier', [SHOP]);
+    // Free delivery within 5 km, so the totals here are the goods only; the
+    // priced zones are covered by delivery.e2e-spec.ts.
+    for (const id of [SHOP, OTHER_SHOP]) {
+      await http()
+        .put(`/locations/${id}/delivery-zones`)
+        .set('Authorization', `Bearer ${sessions.owner}`)
+        .send({ zones: [{ radiusM: 5000, cost: '0' }] })
+        .expect(200);
+    }
   });
 
   afterAll(async () => {
@@ -166,6 +185,17 @@ describe('Orders (e2e)', () => {
           .delete(orderAdjustments)
           .where(inArray(orderAdjustments.orderId, ours));
         await db.delete(orderItems).where(inArray(orderItems.orderId, ours));
+        const ourShipments = (
+          await db
+            .select({ id: shipments.id })
+            .from(shipments)
+            .where(inArray(shipments.orderId, ours))
+        ).map((s) => s.id);
+        if (ourShipments.length) {
+          await db
+            .delete(shippingRates)
+            .where(inArray(shippingRates.shipmentId, ourShipments));
+        }
         await db.delete(shipments).where(inArray(shipments.orderId, ours));
         await db.delete(orders).where(inArray(orders.id, ours));
       }
@@ -184,6 +214,9 @@ describe('Orders (e2e)', () => {
     if (userIds.length)
       await db.delete(users).where(inArray(users.id, userIds));
     if (locationIds.length) {
+      await db
+        .delete(deliveryZones)
+        .where(inArray(deliveryZones.locationId, locationIds));
       await db.delete(locations).where(inArray(locations.id, locationIds));
     }
     const ourProducts = await db
@@ -244,7 +277,7 @@ describe('Orders (e2e)', () => {
       paymentTotal: '0',
       adjustments: [],
       shipmentState: 'pending',
-      shipment: { method: 'pickup', state: 'pending' },
+      shipment: { method: 'pickup', state: 'pending', cost: '0' },
     });
     expect(body.order.total).toBe('45100');
     expect(body.order.number).toMatch(/^R[0-9]{9}$/);
@@ -302,6 +335,7 @@ describe('Orders (e2e)', () => {
     expect(again.body.order.shipment).toEqual({
       method: 'pickup',
       state: 'pending',
+      cost: '0',
     });
     const rows = await db
       .select({ id: orders.id })
@@ -359,13 +393,18 @@ describe('Orders (e2e)', () => {
       shipment: pickup,
     }).expect(400);
     await place(cartToken, {}).expect(400);
-    // The shipment: required, a known method, an address for the courier.
+    // The shipment: required, a known method, an address and a point for
+    // the courier.
     for (const shipment of [
       undefined,
       { method: 'drone' },
       { method: 'courier' },
-      { method: 'courier', address: '   ' },
-      { method: 'courier', address: 'x'.repeat(501) },
+      { ...courier, address: '   ' },
+      { ...courier, address: 'x'.repeat(501) },
+      { method: 'courier', address: courier.address },
+      { ...courier, latitude: undefined },
+      { ...courier, latitude: 91 },
+      { ...courier, longitude: '30.52' },
     ]) {
       await place(cartToken, { contact, shipment }).expect(400);
     }
@@ -552,8 +591,12 @@ describe('Orders (e2e)', () => {
           method: 'courier',
           state: 'shipped',
           address: courier.address,
+          latitude: courier.latitude,
+          longitude: courier.longitude,
+          cost: '0',
         },
       });
+      expect(shipped.body.shipment.distanceM).toBeGreaterThan(1000);
       const guest = await http()
         .get('/orders/guest')
         .set('X-Order-Token', token)
@@ -561,6 +604,7 @@ describe('Orders (e2e)', () => {
       expect(guest.body.shipment).toEqual({
         method: 'courier',
         state: 'shipped',
+        cost: '0',
       });
       expect(JSON.stringify(guest.body)).not.toContain(courier.address);
 

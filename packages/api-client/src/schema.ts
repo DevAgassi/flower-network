@@ -1254,6 +1254,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cart/shipping-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Delivery options of the cart for an address
+         * @description Public preview for the checkout: pickup is free; courier is priced by the store's delivery zone of the point, or not available with a reason. Uses the cart's current goods total; placing the order computes the options again. Give both coordinates or none (then courier says `address_required` when the store delivers).
+         */
+        get: operations["Cart_shippingRates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cart/location": {
         parameters: {
             query?: never;
@@ -1295,6 +1315,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/locations/{id}/delivery-zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The store's delivery zones
+         * @description Radius bands around the store, smallest first. An address belongs to the smallest zone covering it; a store without zones does not deliver.
+         */
+        get: operations["DeliveryZones_list"];
+        /**
+         * Replace the store's delivery zones
+         * @description Replaces the whole set; an empty list stops courier delivery. Radii are unique. Placed orders keep the cost they were placed with.
+         */
+        put: operations["DeliveryZones_replace"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orders": {
         parameters: {
             query?: never;
@@ -1310,7 +1354,7 @@ export interface paths {
         put?: never;
         /**
          * Place the cart as an order
-         * @description Public. Re-checks the cart in one transaction, snapshots names, SKUs and prices, and deletes the cart. Idempotent per cart: repeating the call with the same cart token returns the same order. The order token is the guest link; keep it and send it as `X-Order-Token`.
+         * @description Public. Re-checks the cart in one transaction, snapshots names, SKUs and prices, and deletes the cart. A courier delivery is priced by the delivery zone of the store that covers the given point (computed again here, never taken from the client); the cost is part of the totals and frozen with the order. Idempotent per cart: repeating the call with the same cart token returns the same order. The order token is the guest link; keep it and send it as `X-Order-Token`.
          */
         post: operations["Orders_place"];
         delete?: never;
@@ -3077,6 +3121,31 @@ export interface components {
          * @enum {string}
          */
         CartIssue: "empty" | "location_required" | "location_unavailable";
+        CartShippingOptions: {
+            options: components["schemas"]["ShippingOption"][];
+        };
+        ShippingOption: {
+            method: components["schemas"]["ShipmentMethod"];
+            available: boolean;
+            /** @description Delivery cost; null when not available */
+            cost: components["schemas"]["MoneyAmount"] | null;
+            /** @description Why the method is not available; null when it is */
+            reason: components["schemas"]["CourierUnavailableReason"] | null;
+            /** @description Straight-line meters from the store to the point (courier, when known) */
+            distanceM: number | null;
+            /** @description Minimum goods total of the matched zone (courier) */
+            minOrderTotal: components["schemas"]["MoneyAmount"] | null;
+        };
+        /**
+         * @description pickup: the customer collects at the store; courier: delivery
+         * @enum {string}
+         */
+        ShipmentMethod: "pickup" | "courier";
+        /**
+         * @description no_delivery: the store has no delivery zones; address_required: no point given; out_of_zone: farther than the largest zone; below_minimum: goods total under the zone minimum
+         * @enum {string}
+         */
+        CourierUnavailableReason: "no_delivery" | "address_required" | "out_of_zone" | "below_minimum";
         SetCartLocationRequest: {
             /** Format: uuid */
             locationId: string;
@@ -3084,6 +3153,35 @@ export interface components {
         SetCartItemRequest: {
             /** @description Quantity of the line, 1–99; replaces the current one */
             qty: number;
+        };
+        DeliveryZones: {
+            /** Format: uuid */
+            locationId: string;
+            /** @description Smallest radius first */
+            zones: components["schemas"]["DeliveryZone"][];
+        };
+        DeliveryZone: {
+            /** Format: uuid */
+            id: string;
+            radiusM: number;
+            cost: components["schemas"]["MoneyAmount"];
+            minOrderTotal: components["schemas"]["MoneyAmount"];
+        };
+        ReplaceDeliveryZonesRequest: {
+            zones: {
+                /** @description Outer radius of the zone, straight-line meters from the store */
+                radiusM: number;
+                /**
+                 * @description Delivery cost in minor units
+                 * @example 12500
+                 */
+                cost: string;
+                /**
+                 * @description Goods total (lines after discounts) needed for delivery to this zone; default 0
+                 * @example 12500
+                 */
+                minOrderTotal?: string;
+            }[];
         };
         PlaceOrderRequest: {
             contact: {
@@ -3104,6 +3202,10 @@ export interface components {
             method: "courier";
             /** @description Delivery address as the customer wrote it */
             address: string;
+            /** @description Delivery point, WGS 84 degrees; decides the delivery zone and cost */
+            latitude: number;
+            /** @description Delivery point, WGS 84 degrees */
+            longitude: number;
         };
         PlacedOrder: {
             /** @description The guest link to the order; send it in the `X-Order-Token` header */
@@ -3155,6 +3257,11 @@ export interface components {
              * @description The line it applies to; null for the whole order
              */
             orderItemId: string | null;
+            /**
+             * Format: uuid
+             * @description The shipment it applies to (the delivery cost); null otherwise
+             */
+            shipmentId: string | null;
             /** @enum {string} */
             sourceType: "promotion" | "shipping" | "manual";
             label: string;
@@ -3165,12 +3272,9 @@ export interface components {
         GuestShipment: {
             method: components["schemas"]["ShipmentMethod"];
             state: components["schemas"]["OrderShipmentState"];
+            /** @description Delivery cost of the selected rate, frozen at placement; 0 for a pickup */
+            cost: components["schemas"]["MoneyAmount"];
         };
-        /**
-         * @description pickup: the customer collects at the store; courier: delivery
-         * @enum {string}
-         */
-        ShipmentMethod: "pickup" | "courier";
         OrderItem: {
             /** Format: uuid */
             id: string;
@@ -3247,8 +3351,15 @@ export interface components {
         StaffShipment: {
             method: components["schemas"]["ShipmentMethod"];
             state: components["schemas"]["OrderShipmentState"];
+            /** @description Delivery cost of the selected rate, frozen at placement; 0 for a pickup */
+            cost: components["schemas"]["MoneyAmount"];
             /** @description Delivery address; null for a pickup */
             address: string | null;
+            /** @description Delivery point; null for a pickup and for orders placed before delivery zones */
+            latitude: number | null;
+            longitude: number | null;
+            /** @description Straight-line meters from the store to the delivery point at placement */
+            distanceM: number | null;
         };
         StaffOrderItem: {
             /** Format: uuid */
@@ -8351,6 +8462,59 @@ export interface operations {
             };
         };
     };
+    Cart_shippingRates: {
+        parameters: {
+            query?: {
+                /** @description Delivery point, WGS 84 degrees; together with longitude */
+                latitude?: string;
+                /** @description Delivery point, WGS 84 degrees; together with latitude */
+                longitude?: string;
+            };
+            header: {
+                /** @description The token `POST /cart` returned */
+                "X-Cart-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CartShippingOptions"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown or expired cart */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The cart has no active store */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     Cart_setLocation: {
         parameters: {
             query?: never;
@@ -8490,6 +8654,120 @@ export interface operations {
             };
         };
     };
+    DeliveryZones_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryZones"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown location */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    DeliveryZones_replace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceDeliveryZonesRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryZones"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `locations:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown location */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The location is a warehouse */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     Orders_list: {
         parameters: {
             query?: {
@@ -8584,7 +8862,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description The cart is not ready; the message lists the issues */
+            /** @description The cart is not ready (the message lists the issues), or courier delivery is not available for the address */
             409: {
                 headers: {
                     [name: string]: unknown;

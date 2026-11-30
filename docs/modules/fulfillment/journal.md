@@ -9,6 +9,16 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+## 2026-11-30 · The seed could not find DeliveryZonesService (FUL-02)
+
+**Symptom.** `pnpm db:seed` failed with `Nest could not find DeliveryZonesService element`.
+
+**Cause.** `SeedModule` imports the business modules it needs explicitly instead of `AppModule`, so a module the seed starts writing through is missing from its injector.
+
+**Fix.** `FulfillmentModule` is added to the imports of [`seed.module.ts`](../../../apps/api/src/seed/seed.module.ts).
+
+**Lesson.** When the seed starts using a new module's service, add that module to `SeedModule`.
+
 ## 2026-11-30 · PostgreSQL 17 has no `uuidv7()` for the backfill (FUL-01)
 
 **Symptom.** The migration needed a primary key for one shipment per existing order, and `uuidv7()` does not exist in PostgreSQL 17.
