@@ -1,0 +1,81 @@
+import type { OrderPaymentState, OrderState } from './orders.schema.js';
+
+/** One event of a machine: the states it may start from and where it leads. */
+export interface Transition<S extends string> {
+  from: readonly S[];
+  to: S;
+}
+
+/** A machine: every event it knows, by name. */
+export type Machine<S extends string, E extends string> = Readonly<
+  Record<E, Transition<S>>
+>;
+
+/**
+ * Fulfilment state of an order (init.md §4.5.3). `completed`, `cancelled` and
+ * `pickup_expired` are terminal. An order with the courier is not cancelled:
+ * a failed delivery is a return (ORD-04). `expire_pickup` is the system's
+ * (ORD-03 worker), never a staff action.
+ */
+export const ORDER_STATE_MACHINE = {
+  confirm: { from: ['placed'], to: 'confirmed' },
+  start_assembly: { from: ['confirmed'], to: 'assembling' },
+  mark_ready: { from: ['assembling'], to: 'ready_for_pickup' },
+  dispatch: { from: ['assembling'], to: 'in_delivery' },
+  complete: { from: ['ready_for_pickup', 'in_delivery'], to: 'completed' },
+  cancel: {
+    from: ['placed', 'confirmed', 'assembling', 'ready_for_pickup'],
+    to: 'cancelled',
+  },
+  expire_pickup: { from: ['ready_for_pickup'], to: 'pickup_expired' },
+} as const satisfies Machine<OrderState, string>;
+
+export type OrderEvent = keyof typeof ORDER_STATE_MACHINE;
+export const ORDER_EVENTS = Object.keys(ORDER_STATE_MACHINE) as OrderEvent[];
+
+/**
+ * Payment state of an order, independent of the fulfilment state. Driven by
+ * payments (PAY-01/PAY-02) and the POS handover (POS-05), never by hand.
+ */
+export const PAYMENT_STATE_MACHINE = {
+  pay: { from: ['pending', 'failed'], to: 'paid' },
+  fail: { from: ['pending'], to: 'failed' },
+  refund: { from: ['paid', 'partially_refunded'], to: 'refunded' },
+  refund_partially: {
+    from: ['paid', 'partially_refunded'],
+    to: 'partially_refunded',
+  },
+} as const satisfies Machine<OrderPaymentState, string>;
+
+export type PaymentEvent = keyof typeof PAYMENT_STATE_MACHINE;
+export const PAYMENT_EVENTS = Object.keys(
+  PAYMENT_STATE_MACHINE,
+) as PaymentEvent[];
+
+/** The state `event` leads to from `current`, or `null` if not allowed. */
+function nextState<S extends string, E extends string>(
+  machine: Machine<S, E>,
+  current: S,
+  event: E,
+): S | null {
+  const transition = machine[event];
+  return transition.from.includes(current) ? transition.to : null;
+}
+
+/** The order state `event` leads to from `current`; `null` if not allowed. */
+export const nextOrderState = (
+  current: OrderState,
+  event: OrderEvent,
+): OrderState | null =>
+  nextState<OrderState, OrderEvent>(ORDER_STATE_MACHINE, current, event);
+
+/** The payment state `event` leads to from `current`; `null` if not allowed. */
+export const nextPaymentState = (
+  current: OrderPaymentState,
+  event: PaymentEvent,
+): OrderPaymentState | null =>
+  nextState<OrderPaymentState, PaymentEvent>(
+    PAYMENT_STATE_MACHINE,
+    current,
+    event,
+  );

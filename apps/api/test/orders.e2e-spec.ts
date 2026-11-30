@@ -141,6 +141,7 @@ describe('Orders (e2e)', () => {
     );
 
     await staff('owner', 'owner', []);
+    await staff('admin', 'admin', []);
     await staff('florist', 'florist', [SHOP]);
     await staff('courier', 'courier', [SHOP]);
   });
@@ -432,5 +433,118 @@ describe('Orders (e2e)', () => {
         total: there.total,
       }),
     ]);
+  });
+
+  describe('state machine', () => {
+    /** A freshly placed order at `locationId`: its number and guest token. */
+    const placedOrder = async (locationId = SHOP) => {
+      const rose = await newVariant();
+      await stock(rose.id, locationId);
+      const { body } = await place(
+        await filledCart(locationId, [{ variantId: rose.id, qty: 1 }]),
+      ).expect(201);
+      return { number: body.order.number as string, token: body.token };
+    };
+    const send = (who: string, number: string, event: string) =>
+      as(who).post(`/orders/${number}/transitions`, { event });
+    const stateOf = async (number: string) =>
+      (await as('owner').get(`/orders/${number}`).expect(200)).body.state;
+
+    it('walks the pickup path and shows each state to the guest', async () => {
+      const { number, token } = await placedOrder();
+      for (const [event, state] of [
+        ['confirm', 'confirmed'],
+        ['start_assembly', 'assembling'],
+        ['mark_ready', 'ready_for_pickup'],
+        ['complete', 'completed'],
+      ]) {
+        const { body } = await send('florist', number, event!).expect(200);
+        expect(body).toMatchObject({ number, state, paymentState: 'pending' });
+        expect(body.contact.name).toBe(contact.name);
+        const guest = await http()
+          .get('/orders/guest')
+          .set('X-Order-Token', token)
+          .expect(200);
+        expect(guest.body.state).toBe(state);
+      }
+      // Terminal: nothing leaves `completed`.
+      for (const event of ['confirm', 'complete']) {
+        await send('florist', number, event).expect(409);
+      }
+      await as('owner').post(`/orders/${number}/cancel`).expect(409);
+      expect(await stateOf(number)).toBe('completed');
+    });
+
+    it('walks the courier path', async () => {
+      const { number } = await placedOrder();
+      for (const event of ['confirm', 'start_assembly', 'dispatch']) {
+        await send('florist', number, event).expect(200);
+      }
+      await as('owner').post(`/orders/${number}/cancel`).expect(409);
+      const { body } = await send('florist', number, 'complete').expect(200);
+      expect(body.state).toBe('completed');
+    });
+
+    it('refuses an event not allowed from the current state', async () => {
+      const { number } = await placedOrder();
+      const { body } = await send('florist', number, 'complete').expect(409);
+      expect(body.message).toBe(
+        'Cannot apply complete to an order that is placed',
+      );
+      await send('florist', number, 'start_assembly').expect(409);
+      expect(await stateOf(number)).toBe('placed');
+
+      // Not a staff event, or not an event at all.
+      for (const event of ['cancel', 'expire_pickup', 'pay', 'nope']) {
+        await send('florist', number, event).expect(400);
+      }
+      await as('florist').post(`/orders/${number}/transitions`).expect(400);
+      await send('owner', 'R000000000', 'confirm').expect(404);
+    });
+
+    it('cancels only with orders:cancel, until the courier has it', async () => {
+      const { number, token } = await placedOrder();
+      await as('florist').post(`/orders/${number}/cancel`).expect(403);
+      await as('courier').post(`/orders/${number}/cancel`).expect(403);
+      const { body } = await as('admin')
+        .post(`/orders/${number}/cancel`)
+        .expect(200);
+      expect(body.state).toBe('cancelled');
+      const guest = await http()
+        .get('/orders/guest')
+        .set('X-Order-Token', token)
+        .expect(200);
+      expect(guest.body.state).toBe('cancelled');
+      await as('admin').post(`/orders/${number}/cancel`).expect(409);
+      await send('florist', number, 'confirm').expect(409);
+
+      const ready = (await placedOrder()).number;
+      for (const event of ['confirm', 'start_assembly', 'mark_ready']) {
+        await send('florist', ready, event).expect(200);
+      }
+      await as('owner').post(`/orders/${ready}/cancel`).expect(200);
+    });
+
+    it('limits transitions to the locations and permissions of the user', async () => {
+      const { number } = await placedOrder(OTHER_SHOP);
+      await http()
+        .post(`/orders/${number}/transitions`)
+        .send({ event: 'confirm' })
+        .expect(401);
+      await send('courier', number, 'confirm').expect(403);
+      await send('florist', number, 'confirm').expect(403);
+      expect(await stateOf(number)).toBe('placed');
+      await send('admin', number, 'confirm').expect(200);
+    });
+
+    it('lets exactly one of two concurrent transitions through', async () => {
+      const { number } = await placedOrder();
+      const results = await Promise.all([
+        send('florist', number, 'confirm'),
+        send('owner', number, 'confirm'),
+      ]);
+      expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(await stateOf(number)).toBe('confirmed');
+    });
   });
 });

@@ -22,6 +22,8 @@ export const PERMISSIONS = [
   'procurement:read',
   'procurement:manage',
   'orders:read',
+  'orders:fulfil',
+  'orders:cancel',
   'settings:manage',
 ] as const;
 
@@ -45,6 +47,8 @@ const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'procurement:read',
     'procurement:manage',
     'orders:read',
+    'orders:fulfil',
+    'orders:cancel',
   ],
   florist: [
     'inventory:read',
@@ -53,6 +57,7 @@ const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'inventory:count',
     'inventory:transfer',
     'orders:read',
+    'orders:fulfil',
   ],
   courier: [],
 };

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { emailSchema, phoneSchema } from '../openapi/contact.contract.js';
 import { moneyAmount } from '../openapi/money.contract.js';
 import { pageSchema, paginationQuery } from '../openapi/pagination.contract.js';
+import type { OrderEvent } from './order-state-machine.js';
 import {
   adjustmentSource,
   orderChannel,
@@ -168,3 +169,28 @@ export const listOrdersQuerySchema = z.object({
   state: orderStateSchema.optional(),
 });
 export type ListOrdersQuery = z.infer<typeof listOrdersQuerySchema>;
+
+/**
+ * Events staff send through `/transitions`. `cancel` has its own route (its
+ * own permission); `expire_pickup` is the system's.
+ */
+export const STAFF_ORDER_EVENTS = [
+  'confirm',
+  'start_assembly',
+  'mark_ready',
+  'dispatch',
+  'complete',
+] as const satisfies readonly OrderEvent[];
+
+export const orderTransitionRequestSchema = z
+  .object({
+    event: z.enum(STAFF_ORDER_EVENTS).meta({
+      id: 'StaffOrderEvent',
+      description:
+        'confirm: placed → confirmed; start_assembly: confirmed → assembling; mark_ready: assembling → ready_for_pickup; dispatch: assembling → in_delivery; complete: ready_for_pickup / in_delivery → completed',
+    }),
+  })
+  .meta({ id: 'OrderTransitionRequest' });
+export type OrderTransitionRequest = z.infer<
+  typeof orderTransitionRequestSchema
+>;
