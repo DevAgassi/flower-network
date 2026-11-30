@@ -9,18 +9,25 @@ audience: [developer]
 
 How an order reaches the customer: picked up at the store or taken by a courier. Each order has exactly one shipment (ADR-2), made at checkout from the cart's store. The shipment has its own state machine, driven only by order events.
 
-Roadmap: FUL-01 ([#56](https://github.com/DevAgassi/flower-network/issues/56)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §4.5.3, §4.7, ADR-2](../../../init.md)
+Roadmap: FUL-01 ([#56](https://github.com/DevAgassi/flower-network/issues/56)), FUL-02 ([#57](https://github.com/DevAgassi/flower-network/issues/57)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §4.5.3, §4.7, ADR-2, ADR-8](../../../init.md)
 
 ## Pieces
 
-| Piece                                                | Code                                                                                       | Reference                                  |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------ |
-| Table `shipments`                                    | [`fulfillment.schema.ts`](../../../apps/api/src/fulfillment/fulfillment.schema.ts)         | [Shipments](shipments.md#table)            |
-| Shipment state machine                               | [`shipment-state-machine.ts`](../../../apps/api/src/fulfillment/shipment-state-machine.ts) | [Shipments](shipments.md#states)           |
-| `ShipmentsService`: create, apply an event, read one | [`shipments.service.ts`](../../../apps/api/src/fulfillment/shipments.service.ts)           | [Shipments](shipments.md#shipmentsservice) |
-| `FulfillmentModule`                                  | [`fulfillment.module.ts`](../../../apps/api/src/fulfillment/fulfillment.module.ts)         | [Shipments](shipments.md#shipmentsservice) |
+| Piece                                                | Code                                                                                             | Reference                                       |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| Table `shipments`                                    | [`fulfillment.schema.ts`](../../../apps/api/src/fulfillment/fulfillment.schema.ts)               | [Shipments](shipments.md#table)                 |
+| Shipment state machine                               | [`shipment-state-machine.ts`](../../../apps/api/src/fulfillment/shipment-state-machine.ts)       | [Shipments](shipments.md#states)                |
+| `ShipmentsService`: create, apply an event, read one | [`shipments.service.ts`](../../../apps/api/src/fulfillment/shipments.service.ts)                 | [Shipments](shipments.md#shipmentsservice)      |
+| `FulfillmentModule`                                  | [`fulfillment.module.ts`](../../../apps/api/src/fulfillment/fulfillment.module.ts)               | [Shipments](shipments.md#shipmentsservice)      |
+| Table `delivery_zones` (radius bands, ADR-8)         | [`fulfillment.schema.ts`](../../../apps/api/src/fulfillment/fulfillment.schema.ts)               | [Zones](delivery-zones.md#zones-adr-8)          |
+| Table `shipping_rates` (frozen rates)                | [`fulfillment.schema.ts`](../../../apps/api/src/fulfillment/fulfillment.schema.ts)               | [Zones](delivery-zones.md#frozen-rates)         |
+| Shipping options: distance, zone match, reasons      | [`shipping-options.ts`](../../../apps/api/src/fulfillment/shipping-options.ts)                   | [Zones](delivery-zones.md#options)              |
+| `DeliveryZonesService`: list, replace, options       | [`delivery-zones.service.ts`](../../../apps/api/src/fulfillment/delivery-zones.service.ts)       | [Zones](delivery-zones.md#deliveryzonesservice) |
+| Endpoints `/locations/{id}/delivery-zones`           | [`delivery-zones.controller.ts`](../../../apps/api/src/fulfillment/delivery-zones.controller.ts) | [Zones](delivery-zones.md#endpoints)            |
 
-Tests: [`shipment-state-machine.spec.ts`](../../../apps/api/src/fulfillment/shipment-state-machine.spec.ts), the "order events moving the shipment" cases in [`order-state-machine.spec.ts`](../../../apps/api/src/orders/order-state-machine.spec.ts), [`orders.e2e-spec.ts`](../../../apps/api/test/orders.e2e-spec.ts).
+Guide for staff: [Set up delivery zones](guides/delivery-zones.md).
+
+Tests: [`shipping-options.spec.ts`](../../../apps/api/src/fulfillment/shipping-options.spec.ts), [`delivery.e2e-spec.ts`](../../../apps/api/test/delivery.e2e-spec.ts), [`shipment-state-machine.spec.ts`](../../../apps/api/src/fulfillment/shipment-state-machine.spec.ts), the "order events moving the shipment" cases in [`order-state-machine.spec.ts`](../../../apps/api/src/orders/order-state-machine.spec.ts), [`orders.e2e-spec.ts`](../../../apps/api/test/orders.e2e-spec.ts).
 
 ## How it fits together
 
@@ -31,10 +38,14 @@ flowchart LR
   tr -- apply shipment event, same tx --> sh[ShipmentsService]
   tr --> o[(orders.state,<br/>orders.shipment_state)]
   sh --> s[(shipments)]
-  place[OrdersService.placeFromCart] -- create, same tx --> sh
+  place[OrdersService.placeFromCart] -- create + rates, same tx --> sh
+  place -- options, same tx --> dz[DeliveryZonesService]
+  cart[CartController<br/>GET /cart/shipping-rates] -- preview --> dz
+  dz --> z[(delivery_zones)]
+  sh --> r[(shipping_rates)]
 ```
 
-The dependency points one way: `OrdersModule` imports `FulfillmentModule`, never the reverse. That is why there is no shipment endpoint: staff act on order events, and the order moves its shipment.
+The dependency points one way: `OrdersModule` imports `FulfillmentModule`, never the reverse. That is why there is no shipment endpoint: staff act on order events, and the order moves its shipment. `CartModule` and `OrdersModule` both import `FulfillmentModule`; the cart preview and the placement ask `DeliveryZonesService` for the options, so both use the same rules.
 
 ## Rules
 
@@ -42,11 +53,15 @@ The dependency points one way: `OrdersModule` imports `FulfillmentModule`, never
 - A shipment changes state only through `ShipmentsService.apply`, called by `OrderTransitions` in the order's transaction.
 - `orders.shipment_state` is the order-level summary of its shipments and always mirrors the shipment (one shipment today).
 - Courier shipments need a delivery address; pickup shipments have none.
-- Every store offers both methods for now.
+- Pickup is always available and free. A courier is offered only by a store with delivery zones, for an address inside one of them and a goods total at or above that zone's minimum ([Zones](delivery-zones.md#options)).
+- A shipment stores one rate per available method; the chosen one is `is_selected` and never changes with the zones.
+- A delivery cost above 0 becomes a `shipping` adjustment of the order, bound to the shipment.
 
 ## Not yet
 
-- Address as coordinates, delivery zones and shipping cost (`shipment_id` on adjustments): FUL-02.
+- Geocoding the address into coordinates: the storefront's job (STF-03); the API takes latitude and longitude.
+- Polygon zones and road distance (would need PostGIS); free-delivery promotions.
+- Changing the method or address after placement.
 - Delivery time slots: FUL-03. Recipient and card message: FUL-04.
 - Courier role permissions and a courier app; history of state changes (ORD-05); outbox events (NTF-02).
 

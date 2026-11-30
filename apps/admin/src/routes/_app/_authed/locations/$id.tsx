@@ -8,6 +8,7 @@ import {
 import { useServerFn } from '@tanstack/react-start';
 import { useTranslations } from 'use-intl';
 import { ConfirmDialog } from '#/components/confirm-dialog';
+import { DeliveryZonesEditor } from '#/components/delivery-zones-editor';
 import {
   LocationForm,
   type LocationFormValues,
@@ -16,19 +17,28 @@ import { Alert, AlertDescription } from '#/components/ui/alert';
 import { Badge } from '#/components/ui/badge';
 import { Button } from '#/components/ui/button';
 import type { ApiError } from '#/server/failure';
-import { getLocation, updateLocation } from '#/server/locations.functions';
+import {
+  getDeliveryZones,
+  getLocation,
+  updateLocation,
+} from '#/server/locations.functions';
 
 export const Route = createFileRoute('/_app/_authed/locations/$id')({
   loader: async ({ params }) => {
     const location = await getLocation({ data: { id: params.id } });
     if (!location) throw notFound();
-    return location;
+    // Only stores deliver; a warehouse has no zones.
+    const zones =
+      location.kind === 'store'
+        ? await getDeliveryZones({ data: { id: params.id } })
+        : null;
+    return { location, zones: zones?.zones ?? null };
   },
   component: LocationDetail,
 });
 
 function LocationDetail() {
-  const location = Route.useLoaderData();
+  const { location, zones } = Route.useLoaderData();
   const t = useTranslations('locations.detail');
   const common = useTranslations('common');
   const statuses = useTranslations('locations.statuses');
@@ -129,6 +139,13 @@ function LocationDetail() {
           </Button>
         )}
       </div>
+      {zones && (
+        <DeliveryZonesEditor
+          key={zones.map((z) => z.id).join(',')}
+          locationId={location.id}
+          zones={zones}
+        />
+      )}
       <ConfirmDialog
         open={confirmArchive}
         onOpenChange={setConfirmArchive}

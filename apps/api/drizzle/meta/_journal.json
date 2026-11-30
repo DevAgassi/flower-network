@@ -169,6 +169,13 @@
       "when": 1796059568133,
       "tag": "0023_shipments",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796063701196,
+      "tag": "0024_delivery-zones",
+      "breakpoints": true
     }
   ]
 }

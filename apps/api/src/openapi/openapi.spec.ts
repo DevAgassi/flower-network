@@ -54,6 +54,7 @@ describe('OpenAPI document', () => {
       'GET /availability',
       'GET /cart',
       'POST /cart',
+      'GET /cart/shipping-rates',
       'PUT /cart/location',
       'PUT /cart/items/{variantId}',
       'DELETE /cart/items/{variantId}',

@@ -91,7 +91,7 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Place the cart as an order',
     description:
-      'Public. Re-checks the cart in one transaction, snapshots names, SKUs and prices, and deletes the cart. Idempotent per cart: repeating the call with the same cart token returns the same order. The order token is the guest link; keep it and send it as `X-Order-Token`.',
+      'Public. Re-checks the cart in one transaction, snapshots names, SKUs and prices, and deletes the cart. A courier delivery is priced by the delivery zone of the store that covers the given point (computed again here, never taken from the client); the cost is part of the totals and frozen with the order. Idempotent per cart: repeating the call with the same cart token returns the same order. The order token is the guest link; keep it and send it as `X-Order-Token`.',
   })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -107,7 +107,7 @@ export class OrdersController {
   @ApiResponse(
     error(
       HttpStatus.CONFLICT,
-      'The cart is not ready; the message lists the issues',
+      'The cart is not ready (the message lists the issues), or courier delivery is not available for the address',
     ),
   )
   async place(
@@ -290,9 +290,11 @@ function toStaffDto(view: OrderView, user: AuthenticatedUser): StaffOrderDto {
       email: view.order.contactEmail,
     },
     shipment: {
-      method: view.shipment.method,
-      state: view.shipment.state,
+      ...shipmentDto(view),
       address: view.shipment.deliveryAddress,
+      latitude: view.shipment.deliveryLatitude,
+      longitude: view.shipment.deliveryLongitude,
+      distanceM: view.selectedRate.distanceM,
     },
     items: view.items.map((i) => ({
       ...toItemDto(i),
@@ -316,23 +318,28 @@ function toItemDto(i: OrderView['items'][number]) {
   };
 }
 
-function toGuestDto({
-  order,
-  items,
-  adjustments,
-  shipment,
-}: OrderView): GuestOrderDto {
+function shipmentDto({ shipment, selectedRate }: OrderView) {
+  return {
+    method: shipment.method,
+    state: shipment.state,
+    cost: toMoney(selectedRate.cost),
+  };
+}
+
+function toGuestDto(view: OrderView): GuestOrderDto {
+  const { order, items, adjustments } = view;
   return {
     number: order.number,
     state: order.state,
     paymentState: order.paymentState,
     shipmentState: order.shipmentState,
-    shipment: { method: shipment.method, state: shipment.state },
+    shipment: shipmentDto(view),
     locationId: order.locationId,
     placedAt: order.placedAt.toISOString(),
     items: items.map(toItemDto),
     adjustments: adjustments.map((a) => ({
       orderItemId: a.orderItemId,
+      shipmentId: a.shipmentId,
       sourceType: a.sourceType,
       label: a.label,
       amount: toMoney(a.amount),

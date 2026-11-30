@@ -112,3 +112,54 @@ export const updateLocation = createServerFn({ method: 'POST' })
       return { ok: true, location: data };
     },
   );
+
+export type DeliveryZones = ApiSchemas['DeliveryZones'];
+
+/** The store's delivery zones, or null when the API answers 404. */
+export const getDeliveryZones = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .validator(z.object({ id: idSchema }))
+  .handler(async ({ context, data: { id } }): Promise<DeliveryZones | null> => {
+    const { data, response } = await context.api.GET(
+      '/locations/{id}/delivery-zones',
+      { params: { path: { id } } },
+    );
+    if (data) return data;
+    onUnauthorized(response);
+    if (response.status === 404) return null;
+    throw new Error(`API responded ${response.status}`);
+  });
+
+// Mirrors apps/api/src/fulfillment/fulfillment.contract.ts.
+const moneySchema = z.string().regex(/^\d{1,11}$/);
+
+/** Replaces the whole set; the editor only shows it for stores. */
+export const replaceDeliveryZones = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(
+    z.object({
+      id: idSchema,
+      zones: z
+        .array(
+          z.object({
+            radiusM: z.number().int().min(1).max(100_000),
+            cost: moneySchema,
+            minOrderTotal: moneySchema,
+          }),
+        )
+        .max(20),
+    }),
+  )
+  .handler(
+    async ({
+      context,
+      data: { id, zones },
+    }): Promise<{ ok: true; zones: DeliveryZones } | Failure> => {
+      const { data, response } = await context.api.PUT(
+        '/locations/{id}/delivery-zones',
+        { params: { path: { id } }, body: { zones } },
+      );
+      if (!data) return failure(response);
+      return { ok: true, zones: data };
+    },
+  );

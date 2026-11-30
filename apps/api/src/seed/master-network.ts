@@ -8,7 +8,12 @@ import {
   updateLocationRequestSchema,
 } from '../locations/locations.contract.js';
 import { createSupplierRequestSchema } from '../procurement/procurement.contract.js';
-import { buildLocations, buildSuppliers, staffName } from './network-data.js';
+import {
+  buildLocations,
+  buildSuppliers,
+  DELIVERY_ZONES,
+  staffName,
+} from './network-data.js';
 import type { SeedProfile } from './profiles.js';
 import { SEED_STAFF_DOMAIN } from './reset.js';
 import type { Random } from './random.js';
@@ -23,7 +28,10 @@ export interface Network {
   suppliers: SeedSupplier[];
 }
 
-/** Locations, staff and suppliers, in this order (staff need location ids). */
+/**
+ * Locations with the stores' delivery zones, staff and suppliers, in this
+ * order (staff need location ids).
+ */
 export async function createNetwork(
   services: SeedServices,
   profile: SeedProfile,
@@ -51,6 +59,9 @@ export async function createNetwork(
     .filter((l) => l.kind === 'warehouse')
     .map((l) => ({ id: l.id, name: l.name, storeIds: [] }));
   const storeRows = created.filter((l) => l.kind === 'store');
+  for (const row of storeRows) {
+    await services.deliveryZones.replace(row.id, DELIVERY_ZONES);
+  }
 
   const newStaff = async (
     email: string,

@@ -401,6 +401,27 @@
         "order": "{day}: opening must be earlier than closing."
       }
     },
+    "zones": {
+      "title": "Delivery zones",
+      "hint": "Courier delivery by straight-line distance from the store. An address belongs to the smallest zone that covers it; the minimum is the goods total needed for that zone. Placed orders keep their delivery cost.",
+      "empty": "No zones: this store does not deliver, only pickup.",
+      "radius": "Radius, km",
+      "cost": "Cost, {currency}",
+      "minOrderTotal": "Minimum order, {currency}",
+      "fieldLabel": "{field}, zone {number}",
+      "add": "Add zone",
+      "remove": "Remove",
+      "removeZone": "Remove zone {number}",
+      "saved": "Delivery zones saved.",
+      "problems": {
+        "radius": "Radius must be between 0.001 and 100 km.",
+        "radiusTaken": "Another zone already has this radius.",
+        "costInvalid": "Enter a cost like 80 or 80,50.",
+        "costTooLarge": "The cost is too large.",
+        "minInvalid": "Enter a minimum like 500 or leave it empty.",
+        "minTooLarge": "The minimum is too large."
+      }
+    },
     "create": {
       "title": "Add location",
       "description": "A store needs coordinates; a warehouse can do without.",

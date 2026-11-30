@@ -95,6 +95,7 @@ describe('buildOrderRows', () => {
     expect(rows.adjustments).toEqual([
       {
         lineKey: 'v1',
+        onShipment: false,
         row: {
           sourceType: 'promotion',
           sourceId: 'promo-1',
@@ -104,6 +105,7 @@ describe('buildOrderRows', () => {
       },
       {
         lineKey: null,
+        onShipment: false,
         row: {
           sourceType: 'manual',
           sourceId: null,
@@ -139,21 +141,39 @@ describe('buildOrderRows', () => {
         contact,
       }),
     ).toThrow(/No summary for variant v2/);
-    expect(() =>
-      buildOrderRows({
-        quote: quote([
-          {
-            source: 'shipping',
-            sourceId: null,
-            label: 'Courier',
-            target: { kind: 'shipment' },
-            amount: 15000n,
-          },
-        ]),
-        summaries,
-        contact,
-      }),
-    ).toThrow(/FUL-01/);
+  });
+
+  it('keeps the delivery cost as a shipment adjustment in the totals', () => {
+    const rows = buildOrderRows({
+      quote: quote([
+        {
+          source: 'shipping',
+          sourceId: null,
+          label: 'Delivery',
+          target: { kind: 'shipment' },
+          amount: 15000n,
+        },
+      ]),
+      summaries,
+      contact,
+    });
+    expect(rows.adjustments).toEqual([
+      {
+        lineKey: null,
+        onShipment: true,
+        row: {
+          sourceType: 'shipping',
+          sourceId: null,
+          label: 'Delivery',
+          amount: 15000n,
+        },
+      },
+    ]);
+    expect(rows.order).toMatchObject({
+      shipmentTotal: 15000n,
+      adjustmentTotal: 0n,
+      total: 45100n + 15000n,
+    });
   });
 });
 

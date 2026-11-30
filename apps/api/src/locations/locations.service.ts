@@ -132,6 +132,35 @@ export class LocationsService {
     return rows.length > 0;
   }
 
+  /**
+   * Kind and coordinates of a location, for the delivery radius (FUL-02);
+   * `null` for an unknown id. Reads in `db` when given.
+   */
+  async geo(
+    id: string,
+    db: Database | Transaction = this.db,
+  ): Promise<{
+    kind: LocationKind;
+    point: { latitude: number; longitude: number } | null;
+  } | null> {
+    const [row] = await db
+      .select({
+        kind: locations.kind,
+        latitude: locations.latitude,
+        longitude: locations.longitude,
+      })
+      .from(locations)
+      .where(eq(locations.id, id));
+    if (!row) return null;
+    return {
+      kind: row.kind,
+      point:
+        row.latitude === null || row.longitude === null
+          ? null
+          : { latitude: row.latitude, longitude: row.longitude },
+    };
+  }
+
   async get(id: string): Promise<LocationWithHours> {
     const [row] = await this.db
       .select()

@@ -7724,6 +7724,89 @@
         ]
       }
     },
+    "/cart/shipping-rates": {
+      "get": {
+        "description": "Public preview for the checkout: pickup is free; courier is priced by the store's delivery zone of the point, or not available with a reason. Uses the cart's current goods total; placing the order computes the options again. Give both coordinates or none (then courier says `address_required` when the store delivers).",
+        "operationId": "Cart_shippingRates",
+        "parameters": [
+          {
+            "name": "latitude",
+            "required": false,
+            "in": "query",
+            "description": "Delivery point, WGS 84 degrees; together with longitude",
+            "schema": {
+              "type": "string",
+              "pattern": "^-?\\d{1,3}(\\.\\d{1,20})?$"
+            }
+          },
+          {
+            "name": "longitude",
+            "required": false,
+            "in": "query",
+            "description": "Delivery point, WGS 84 degrees; together with latitude",
+            "schema": {
+              "type": "string",
+              "pattern": "^-?\\d{1,3}(\\.\\d{1,20})?$"
+            }
+          },
+          {
+            "name": "X-Cart-Token",
+            "in": "header",
+            "description": "The token `POST /cart` returned",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CartShippingOptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or expired cart",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The cart has no active store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Delivery options of the cart for an address",
+        "tags": [
+          "cart"
+        ]
+      }
+    },
     "/cart/location": {
       "put": {
         "operationId": "Cart_setLocation",
@@ -7930,9 +8013,176 @@
         ]
       }
     },
+    "/locations/{id}/delivery-zones": {
+      "get": {
+        "description": "Radius bands around the store, smallest first. An address belongs to the smallest zone covering it; a store without zones does not deliver.",
+        "operationId": "DeliveryZones_list",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryZones"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown location",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The store's delivery zones",
+        "tags": [
+          "delivery-zones"
+        ]
+      },
+      "put": {
+        "description": "Replaces the whole set; an empty list stops courier delivery. Radii are unique. Placed orders keep the cost they were placed with.",
+        "operationId": "DeliveryZones_replace",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceDeliveryZonesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryZones"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `locations:manage` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown location",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The location is a warehouse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replace the store's delivery zones",
+        "tags": [
+          "delivery-zones"
+        ],
+        "x-required-permission": "locations:manage"
+      }
+    },
     "/orders": {
       "post": {
-        "description": "Public. Re-checks the cart in one transaction, snapshots names, SKUs and prices, and deletes the cart. Idempotent per cart: repeating the call with the same cart token returns the same order. The order token is the guest link; keep it and send it as `X-Order-Token`.",
+        "description": "Public. Re-checks the cart in one transaction, snapshots names, SKUs and prices, and deletes the cart. A courier delivery is priced by the delivery zone of the store that covers the given point (computed again here, never taken from the client); the cost is part of the totals and frozen with the order. Idempotent per cart: repeating the call with the same cart token returns the same order. The order token is the guest link; keep it and send it as `X-Order-Token`.",
         "operationId": "Orders_place",
         "parameters": [
           {
@@ -7987,7 +8237,7 @@
             }
           },
           "409": {
-            "description": "The cart is not ready; the message lists the issues",
+            "description": "The cart is not ready (the message lists the issues), or courier delivery is not available for the address",
             "content": {
               "application/json": {
                 "schema": {
@@ -13912,6 +14162,93 @@
         ],
         "description": "`empty`: no lines; `location_required`: no store chosen; `location_unavailable`: the chosen store is no longer active"
       },
+      "CartShippingOptions": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShippingOption"
+            }
+          }
+        },
+        "required": [
+          "options"
+        ],
+        "additionalProperties": false
+      },
+      "ShippingOption": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "$ref": "#/components/schemas/ShipmentMethod"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "cost": {
+            "nullable": true,
+            "description": "Delivery cost; null when not available",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "reason": {
+            "nullable": true,
+            "description": "Why the method is not available; null when it is",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CourierUnavailableReason"
+              }
+            ]
+          },
+          "distanceM": {
+            "nullable": true,
+            "description": "Straight-line meters from the store to the point (courier, when known)",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "minOrderTotal": {
+            "nullable": true,
+            "description": "Minimum goods total of the matched zone (courier)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          }
+        },
+        "required": [
+          "method",
+          "available",
+          "cost",
+          "reason",
+          "distanceM",
+          "minOrderTotal"
+        ],
+        "additionalProperties": false
+      },
+      "ShipmentMethod": {
+        "type": "string",
+        "enum": [
+          "pickup",
+          "courier"
+        ],
+        "description": "pickup: the customer collects at the store; courier: delivery"
+      },
+      "CourierUnavailableReason": {
+        "type": "string",
+        "enum": [
+          "no_delivery",
+          "address_required",
+          "out_of_zone",
+          "below_minimum"
+        ],
+        "description": "no_delivery: the store has no delivery zones; address_required: no point given; out_of_zone: farther than the largest zone; below_minimum: goods total under the zone minimum"
+      },
       "SetCartLocationRequest": {
         "type": "object",
         "properties": {
@@ -13937,6 +14274,95 @@
         },
         "required": [
           "qty"
+        ]
+      },
+      "DeliveryZones": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "zones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryZone"
+            },
+            "description": "Smallest radius first"
+          }
+        },
+        "required": [
+          "locationId",
+          "zones"
+        ],
+        "additionalProperties": false
+      },
+      "DeliveryZone": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "radiusM": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "cost": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
+          "minOrderTotal": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          }
+        },
+        "required": [
+          "id",
+          "radiusM",
+          "cost",
+          "minOrderTotal"
+        ],
+        "additionalProperties": false
+      },
+      "ReplaceDeliveryZonesRequest": {
+        "type": "object",
+        "properties": {
+          "zones": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "radiusM": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000,
+                  "description": "Outer radius of the zone, straight-line meters from the store"
+                },
+                "cost": {
+                  "description": "Delivery cost in minor units",
+                  "example": "12500",
+                  "type": "string",
+                  "pattern": "^\\d{1,11}$"
+                },
+                "minOrderTotal": {
+                  "description": "Goods total (lines after discounts) needed for delivery to this zone; default 0",
+                  "example": "12500",
+                  "type": "string",
+                  "pattern": "^\\d{1,11}$"
+                }
+              },
+              "required": [
+                "radiusM",
+                "cost"
+              ]
+            }
+          }
+        },
+        "required": [
+          "zones"
         ]
       },
       "PlaceOrderRequest": {
@@ -14005,11 +14431,25 @@
                 "minLength": 1,
                 "maxLength": 500,
                 "description": "Delivery address as the customer wrote it"
+              },
+              "latitude": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90,
+                "description": "Delivery point, WGS 84 degrees; decides the delivery zone and cost"
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180,
+                "description": "Delivery point, WGS 84 degrees"
               }
             },
             "required": [
               "method",
-              "address"
+              "address",
+              "latitude",
+              "longitude"
             ]
           }
         ],
@@ -14161,6 +14601,13 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
+          "shipmentId": {
+            "nullable": true,
+            "description": "The shipment it applies to (the delivery cost); null otherwise",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
           "sourceType": {
             "type": "string",
             "enum": [
@@ -14183,6 +14630,7 @@
         },
         "required": [
           "orderItemId",
+          "shipmentId",
           "sourceType",
           "label",
           "amount"
@@ -14197,22 +14645,23 @@
           },
           "state": {
             "$ref": "#/components/schemas/OrderShipmentState"
+          },
+          "cost": {
+            "description": "Delivery cost of the selected rate, frozen at placement; 0 for a pickup",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
           }
         },
         "required": [
           "method",
-          "state"
+          "state",
+          "cost"
         ],
         "additionalProperties": false,
         "description": "How the order reaches the customer; no address"
-      },
-      "ShipmentMethod": {
-        "type": "string",
-        "enum": [
-          "pickup",
-          "courier"
-        ],
-        "description": "pickup: the customer collects at the store; courier: delivery"
       },
       "OrderItem": {
         "type": "object",
@@ -14485,16 +14934,44 @@
           "state": {
             "$ref": "#/components/schemas/OrderShipmentState"
           },
+          "cost": {
+            "description": "Delivery cost of the selected rate, frozen at placement; 0 for a pickup",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
           "address": {
             "nullable": true,
             "description": "Delivery address; null for a pickup",
             "type": "string"
+          },
+          "latitude": {
+            "nullable": true,
+            "description": "Delivery point; null for a pickup and for orders placed before delivery zones",
+            "type": "number"
+          },
+          "longitude": {
+            "nullable": true,
+            "type": "number"
+          },
+          "distanceM": {
+            "nullable": true,
+            "description": "Straight-line meters from the store to the delivery point at placement",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           }
         },
         "required": [
           "method",
           "state",
-          "address"
+          "cost",
+          "address",
+          "latitude",
+          "longitude",
+          "distanceM"
         ],
         "additionalProperties": false
       },

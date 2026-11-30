@@ -23,15 +23,22 @@ type OrderValues = Pick<
 type ItemValues = Omit<typeof orderItems.$inferInsert, 'orderId'>;
 type AdjustmentValues = Omit<
   typeof orderAdjustments.$inferInsert,
-  'orderId' | 'orderItemId'
+  'orderId' | 'orderItemId' | 'shipmentId'
 >;
 
 export interface OrderRows {
   order: OrderValues;
   /** In quote order; `key` is the quote's line key. */
   items: { key: string; row: ItemValues }[];
-  /** `lineKey` null for an order-level adjustment. */
-  adjustments: { lineKey: string | null; row: AdjustmentValues }[];
+  /**
+   * `lineKey` null for an order- or shipment-level adjustment; `onShipment`
+   * marks the latter (its `shipment_id` is set once the shipment exists).
+   */
+  adjustments: {
+    lineKey: string | null;
+    onShipment: boolean;
+    row: AdjustmentValues;
+  }[];
 }
 
 /**
@@ -40,8 +47,7 @@ export interface OrderRows {
  * numbers the cart showed. Pure.
  *
  * @throws Error when the quote cannot be stored as is (a caller bug): an
- * unpriced line, a line without its variant summary, or a shipment-level
- * adjustment before shipments exist (FUL-01).
+ * unpriced line or a line without its variant summary.
  */
 export function buildOrderRows(input: {
   quote: Quote;
@@ -75,11 +81,9 @@ export function buildOrderRows(input: {
   });
 
   const adjustments = quote.adjustments.map((a) => {
-    if (a.target.kind === 'shipment') {
-      throw new Error('Shipment adjustments need shipments (FUL-01)');
-    }
     return {
       lineKey: a.target.kind === 'line' ? a.target.lineKey : null,
+      onShipment: a.target.kind === 'shipment',
       row: {
         sourceType: a.source,
         sourceId: a.sourceId,

@@ -2,7 +2,11 @@ import { z } from 'zod';
 import { emailSchema, phoneSchema } from '../openapi/contact.contract.js';
 import { moneyAmount } from '../openapi/money.contract.js';
 import { pageSchema, paginationQuery } from '../openapi/pagination.contract.js';
-import { shipmentMethod } from '../fulfillment/fulfillment.schema.js';
+import {
+  latitudeSchema,
+  longitudeSchema,
+  shipmentMethodSchema,
+} from '../fulfillment/fulfillment.contract.js';
 import type { OrderEvent } from './order-state-machine.js';
 import {
   adjustmentSource,
@@ -41,11 +45,6 @@ const orderShipmentStateSchema = z.enum(orderShipmentState.enumValues).meta({
   description:
     'Shipment state; a new order is `pending`, a pickup becomes `ready`, a courier delivery `shipped`, both end `delivered` or `cancelled`',
 });
-const shipmentMethodSchema = z.enum(shipmentMethod.enumValues).meta({
-  id: 'ShipmentMethod',
-  description: 'pickup: the customer collects at the store; courier: delivery',
-});
-
 const shipmentChoiceSchema = z
   .discriminatedUnion('method', [
     z.object({ method: z.literal('pickup') }),
@@ -53,6 +52,13 @@ const shipmentChoiceSchema = z
       method: z.literal('courier'),
       address: z.string().trim().min(1).max(500).meta({
         description: 'Delivery address as the customer wrote it',
+      }),
+      latitude: latitudeSchema.meta({
+        description:
+          'Delivery point, WGS 84 degrees; decides the delivery zone and cost',
+      }),
+      longitude: longitudeSchema.meta({
+        description: 'Delivery point, WGS 84 degrees',
       }),
     }),
   ])
@@ -99,6 +105,10 @@ export const orderAdjustmentSchema = z
     orderItemId: z.uuid().nullable().meta({
       description: 'The line it applies to; null for the whole order',
     }),
+    shipmentId: z.uuid().nullable().meta({
+      description:
+        'The shipment it applies to (the delivery cost); null otherwise',
+    }),
     sourceType: z.enum(adjustmentSource.enumValues),
     label: z.string(),
     amount: moneyAmount.meta({
@@ -109,7 +119,14 @@ export const orderAdjustmentSchema = z
   .meta({ id: 'OrderAdjustment' });
 
 const guestShipmentSchema = z
-  .object({ method: shipmentMethodSchema, state: orderShipmentStateSchema })
+  .object({
+    method: shipmentMethodSchema,
+    state: orderShipmentStateSchema,
+    cost: moneyAmount.meta({
+      description:
+        'Delivery cost of the selected rate, frozen at placement; 0 for a pickup',
+    }),
+  })
   .meta({
     id: 'GuestShipment',
     description: 'How the order reaches the customer; no address',
@@ -119,6 +136,15 @@ const staffShipmentSchema = guestShipmentSchema
   .extend({
     address: z.string().nullable().meta({
       description: 'Delivery address; null for a pickup',
+    }),
+    latitude: z.number().nullable().meta({
+      description:
+        'Delivery point; null for a pickup and for orders placed before delivery zones',
+    }),
+    longitude: z.number().nullable(),
+    distanceM: z.number().int().nullable().meta({
+      description:
+        'Straight-line meters from the store to the delivery point at placement',
     }),
   })
   .meta({ id: 'StaffShipment' });

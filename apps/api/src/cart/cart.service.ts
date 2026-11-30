@@ -13,6 +13,11 @@ import {
   type Transaction,
 } from '../database/database.module.js';
 import { AvailabilityService } from '../inventory/availability.service.js';
+import { DeliveryZonesService } from '../fulfillment/delivery-zones.service.js';
+import type {
+  GeoPoint,
+  ShippingOption,
+} from '../fulfillment/shipping-options.js';
 import { LocationsService } from '../locations/locations.service.js';
 import type { PricedLine } from '../pricing/price-calculation.js';
 import {
@@ -58,6 +63,7 @@ export class CartService {
     private readonly availability: AvailabilityService,
     private readonly pricing: PriceCalculator,
     private readonly locations: LocationsService,
+    private readonly deliveryZones: DeliveryZonesService,
   ) {}
 
   /** A new empty cart; the token is returned only here. */
@@ -76,6 +82,27 @@ export class CartService {
 
   async view(token: string): Promise<CartView> {
     return this.render(await this.load(token), this.db);
+  }
+
+  /**
+   * Delivery options of the cart's store for a point (FUL-02): a preview for
+   * the checkout, priced on the cart's current goods total. Placing the order
+   * computes them again. `409` when the cart has no active store.
+   */
+  async shippingOptions(
+    token: string,
+    point?: GeoPoint,
+  ): Promise<ShippingOption[]> {
+    const cart = await this.load(token);
+    if ((await this.storeOf(cart, this.db)) !== 'active') {
+      throw new ConflictException('Choose an active store first');
+    }
+    const { quote } = await this.compute(cart, this.db);
+    return this.deliveryZones.options(this.db, {
+      locationId: cart.locationId!,
+      point,
+      goodsTotal: quote.itemTotal + quote.adjustmentTotal,
+    });
   }
 
   async setLocation(token: string, locationId: string): Promise<CartView> {

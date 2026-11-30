@@ -10,21 +10,33 @@ import {
   Param,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
-import { ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiHeader,
+  ApiOperation,
+  ApiQuery,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { Request } from 'express';
+import { toShippingOptionDto } from '../fulfillment/fulfillment.contract.js';
 import { Public } from '../identity/auth.decorators.js';
 import { apiErrorSchema } from '../openapi/errors.contract.js';
 import type { CartView } from './cart-view.js';
 import {
   CART_TOKEN_HEADER,
   type CartDto,
+  type CartShippingOptionsDto,
+  cartShippingOptionsSchema,
   cartSchema,
   cartTokenSchema,
   type CreateCartRequest,
   createCartRequestSchema,
   type CreatedCartDto,
   createdCartSchema,
+  latitudeQuerySchema,
+  longitudeQuerySchema,
   type SetCartItemRequest,
   setCartItemRequestSchema,
   type SetCartLocationRequest,
@@ -96,6 +108,51 @@ export class CartController {
   @ApiResponse(error(HttpStatus.NOT_FOUND, 'Unknown or expired cart'))
   async get(@CartToken() token: string): Promise<CartDto> {
     return toDto(await this.carts.view(token));
+  }
+
+  @Get('shipping-rates')
+  @tokenHeader
+  @ApiOperation({
+    summary: 'Delivery options of the cart for an address',
+    description:
+      "Public preview for the checkout: pickup is free; courier is priced by the store's delivery zone of the point, or not available with a reason. Uses the cart's current goods total; placing the order computes the options again. Give both coordinates or none (then courier says `address_required` when the store delivers).",
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    standardSchema: cartShippingOptionsSchema,
+  })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(error(HttpStatus.NOT_FOUND, 'Unknown or expired cart'))
+  @ApiResponse(error(HttpStatus.CONFLICT, 'The cart has no active store'))
+  @ApiQuery({
+    name: 'latitude',
+    required: false,
+    type: Number,
+    description: 'Delivery point, WGS 84 degrees; together with longitude',
+  })
+  @ApiQuery({
+    name: 'longitude',
+    required: false,
+    type: Number,
+    description: 'Delivery point, WGS 84 degrees; together with latitude',
+  })
+  async shippingRates(
+    @CartToken() token: string,
+    @Query('latitude', { schema: latitudeQuerySchema })
+    latitude: number | undefined,
+    @Query('longitude', { schema: longitudeQuerySchema })
+    longitude: number | undefined,
+  ): Promise<CartShippingOptionsDto> {
+    if ((latitude === undefined) !== (longitude === undefined)) {
+      throw new BadRequestException(
+        'Give both latitude and longitude, or neither',
+      );
+    }
+    const options = await this.carts.shippingOptions(
+      token,
+      latitude === undefined ? undefined : { latitude, longitude: longitude! },
+    );
+    return { options: options.map(toShippingOptionDto) };
   }
 
   @Put('location')
