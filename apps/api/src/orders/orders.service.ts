@@ -27,6 +27,8 @@ import {
   type OrderState,
 } from './orders.schema.js';
 import { buildOrderRows, type OrderContact } from './order-snapshot.js';
+import type { OrderEvent } from './order-state-machine.js';
+import { OrderTransitions } from './order-transitions.service.js';
 
 /** An order with its lines and adjustments, lines in placement order. */
 export interface OrderView {
@@ -45,8 +47,9 @@ export function randomOrderNumber(): string {
 
 /**
  * Orders (ORD-01): placing a cart as an order with a snapshot of its lines
- * and adjustments, the guest view by token and the staff reads. States are
- * only initialised here; transitions belong to ORD-02.
+ * and adjustments, the guest view by token, the staff reads and staff
+ * transitions. States are initialised here and changed only through
+ * `OrderTransitions` (ORD-02).
  */
 @Injectable()
 export class OrdersService implements OnModuleInit {
@@ -55,6 +58,7 @@ export class OrdersService implements OnModuleInit {
     private readonly carts: CartService,
     private readonly catalog: CatalogService,
     private readonly moneySources: MoneySourceRegistry,
+    private readonly transitions: OrderTransitions,
   ) {}
 
   onModuleInit(): void {
@@ -157,6 +161,32 @@ export class OrdersService implements OnModuleInit {
     if (!order) throw orderNotFound();
     assertLocationAccess(user, order.locationId);
     return this.view(this.db, order);
+  }
+
+  /**
+   * A staff transition of the order's fulfilment state (`confirm`, `cancel`
+   * …): location check, the state machine, the updated staff view.
+   */
+  async transition(
+    user: AuthenticatedUser,
+    number: string,
+    event: OrderEvent,
+  ): Promise<OrderView> {
+    return this.db.transaction(async (tx) => {
+      const [found] = await tx
+        .select({ id: orders.id, locationId: orders.locationId })
+        .from(orders)
+        .where(eq(orders.number, number));
+      if (!found) throw orderNotFound();
+      assertLocationAccess(user, found.locationId);
+      const order = await this.transitions.changeState(
+        tx,
+        found.id,
+        event,
+        user.id,
+      );
+      return this.view(tx, order);
+    });
   }
 
   /** Newest first, limited to the locations the user works with. */

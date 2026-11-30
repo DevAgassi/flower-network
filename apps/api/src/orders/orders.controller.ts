@@ -5,6 +5,7 @@ import {
   createParamDecorator,
   type ExecutionContext,
   Get,
+  HttpCode,
   HttpStatus,
   Param,
   Post,
@@ -39,6 +40,8 @@ import {
   type OrderPageDto,
   orderPageSchema,
   orderTokenSchema,
+  type OrderTransitionRequest,
+  orderTransitionRequestSchema,
   type PlacedOrderDto,
   placedOrderSchema,
   type PlaceOrderRequest,
@@ -68,9 +71,10 @@ const CartToken = tokenFrom(CART_TOKEN_HEADER, cartTokenSchema);
 const OrderToken = tokenFrom(ORDER_TOKEN_HEADER, orderTokenSchema);
 
 /**
- * Orders (ORD-01). Placing and the guest view are public — the cart token or
- * the order token is the credential; staff reads need `orders:read` and are
- * limited to the user's locations.
+ * Orders. Placing and the guest view are public — the cart token or the order
+ * token is the credential. Staff reads need `orders:read`, transitions
+ * `orders:fulfil`, cancelling `orders:cancel`; all are limited to the user's
+ * locations.
  */
 @ApiTags('orders')
 @Controller('orders')
@@ -211,25 +215,81 @@ export class OrdersController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('number', { schema: orderNumberSchema }) number: string,
   ): Promise<StaffOrderDto> {
-    const view = await this.orders.byNumber(user, number);
-    const showCosts = user.permissions.includes('inventory:costs');
-    const cost = (v: bigint | null) =>
-      showCosts && v !== null ? toMoney(v) : null;
-    return {
-      ...toGuestDto(view),
-      channel: view.order.channel,
-      contact: {
-        name: view.order.contactName,
-        phone: view.order.contactPhone,
-        email: view.order.contactEmail,
-      },
-      items: view.items.map((i) => ({
-        ...toItemDto(i),
-        unitCost: cost(i.unitCost),
-        cost: cost(i.cost),
-      })),
-    };
+    return toStaffDto(await this.orders.byNumber(user, number), user);
   }
+
+  @Post(':number/transitions')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @RequirePermission('orders:fulfil')
+  @ApiOperation({
+    summary: 'Move the order to its next fulfilment state',
+    description:
+      'Applies a state machine event; `409` when the event is not allowed from the current state (also for the loser of two concurrent calls). Returns the updated order.',
+  })
+  @ApiResponse({ status: HttpStatus.OK, standardSchema: staffOrderSchema })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(error(HttpStatus.UNAUTHORIZED))
+  @ApiResponse(error(HttpStatus.FORBIDDEN))
+  @ApiResponse(error(HttpStatus.NOT_FOUND))
+  @ApiResponse(
+    error(HttpStatus.CONFLICT, 'Event not allowed from the current state'),
+  )
+  async transition(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('number', { schema: orderNumberSchema }) number: string,
+    @Body({ schema: orderTransitionRequestSchema })
+    body: OrderTransitionRequest,
+  ): Promise<StaffOrderDto> {
+    const view = await this.orders.transition(user, number, body.event);
+    return toStaffDto(view, user);
+  }
+
+  @Post(':number/cancel')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @RequirePermission('orders:cancel')
+  @ApiOperation({
+    summary: 'Cancel the order',
+    description:
+      'Allowed until the order is handed over or with the courier: from `placed`, `confirmed`, `assembling`, `ready_for_pickup`; otherwise `409`. Returns the updated order.',
+  })
+  @ApiResponse({ status: HttpStatus.OK, standardSchema: staffOrderSchema })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(error(HttpStatus.UNAUTHORIZED))
+  @ApiResponse(error(HttpStatus.FORBIDDEN))
+  @ApiResponse(error(HttpStatus.NOT_FOUND))
+  @ApiResponse(
+    error(HttpStatus.CONFLICT, 'The order can no longer be cancelled'),
+  )
+  async cancel(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('number', { schema: orderNumberSchema }) number: string,
+  ): Promise<StaffOrderDto> {
+    const view = await this.orders.transition(user, number, 'cancel');
+    return toStaffDto(view, user);
+  }
+}
+
+/** Guest view + channel, contact and costs (only with `inventory:costs`). */
+function toStaffDto(view: OrderView, user: AuthenticatedUser): StaffOrderDto {
+  const showCosts = user.permissions.includes('inventory:costs');
+  const cost = (v: bigint | null) =>
+    showCosts && v !== null ? toMoney(v) : null;
+  return {
+    ...toGuestDto(view),
+    channel: view.order.channel,
+    contact: {
+      name: view.order.contactName,
+      phone: view.order.contactPhone,
+      email: view.order.contactEmail,
+    },
+    items: view.items.map((i) => ({
+      ...toItemDto(i),
+      unitCost: cost(i.unitCost),
+      cost: cost(i.cost),
+    })),
+  };
 }
 
 function toItemDto(i: OrderView['items'][number]) {

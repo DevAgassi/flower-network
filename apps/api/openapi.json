@@ -7935,6 +7935,202 @@
         "x-required-permission": "orders:read"
       }
     },
+    "/orders/{number}/transitions": {
+      "post": {
+        "description": "Applies a state machine event; `409` when the event is not allowed from the current state (also for the loser of two concurrent calls). Returns the updated order.",
+        "operationId": "Orders_transition",
+        "parameters": [
+          {
+            "name": "number",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^R[0-9]{9}$",
+              "example": "R123456789"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderTransitionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `orders:fulfil` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Event not allowed from the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Move the order to its next fulfilment state",
+        "tags": [
+          "orders"
+        ],
+        "x-required-permission": "orders:fulfil"
+      }
+    },
+    "/orders/{number}/cancel": {
+      "post": {
+        "description": "Allowed until the order is handed over or with the courier: from `placed`, `confirmed`, `assembling`, `ready_for_pickup`; otherwise `409`. Returns the updated order.",
+        "operationId": "Orders_cancel",
+        "parameters": [
+          {
+            "name": "number",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^R[0-9]{9}$",
+              "example": "R123456789"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `orders:cancel` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The order can no longer be cancelled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel the order",
+        "tags": [
+          "orders"
+        ],
+        "x-required-permission": "orders:cancel"
+      }
+    },
     "/settings": {
       "get": {
         "description": "Currency, country, time zone and default language of the installation. Public: the storefront needs them before any login.",
@@ -8237,6 +8433,8 @@
           "procurement:read",
           "procurement:manage",
           "orders:read",
+          "orders:fulfil",
+          "orders:cancel",
           "settings:manage"
         ]
       },
@@ -13194,6 +13392,28 @@
           "cost"
         ],
         "additionalProperties": false
+      },
+      "OrderTransitionRequest": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/StaffOrderEvent"
+          }
+        },
+        "required": [
+          "event"
+        ]
+      },
+      "StaffOrderEvent": {
+        "type": "string",
+        "enum": [
+          "confirm",
+          "start_assembly",
+          "mark_ready",
+          "dispatch",
+          "complete"
+        ],
+        "description": "confirm: placed → confirmed; start_assembly: confirmed → assembling; mark_ready: assembling → ready_for_pickup; dispatch: assembling → in_delivery; complete: ready_for_pickup / in_delivery → completed"
       },
       "Settings": {
         "type": "object",
