@@ -25,11 +25,14 @@ import {
   orderItems,
   orders,
 } from '../src/orders/orders.schema.js';
+import { shipments } from '../src/fulfillment/fulfillment.schema.js';
 
 /** Every slug, SKU and location name made here starts with the run's tag. */
 const TAG = `e2e${randomUUID().slice(0, 8)}`;
 
 const contact = { name: 'Olena Test', phone: '+380 44 000 00 00' };
+const pickup = { method: 'pickup' };
+const courier = { method: 'courier', address: 'Khreshchatyk 1, apt 5, Kyiv' };
 
 describe('Orders (e2e)', () => {
   let app: INestApplication<App>;
@@ -115,8 +118,10 @@ describe('Orders (e2e)', () => {
     return token;
   };
 
-  const place = (cartToken: string, body: object = { contact }) =>
-    http().post('/orders').set('X-Cart-Token', cartToken).send(body);
+  const place = (
+    cartToken: string,
+    body: object = { contact, shipment: pickup },
+  ) => http().post('/orders').set('X-Cart-Token', cartToken).send(body);
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -161,6 +166,7 @@ describe('Orders (e2e)', () => {
           .delete(orderAdjustments)
           .where(inArray(orderAdjustments.orderId, ours));
         await db.delete(orderItems).where(inArray(orderItems.orderId, ours));
+        await db.delete(shipments).where(inArray(shipments.orderId, ours));
         await db.delete(orders).where(inArray(orders.id, ours));
       }
     }
@@ -222,6 +228,7 @@ describe('Orders (e2e)', () => {
 
     const { body } = await place(cartToken, {
       contact: { ...contact, email: 'buyer@example.com' },
+      shipment: pickup,
     }).expect(201);
 
     expect(body.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
@@ -236,6 +243,8 @@ describe('Orders (e2e)', () => {
       total: cartView.body.total,
       paymentTotal: '0',
       adjustments: [],
+      shipmentState: 'pending',
+      shipment: { method: 'pickup', state: 'pending' },
     });
     expect(body.order.total).toBe('45100');
     expect(body.order.number).toMatch(/^R[0-9]{9}$/);
@@ -284,13 +293,26 @@ describe('Orders (e2e)', () => {
     expect(b.body.order.number).toBe(a.body.order.number);
     expect(b.body.token).toBe(a.body.token);
 
-    const again = await place(cartToken).expect(201);
+    // A retry asking for another shipment gets the order as it was placed.
+    const again = await place(cartToken, {
+      contact,
+      shipment: courier,
+    }).expect(201);
     expect(again.body.order.number).toBe(a.body.order.number);
+    expect(again.body.order.shipment).toEqual({
+      method: 'pickup',
+      state: 'pending',
+    });
     const rows = await db
       .select({ id: orders.id })
       .from(orders)
       .where(eq(orders.cartTokenHash, hashCartToken(cartToken)));
     expect(rows).toHaveLength(1);
+    const shipmentRows = await db
+      .select({ method: shipments.method })
+      .from(shipments)
+      .where(eq(shipments.orderId, rows[0]!.id));
+    expect(shipmentRows).toEqual([{ method: 'pickup' }]);
   });
 
   it('refuses a cart that is not ready and writes nothing', async () => {
@@ -325,14 +347,28 @@ describe('Orders (e2e)', () => {
 
   it('answers 404 for an unknown cart and 400 for bad input', async () => {
     await place('A'.repeat(43)).expect(404);
-    await http().post('/orders').send({ contact }).expect(400);
+    await http()
+      .post('/orders')
+      .send({ contact, shipment: pickup })
+      .expect(400);
     const rose = await newVariant();
     await stock(rose.id, SHOP);
     const cartToken = await filledCart(SHOP, [{ variantId: rose.id, qty: 1 }]);
-    await place(cartToken, { contact: { name: '', phone: '+380' } }).expect(
-      400,
-    );
+    await place(cartToken, {
+      contact: { name: '', phone: '+380' },
+      shipment: pickup,
+    }).expect(400);
     await place(cartToken, {}).expect(400);
+    // The shipment: required, a known method, an address for the courier.
+    for (const shipment of [
+      undefined,
+      { method: 'drone' },
+      { method: 'courier' },
+      { method: 'courier', address: '   ' },
+      { method: 'courier', address: 'x'.repeat(501) },
+    ]) {
+      await place(cartToken, { contact, shipment }).expect(400);
+    }
     // Bad input wrote nothing: the cart is still there.
     await http().get('/cart').set('X-Cart-Token', cartToken).expect(200);
   });
@@ -406,6 +442,7 @@ describe('Orders (e2e)', () => {
       number: there.number,
       channel: 'online',
       contact: { name: contact.name, phone: contact.phone, email: null },
+      shipment: { method: 'pickup', state: 'pending', address: null },
     });
     expect(detail.body.items[0]).toMatchObject({ unitCost: null, cost: null });
 
@@ -430,6 +467,7 @@ describe('Orders (e2e)', () => {
         number: there.number,
         locationId: OTHER_SHOP,
         contactName: contact.name,
+        shipmentState: 'pending',
         total: there.total,
       }),
     ]);
@@ -437,11 +475,15 @@ describe('Orders (e2e)', () => {
 
   describe('state machine', () => {
     /** A freshly placed order at `locationId`: its number and guest token. */
-    const placedOrder = async (locationId = SHOP) => {
+    const placedOrder = async (
+      locationId = SHOP,
+      shipment: object = pickup,
+    ) => {
       const rose = await newVariant();
       await stock(rose.id, locationId);
       const { body } = await place(
         await filledCart(locationId, [{ variantId: rose.id, qty: 1 }]),
+        { contact, shipment },
       ).expect(201);
       return { number: body.order.number as string, token: body.token };
     };
@@ -452,20 +494,37 @@ describe('Orders (e2e)', () => {
 
     it('walks the pickup path and shows each state to the guest', async () => {
       const { number, token } = await placedOrder();
-      for (const [event, state] of [
-        ['confirm', 'confirmed'],
-        ['start_assembly', 'assembling'],
-        ['mark_ready', 'ready_for_pickup'],
-        ['complete', 'completed'],
+      for (const [event, state, shipmentState] of [
+        ['confirm', 'confirmed', 'pending'],
+        ['start_assembly', 'assembling', 'pending'],
+        ['mark_ready', 'ready_for_pickup', 'ready'],
+        ['complete', 'completed', 'delivered'],
       ]) {
+        if (event === 'mark_ready') {
+          // A pickup never goes to the courier.
+          const refused = await send('florist', number, 'dispatch').expect(409);
+          expect(refused.body.message).toBe(
+            'Cannot apply dispatch to a pickup order',
+          );
+        }
         const { body } = await send('florist', number, event!).expect(200);
-        expect(body).toMatchObject({ number, state, paymentState: 'pending' });
+        expect(body).toMatchObject({
+          number,
+          state,
+          paymentState: 'pending',
+          shipmentState,
+          shipment: { method: 'pickup', state: shipmentState, address: null },
+        });
         expect(body.contact.name).toBe(contact.name);
         const guest = await http()
           .get('/orders/guest')
           .set('X-Order-Token', token)
           .expect(200);
-        expect(guest.body.state).toBe(state);
+        expect(guest.body).toMatchObject({
+          state,
+          shipmentState,
+          shipment: { method: 'pickup', state: shipmentState },
+        });
       }
       // Terminal: nothing leaves `completed`.
       for (const event of ['confirm', 'complete']) {
@@ -475,14 +534,43 @@ describe('Orders (e2e)', () => {
       expect(await stateOf(number)).toBe('completed');
     });
 
-    it('walks the courier path', async () => {
-      const { number } = await placedOrder();
-      for (const event of ['confirm', 'start_assembly', 'dispatch']) {
+    it('walks the courier path and hides the address from the guest', async () => {
+      const { number, token } = await placedOrder(SHOP, courier);
+      for (const event of ['confirm', 'start_assembly']) {
         await send('florist', number, event).expect(200);
       }
+      // A courier delivery is never waiting at the store.
+      const refused = await send('florist', number, 'mark_ready').expect(409);
+      expect(refused.body.message).toBe(
+        'Cannot apply mark_ready to a courier order',
+      );
+      const shipped = await send('florist', number, 'dispatch').expect(200);
+      expect(shipped.body).toMatchObject({
+        state: 'in_delivery',
+        shipmentState: 'shipped',
+        shipment: {
+          method: 'courier',
+          state: 'shipped',
+          address: courier.address,
+        },
+      });
+      const guest = await http()
+        .get('/orders/guest')
+        .set('X-Order-Token', token)
+        .expect(200);
+      expect(guest.body.shipment).toEqual({
+        method: 'courier',
+        state: 'shipped',
+      });
+      expect(JSON.stringify(guest.body)).not.toContain(courier.address);
+
       await as('owner').post(`/orders/${number}/cancel`).expect(409);
       const { body } = await send('florist', number, 'complete').expect(200);
-      expect(body.state).toBe('completed');
+      expect(body).toMatchObject({
+        state: 'completed',
+        shipmentState: 'delivered',
+        shipment: { state: 'delivered' },
+      });
     });
 
     it('refuses an event not allowed from the current state', async () => {
@@ -509,7 +597,11 @@ describe('Orders (e2e)', () => {
       const { body } = await as('admin')
         .post(`/orders/${number}/cancel`)
         .expect(200);
-      expect(body.state).toBe('cancelled');
+      expect(body).toMatchObject({
+        state: 'cancelled',
+        shipmentState: 'cancelled',
+        shipment: { state: 'cancelled' },
+      });
       const guest = await http()
         .get('/orders/guest')
         .set('X-Order-Token', token)
@@ -543,7 +635,9 @@ describe('Orders (e2e)', () => {
         send('florist', number, 'confirm'),
         send('owner', number, 'confirm'),
       ]);
-      expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+        200, 409,
+      ]);
       expect(await stateOf(number)).toBe('confirmed');
     });
   });

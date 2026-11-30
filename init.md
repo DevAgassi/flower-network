@@ -174,7 +174,7 @@
 3. **Машина станів замовлення (за Spree — три незалежні стани):**
    * `orders.state`: `placed` → `confirmed` → `assembling` → `ready_for_pickup` / `in_delivery` → `completed`; також `cancelled` (до передачі кур'єру) і `pickup_expired` (з `ready_for_pickup`, системна подія). Кінцеві стани — `completed`, `cancelled`, `pickup_expired`.
    * `orders.payment_state`: `pending` → `paid` / `failed` → `refunded` / `partially_refunded`.
-   * `orders.shipment_state`: стан відвантаження (див. 4.7); колонку, її машину станів і зв'язок «відвантаження → `orders.state`» додає FUL-01 разом із `shipments`.
+   * `orders.shipment_state`: зведений стан відвантажень замовлення (як `order.shipment_state` у Spree; див. 4.7). З одним відвантаженням дорівнює його стану (`pending`, `ready`, `shipped`, `delivered`, `cancelled`); при розділених відвантаженнях з'являться значення на кшталт `partial`. Пишеться лише `OrderTransitions`: подія замовлення (`mark_ready`, `dispatch`, `complete`, `cancel`, `expire_pickup`) рухає відвантаження в тій самій транзакції (FUL-01, готово).
    * **Онлайн-оплата:** `placed` переходить у `confirmed` лише після `payment_state = paid`.
    * **Оплата при отриманні:** `placed` → `confirmed` одразу; оплата фіксується на POS у момент видачі.
    * Кожен перехід записується в `state_changes` (див. 4.1). Змінювати стани можна лише через сервіс машини станів, не прямим `UPDATE`.
@@ -210,6 +210,8 @@
 
 ### 4.7. Відвантаження та доставка (`shipments`)
 * `shipments`: `order_id`, `location_id` (точка, яка збирає замовлення), `method` (`pickup` / `courier`), `slot_start`, `slot_end`, `state`.
+* **FUL-01 (готово):** `delivery_address` (один текстовий рядок до 500 символів) обов'язкова для `courier` і порожня для `pickup` (CHECK); координати для перевірки зони (ADR-8) додає FUL-02, колонки слотів — FUL-03, отримувача — FUL-04.
+* **Машина станів відвантаження:** `pending` → `ready` (лише `pickup`) / `shipped` (лише `courier`) → `delivered`; `cancelled` з `pending` і `ready`. Стан відвантаження змінюється лише подіями замовлення (`OrderTransitions` викликає `ShipmentsService` у тій самій транзакції), окремого ендпоінта немає; недопустимий метод — `409`. Модуль замовлень залежить від модуля відвантажень, не навпаки.
 * **Отримувач:** `recipient_name`, `recipient_phone`, `card_message`, `is_anonymous` — отримувач часто не той, хто платить.
 * `delivery_zones`: зона доставки, вартість, мінімальна сума замовлення (спосіб задання зони — ADR-8).
 * `shipping_rates`: `shipment_id`, `method`, `cost`, `is_selected` — варіанти вартості, розраховані при оформленні; обраний фіксується і не змінюється разом із тарифами.

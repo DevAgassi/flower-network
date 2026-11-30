@@ -43,6 +43,20 @@ export const orderPaymentState = pgEnum('order_payment_state', [
   'partially_refunded',
 ]);
 
+/**
+ * Shipment state of the order (init.md §4.5.3): the order-level summary of
+ * its shipments, like Spree's `order.shipment_state`. With one shipment per
+ * order (ADR-2) it equals that shipment's `shipment_state`; split shipments
+ * would add summary values here (`partial` …), not to the shipment's enum.
+ */
+export const orderShipmentState = pgEnum('order_shipment_state', [
+  'pending',
+  'ready',
+  'shipped',
+  'delivered',
+  'cancelled',
+]);
+
 /** Where an adjustment comes from; the same values as the pricing `AdjustmentSource`. */
 export const adjustmentSource = pgEnum('adjustment_source', [
   'promotion',
@@ -73,6 +87,10 @@ export const orders = pgTable(
       .references(() => locations.id),
     state: orderState('state').notNull().default('placed'),
     paymentState: orderPaymentState('payment_state')
+      .notNull()
+      .default('pending'),
+    /** Mirrors the shipment's state; written only by `OrderTransitions`. */
+    shipmentState: orderShipmentState('shipment_state')
       .notNull()
       .default('pending'),
     contactName: varchar('contact_name', { length: 200 }).notNull(),
@@ -227,4 +245,5 @@ export type OrderItemRow = typeof orderItems.$inferSelect;
 export type OrderAdjustmentRow = typeof orderAdjustments.$inferSelect;
 export type OrderState = (typeof orderState.enumValues)[number];
 export type OrderPaymentState = (typeof orderPaymentState.enumValues)[number];
+export type OrderShipmentState = (typeof orderShipmentState.enumValues)[number];
 export type OrderChannel = (typeof orderChannel.enumValues)[number];

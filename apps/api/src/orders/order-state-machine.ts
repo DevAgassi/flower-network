@@ -1,3 +1,4 @@
+import type { ShipmentEvent } from '../fulfillment/shipment-state-machine.js';
 import type { OrderPaymentState, OrderState } from './orders.schema.js';
 
 /** One event of a machine: the states it may start from and where it leads. */
@@ -32,6 +33,22 @@ export const ORDER_STATE_MACHINE = {
 
 export type OrderEvent = keyof typeof ORDER_STATE_MACHINE;
 export const ORDER_EVENTS = Object.keys(ORDER_STATE_MACHINE) as OrderEvent[];
+
+/**
+ * The shipment event an order event brings along (FUL-01), applied in the
+ * same transaction; `null` when the shipment does not move. The shipment
+ * machine refuses `ready` for a courier and `ship` for a pickup, which is
+ * what guards `mark_ready` and `dispatch` by the shipment method.
+ */
+export const SHIPMENT_EVENT_OF = {
+  confirm: null,
+  start_assembly: null,
+  mark_ready: 'ready',
+  dispatch: 'ship',
+  complete: 'deliver',
+  cancel: 'cancel',
+  expire_pickup: 'cancel',
+} as const satisfies Readonly<Record<OrderEvent, ShipmentEvent | null>>;
 
 /**
  * Payment state of an order, independent of the fulfilment state. Driven by

@@ -1370,7 +1370,7 @@ export interface paths {
         put?: never;
         /**
          * Move the order to its next fulfilment state
-         * @description Applies a state machine event; `409` when the event is not allowed from the current state (also for the loser of two concurrent calls). Returns the updated order.
+         * @description Applies a state machine event and moves the shipment with it; `409` when the event is not allowed from the current state (also for the loser of two concurrent calls) or for the shipment method (`mark_ready` is pickup only, `dispatch` courier only). Returns the updated order.
          */
         post: operations["Orders_transition"];
         delete?: never;
@@ -3093,18 +3093,30 @@ export interface components {
                 /** @example orders@example.com */
                 email?: string;
             };
+            shipment: components["schemas"]["ShipmentChoice"];
+        };
+        /** @description How the order reaches the customer; the store of the cart assembles it either way */
+        ShipmentChoice: {
+            /** @enum {string} */
+            method: "pickup";
+        } | {
+            /** @enum {string} */
+            method: "courier";
+            /** @description Delivery address as the customer wrote it */
+            address: string;
         };
         PlacedOrder: {
             /** @description The guest link to the order; send it in the `X-Order-Token` header */
             token: string;
             order: components["schemas"]["GuestOrder"];
         };
-        /** @description What the holder of the order token sees; no contact data */
+        /** @description What the holder of the order token sees; no contact data or address */
         GuestOrder: {
             /** @example R123456789 */
             number: string;
             state: components["schemas"]["OrderState"];
             paymentState: components["schemas"]["OrderPaymentState"];
+            shipmentState: components["schemas"]["OrderShipmentState"];
             /**
              * Format: uuid
              * @description The store that fulfils the order
@@ -3119,6 +3131,7 @@ export interface components {
             shipmentTotal: components["schemas"]["MoneyAmount"];
             total: components["schemas"]["MoneyAmount"];
             paymentTotal: components["schemas"]["MoneyAmount"];
+            shipment: components["schemas"]["GuestShipment"];
             items: components["schemas"]["OrderItem"][];
         };
         /**
@@ -3131,6 +3144,11 @@ export interface components {
          * @enum {string}
          */
         OrderPaymentState: "pending" | "paid" | "failed" | "refunded" | "partially_refunded";
+        /**
+         * @description Shipment state; a new order is `pending`, a pickup becomes `ready`, a courier delivery `shipped`, both end `delivered` or `cancelled`
+         * @enum {string}
+         */
+        OrderShipmentState: "pending" | "ready" | "shipped" | "delivered" | "cancelled";
         OrderAdjustment: {
             /**
              * Format: uuid
@@ -3143,6 +3161,16 @@ export interface components {
             /** @description Applied amount: negative is a discount, positive a charge; may be less than asked after clamping */
             amount: components["schemas"]["MoneyAmount"];
         };
+        /** @description How the order reaches the customer; no address */
+        GuestShipment: {
+            method: components["schemas"]["ShipmentMethod"];
+            state: components["schemas"]["OrderShipmentState"];
+        };
+        /**
+         * @description pickup: the customer collects at the store; courier: delivery
+         * @enum {string}
+         */
+        ShipmentMethod: "pickup" | "courier";
         OrderItem: {
             /** Format: uuid */
             id: string;
@@ -3176,6 +3204,7 @@ export interface components {
             channel: components["schemas"]["OrderChannel"];
             state: components["schemas"]["OrderState"];
             paymentState: components["schemas"]["OrderPaymentState"];
+            shipmentState: components["schemas"]["OrderShipmentState"];
             /** Format: uuid */
             locationId: string;
             contactName: string;
@@ -3190,6 +3219,7 @@ export interface components {
             number: string;
             state: components["schemas"]["OrderState"];
             paymentState: components["schemas"]["OrderPaymentState"];
+            shipmentState: components["schemas"]["OrderShipmentState"];
             /**
              * Format: uuid
              * @description The store that fulfils the order
@@ -3206,12 +3236,19 @@ export interface components {
             paymentTotal: components["schemas"]["MoneyAmount"];
             channel: components["schemas"]["OrderChannel"];
             contact: components["schemas"]["OrderContact"];
+            shipment: components["schemas"]["StaffShipment"];
             items: components["schemas"]["StaffOrderItem"][];
         };
         OrderContact: {
             name: string;
             phone: string;
             email: string | null;
+        };
+        StaffShipment: {
+            method: components["schemas"]["ShipmentMethod"];
+            state: components["schemas"]["OrderShipmentState"];
+            /** @description Delivery address; null for a pickup */
+            address: string | null;
         };
         StaffOrderItem: {
             /** Format: uuid */
@@ -3240,7 +3277,7 @@ export interface components {
             event: components["schemas"]["StaffOrderEvent"];
         };
         /**
-         * @description confirm: placed → confirmed; start_assembly: confirmed → assembling; mark_ready: assembling → ready_for_pickup; dispatch: assembling → in_delivery; complete: ready_for_pickup / in_delivery → completed
+         * @description confirm: placed → confirmed; start_assembly: confirmed → assembling; mark_ready (pickup only): assembling → ready_for_pickup; dispatch (courier only): assembling → in_delivery; complete: ready_for_pickup / in_delivery → completed
          * @enum {string}
          */
         StaffOrderEvent: "confirm" | "start_assembly" | "mark_ready" | "dispatch" | "complete";
@@ -8706,7 +8743,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description Event not allowed from the current state */
+            /** @description Event not allowed from the current state or for the shipment method */
             409: {
                 headers: {
                     [name: string]: unknown;

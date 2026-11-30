@@ -117,6 +117,7 @@ export class OrdersController {
     const { token, view } = await this.orders.placeFromCart(
       cartToken,
       body.contact,
+      body.shipment,
     );
     return { token, order: toGuestDto(view) };
   }
@@ -190,6 +191,7 @@ export class OrdersController {
         channel: o.channel,
         state: o.state,
         paymentState: o.paymentState,
+        shipmentState: o.shipmentState,
         locationId: o.locationId,
         contactName: o.contactName,
         total: toMoney(o.total),
@@ -225,7 +227,7 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Move the order to its next fulfilment state',
     description:
-      'Applies a state machine event; `409` when the event is not allowed from the current state (also for the loser of two concurrent calls). Returns the updated order.',
+      'Applies a state machine event and moves the shipment with it; `409` when the event is not allowed from the current state (also for the loser of two concurrent calls) or for the shipment method (`mark_ready` is pickup only, `dispatch` courier only). Returns the updated order.',
   })
   @ApiResponse({ status: HttpStatus.OK, standardSchema: staffOrderSchema })
   @ApiResponse(error(HttpStatus.BAD_REQUEST))
@@ -233,7 +235,10 @@ export class OrdersController {
   @ApiResponse(error(HttpStatus.FORBIDDEN))
   @ApiResponse(error(HttpStatus.NOT_FOUND))
   @ApiResponse(
-    error(HttpStatus.CONFLICT, 'Event not allowed from the current state'),
+    error(
+      HttpStatus.CONFLICT,
+      'Event not allowed from the current state or for the shipment method',
+    ),
   )
   async transition(
     @CurrentUser() user: AuthenticatedUser,
@@ -284,6 +289,11 @@ function toStaffDto(view: OrderView, user: AuthenticatedUser): StaffOrderDto {
       phone: view.order.contactPhone,
       email: view.order.contactEmail,
     },
+    shipment: {
+      method: view.shipment.method,
+      state: view.shipment.state,
+      address: view.shipment.deliveryAddress,
+    },
     items: view.items.map((i) => ({
       ...toItemDto(i),
       unitCost: cost(i.unitCost),
@@ -306,11 +316,18 @@ function toItemDto(i: OrderView['items'][number]) {
   };
 }
 
-function toGuestDto({ order, items, adjustments }: OrderView): GuestOrderDto {
+function toGuestDto({
+  order,
+  items,
+  adjustments,
+  shipment,
+}: OrderView): GuestOrderDto {
   return {
     number: order.number,
     state: order.state,
     paymentState: order.paymentState,
+    shipmentState: order.shipmentState,
+    shipment: { method: shipment.method, state: shipment.state },
     locationId: order.locationId,
     placedAt: order.placedAt.toISOString(),
     items: items.map(toItemDto),
