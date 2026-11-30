@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  translationsPatch,
+  translationsView,
+} from '../i18n/translations.contract.js';
 import { phoneSchema as phone } from '../openapi/contact.contract.js';
 import { locationKind, locationStatus } from './locations.schema.js';
 
@@ -51,6 +55,15 @@ const hoursSchema = z
       'Weekly schedule in the network time zone (settings). A missing weekday is a day off; 00:00–24:00 is around the clock',
   });
 
+const locationTranslations = translationsView(
+  ['name', 'address'],
+  'LocationTranslation',
+);
+const locationTranslationsPatch = translationsPatch(
+  { name: 200, address: 500 },
+  'LocationTranslationInput',
+);
+
 const latitude = z.number().min(-90).max(90);
 const longitude = z.number().min(-180).max(180);
 
@@ -65,6 +78,7 @@ export const locationSchema = z
     longitude: z.number().nullable(),
     phone: z.string().nullable(),
     hours: z.array(openingHoursSchema),
+    translations: locationTranslations,
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
   })
@@ -92,6 +106,7 @@ export const updateLocationRequestSchema = z
     longitude: longitude.nullable(),
     phone: phone.nullable(),
     hours: hoursSchema.meta({ description: 'Replaces the whole week' }),
+    translations: locationTranslationsPatch,
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, 'Nothing to change')

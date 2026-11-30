@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import { moneyAmount, moneyInput } from '../openapi/money.contract.js';
+import {
+  translationsPatch,
+  translationsView,
+} from '../i18n/translations.contract.js';
 import { pageSchema, paginationQuery } from '../openapi/pagination.contract.js';
 import { kitType, productStatus } from './catalog.schema.js';
 
@@ -32,6 +36,26 @@ const sku = z
   .meta({ example: 'ROSE-ECU-60', description: 'Stored uppercase' });
 
 const metadataSchema = z.record(z.string(), z.unknown());
+
+// Translations (PLT-16): one schema per shape, shared by the entities with it.
+const productTranslations = translationsView(
+  ['name', 'description'],
+  'ProductTranslation',
+);
+const productTranslationsPatch = translationsPatch(
+  { name: 200, description: 10_000 },
+  'ProductTranslationInput',
+);
+const nameTranslations = translationsView(['name'], 'NameTranslation');
+const nameTranslationsPatch = translationsPatch(
+  { name: 100 },
+  'NameTranslationInput',
+);
+const mediaTranslations = translationsView(['alt'], 'MediaTranslation');
+const mediaTranslationsPatch = translationsPatch(
+  { alt: 300 },
+  'MediaTranslationInput',
+);
 const metadata = {
   publicMetadata: metadataSchema.meta({
     description: 'Data for the storefront and integrations',
@@ -107,6 +131,7 @@ export const productMediaSchema = z
       description: 'Variant the photo belongs to; null for the whole product',
     }),
     position: z.number().int().meta({ description: 'Display order, from 0' }),
+    translations: mediaTranslations,
   })
   .meta({ id: 'ProductMedia' });
 
@@ -133,6 +158,10 @@ export const productSchema = z
     sellableVariantIds: z.array(z.uuid()).meta({
       description:
         'What can be sold: the non-master variants, or the master when there are none',
+    }),
+    translations: productTranslations.optional().meta({
+      description:
+        'Every stored translation by locale; in responses about one product, not in the list',
     }),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
@@ -183,6 +212,7 @@ export const updateProductRequestSchema = z
     description: z.string().trim().max(10_000).nullable(),
     status: productStatusSchema,
     ...metadata,
+    translations: productTranslationsPatch,
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, 'Nothing to change')
@@ -260,6 +290,7 @@ export const taxonomySchema = z
     name: z.string(),
     slug: z.string(),
     position: z.number().int(),
+    translations: nameTranslations,
   })
   .meta({ id: 'Taxonomy', description: 'An independent tree of categories' });
 
@@ -276,6 +307,7 @@ export const taxonSchema = z
     }),
     depth: z.number().int().meta({ description: '1 for a top-level taxon' }),
     position: z.number().int(),
+    translations: nameTranslations,
   })
   .meta({ id: 'Taxon' });
 
@@ -295,6 +327,7 @@ export const updateTaxonomyRequestSchema = z
     name: z.string().trim().min(1).max(100),
     slug: taxonSlug,
     position,
+    translations: nameTranslationsPatch,
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, 'Nothing to change')
@@ -318,6 +351,7 @@ export const updateTaxonRequestSchema = z
         'Move under another taxon of the same taxonomy; null = top level',
     }),
     position,
+    translations: nameTranslationsPatch,
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, 'Nothing to change')
@@ -350,6 +384,7 @@ export const optionValueSchema = z
     name: z.string(),
     slug: z.string(),
     position: z.number().int(),
+    translations: nameTranslations,
   })
   .meta({ id: 'OptionValue', description: 'One choice: 60 cm, M' });
 
@@ -359,6 +394,7 @@ export const optionTypeSchema = z
     name: z.string(),
     slug: z.string(),
     position: z.number().int(),
+    translations: nameTranslations,
     values: z.array(optionValueSchema).meta({ description: 'By position' }),
   })
   .meta({ id: 'OptionType', description: 'An axis a product varies by' });
@@ -379,6 +415,7 @@ export const updateOptionTypeRequestSchema = z
     name: z.string().trim().min(1).max(100),
     slug: taxonSlug,
     position,
+    translations: nameTranslationsPatch,
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, 'Nothing to change')
@@ -397,6 +434,7 @@ export const updateOptionValueRequestSchema = z
     name: z.string().trim().min(1).max(100),
     slug: taxonSlug,
     position,
+    translations: nameTranslationsPatch,
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, 'Nothing to change')
@@ -450,10 +488,15 @@ export const updateMediaRequestSchema = z
       description:
         'A live variant of the product, or null for the whole product',
     }),
+    translations: mediaTranslationsPatch.optional(),
   })
-  .refine((v) => v.alt !== undefined || v.variantId !== undefined, {
-    message: 'Give at least one of alt, variantId',
-  })
+  .refine(
+    (v) =>
+      v.alt !== undefined ||
+      v.variantId !== undefined ||
+      v.translations !== undefined,
+    { message: 'Give at least one of alt, variantId, translations' },
+  )
   .meta({ id: 'UpdateProductMediaRequest' });
 export type UpdateMediaRequest = z.infer<typeof updateMediaRequestSchema>;
 

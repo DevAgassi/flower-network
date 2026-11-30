@@ -51,6 +51,7 @@ A location is referenced by history (stock movements, orders, cash shifts), so t
 
 - Every staff member reads locations (a florist chooses the destination of a transfer); owner and admin manage them ([roles](../identity/roles.md#permission-matrix)).
 - `PATCH` with `hours` replaces the whole week; `latitude: null, longitude: null` clears coordinates (warehouses only).
+- `PATCH` also takes `translations` (`name`, `address` per locale); `Location` returns it in the list, get, create and patch. Rules: [Content translations](../platform/localization.md#content-translations).
 - Validation: `HH:MM` times (`closes` may be `24:00`), `opens < closes`, each weekday at most once, coordinates in range, a store needs coordinates.
 
 ## For other modules

@@ -18,6 +18,13 @@ import {
   type Database,
   type Transaction,
 } from '../database/database.module.js';
+import { ContentLocales } from '../i18n/content-locales.js';
+import {
+  readTranslations,
+  type Translations,
+  type TranslationsPatch,
+  writeTranslations,
+} from '../i18n/content-translations.js';
 import type { AppOutbox } from '../outbox/outbox.module.js';
 import { ObjectStorage } from '../storage/object-storage.js';
 import {
@@ -26,6 +33,7 @@ import {
   products,
   productVariants,
 } from './catalog.schema.js';
+import { MEDIA_TRANSLATIONS } from './catalog.translations.js';
 import {
   MEDIA_LIMITS,
   MediaRejectedException,
@@ -52,12 +60,15 @@ export interface ProductMediaView {
   alt: string | null;
   variantId: string | null;
   position: number;
+  /** Stored translations of the alt text by locale (PLT-16). */
+  translations: Translations<'alt'>;
 }
 
 export interface MediaFields {
   alt?: string | null;
   /** `null` binds the photo to the whole product. */
   variantId?: string | null;
+  translations?: TranslationsPatch<'alt'>;
 }
 
 const byPosition = [asc(productMedia.position), asc(productMedia.id)];
@@ -82,6 +93,7 @@ export class ProductMediaService {
     @Inject(DATABASE) private readonly db: Database,
     @Inject(Outbox) private readonly outbox: AppOutbox,
     private readonly storage: ObjectStorage,
+    private readonly contentLocales: ContentLocales,
   ) {}
 
   /** Photos of the given products in display order, by product id. */
@@ -95,10 +107,10 @@ export class ProductMediaService {
       .from(productMedia)
       .where(inArray(productMedia.productId, [...productIds]))
       .orderBy(...byPosition);
-    for (const row of rows) {
-      const list = result.get(row.productId) ?? [];
-      list.push(this.view(row));
-      result.set(row.productId, list);
+    for (const view of await this.views(rows)) {
+      const list = result.get(view.productId) ?? [];
+      list.push(view.media);
+      result.set(view.productId, list);
     }
     return result;
   }
@@ -150,7 +162,7 @@ export class ProductMediaService {
           .returning();
         return inserted;
       });
-      return this.view(row);
+      return this.view(row, {});
     } catch (error) {
       // Only a refusal (limit, variant, product gone) surely rolled back. Any
       // other error may come after a COMMIT whose reply was lost, and then
@@ -179,6 +191,10 @@ export class ProductMediaService {
     mediaId: string,
     fields: MediaFields,
   ): Promise<ProductMediaView> {
+    const translationChanges = this.contentLocales.changes(
+      fields.translations,
+      MEDIA_TRANSLATIONS.fields,
+    );
     const row = await this.db.transaction(async (tx) => {
       await this.lockProduct(tx, productId);
       if (fields.variantId) {
@@ -191,6 +207,7 @@ export class ProductMediaService {
           ...(fields.variantId !== undefined && {
             variantId: fields.variantId,
           }),
+          updatedAt: new Date(),
         })
         .where(
           and(
@@ -200,9 +217,16 @@ export class ProductMediaService {
         )
         .returning();
       if (!updated) throw new NotFoundException('Photo not found');
+      await writeTranslations(
+        tx,
+        MEDIA_TRANSLATIONS,
+        mediaId,
+        translationChanges,
+      );
       return updated;
     });
-    return this.view(row);
+    const [view] = await this.views([row]);
+    return view.media;
   }
 
   /** Sets the display order; `mediaIds` must list every photo exactly once. */
@@ -239,7 +263,7 @@ export class ProductMediaService {
         .where(eq(productMedia.productId, productId))
         .orderBy(...byPosition);
     });
-    return rows.map((row) => this.view(row));
+    return (await this.views(rows)).map((v) => v.media);
   }
 
   /** Deletes the row now; the object goes when the outbox delivers. */
@@ -368,7 +392,25 @@ export class ProductMediaService {
     }
   }
 
-  private view(row: ProductMedia): ProductMediaView {
+  /** API views of the rows, with their translations, in the given order. */
+  private async views(
+    rows: ProductMedia[],
+  ): Promise<{ productId: string; media: ProductMediaView }[]> {
+    const translations = await readTranslations(
+      this.db,
+      MEDIA_TRANSLATIONS,
+      rows.map((r) => r.id),
+    );
+    return rows.map((row) => ({
+      productId: row.productId,
+      media: this.view(row, translations.get(row.id) ?? {}),
+    }));
+  }
+
+  private view(
+    row: ProductMedia,
+    translations: Translations<'alt'>,
+  ): ProductMediaView {
     return {
       id: row.id,
       url: this.storage.publicUrl(row.storageKey),
@@ -377,6 +419,7 @@ export class ProductMediaService {
       alt: row.alt,
       variantId: row.variantId,
       position: row.position,
+      translations,
     };
   }
 }

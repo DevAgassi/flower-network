@@ -18,6 +18,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { TRANSLATIONS_NOTE } from '../i18n/translations.contract.js';
 import { RequirePermission } from '../identity/auth.decorators.js';
 import { apiErrorSchema } from '../openapi/errors.contract.js';
 import { toMoney } from '../openapi/money.contract.js';
@@ -152,9 +153,11 @@ export class ProductsController {
 
   @Patch(':id')
   @RequirePermission('catalog:manage')
-  @ApiOperation({ summary: 'Change a product' })
+  @ApiOperation({ summary: 'Change a product', description: TRANSLATIONS_NOTE })
   @ApiResponse({ status: HttpStatus.OK, standardSchema: productSchema })
-  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(
+    error(HttpStatus.BAD_REQUEST, 'Invalid body or unsupported_locale'),
+  )
   @ApiResponse(error(HttpStatus.NOT_FOUND))
   @ApiResponse(error(HttpStatus.CONFLICT, 'Slug already used'))
   async update(
@@ -360,6 +363,7 @@ function toProductDto(product: ProductWithVariants): ProductDto {
     media: product.media,
     optionTypeIds: product.optionTypeIds,
     sellableVariantIds: sellableVariants(product.variants).map((v) => v.id),
+    translations: product.translations,
     createdAt: product.createdAt.toISOString(),
     updatedAt: product.updatedAt.toISOString(),
   };

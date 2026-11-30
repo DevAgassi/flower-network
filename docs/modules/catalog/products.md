@@ -65,6 +65,7 @@ The API returns the result as `sellableVariantIds`. Stock, prices and carts must
 - Every product carries `optionTypeIds` (in product order); `PUT /products/:id/option-types { optionTypeIds }` replaces them. Every variant carries `optionValueIds` (empty for the master). Variant requests accept `optionValueIds`. Rules, errors and locking: [Option types and values](options.md).
 - Every variant carries `kitType` and `components` (its bouquet recipe); `PUT /products/:id/variants/:variantId/composition` replaces them. A variant or product used as a component of a live kit cannot be deleted, and a product whose master is a kit or a component cannot get more variants (`409`). Rules: [Bouquet composition](composition.md).
 - Every product carries `media` (its photos in display order, each `{ id, url, width, height, alt, variantId, position }`); the first is the main photo, shown as the thumbnail in the admin list. Photos are changed through `/products/:id/media`: [Product photos](media.md). Deleting a variant moves its photos to the product level.
+- `PATCH /products/:id` also takes `translations` (`name`, `description` per locale); single-product responses return it, the `GET /products` list does not. Rules: [Content translations](../platform/localization.md#content-translations).
 - Every staff member reads the catalog (florists sell from it); owner and admin manage it ([roles](../identity/roles.md#permission-matrix)).
 - `409` comes from the pre-check with a readable message, or from the unique index when two requests race.
 

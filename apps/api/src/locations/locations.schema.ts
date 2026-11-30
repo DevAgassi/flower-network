@@ -83,6 +83,42 @@ export const locationHours = pgTable(
   ],
 );
 
+/**
+ * Name and address of a location in another language (PLT-16, ADR-13); the
+ * base columns of `locations` are the default content. `locale` is spelled as
+ * in the API's LOCALES; a field left null falls back to the base one, and a
+ * row with both fields null is never stored.
+ */
+export const locationTranslations = pgTable(
+  'location_translations',
+  {
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id, { onDelete: 'cascade' }),
+    locale: varchar('locale', { length: 35 }).notNull(),
+    name: varchar('name', { length: 200 }),
+    address: varchar('address', { length: 500 }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    primaryKey({ columns: [t.locationId, t.locale] }),
+    check(
+      'location_translations_not_empty',
+      sql`num_nonnulls(${t.name}, ${t.address}) > 0`,
+    ),
+    check(
+      'location_translations_not_blank',
+      sql`btrim(${t.name}) <> '' and btrim(${t.address}) <> ''`,
+    ),
+  ],
+);
+
 export type Location = typeof locations.$inferSelect;
 export type LocationKind = (typeof locationKind.enumValues)[number];
 export type LocationStatus = (typeof locationStatus.enumValues)[number];

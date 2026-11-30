@@ -15,6 +15,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { TRANSLATIONS_NOTE } from '../i18n/translations.contract.js';
 import { RequirePermission } from '../identity/auth.decorators.js';
 import { apiErrorSchema } from '../openapi/errors.contract.js';
 import {
@@ -33,9 +34,9 @@ import {
   type UpdateOptionValueRequest,
   updateOptionValueRequestSchema,
 } from './catalog.contract.js';
-import type { OptionValue } from './catalog.schema.js';
 import {
   type OptionTypeWithValues,
+  type OptionValueView,
   OptionTypeService,
 } from './option-types.service.js';
 
@@ -78,9 +79,14 @@ export class OptionTypesController {
 
   @Patch(':id')
   @RequirePermission('catalog:manage')
-  @ApiOperation({ summary: 'Change an option type' })
+  @ApiOperation({
+    summary: 'Change an option type',
+    description: TRANSLATIONS_NOTE,
+  })
   @ApiResponse({ status: HttpStatus.OK, standardSchema: optionTypeSchema })
-  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(
+    error(HttpStatus.BAD_REQUEST, 'Invalid body or unsupported_locale'),
+  )
   @ApiResponse(error(HttpStatus.NOT_FOUND))
   @ApiResponse(error(HttpStatus.CONFLICT, 'Slug already used'))
   async update(
@@ -135,9 +141,14 @@ export class OptionValuesController {
 
   @Patch(':id')
   @RequirePermission('catalog:manage')
-  @ApiOperation({ summary: 'Change an option value' })
+  @ApiOperation({
+    summary: 'Change an option value',
+    description: TRANSLATIONS_NOTE,
+  })
   @ApiResponse({ status: HttpStatus.OK, standardSchema: optionValueSchema })
-  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(
+    error(HttpStatus.BAD_REQUEST, 'Invalid body or unsupported_locale'),
+  )
   @ApiResponse(error(HttpStatus.NOT_FOUND))
   @ApiResponse(error(HttpStatus.CONFLICT, 'Slug already used in the type'))
   async update(
@@ -166,13 +177,14 @@ export class OptionValuesController {
   }
 }
 
-function toOptionValueDto(value: OptionValue): OptionValueDto {
+function toOptionValueDto(value: OptionValueView): OptionValueDto {
   return {
     id: value.id,
     optionTypeId: value.optionTypeId,
     name: value.name,
     slug: value.slug,
     position: value.position,
+    translations: value.translations,
   };
 }
 
@@ -182,6 +194,7 @@ function toOptionTypeDto(type: OptionTypeWithValues): OptionTypeDto {
     name: type.name,
     slug: type.slug,
     position: type.position,
+    translations: type.translations,
     values: type.values.map(toOptionValueDto),
   };
 }

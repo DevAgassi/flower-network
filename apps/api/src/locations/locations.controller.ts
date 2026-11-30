@@ -15,6 +15,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { TRANSLATIONS_NOTE } from '../i18n/translations.contract.js';
 import { RequirePermission } from '../identity/auth.decorators.js';
 import { apiErrorSchema } from '../openapi/errors.contract.js';
 import {
@@ -99,10 +100,12 @@ export class LocationsController {
   @RequirePermission('locations:manage')
   @ApiOperation({
     summary: 'Change a location, archive it, or replace its weekly hours',
-    description: 'Locations are never deleted: set `status: archived`.',
+    description: `Locations are never deleted: set \`status: archived\`. ${TRANSLATIONS_NOTE}`,
   })
   @ApiResponse({ status: HttpStatus.OK, standardSchema: locationSchema })
-  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(
+    error(HttpStatus.BAD_REQUEST, 'Invalid body or unsupported_locale'),
+  )
   @ApiResponse(error(HttpStatus.NOT_FOUND))
   @ApiResponse(error(HttpStatus.CONFLICT, 'Name already taken'))
   async update(
@@ -124,6 +127,7 @@ function toDto(location: LocationWithHours): LocationDto {
     longitude: location.longitude,
     phone: location.phone,
     hours: location.hours,
+    translations: location.translations,
     createdAt: location.createdAt.toISOString(),
     updatedAt: location.updatedAt.toISOString(),
   };

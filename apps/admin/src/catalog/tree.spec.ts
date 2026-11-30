@@ -11,6 +11,7 @@ function taxon(id: string, parentId: string | null, path: string): Taxon {
     path,
     depth: path.split('.').length,
     position: 0,
+    translations: {},
   };
 }
 

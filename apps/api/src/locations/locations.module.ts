@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { I18nModule } from '../i18n/content-locales.js';
 import { LocationsController } from './locations.controller.js';
 import { LocationsService } from './locations.service.js';
 
@@ -7,6 +8,7 @@ import { LocationsService } from './locations.service.js';
  * this module and use `LocationsService`, never the tables.
  */
 @Module({
+  imports: [I18nModule],
   controllers: [LocationsController],
   providers: [LocationsService],
   exports: [LocationsService],

@@ -4,6 +4,7 @@ import { ProductMediaService } from '../catalog/media.service.js';
 import { OptionTypeService } from '../catalog/option-types.service.js';
 import { TaxonomyService } from '../catalog/taxonomy.service.js';
 import { UsersService } from '../identity/users.service.js';
+import { ContentLocales } from '../i18n/content-locales.js';
 import { AssembliesService } from '../inventory/assemblies.service.js';
 import { StockCountsService } from '../inventory/stock-counts.service.js';
 import { StockTransfersService } from '../inventory/stock-transfers.service.js';
@@ -26,6 +27,7 @@ export interface SeedServices {
   assemblies: AssembliesService;
   transfers: StockTransfersService;
   counts: StockCountsService;
+  contentLocales: ContentLocales;
 }
 
 /** Some modules do not export their services, hence the non-strict lookup. */
@@ -45,5 +47,6 @@ export function resolveServices(app: INestApplicationContext): SeedServices {
     assemblies: get(AssembliesService),
     transfers: get(StockTransfersService),
     counts: get(StockCountsService),
+    contentLocales: get(ContentLocales),
   };
 }

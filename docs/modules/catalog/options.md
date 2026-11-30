@@ -78,6 +78,7 @@ The uniqueness of a combination has no database index: it spans several rows of 
 - Every staff member reads the list; owner and admin manage ([roles](../identity/roles.md#permission-matrix)).
 - The list is small, so it is not paginated (like taxonomies).
 - `OptionType` is `{ id, name, slug, position, values }`; `OptionValue` is `{ id, optionTypeId, name, slug, position }`.
+- `PATCH /option-types/:id` and `PATCH /option-values/:id` take `translations` (`name` per locale); `OptionType`, its `values` and `OptionValue` return it. Rules: [Content translations](../platform/localization.md#content-translations).
 - `Product.optionTypeIds` lists the product's option types in product order.
 - `Variant.optionValueIds` has one value per option type of the product, ordered like the product's option types; it is empty for the master.
 - Variant requests take `optionValueIds` (up to 20). On update, omitting it keeps the combination and sending it replaces the combination.
@@ -96,5 +97,4 @@ POST /products/:id/variants
 - Typed properties of products.
 - Generating variants from all combinations and automatic SKUs.
 - Filtering products by option value (the storefront, STF-01 and STF-02).
-- Translations of option names (PLT-16).
 - Prices per variant (CAT-04) and photos per option value (CAT-05).

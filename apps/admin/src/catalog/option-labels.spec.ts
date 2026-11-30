@@ -7,12 +7,14 @@ const type = (id: string, names: string[]): OptionType => ({
   name: id,
   slug: id,
   position: 0,
+  translations: {},
   values: names.map((name, index) => ({
     id: `${id}-${name}`,
     optionTypeId: id,
     name,
     slug: name,
     position: index,
+    translations: {},
   })),
 });
 

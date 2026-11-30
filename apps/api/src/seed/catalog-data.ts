@@ -11,6 +11,7 @@ import {
 import type { StockGroup } from './network-data.js';
 import type { ProfileName } from './profiles.js';
 import type { Random } from './random.js';
+import { humanize } from './translations-en.js';
 
 export type BouquetSize = 's' | 'm' | 'l';
 
@@ -36,6 +37,8 @@ export interface BouquetDraft {
 
 export interface ProductDraft {
   name: string;
+  /** English name, written as the `en` translation of some products. */
+  nameEn: string;
   slug: string;
   /** SKU of the master variant (the only variant of a simple product). */
   sku: string;
@@ -218,6 +221,7 @@ function buildProducts(
       : [{ sku, options: {}, baseCost: base, price: null, popularity }];
     return {
       name: `${s.name} ${cultivar}${series ? ` №${series + 1}` : ''}`,
+      nameEn: `${humanize(s.slug)} ${cultivar}${series ? ` No. ${series + 1}` : ''}`,
       slug: `${s.slug}-${cultivarSlug}${tag}`,
       sku,
       status: random.chance(DRAFT_SHARE) ? 'draft' : 'active',
@@ -255,6 +259,7 @@ function buildBouquets(
     const sku = `BQ-${String(n + 1).padStart(4, '0')}`;
     return {
       name: `Букет «${theme}»${series ? ` №${series + 1}` : ''}`,
+      nameEn: `Bouquet “${humanize(themeSlug)}”${series ? ` No. ${series + 1}` : ''}`,
       slug: `bouquet-${themeSlug}${series ? `-${series + 1}` : ''}`,
       sku,
       status: random.chance(DRAFT_SHARE) ? 'draft' : 'active',

@@ -175,7 +175,7 @@ export interface paths {
         head?: never;
         /**
          * Change a location, archive it, or replace its weekly hours
-         * @description Locations are never deleted: set `status: archived`.
+         * @description Locations are never deleted: set `status: archived`. `translations` adds, replaces or deletes translations by locale in the same transaction as the other fields; a locale not in LOCALES is `400` with `code: unsupported_locale` and changes nothing.
          */
         patch: operations["Locations_update"];
         trace?: never;
@@ -219,7 +219,10 @@ export interface paths {
         delete: operations["Products_remove"];
         options?: never;
         head?: never;
-        /** Change a product */
+        /**
+         * Change a product
+         * @description `translations` adds, replaces or deletes translations by locale in the same transaction as the other fields; a locale not in LOCALES is `400` with `code: unsupported_locale` and changes nothing.
+         */
         patch: operations["Products_update"];
         trace?: never;
     };
@@ -382,8 +385,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change the alt text or the variant of a photo
-         * @description `variantId: null` binds the photo to the whole product.
+         * Change the alt text, the variant or the translations of a photo
+         * @description `variantId: null` binds the photo to the whole product. `translations` adds, replaces or deletes translations by locale in the same transaction as the other fields; a locale not in LOCALES is `400` with `code: unsupported_locale` and changes nothing.
          */
         patch: operations["ProductMedia_update"];
         trace?: never;
@@ -423,7 +426,10 @@ export interface paths {
         delete: operations["Taxonomies_remove"];
         options?: never;
         head?: never;
-        /** Change a taxonomy */
+        /**
+         * Change a taxonomy
+         * @description `translations` adds, replaces or deletes translations by locale in the same transaction as the other fields; a locale not in LOCALES is `400` with `code: unsupported_locale` and changes nothing.
+         */
         patch: operations["Taxonomies_update"];
         trace?: never;
     };
@@ -467,7 +473,7 @@ export interface paths {
         head?: never;
         /**
          * Rename, move or reorder a taxon
-         * @description A new slug or parent rewrites the paths of the whole subtree. Moving into its own subtree is rejected.
+         * @description A new slug or parent rewrites the paths of the whole subtree. Moving into its own subtree is rejected. `translations` adds, replaces or deletes translations by locale in the same transaction as the other fields; a locale not in LOCALES is `400` with `code: unsupported_locale` and changes nothing.
          */
         patch: operations["Taxons_update"];
         trace?: never;
@@ -510,7 +516,10 @@ export interface paths {
         delete: operations["OptionTypes_remove"];
         options?: never;
         head?: never;
-        /** Change an option type */
+        /**
+         * Change an option type
+         * @description `translations` adds, replaces or deletes translations by locale in the same transaction as the other fields; a locale not in LOCALES is `400` with `code: unsupported_locale` and changes nothing.
+         */
         patch: operations["OptionTypes_update"];
         trace?: never;
     };
@@ -548,7 +557,10 @@ export interface paths {
         delete: operations["OptionValues_remove"];
         options?: never;
         head?: never;
-        /** Change an option value */
+        /**
+         * Change an option value
+         * @description `translations` adds, replaces or deletes translations by locale in the same transaction as the other fields; a locale not in LOCALES is `400` with `code: unsupported_locale` and changes nothing.
+         */
         patch: operations["OptionValues_update"];
         trace?: never;
     };
@@ -1464,6 +1476,10 @@ export interface components {
             longitude: number | null;
             phone: string | null;
             hours: components["schemas"]["OpeningHours"][];
+            /** @description Every stored translation by locale; a null field falls back to the base value */
+            translations: {
+                [key: string]: components["schemas"]["LocationTranslation"];
+            };
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -1486,6 +1502,10 @@ export interface components {
             opens: string;
             /** @example 20:00 */
             closes: string;
+        };
+        LocationTranslation: {
+            name: string | null;
+            address: string | null;
         };
         CreateLocationRequest: {
             name: string;
@@ -1512,7 +1532,22 @@ export interface components {
             phone?: string | null;
             /** @description Replaces the whole week */
             hours?: components["schemas"]["OpeningHours"][];
+            /**
+             * @description Translations by locale (one of LOCALES). An object replaces that locale (omitted or empty fields become null, so the base value shows); null or an object with every field empty deletes it; locales not named stay
+             * @example {
+             *       "en": {
+             *         "name": "Red rose"
+             *       }
+             *     }
+             */
+            translations?: {
+                [key: string]: components["schemas"]["LocationTranslationInput"];
+            };
         };
+        LocationTranslationInput: {
+            name?: string | null;
+            address?: string | null;
+        } | null;
         /**
          * @description `draft` is being prepared and not shown to customers
          * @enum {string}
@@ -1556,6 +1591,10 @@ export interface components {
             media: components["schemas"]["ProductMedia"][];
             /** @description What can be sold: the non-master variants, or the master when there are none */
             sellableVariantIds: string[];
+            /** @description Every stored translation by locale; in responses about one product, not in the list */
+            translations?: {
+                [key: string]: components["schemas"]["ProductTranslation"];
+            };
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -1615,6 +1654,17 @@ export interface components {
             variantId: string | null;
             /** @description Display order, from 0 */
             position: number;
+            /** @description Every stored translation by locale; a null field falls back to the base value */
+            translations: {
+                [key: string]: components["schemas"]["MediaTranslation"];
+            };
+        };
+        MediaTranslation: {
+            alt: string | null;
+        };
+        ProductTranslation: {
+            name: string | null;
+            description: string | null;
         };
         CreateProductRequest: {
             name: string;
@@ -1656,7 +1706,22 @@ export interface components {
             privateMetadata?: {
                 [key: string]: unknown;
             };
+            /**
+             * @description Translations by locale (one of LOCALES). An object replaces that locale (omitted or empty fields become null, so the base value shows); null or an object with every field empty deletes it; locales not named stay
+             * @example {
+             *       "en": {
+             *         "name": "Red rose"
+             *       }
+             *     }
+             */
+            translations?: {
+                [key: string]: components["schemas"]["ProductTranslationInput"];
+            };
         };
+        ProductTranslationInput: {
+            name?: string | null;
+            description?: string | null;
+        } | null;
         SetProductTaxonsRequest: {
             /** @description Replaces the product's taxons (any taxonomies) */
             taxonIds: string[];
@@ -1733,7 +1798,21 @@ export interface components {
              * @description A live variant of the product, or null for the whole product
              */
             variantId?: string | null;
+            /**
+             * @description Translations by locale (one of LOCALES). An object replaces that locale (omitted or empty fields become null, so the base value shows); null or an object with every field empty deletes it; locales not named stay
+             * @example {
+             *       "en": {
+             *         "name": "Red rose"
+             *       }
+             *     }
+             */
+            translations?: {
+                [key: string]: components["schemas"]["MediaTranslationInput"];
+            };
         };
+        MediaTranslationInput: {
+            alt?: string | null;
+        } | null;
         /** @description An independent tree of categories */
         Taxonomy: {
             /** Format: uuid */
@@ -1741,6 +1820,13 @@ export interface components {
             name: string;
             slug: string;
             position: number;
+            /** @description Every stored translation by locale; a null field falls back to the base value */
+            translations: {
+                [key: string]: components["schemas"]["NameTranslation"];
+            };
+        };
+        NameTranslation: {
+            name: string | null;
         };
         CreateTaxonomyRequest: {
             name: string;
@@ -1754,7 +1840,21 @@ export interface components {
             /** @example roses */
             slug?: string;
             position?: number;
+            /**
+             * @description Translations by locale (one of LOCALES). An object replaces that locale (omitted or empty fields become null, so the base value shows); null or an object with every field empty deletes it; locales not named stay
+             * @example {
+             *       "en": {
+             *         "name": "Red rose"
+             *       }
+             *     }
+             */
+            translations?: {
+                [key: string]: components["schemas"]["NameTranslationInput"];
+            };
         };
+        NameTranslationInput: {
+            name?: string | null;
+        } | null;
         Taxon: {
             /** Format: uuid */
             id: string;
@@ -1772,6 +1872,10 @@ export interface components {
             /** @description 1 for a top-level taxon */
             depth: number;
             position: number;
+            /** @description Every stored translation by locale; a null field falls back to the base value */
+            translations: {
+                [key: string]: components["schemas"]["NameTranslation"];
+            };
         };
         CreateTaxonRequest: {
             name: string;
@@ -1795,6 +1899,17 @@ export interface components {
              */
             parentId?: string | null;
             position?: number;
+            /**
+             * @description Translations by locale (one of LOCALES). An object replaces that locale (omitted or empty fields become null, so the base value shows); null or an object with every field empty deletes it; locales not named stay
+             * @example {
+             *       "en": {
+             *         "name": "Red rose"
+             *       }
+             *     }
+             */
+            translations?: {
+                [key: string]: components["schemas"]["NameTranslationInput"];
+            };
         };
         /** @description An axis a product varies by */
         OptionType: {
@@ -1803,6 +1918,10 @@ export interface components {
             name: string;
             slug: string;
             position: number;
+            /** @description Every stored translation by locale; a null field falls back to the base value */
+            translations: {
+                [key: string]: components["schemas"]["NameTranslation"];
+            };
             /** @description By position */
             values: components["schemas"]["OptionValue"][];
         };
@@ -1815,6 +1934,10 @@ export interface components {
             name: string;
             slug: string;
             position: number;
+            /** @description Every stored translation by locale; a null field falls back to the base value */
+            translations: {
+                [key: string]: components["schemas"]["NameTranslation"];
+            };
         };
         CreateOptionTypeRequest: {
             name: string;
@@ -1828,6 +1951,17 @@ export interface components {
             /** @example roses */
             slug?: string;
             position?: number;
+            /**
+             * @description Translations by locale (one of LOCALES). An object replaces that locale (omitted or empty fields become null, so the base value shows); null or an object with every field empty deletes it; locales not named stay
+             * @example {
+             *       "en": {
+             *         "name": "Red rose"
+             *       }
+             *     }
+             */
+            translations?: {
+                [key: string]: components["schemas"]["NameTranslationInput"];
+            };
         };
         CreateOptionValueRequest: {
             name: string;
@@ -1841,6 +1975,17 @@ export interface components {
             /** @example roses */
             slug?: string;
             position?: number;
+            /**
+             * @description Translations by locale (one of LOCALES). An object replaces that locale (omitted or empty fields become null, so the base value shows); null or an object with every field empty deletes it; locales not named stay
+             * @example {
+             *       "en": {
+             *         "name": "Red rose"
+             *       }
+             *     }
+             */
+            translations?: {
+                [key: string]: components["schemas"]["NameTranslationInput"];
+            };
         };
         StockPage: {
             items: components["schemas"]["StockItem"][];
@@ -3500,6 +3645,7 @@ export interface operations {
                     "application/json": components["schemas"]["Location"];
                 };
             };
+            /** @description Invalid body or unsupported_locale */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3778,6 +3924,7 @@ export interface operations {
                     "application/json": components["schemas"]["Product"];
                 };
             };
+            /** @description Invalid body or unsupported_locale */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4427,7 +4574,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProductMedia"];
                 };
             };
-            /** @description Nothing to change, or a foreign variant */
+            /** @description Nothing to change, a foreign variant, or unsupported_locale */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4624,6 +4771,7 @@ export interface operations {
                     "application/json": components["schemas"]["Taxonomy"];
                 };
             };
+            /** @description Invalid body or unsupported_locale */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4857,7 +5005,7 @@ export interface operations {
                     "application/json": components["schemas"]["Taxon"];
                 };
             };
-            /** @description Move into own subtree, or unknown parent */
+            /** @description Move into own subtree, unknown parent, or unsupported_locale */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5071,6 +5219,7 @@ export interface operations {
                     "application/json": components["schemas"]["OptionType"];
                 };
             };
+            /** @description Invalid body or unsupported_locale */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -5267,6 +5416,7 @@ export interface operations {
                     "application/json": components["schemas"]["OptionValue"];
                 };
             };
+            /** @description Invalid body or unsupported_locale */
             400: {
                 headers: {
                     [name: string]: unknown;

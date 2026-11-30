@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { I18nModule } from '../i18n/content-locales.js';
 import { CatalogService } from './catalog.service.js';
 import { ProductMediaService } from './media.service.js';
 import {
@@ -19,6 +20,7 @@ import { TaxonomyService } from './taxonomy.service.js';
  * prices (CAT-04), photos (CAT-05), bouquet recipes (CAT-06). Other modules use `CatalogService`.
  */
 @Module({
+  imports: [I18nModule],
   controllers: [
     ProductsController,
     ProductMediaController,
