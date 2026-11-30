@@ -1,0 +1,134 @@
+// Head tags and sitemap of the storefront pages (STF-01). Pure: the routes
+// pass the site URL and locales from the `/$locale` loader.
+
+export interface SiteContext {
+  /** Public origin without a trailing slash (SITE_URL). */
+  siteUrl: string;
+  locale: string;
+  locales: readonly string[];
+  /** Target of `hreflang="x-default"`. */
+  defaultLocale: string;
+}
+
+export interface PageSeo {
+  /** Path after the locale: '' for home, '/p/rose' for a product. */
+  path: string;
+  title: string;
+  description?: string | null;
+  image?: string | null;
+  /** Filtered, searched or later pages: followed but not indexed. */
+  noindex?: boolean;
+  type?: 'website' | 'product';
+}
+
+type MetaTag = Record<string, string>;
+type LinkTag = Record<string, string>;
+
+/** Absolute URL of a page in a locale. */
+export function pageUrl(siteUrl: string, locale: string, path: string): string {
+  return `${siteUrl}/${locale}${path}`;
+}
+
+/** A description of at most `max` characters, cut at a word boundary. */
+export function excerpt(
+  text: string | null | undefined,
+  max = 160,
+): string | undefined {
+  const flat = text?.replace(/\s+/g, ' ').trim();
+  if (!flat) return undefined;
+  if (flat.length <= max) return flat;
+  // One character is left for the ellipsis; a space right after the kept
+  // part still counts as a word boundary.
+  const space = flat.slice(0, max).lastIndexOf(' ');
+  const cut = space > max / 2 ? flat.slice(0, space) : flat.slice(0, max - 1);
+  return `${cut.trimEnd()}…`;
+}
+
+/** Title, description, canonical, hreflang alternates and Open Graph tags. */
+export function seoHead(
+  site: SiteContext,
+  page: PageSeo,
+): { meta: MetaTag[]; links: LinkTag[] } {
+  const url = pageUrl(site.siteUrl, site.locale, page.path);
+  const description = excerpt(page.description);
+  const meta: MetaTag[] = [
+    { title: page.title },
+    { property: 'og:title', content: page.title },
+    { property: 'og:type', content: page.type ?? 'website' },
+    { property: 'og:url', content: url },
+    { property: 'og:locale', content: site.locale.replace('-', '_') },
+  ];
+  if (description) {
+    meta.push(
+      { name: 'description', content: description },
+      { property: 'og:description', content: description },
+    );
+  }
+  if (page.image) meta.push({ property: 'og:image', content: page.image });
+  if (page.noindex) meta.push({ name: 'robots', content: 'noindex,follow' });
+  const links: LinkTag[] = [
+    { rel: 'canonical', href: url },
+    ...site.locales.map((locale) => ({
+      rel: 'alternate',
+      hrefLang: locale,
+      href: pageUrl(site.siteUrl, locale, page.path),
+    })),
+    {
+      rel: 'alternate',
+      hrefLang: 'x-default',
+      href: pageUrl(site.siteUrl, site.defaultLocale, page.path),
+    },
+  ];
+  return { meta, links };
+}
+
+export interface SitemapPage {
+  /** Path after the locale, as in `PageSeo`. */
+  path: string;
+  /** ISO date-time of the last change, when known. */
+  lastmod?: string;
+}
+
+function xml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+/**
+ * `sitemap.xml`: one `<url>` per page per locale, each listing every
+ * language version (and `x-default`) as `xhtml:link` alternates.
+ */
+export function buildSitemap(
+  pages: readonly SitemapPage[],
+  site: Omit<SiteContext, 'locale'>,
+): string {
+  const alternates = (path: string) =>
+    [
+      ...site.locales.map((locale) => [locale, locale] as const),
+      ['x-default', site.defaultLocale] as const,
+    ]
+      .map(
+        ([hreflang, locale]) =>
+          `<xhtml:link rel="alternate" hreflang="${hreflang}" href="${xml(pageUrl(site.siteUrl, locale, path))}"/>`,
+      )
+      .join('');
+  const urls = pages.flatMap((page) =>
+    site.locales.map(
+      (locale) =>
+        `<url><loc>${xml(pageUrl(site.siteUrl, locale, page.path))}</loc>${
+          page.lastmod ? `<lastmod>${xml(page.lastmod)}</lastmod>` : ''
+        }${alternates(page.path)}</url>`,
+    ),
+  );
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+    ...urls,
+    '</urlset>',
+    '',
+  ].join('\n');
+}

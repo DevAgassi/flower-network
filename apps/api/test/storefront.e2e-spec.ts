@@ -1,0 +1,520 @@
+// Uses the real PostgreSQL and Redis: run `pnpm infra:up` and `pnpm db:migrate`.
+import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { eq, inArray, like } from 'drizzle-orm';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { AppModule } from '../src/app.module.js';
+import {
+  optionTypes,
+  optionValues,
+  prices,
+  productMedia,
+  productMediaTranslations,
+  productOptionTypes,
+  products,
+  productTaxons,
+  productVariants,
+  taxonomies,
+  taxons,
+  variantOptionValues,
+} from '../src/catalog/catalog.schema.js';
+import { DATABASE, type Database } from '../src/database/database.module.js';
+import { ContentLocales } from '../src/i18n/content-locales.js';
+import { users } from '../src/identity/identity.schema.js';
+import { SessionStore } from '../src/identity/session.store.js';
+import { UsersService } from '../src/identity/users.service.js';
+
+/** Every slug and SKU made here starts with the run's tag. */
+const TAG = `e2e${randomUUID().slice(0, 8)}`;
+
+interface Card {
+  id: string;
+  slug: string;
+  name: string;
+  image: { url: string; alt: string | null } | null;
+  priceMin: string;
+  priceMax: string;
+}
+interface Page<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+interface Named {
+  id: string;
+  slug: string;
+  name: string;
+}
+interface StorefrontProduct extends Named {
+  description: string | null;
+  media: { id: string; alt: string | null; variantId: string | null }[];
+  optionTypes: (Named & { values: Named[] })[];
+  variants: {
+    id: string;
+    sku: string;
+    optionValueIds: string[];
+    price: string;
+  }[];
+  taxons: (Named & { taxonomySlug: string; path: string })[];
+}
+
+describe('Storefront catalog (e2e)', () => {
+  let app: INestApplication<App>;
+  let db: Database;
+  /** A supported locale, as spelled in LOCALES. */
+  let locale: string;
+  let adminId: string;
+  let token: string;
+  let counter = 0;
+
+  const unique = () => `${TAG}-${++counter}`;
+  const server = () => request(app.getHttpServer());
+  const admin = {
+    post: (url: string, body: object) =>
+      server().post(url).set('Authorization', `Bearer ${token}`).send(body),
+    patch: (url: string, body: object) =>
+      server().patch(url).set('Authorization', `Bearer ${token}`).send(body),
+    put: (url: string, body: object) =>
+      server().put(url).set('Authorization', `Bearer ${token}`).send(body),
+    delete: (url: string) =>
+      server().delete(url).set('Authorization', `Bearer ${token}`),
+  };
+  /** Anonymous: no Authorization header. */
+  const get = (url: string) => server().get(url);
+
+  const newProduct = async (
+    opts: { price?: string; active?: boolean; name?: string } = {},
+  ): Promise<{ id: string; slug: string; masterId: string }> => {
+    const slug = unique();
+    const { body } = await admin
+      .post('/products', {
+        name: opts.name ?? `Rose ${slug}`,
+        slug,
+        sku: slug.toUpperCase(),
+        description: 'Base description',
+        ...(opts.price ? { price: opts.price } : {}),
+      })
+      .expect(201);
+    if (opts.active ?? true) {
+      await admin
+        .patch(`/products/${body.id}`, { status: 'active' })
+        .expect(200);
+    }
+    return { id: body.id, slug, masterId: body.variants[0].id };
+  };
+
+  const addVariant = async (
+    productId: string,
+    optionValueIds: string[],
+    price?: string,
+  ): Promise<string> => {
+    const { body } = await admin
+      .post(`/products/${productId}/variants`, {
+        sku: unique().toUpperCase(),
+        optionValueIds,
+        ...(price ? { price } : {}),
+      })
+      .expect(201);
+    return body.id as string;
+  };
+
+  const newOptionType = async (values: string[]) => {
+    const slug = unique();
+    const { body: type } = await admin
+      .post('/option-types', { name: `Type ${slug}`, slug })
+      .expect(201);
+    const ids: string[] = [];
+    for (const name of values) {
+      const { body } = await admin
+        .post(`/option-types/${type.id}/values`, { name, slug: unique() })
+        .expect(201);
+      ids.push(body.id as string);
+    }
+    return { id: type.id as string, slug, values: ids };
+  };
+
+  /** A taxonomy with a parent and a child taxon. */
+  const newTree = async () => {
+    const slug = unique();
+    const { body: taxonomy } = await admin
+      .post('/taxonomies', { name: `Tree ${slug}`, slug })
+      .expect(201);
+    const parentSlug = unique();
+    const { body: parent } = await admin
+      .post(`/taxonomies/${taxonomy.id}/taxons`, {
+        name: 'Flowers',
+        slug: parentSlug,
+      })
+      .expect(201);
+    const childSlug = unique();
+    const { body: child } = await admin
+      .post(`/taxonomies/${taxonomy.id}/taxons`, {
+        name: 'Roses',
+        slug: childSlug,
+        parentId: parent.id,
+      })
+      .expect(201);
+    return {
+      id: taxonomy.id as string,
+      slug,
+      parent: parent.id as string,
+      child: child.id as string,
+    };
+  };
+
+  const link = (productId: string, taxonIds: string[]) =>
+    admin.put(`/products/${productId}/taxons`, { taxonIds }).expect(200);
+
+  const slugsIn = async (query: string): Promise<string[]> => {
+    const { body } = await get(`/storefront/products?${query}`).expect(200);
+    return (body as Page<Card>).items.map((i) => i.slug).sort();
+  };
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+    db = app.get(DATABASE);
+    locale = app.get(ContentLocales).locales[0];
+
+    const user = await app.get(UsersService).create({
+      email: `e2e-sf-admin-${randomUUID()}@example.com`,
+      name: 'E2E admin',
+      password: randomUUID(),
+      role: 'admin',
+    });
+    adminId = user.id;
+    token = (await app.get(SessionStore).create(user.id)).token;
+  });
+
+  afterAll(async () => {
+    if (!app) return;
+    if (adminId) {
+      await app.get(SessionStore).revokeAll(adminId);
+      await db.delete(users).where(eq(users.id, adminId));
+    }
+    const ids = (
+      await db
+        .select({ id: products.id })
+        .from(products)
+        .where(like(products.slug, `${TAG}%`))
+    ).map((p) => p.id);
+    if (ids.length) {
+      const variantIds = (
+        await db
+          .select({ id: productVariants.id })
+          .from(productVariants)
+          .where(inArray(productVariants.productId, ids))
+      ).map((v) => v.id);
+      if (variantIds.length) {
+        await db
+          .delete(variantOptionValues)
+          .where(inArray(variantOptionValues.variantId, variantIds));
+        await db.delete(prices).where(inArray(prices.variantId, variantIds));
+      }
+      await db.delete(productMedia).where(inArray(productMedia.productId, ids));
+      await db
+        .delete(productOptionTypes)
+        .where(inArray(productOptionTypes.productId, ids));
+      await db
+        .delete(productTaxons)
+        .where(inArray(productTaxons.productId, ids));
+      await db
+        .delete(productVariants)
+        .where(inArray(productVariants.productId, ids));
+      await db.delete(products).where(inArray(products.id, ids));
+    }
+    await db.delete(taxons).where(like(taxons.slug, `${TAG}%`));
+    await db.delete(taxonomies).where(like(taxonomies.slug, `${TAG}%`));
+    await db.delete(optionValues).where(like(optionValues.slug, `${TAG}%`));
+    await db.delete(optionTypes).where(like(optionTypes.slug, `${TAG}%`));
+    await app.close();
+  });
+
+  describe('visibility', () => {
+    it('lists only active, live products with a priced sellable variant, without a session', async () => {
+      const tree = await newTree();
+      const visible = await newProduct({ price: '1500' });
+      const draft = await newProduct({ price: '1500', active: false });
+      const unpriced = await newProduct();
+      const deleted = await newProduct({ price: '1500' });
+      // Master priced, but a non-master variant without a price hides it.
+      const hiddenMaster = await newProduct({ price: '1500' });
+      const type = await newOptionType(['Red']);
+      await admin
+        .put(`/products/${hiddenMaster.id}/option-types`, {
+          optionTypeIds: [type.id],
+        })
+        .expect(200);
+      await addVariant(hiddenMaster.id, [type.values[0]]);
+      for (const p of [visible, draft, unpriced, deleted, hiddenMaster]) {
+        await link(p.id, [tree.child]);
+      }
+      await admin.delete(`/products/${deleted.id}`).expect(204);
+
+      expect(await slugsIn(`taxonId=${tree.child}`)).toEqual([visible.slug]);
+      await get(`/storefront/products/${visible.slug}`).expect(200);
+      for (const p of [draft, unpriced, deleted, hiddenMaster]) {
+        await get(`/storefront/products/${p.slug}`).expect(404);
+      }
+      await get(`/storefront/products/${unique()}`).expect(404);
+    });
+
+    it('lists the product in the sitemap and leaves hidden ones out', async () => {
+      const visible = await newProduct({ price: '900' });
+      const draft = await newProduct({ price: '900', active: false });
+      const seen = new Set<string>();
+      let cursor: string | null = null;
+      do {
+        const { body } = await get(
+          `/storefront/sitemap?limit=1000${cursor ? `&cursor=${cursor}` : ''}`,
+        ).expect(200);
+        const page = body as Page<{ slug: string; updatedAt: string }>;
+        for (const item of page.items) seen.add(item.slug);
+        cursor = page.nextCursor;
+      } while (cursor && !seen.has(visible.slug));
+      expect(seen.has(visible.slug)).toBe(true);
+      expect(seen.has(draft.slug)).toBe(false);
+    });
+
+    it('pages with a cursor, newest first, and gives the price range', async () => {
+      const tree = await newTree();
+      const type = await newOptionType(['S', 'L']);
+      const older = await newProduct({ price: '700' });
+      const newer = await newProduct();
+      await admin
+        .put(`/products/${newer.id}/option-types`, { optionTypeIds: [type.id] })
+        .expect(200);
+      await addVariant(newer.id, [type.values[0]], '1000');
+      await addVariant(newer.id, [type.values[1]], '2500');
+      await link(older.id, [tree.child]);
+      await link(newer.id, [tree.child]);
+
+      const first = (
+        await get(`/storefront/products?taxonId=${tree.child}&limit=1`).expect(
+          200,
+        )
+      ).body as Page<Card>;
+      expect(first.items.map((i) => i.slug)).toEqual([newer.slug]);
+      expect(first.items[0]).toMatchObject({
+        priceMin: '1000',
+        priceMax: '2500',
+      });
+      const second = (
+        await get(
+          `/storefront/products?taxonId=${tree.child}&limit=1&cursor=${first.nextCursor}`,
+        ).expect(200)
+      ).body as Page<Card>;
+      expect(second.items.map((i) => i.slug)).toEqual([older.slug]);
+      expect(second.items[0]).toMatchObject({
+        priceMin: '700',
+        priceMax: '700',
+      });
+      expect(second.nextCursor).toBeNull();
+    });
+  });
+
+  describe('filters', () => {
+    it('includes the whole taxon subtree and rejects an unknown taxon', async () => {
+      const tree = await newTree();
+      const inChild = await newProduct({ price: '100' });
+      const inParent = await newProduct({ price: '100' });
+      await link(inChild.id, [tree.child]);
+      await link(inParent.id, [tree.parent]);
+
+      expect(await slugsIn(`taxonId=${tree.parent}`)).toEqual(
+        [inChild.slug, inParent.slug].sort(),
+      );
+      expect(await slugsIn(`taxonId=${tree.child}`)).toEqual([inChild.slug]);
+      await get(`/storefront/products?taxonId=${randomUUID()}`).expect(400);
+    });
+
+    it('matches option values on one variant: OR inside a type, AND across types', async () => {
+      const tree = await newTree();
+      const color = await newOptionType(['Red', 'White']);
+      const length = await newOptionType(['50 cm', '60 cm']);
+      const [red, white] = color.values;
+      const [cm50, cm60] = length.values;
+      const a = await newProduct();
+      const b = await newProduct();
+      for (const p of [a, b]) {
+        await admin
+          .put(`/products/${p.id}/option-types`, {
+            optionTypeIds: [color.id, length.id],
+          })
+          .expect(200);
+        await link(p.id, [tree.child]);
+      }
+      await addVariant(a.id, [red, cm50], '100');
+      await addVariant(a.id, [white, cm60], '100');
+      await addVariant(b.id, [red, cm60], '100');
+      const by = (ids: string[]) =>
+        slugsIn(`taxonId=${tree.child}&optionValueIds=${ids.join(',')}`);
+
+      expect(await by([red])).toEqual([a.slug, b.slug].sort());
+      expect(await by([red, white])).toEqual([a.slug, b.slug].sort());
+      // A has red and 60 cm, but on different variants.
+      expect(await by([red, cm60])).toEqual([b.slug]);
+      expect(await by([white, cm50])).toEqual([]);
+      // An unknown value is ignored rather than failing the page...
+      expect(await by([red, randomUUID()])).toEqual([a.slug, b.slug].sort());
+      // ...but a filter of unknown values only matches nothing.
+      expect(await by([randomUUID()])).toEqual([]);
+      await get('/storefront/products?optionValueIds=nope').expect(400);
+    });
+
+    it('searches the name in the requested locale', async () => {
+      const product = await newProduct({ price: '100' });
+      const term = `${TAG}zz${counter}`;
+      await admin
+        .patch(`/products/${product.id}`, {
+          translations: { [locale]: { name: `Bloom ${term}` } },
+        })
+        .expect(200);
+
+      expect(await slugsIn(`q=${term}&locale=${locale}`)).toEqual([
+        product.slug,
+      ]);
+      expect(await slugsIn(`q=${term}`)).toEqual([]);
+      await get('/storefront/products?q=a').expect(400);
+    });
+  });
+
+  describe('content', () => {
+    it('returns the product in the requested locale with per-field fallback', async () => {
+      const tree = await newTree();
+      const type = await newOptionType(['Red', 'Unused']);
+      const product = await newProduct();
+      await admin
+        .put(`/products/${product.id}/option-types`, {
+          optionTypeIds: [type.id],
+        })
+        .expect(200);
+      const variantId = await addVariant(product.id, [type.values[0]], '4200');
+      await link(product.id, [tree.child]);
+      await admin
+        .patch(`/products/${product.id}`, {
+          translations: { [locale]: { name: 'Translated rose' } },
+        })
+        .expect(200);
+      await admin
+        .patch(`/option-values/${type.values[0]}`, {
+          translations: { [locale]: { name: 'Translated red' } },
+        })
+        .expect(200);
+      await admin
+        .patch(`/taxons/${tree.child}`, {
+          translations: { [locale]: { name: 'Translated roses' } },
+        })
+        .expect(200);
+      const [photo] = await db
+        .insert(productMedia)
+        .values({
+          productId: product.id,
+          storageKey: `media/products/${product.id}/${randomUUID()}.webp`,
+          contentType: 'image/webp',
+          width: 800,
+          height: 600,
+          byteSize: 1000,
+          alt: 'Base alt',
+          position: 0,
+        })
+        .returning();
+      await db
+        .insert(productMediaTranslations)
+        .values({ mediaId: photo.id, locale, alt: 'Translated alt' });
+
+      const { body } = await get(
+        `/storefront/products/${product.slug}?locale=${locale}`,
+      ).expect(200);
+      const read = body as StorefrontProduct;
+      expect(read).toMatchObject({
+        id: product.id,
+        name: 'Translated rose',
+        description: 'Base description',
+      });
+      expect(read.media).toEqual([
+        expect.objectContaining({ id: photo.id, alt: 'Translated alt' }),
+      ]);
+      expect(read.optionTypes).toEqual([
+        {
+          id: type.id,
+          slug: type.slug,
+          name: `Type ${type.slug}`,
+          values: [expect.objectContaining({ name: 'Translated red' })],
+        },
+      ]);
+      expect(read.variants).toEqual([
+        expect.objectContaining({
+          id: variantId,
+          optionValueIds: [type.values[0]],
+          price: '4200',
+        }),
+      ]);
+      expect(read.taxons).toEqual([
+        expect.objectContaining({
+          id: tree.child,
+          taxonomySlug: tree.slug,
+          name: 'Translated roses',
+        }),
+      ]);
+
+      const card = (
+        (
+          await get(
+            `/storefront/products?taxonId=${tree.child}&locale=${locale}`,
+          ).expect(200)
+        ).body as Page<Card>
+      ).items[0];
+      expect(card).toMatchObject({
+        name: 'Translated rose',
+        image: { alt: 'Translated alt' },
+      });
+
+      // An unsupported locale is the base content, not an error.
+      const base = (
+        await get(`/storefront/products/${product.slug}?locale=xx`).expect(200)
+      ).body as StorefrontProduct;
+      expect(base.name).toBe(`Rose ${product.slug}`);
+      expect(base.media[0].alt).toBe('Base alt');
+    });
+
+    it('returns taxonomies depth-first and option types with translated names', async () => {
+      const tree = await newTree();
+      const type = await newOptionType(['Red']);
+      await admin
+        .patch(`/taxonomies/${tree.id}`, {
+          translations: { [locale]: { name: 'Translated tree' } },
+        })
+        .expect(200);
+      await admin
+        .patch(`/option-types/${type.id}`, {
+          translations: { [locale]: { name: 'Translated type' } },
+        })
+        .expect(200);
+
+      const { body } = await get(
+        `/storefront/taxonomies?locale=${locale}`,
+      ).expect(200);
+      const taxonomy = (
+        body as { items: (Named & { taxons: Record<string, unknown>[] })[] }
+      ).items.find((t) => t.id === tree.id);
+      expect(taxonomy?.name).toBe('Translated tree');
+      expect(taxonomy?.taxons.map((t) => [t.id, t.parentId, t.depth])).toEqual([
+        [tree.parent, null, 1],
+        [tree.child, tree.parent, 2],
+      ]);
+
+      const types = (
+        await get(`/storefront/option-types?locale=${locale}`).expect(200)
+      ).body as { items: (Named & { values: Named[] })[] };
+      expect(types.items.find((t) => t.id === type.id)).toMatchObject({
+        name: 'Translated type',
+        values: [{ id: type.values[0], name: 'Red' }],
+      });
+    });
+  });
+});

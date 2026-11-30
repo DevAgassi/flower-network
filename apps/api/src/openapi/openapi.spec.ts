@@ -61,6 +61,11 @@ describe('OpenAPI document', () => {
       'GET /orders/guest',
       'GET /health',
       'GET /settings',
+      'GET /storefront/taxonomies',
+      'GET /storefront/option-types',
+      'GET /storefront/products',
+      'GET /storefront/products/{slug}',
+      'GET /storefront/sitemap',
       'POST /auth/login',
     ];
     const unsecured = Object.entries(document.paths).flatMap(([path, item]) =>

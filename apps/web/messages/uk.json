@@ -1,14 +1,43 @@
 {
   "meta": {
-    "title": "Flower Network"
+    "title": "Flower Network",
+    "description": "Квіти та букети з магазинів нашої мережі"
   },
   "common": {
     "language": "Мова"
   },
+  "nav": {
+    "brand": "Flower Network",
+    "allProducts": "Усі товари",
+    "categories": "Категорії",
+    "search": "Пошук",
+    "searchPlaceholder": "Пошук квітів і букетів"
+  },
   "home": {
-    "title": "Flower Network",
-    "apiStatus": "Статус API:",
-    "apiStatusDetails": "{status} ({service}, {timestamp})",
-    "unreachable": "недоступний"
+    "title": "Квіти та букети",
+    "newest": "Новинки",
+    "seeAll": "Переглянути всі товари"
+  },
+  "listing": {
+    "title": "Усі товари",
+    "searchTitle": "Пошук: {q}",
+    "empty": "Нічого не знайдено",
+    "filters": "Фільтри",
+    "search": "Пошук за назвою",
+    "apply": "Застосувати",
+    "reset": "Скинути",
+    "paging": "Сторінки",
+    "first": "Перша сторінка",
+    "next": "Наступна сторінка"
+  },
+  "product": {
+    "from": "від {price}",
+    "noPhoto": "Без фото",
+    "madeToOrder": "Складаємо на замовлення",
+    "sku": "Артикул {sku}"
+  },
+  "notFound": {
+    "title": "Сторінку не знайдено",
+    "home": "Перейти на головну сторінку"
   }
 }

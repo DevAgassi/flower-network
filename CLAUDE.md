@@ -61,7 +61,7 @@ apps/api/src/
 apps/api/test/            e2e tests
 apps/api/drizzle/         SQL migrations (generated)
 apps/api/openapi.json     API contract (generated)
-apps/web/src/             storefront, TanStack Start: routes/, env.server.ts, server-plugins/ (admin and POS: apps/admin)
+apps/web/src/             storefront, TanStack Start: routes/, catalog/ (API calls, URL helpers), seo/, env.server.ts, server-plugins/ (admin and POS: apps/admin)
 apps/admin/src/           admin + future POS (ADR-14), TanStack Start SPA mode; server/ functions hold the session cookie
 packages/api-client/      @flower/api-client — typed client generated from openapi.json
 packages/i18n/            @flower/i18n — locales, Intl formatting, React glue, catalog check

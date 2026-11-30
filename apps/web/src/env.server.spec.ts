@@ -14,6 +14,7 @@ describe('envSchema', () => {
     expect(result.data).toMatchObject({
       NODE_ENV: 'development',
       API_URL: 'http://localhost:3001',
+      SITE_URL: 'http://localhost:3000',
       LOCALES: ['en', 'uk'],
       DEFAULT_LOCALE: 'en',
     });
@@ -54,6 +55,14 @@ describe('envSchema', () => {
     expect(issuePaths({ LOCALES: 'uk', DEFAULT_LOCALE: 'uk-UA' })).toContain(
       'DEFAULT_LOCALE',
     );
+  });
+
+  it('requires SITE_URL in production and drops its trailing slash', () => {
+    expect(issuePaths({ NODE_ENV: 'production' })).toContain('SITE_URL');
+    const result = envSchema.safeParse({
+      SITE_URL: 'https://shop.example.com/',
+    });
+    expect(result.data?.SITE_URL).toBe('https://shop.example.com');
   });
 
   it('requires API_URL in production', () => {

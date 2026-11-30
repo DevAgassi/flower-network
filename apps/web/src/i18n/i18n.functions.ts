@@ -26,43 +26,67 @@ export interface I18nState {
   timeZone: string;
   /** Network currency, ISO 4217 (settings). */
   currency: string;
+  /** Locale of the pages that name none (`x-default`), and of the `/` redirect without a preference. */
+  defaultLocale: string;
+  /** Public origin of the storefront, without a trailing slash (SITE_URL). */
+  siteUrl: string;
   /** Request time (ISO), so server and browser format relative dates alike. */
   now: string;
 }
 
+async function networkDefaultLocale(): Promise<string> {
+  const env = getServerEnv();
+  const settings = await getNetworkSettings();
+  return pickDefaultLocale(
+    settings.defaultLocale,
+    env.LOCALES,
+    env.DEFAULT_LOCALE,
+  );
+}
+
 /**
- * Locale of the request: the `locale` cookie, then `Accept-Language`, then
- * the network default language (settings) when the web app deploys it, then
- * `DEFAULT_LOCALE`. A customer's saved locale is added in front in IAM-03.
+ * Locale the visitor prefers, for the redirect of `/`: the `locale` cookie,
+ * then `Accept-Language`, then the network default language (settings) when
+ * the web app deploys it, then `DEFAULT_LOCALE`. A customer's saved locale is
+ * added in front in IAM-03.
  */
-export const getI18n = createServerFn({ method: 'GET' }).handler(
-  async (): Promise<I18nState> => {
-    const env = getServerEnv();
-    const settings = await getNetworkSettings();
-    const locale = resolveLocale(
+export const getPreferredLocale = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<string> =>
+    resolveLocale(
       {
         candidates: [getCookie(LOCALE_COOKIE)],
         acceptLanguage: getRequestHeader('accept-language'),
       },
       {
-        locales: env.LOCALES,
-        defaultLocale: pickDefaultLocale(
-          settings.defaultLocale,
-          env.LOCALES,
-          env.DEFAULT_LOCALE,
-        ),
+        locales: getServerEnv().LOCALES,
+        defaultLocale: await networkDefaultLocale(),
       },
-    );
+    ),
+);
+
+/**
+ * Everything a page in the URL locale needs (STF-01): the locale is the first
+ * path segment, so the page never depends on the cookie or `Accept-Language`.
+ * Null when the segment is not one of LOCALES exactly as spelled there.
+ */
+export const getI18n = createServerFn({ method: 'GET' })
+  .validator(z.object({ locale: z.string().max(35) }))
+  .handler(async ({ data }): Promise<I18nState | null> => {
+    const env = getServerEnv();
+    const locale = exactLocale(data.locale, env.LOCALES);
+    if (locale !== data.locale) return null;
+    const settings = await getNetworkSettings();
     return {
       locale,
       locales: env.LOCALES,
       messages: await loadMessages(locale),
       timeZone: settings.timeZone,
       currency: settings.currency,
+      defaultLocale: await networkDefaultLocale(),
+      siteUrl: env.SITE_URL,
       now: new Date().toISOString(),
     };
-  },
-);
+  });
 
 /** Remembers the visitor's language choice in a cookie. */
 export const setLocale = createServerFn({ method: 'POST' })

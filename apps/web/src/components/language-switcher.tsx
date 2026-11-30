@@ -1,9 +1,8 @@
 import { useLocale, useTranslations } from 'use-intl';
-import { getRouteApi, useRouter } from '@tanstack/react-router';
+import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
+import { localeRoute } from '#/catalog/locale-data';
 import { setLocale } from '#/i18n/i18n.functions';
-
-const rootRoute = getRouteApi('__root__');
 
 /** A language's own name, e.g. "English", "Українська". */
 function nativeName(tag: string): string {
@@ -12,11 +11,17 @@ function nativeName(tag: string): string {
   return name.charAt(0).toLocaleUpperCase(tag) + name.slice(1);
 }
 
+/**
+ * Opens the same page in another language: the first path segment changes,
+ * search params stay. The choice is also remembered in the `locale` cookie
+ * for the next visit of `/`.
+ */
 export function LanguageSwitcher() {
   const t = useTranslations('common');
   const locale = useLocale();
-  const { locales } = rootRoute.useLoaderData();
-  const router = useRouter();
+  const { locales } = localeRoute.useLoaderData();
+  const location = useLocation();
+  const navigate = useNavigate();
   const save = useServerFn(setLocale);
 
   return (
@@ -26,8 +31,12 @@ export function LanguageSwitcher() {
         className="rounded border px-2 py-1"
         value={locale}
         onChange={async (event) => {
-          await save({ data: { locale: event.target.value } });
-          await router.invalidate();
+          const tag = event.target.value;
+          await save({ data: { locale: tag } });
+          const rest = location.pathname.split('/').slice(2).join('/');
+          await navigate({
+            href: `/${tag}${rest ? `/${rest}` : ''}${location.searchStr}`,
+          });
         }}
       >
         {locales.map((tag) => (

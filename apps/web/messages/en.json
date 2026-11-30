@@ -1,14 +1,43 @@
 {
   "meta": {
-    "title": "Flower Network"
+    "title": "Flower Network",
+    "description": "Flowers and bouquets from the shops of our network"
   },
   "common": {
     "language": "Language"
   },
+  "nav": {
+    "brand": "Flower Network",
+    "allProducts": "All products",
+    "categories": "Categories",
+    "search": "Search",
+    "searchPlaceholder": "Search flowers and bouquets"
+  },
   "home": {
-    "title": "Flower Network",
-    "apiStatus": "API status:",
-    "apiStatusDetails": "{status} ({service}, {timestamp})",
-    "unreachable": "unreachable"
+    "title": "Flowers and bouquets",
+    "newest": "New arrivals",
+    "seeAll": "See all products"
+  },
+  "listing": {
+    "title": "All products",
+    "searchTitle": "Search: {q}",
+    "empty": "Nothing found",
+    "filters": "Filters",
+    "search": "Search by name",
+    "apply": "Apply",
+    "reset": "Reset",
+    "paging": "Pages",
+    "first": "First page",
+    "next": "Next page"
+  },
+  "product": {
+    "from": "from {price}",
+    "noPhoto": "No photo",
+    "madeToOrder": "Assembled to order",
+    "sku": "SKU {sku}"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "home": "Go to the home page"
   }
 }

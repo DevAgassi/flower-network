@@ -19,6 +19,7 @@ import {
   lt,
   ne,
   or,
+  type SQL,
   sql,
 } from 'drizzle-orm';
 import {
@@ -151,7 +152,7 @@ export function sellableVariants<T extends ProductVariant>(variants: T[]): T[] {
 }
 
 /** `%` and `_` in a search term are literal characters, not wildcards. */
-function likePattern(term: string): string {
+export function likePattern(term: string): string {
   return `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
@@ -165,6 +166,35 @@ function conflictOnDuplicate(error: unknown): never {
     throw new ConflictException('Slug or SKU is already used');
   }
   throw error;
+}
+
+/**
+ * Condition on `products`: linked to the live taxon or to any of its
+ * descendants (`ltree <@`); `400` for an unknown or deleted taxon.
+ */
+export async function inTaxonSubtree(
+  db: Database,
+  taxonId: string,
+): Promise<SQL> {
+  const [taxon] = await db
+    .select({ taxonomyId: taxons.taxonomyId, path: taxons.path })
+    .from(taxons)
+    .where(and(eq(taxons.id, taxonId), isNull(taxons.deletedAt)));
+  if (!taxon) throw new BadRequestException('Unknown taxon');
+  return exists(
+    db
+      .select({ id: productTaxons.productId })
+      .from(productTaxons)
+      .innerJoin(taxons, eq(taxons.id, productTaxons.taxonId))
+      .where(
+        and(
+          eq(productTaxons.productId, products.id),
+          eq(taxons.taxonomyId, taxon.taxonomyId),
+          isNull(taxons.deletedAt),
+          sql`${taxons.path} <@ ${taxon.path}::ltree`,
+        ),
+      ),
+  );
 }
 
 function kitList(kits: { kitSku: string }[]): string {
@@ -212,7 +242,7 @@ export class CatalogService implements OnModuleInit {
   }): Promise<{ items: ProductWithVariants[]; nextCursor: string | null }> {
     const search = query.q ? likePattern(query.q) : undefined;
     const inTaxon = query.taxonId
-      ? await this.inTaxonSubtree(query.taxonId)
+      ? await inTaxonSubtree(this.db, query.taxonId)
       : undefined;
     const rows = await this.db
       .select()
@@ -1117,29 +1147,6 @@ export class CatalogService implements OnModuleInit {
         ),
       );
     if (taken) throw new ConflictException(`SKU ${sku} is already used`);
-  }
-
-  /** Products linked to the taxon or to any of its descendants. */
-  private async inTaxonSubtree(taxonId: string) {
-    const [taxon] = await this.db
-      .select({ taxonomyId: taxons.taxonomyId, path: taxons.path })
-      .from(taxons)
-      .where(and(eq(taxons.id, taxonId), isNull(taxons.deletedAt)));
-    if (!taxon) throw new BadRequestException('Unknown taxon');
-    return exists(
-      this.db
-        .select({ id: productTaxons.productId })
-        .from(productTaxons)
-        .innerJoin(taxons, eq(taxons.id, productTaxons.taxonId))
-        .where(
-          and(
-            eq(productTaxons.productId, products.id),
-            eq(taxons.taxonomyId, taxon.taxonomyId),
-            isNull(taxons.deletedAt),
-            sql`${taxons.path} <@ ${taxon.path}::ltree`,
-          ),
-        ),
-    );
   }
 
   private async withVariants(rows: Product[]): Promise<ProductWithVariants[]> {

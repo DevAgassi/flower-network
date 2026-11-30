@@ -10,33 +10,122 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as LocaleRouteRouteImport } from './routes/$locale/route'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as LocaleIndexRouteImport } from './routes/$locale/index'
+import { Route as LocaleProductsRouteImport } from './routes/$locale/products'
+import { Route as LocaleCSplatRouteImport } from './routes/$locale/c/$'
+import { Route as LocalePSlugRouteImport } from './routes/$locale/p/$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LocaleRouteRoute = LocaleRouteRouteImport.update({
+  id: '/$locale',
+  path: '/$locale',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LocaleIndexRoute = LocaleIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => LocaleRouteRoute,
+} as any)
+const LocaleProductsRoute = LocaleProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
+  getParentRoute: () => LocaleRouteRoute,
+} as any)
+const LocaleCSplatRoute = LocaleCSplatRouteImport.update({
+  id: '/c/$',
+  path: '/c/$',
+  getParentRoute: () => LocaleRouteRoute,
+} as any)
+const LocalePSlugRoute = LocalePSlugRouteImport.update({
+  id: '/p/$slug',
+  path: '/p/$slug',
+  getParentRoute: () => LocaleRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$locale': typeof LocaleRouteRouteWithChildren
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/$locale/products': typeof LocaleProductsRoute
+  '/$locale/': typeof LocaleIndexRoute
+  '/$locale/c/$': typeof LocaleCSplatRoute
+  '/$locale/p/$slug': typeof LocalePSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/$locale/products': typeof LocaleProductsRoute
+  '/$locale': typeof LocaleIndexRoute
+  '/$locale/c/$': typeof LocaleCSplatRoute
+  '/$locale/p/$slug': typeof LocalePSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$locale': typeof LocaleRouteRouteWithChildren
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/$locale/products': typeof LocaleProductsRoute
+  '/$locale/': typeof LocaleIndexRoute
+  '/$locale/c/$': typeof LocaleCSplatRoute
+  '/$locale/p/$slug': typeof LocalePSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/$locale'
+    | '/robots.txt'
+    | '/sitemap.xml'
+    | '/$locale/products'
+    | '/$locale/'
+    | '/$locale/c/$'
+    | '/$locale/p/$slug'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/robots.txt'
+    | '/sitemap.xml'
+    | '/$locale/products'
+    | '/$locale'
+    | '/$locale/c/$'
+    | '/$locale/p/$slug'
+  id:
+    | '__root__'
+    | '/'
+    | '/$locale'
+    | '/robots.txt'
+    | '/sitemap.xml'
+    | '/$locale/products'
+    | '/$locale/'
+    | '/$locale/c/$'
+    | '/$locale/p/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  LocaleRouteRoute: typeof LocaleRouteRouteWithChildren
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +137,81 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$locale': {
+      id: '/$locale'
+      path: '/$locale'
+      fullPath: '/$locale'
+      preLoaderRoute: typeof LocaleRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$locale/': {
+      id: '/$locale/'
+      path: '/'
+      fullPath: '/$locale/'
+      preLoaderRoute: typeof LocaleIndexRouteImport
+      parentRoute: typeof LocaleRouteRoute
+    }
+    '/$locale/products': {
+      id: '/$locale/products'
+      path: '/products'
+      fullPath: '/$locale/products'
+      preLoaderRoute: typeof LocaleProductsRouteImport
+      parentRoute: typeof LocaleRouteRoute
+    }
+    '/$locale/c/$': {
+      id: '/$locale/c/$'
+      path: '/c/$'
+      fullPath: '/$locale/c/$'
+      preLoaderRoute: typeof LocaleCSplatRouteImport
+      parentRoute: typeof LocaleRouteRoute
+    }
+    '/$locale/p/$slug': {
+      id: '/$locale/p/$slug'
+      path: '/p/$slug'
+      fullPath: '/$locale/p/$slug'
+      preLoaderRoute: typeof LocalePSlugRouteImport
+      parentRoute: typeof LocaleRouteRoute
+    }
   }
 }
 
+interface LocaleRouteRouteChildren {
+  LocaleProductsRoute: typeof LocaleProductsRoute
+  LocaleIndexRoute: typeof LocaleIndexRoute
+  LocaleCSplatRoute: typeof LocaleCSplatRoute
+  LocalePSlugRoute: typeof LocalePSlugRoute
+}
+
+const LocaleRouteRouteChildren: LocaleRouteRouteChildren = {
+  LocaleProductsRoute: LocaleProductsRoute,
+  LocaleIndexRoute: LocaleIndexRoute,
+  LocaleCSplatRoute: LocaleCSplatRoute,
+  LocalePSlugRoute: LocalePSlugRoute,
+}
+
+const LocaleRouteRouteWithChildren = LocaleRouteRoute._addFileChildren(
+  LocaleRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  LocaleRouteRoute: LocaleRouteRouteWithChildren,
+  RobotsDottxtRoute: RobotsDottxtRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

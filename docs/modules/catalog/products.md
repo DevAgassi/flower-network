@@ -77,4 +77,4 @@ POST /products
 
 ## Not yet
 
-Barcodes (POS), the public storefront API (STF-01).
+Barcodes (POS). The public storefront API exists since STF-01: [Storefront](../storefront/README.md#api).

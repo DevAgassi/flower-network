@@ -96,5 +96,5 @@ POST /products/:id/variants
 
 - Typed properties of products.
 - Generating variants from all combinations and automatic SKUs.
-- Filtering products by option value (the storefront, STF-01 and STF-02).
+- Filtering by availability (STF-02). Filtering by option value is done in STF-01: [Storefront](../storefront/README.md#api).
 - Prices per variant (CAT-04) and photos per option value (CAT-05).
