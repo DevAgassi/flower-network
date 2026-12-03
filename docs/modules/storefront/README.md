@@ -7,9 +7,9 @@ audience: [developer]
 
 # Storefront catalog pages
 
-What a customer sees of the catalog: category and product pages, search, option filters, sitemap. A public read-only API in the catalog module, and the pages in [`apps/web`](../../apps/web.md).
+What a customer sees: category and product pages, search, option filters, sitemap, and the cart and checkout. A public read-only catalog API, the store directory of the locations module, and the pages in [`apps/web`](../../apps/web.md).
 
-Roadmap: STF-01 ([#52](https://github.com/DevAgassi/flower-network/issues/52)) in [ROADMAP.md](../../../ROADMAP.md) · Code: `storefront.*` in [`apps/api/src/catalog/`](../../../apps/api/src/catalog/), [`apps/web/src/`](../../../apps/web/src/) (`catalog/`, `seo/`, `routes/$locale/`)
+Roadmap: STF-01 ([#52](https://github.com/DevAgassi/flower-network/issues/52)), STF-03 ([#60](https://github.com/DevAgassi/flower-network/issues/60)) in [ROADMAP.md](../../../ROADMAP.md) · Code: `storefront.*` in [`apps/api/src/catalog/`](../../../apps/api/src/catalog/), [`apps/web/src/`](../../../apps/web/src/) (`catalog/`, `cart/`, `checkout/`, `seo/`, `routes/$locale/`)
 
 ## Visibility
 
@@ -28,6 +28,7 @@ All endpoints are `@Public()` (tag `storefront`). Code: [`storefront.controller.
 | `GET /storefront/products`        | Cursor page of visible products, newest first: `id`, `slug`, `name`, `image` (first photo: `url`, `width`, `height`, `alt`, or null), `priceMin`, `priceMax` (money strings, over all storefront variants, not only the ones an option filter matched).        |
 | `GET /storefront/products/{slug}` | One product: `id`, `slug`, `name`, `description`, `media`, `optionTypes` (only types and values used by its storefront variants), `variants` (`id`, `sku`, `kitType`, `optionValueIds` in type order, `price`), `taxons`, `updatedAt`. `404` when not visible. |
 | `GET /storefront/sitemap`         | Cursor page of visible products: `id`, `slug`, `updatedAt`. `limit` 1–1000, default 1000.                                                                                                                                                                      |
+| `GET /storefront/locations`       | Active stores for the checkout and the order page; lives in the [locations module](../locations/locations.md#storefront-directory).                                                                                                                            |
 
 `GET /storefront/products` query:
 
@@ -50,6 +51,9 @@ Every page lives under `/{locale}/`, where `locale` is exactly a value of `LOCAL
 | `/{locale}/products`                           | All products. The header search lands here with `?q=`.                                                                     |
 | `/{locale}/c/{taxonomy}/{taxon path segments}` | A category: breadcrumbs, child chips, products of the subtree. The path is resolved from the taxonomies; unknown is `404`. |
 | `/{locale}/p/{slug}`                           | A product: gallery, option buttons, price, breadcrumbs from the first taxon.                                               |
+| `/{locale}/cart`                               | The cart: lines, quantities, store choice. Private, `noindex`.                                                             |
+| `/{locale}/checkout`                           | Checkout form. Private, `noindex`.                                                                                         |
+| `/{locale}/orders/{token}`                     | Order status for the guest link. Private, `noindex`.                                                                       |
 | `/sitemap.xml`, `/robots.txt`                  | Server routes, no locale prefix.                                                                                           |
 
 - The `/$locale` layout route loads the i18n state and the taxonomies, reloaded on navigation after 5 minutes (`staleTime`); the root shell takes `<html lang>` from it.
@@ -58,6 +62,30 @@ Every page lives under `/{locale}/`, where `locale` is exactly a value of `LOCAL
 - Listing pages have typed search params: `q` (2–100), `options` (comma-separated option value uuids: lowercase, deduplicated, sorted, at most 20), `cursor` (uuid). `parseListingSearch` drops invalid values and never errors. The filter form and the Next / First page links only change the URL; the loader depends on the search. Page size is 24.
 
 Code: [`catalog.functions.ts`](../../../apps/web/src/catalog/catalog.functions.ts) (server functions over the API), [`catalog-paths.ts`](../../../apps/web/src/catalog/catalog-paths.ts) (pure helpers: `parseListingSearch`, `normalizeOptions`, `categorySplat`, `findCategory`, `taxonTrail`, `childTaxons`, `pickVariant`).
+
+## Cart and checkout
+
+STF-03. Code: [`cart/`](../../../apps/web/src/cart/), [`checkout/`](../../../apps/web/src/checkout/), [`cart.functions.ts`](../../../apps/web/src/cart/cart.functions.ts), [`checkout.functions.ts`](../../../apps/web/src/checkout/checkout.functions.ts). API side: [Cart](../cart/cart.md), [Orders](../orders/orders.md).
+
+### Cart
+
+- The cart token lives in the httpOnly cookie `flower_cart`: `SameSite=Lax`, `Path=/`, 30 days, `Secure` when `SITE_URL` is https ([`cart-cookie.ts`](../../../apps/web/src/cart/cart-cookie.ts)). Only server functions read and write it; the token never reaches the browser's scripts.
+- The cart is created lazily, by the first write (add to cart). A visitor without a cookie has no cart. When the API answers `404` (or `400`) for the token, the cookie is cleared and the visitor starts empty; a write on a gone cart starts a new one.
+- The header badge fetches the cart on the client only, after hydration (`useCartQuery`), so catalog pages still do not read cookies and stay cacheable.
+- Add to cart reads the cart, then sets the line to current + quantity, capped at 99 (`PUT /cart/items/{variantId}`). The API has no atomic increment, so two quick clicks can lose one increment.
+- All cart and checkout server functions answer `Cache-Control: private, no-store`.
+
+### Checkout
+
+- The form takes the contact (name, phone, optional email), pickup or courier, and for a courier the address and a pin on a Leaflet map. Tiles come from `MAP_TILE_URL` ([configuration](../platform/configuration.md#variables)). There is no geocoding: the customer types the address and places the pin.
+- Shipping options are re-read from the API when the pin moves, debounced 300 ms; a latest-request guard drops answers of older requests.
+- Delivery slots are grouped by day in the network time zone. Distance, money and slot texts are formatted on the server (same CLDR reason as prices).
+- Optional recipient (name, phone), card message and the anonymous flag ([Shipments](../fulfillment/shipments.md)).
+- `409` (and `400`) from `POST /orders` is mapped by `checkoutErrorCode` from the API message text to a localized code (`cart_not_ready`, `out_of_zone`, `below_minimum`, `slot_unavailable`, …); unknown messages become `invalid` (`400`) or `unknown`.
+
+### Order status page
+
+`/{locale}/orders/{token}` shows the guest view of an order (number, state, store, method, slot, lines, totals); staff-only data is not part of it. The token is in the storefront URL by decision: the guest link is the customer's only handle on the order. The page is `noindex` and its `head` calls `seoHead` without `path`, so there is no canonical, `hreflang` or `og:url` that would repeat the token.
 
 ## SEO
 
@@ -74,7 +102,10 @@ Code: [`catalog.functions.ts`](../../../apps/web/src/catalog/catalog.functions.t
 - The sitemap is not split above 50 000 URLs (the `volume` seed has about 650 products) and is built on every request, without caching.
 - `q` is an `ilike '%…%'` scan over product names, without an index or a rate limit: fine for a few thousand products.
 - `og:locale` is the bare locale (`uk`), not `language_TERRITORY`.
-- Add to cart and the cart page: STF-03. Filter by availability: STF-02.
+- Filter by availability: STF-02.
+- No geocoding or address search at checkout, and no saved addresses.
+- Add to cart can lose an increment on two quick clicks (no atomic increment endpoint).
+- The `409` mapping depends on the API's message text: the API returns no error codes, so a reworded message degrades to `unknown`.
 - Sorting other than newest first; a manual order of products in a taxon and its admin screen; a price range filter; facet counts.
 - Responsive images, a resizer or CDN; `Cache-Control` and CDN setup.
 - Per-locale slugs and redirects from old slugs.

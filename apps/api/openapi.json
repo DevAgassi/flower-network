@@ -911,6 +911,51 @@
         "x-required-permission": "locations:manage"
       }
     },
+    "/storefront/locations": {
+      "get": {
+        "description": "Public. Active stores (never warehouses or archived locations) by name; name and address in the requested locale, hours by weekday.",
+        "operationId": "StorefrontLocations_list",
+        "parameters": [
+          {
+            "name": "locale",
+            "required": false,
+            "in": "query",
+            "description": "Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content",
+            "schema": {
+              "description": "Language of the content; missing or unsupported returns the default content",
+              "type": "string",
+              "maxLength": 35
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontLocationList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Active stores with hours",
+        "tags": [
+          "storefront"
+        ]
+      }
+    },
     "/products": {
       "get": {
         "operationId": "Products_list",
@@ -9934,6 +9979,85 @@
             "maxLength": 500
           }
         },
+        "additionalProperties": false
+      },
+      "StorefrontLocationList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorefrontLocation"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "StorefrontLocation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "phone": {
+            "nullable": true,
+            "type": "string"
+          },
+          "hours": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "weekday": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "ISO weekday: 1 = Monday … 7 = Sunday"
+                },
+                "opensAt": {
+                  "type": "string",
+                  "example": "09:00"
+                },
+                "closesAt": {
+                  "type": "string",
+                  "example": "20:00"
+                }
+              },
+              "required": [
+                "weekday",
+                "opensAt",
+                "closesAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "address",
+          "latitude",
+          "longitude",
+          "phone",
+          "hours"
+        ],
         "additionalProperties": false
       },
       "ProductStatus": {

@@ -15,7 +15,7 @@ How a storefront cart is identified, stored, shown, expired and handed to the or
 - The client sends it in the **`X-Cart-Token`** header. Never in the URL: request logs record the method and URL, not headers.
 - The database keeps only `token_hash` (hex SHA-256), as staff sessions do: a database dump gives no usable tokens.
 - Missing or malformed header → `400`. Unknown or expired token → `404`: the storefront starts a new cart.
-- The storefront keeps the token in an httpOnly cookie on its server side and calls the API from server functions (STF-03).
+- The storefront keeps the token in an httpOnly cookie (`flower_cart`) on its server side and calls the API from server functions (STF-03): [Cart and checkout](../storefront/README.md#cart-and-checkout).
 
 ## Endpoints
 

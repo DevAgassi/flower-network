@@ -18,6 +18,7 @@ import {
   siteOf,
   translatorOf,
 } from '#/catalog/locale-data';
+import { AddToCart } from '#/components/add-to-cart';
 import { NotFoundPage } from '#/components/not-found-page';
 import { seoHead } from '#/seo/seo';
 
@@ -186,6 +187,7 @@ function ProductView() {
           {variant.kitType === 'made_to_order' && (
             <p className="mt-4 text-sm text-neutral-600">{t('madeToOrder')}</p>
           )}
+          <AddToCart locale={locale} variantId={variant?.id} />
           <p className="mt-2 text-xs text-neutral-500">
             {t('sku', { sku: variant.sku })}
           </p>

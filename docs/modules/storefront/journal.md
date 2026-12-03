@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### Exporting a helper from a server-functions file broke the client build
+
+- **When:** 2026-12-03 · STF-03 (#60)
+- **Symptom:** the client build failed with an import-protection error on `env.server` after `moneyFormatter` was exported from `catalog.functions.ts` and imported by another server-functions file.
+- **Cause:** TanStack Start keeps server-function files importable from client code (it replaces the handlers with RPC stubs), so every other export keeps its imports, here `env.server`, in the client graph.
+- **Fix:** moved the helper to [`i18n/money.server.ts`](../../../apps/web/src/i18n/money.server.ts).
+- **Lesson:** shared server-only helpers go in `*.server.ts` files, never exported from `*.functions.ts`.
+
 ### Hydration mismatch on every `/uk` page with a price
 
 - **When:** 2026-11-30 · STF-01 (#52)

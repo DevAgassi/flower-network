@@ -14,13 +14,15 @@ TanStack Start 1 on Vite with Nitro 3 as the server: the storefront. The admin p
 ```
 src/
   routes/                 file-based routes; routeTree.gen.ts is generated — do not edit
-                          $locale/ (home, products, c/$, p/$slug), sitemap[.]xml.ts, robots[.]txt.ts
+                          $locale/ (home, products, c/$, p/$slug, cart, checkout, orders/$token), sitemap[.]xml.ts, robots[.]txt.ts
   integrations/           TanStack Query provider and devtools
   lib/                    helpers (cn() for class names)
   components/             site-header, product-card, product-listing, not-found-page, language switcher
   catalog/                server functions over the API (catalog.functions.ts), path and search helpers (catalog-paths.ts), locale-data.ts
+  cart/                   cart cookie, cart server functions, pure cart logic, header badge hook
+  checkout/               checkout server functions, pure form and slot logic, Leaflet delivery map
   seo/                    seoHead and buildSitemap
-  i18n/                   server functions getI18n/getPreferredLocale/setLocale, catalog loading, key types, catalog tests
+  i18n/                   server functions getI18n/getPreferredLocale/setLocale, catalog loading, key types, catalog tests; money.server.ts (money formatter for server functions)
   env.server.ts           server-only environment schema
   server-plugins/         Nitro plugins (validate-env.ts runs at server start)
   router.tsx              router setup
@@ -34,7 +36,8 @@ Server functions (`createServerFn`) call the API through the typed client from `
 ## Rules
 
 - URL search params are the single source of truth for catalog filters, pagination and the selected shop (init.md §8).
-- `env.server.ts` is never imported from client code.
+- `env.server.ts` is never imported from client code. Shared server-only helpers live in `*.server.ts` files, never as extra exports of a `*.functions.ts` file ([journal](../modules/storefront/journal.md)).
+- Leaflet touches `window`: the delivery map imports it dynamically inside `useEffect`, so it only loads on the client.
 - Imports inside the app use the `#/` alias for `src/`.
 
 ## Scripts

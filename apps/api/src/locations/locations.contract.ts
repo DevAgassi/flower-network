@@ -122,3 +122,33 @@ export type OpeningHours = z.infer<typeof openingHoursSchema>;
 export type LocationDto = z.infer<typeof locationSchema>;
 export type CreateLocationRequest = z.infer<typeof createLocationRequestSchema>;
 export type UpdateLocationRequest = z.infer<typeof updateLocationRequestSchema>;
+
+export const storefrontLocationListSchema = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          id: z.uuid(),
+          name: z.string(),
+          address: z.string(),
+          latitude: z.number(),
+          longitude: z.number(),
+          phone: z.string().nullable(),
+          hours: z.array(
+            z.object({
+              weekday: z
+                .number()
+                .int()
+                .meta({ description: 'ISO weekday: 1 = Monday … 7 = Sunday' }),
+              opensAt: z.string().meta({ example: '09:00' }),
+              closesAt: z.string().meta({ example: '20:00' }),
+            }),
+          ),
+        })
+        .meta({ id: 'StorefrontLocation' }),
+    ),
+  })
+  .meta({ id: 'StorefrontLocationList' });
+export type StorefrontLocationListDto = z.infer<
+  typeof storefrontLocationListSchema
+>;

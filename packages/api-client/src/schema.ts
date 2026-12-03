@@ -180,6 +180,26 @@ export interface paths {
         patch: operations["Locations_update"];
         trace?: never;
     };
+    "/storefront/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active stores with hours
+         * @description Public. Active stores (never warehouses or archived locations) by name; name and address in the requested locale, hours by weekday.
+         */
+        get: operations["StorefrontLocations_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products": {
         parameters: {
             query?: never;
@@ -1776,6 +1796,26 @@ export interface components {
             name?: string | null;
             address?: string | null;
         } | null;
+        StorefrontLocationList: {
+            items: components["schemas"]["StorefrontLocation"][];
+        };
+        StorefrontLocation: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            address: string;
+            latitude: number;
+            longitude: number;
+            phone: string | null;
+            hours: {
+                /** @description ISO weekday: 1 = Monday … 7 = Sunday */
+                weekday: number;
+                /** @example 09:00 */
+                opensAt: string;
+                /** @example 20:00 */
+                closesAt: string;
+            }[];
+        };
         /**
          * @description `draft` is being prepared and not shown to customers
          * @enum {string}
@@ -4272,6 +4312,36 @@ export interface operations {
             };
             /** @description Name already taken */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    StorefrontLocations_list: {
+        parameters: {
+            query?: {
+                /** @description Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content */
+                locale?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorefrontLocationList"];
+                };
+            };
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

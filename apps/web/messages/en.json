@@ -11,7 +11,9 @@
     "allProducts": "All products",
     "categories": "Categories",
     "search": "Search",
-    "searchPlaceholder": "Search flowers and bouquets"
+    "searchPlaceholder": "Search flowers and bouquets",
+    "cart": "Cart",
+    "cartLabel": "Cart, {count, plural, one {# item} other {# items}}"
   },
   "home": {
     "title": "Flowers and bouquets",
@@ -34,10 +36,144 @@
     "from": "from {price}",
     "noPhoto": "No photo",
     "madeToOrder": "Assembled to order",
-    "sku": "SKU {sku}"
+    "sku": "SKU {sku}",
+    "quantity": "Quantity",
+    "decrease": "Decrease quantity",
+    "increase": "Increase quantity",
+    "addToCart": "Add to cart",
+    "added": "Added to the cart.",
+    "goToCart": "Go to cart"
   },
   "notFound": {
     "title": "Page not found",
     "home": "Go to the home page"
+  },
+  "cart": {
+    "title": "Cart",
+    "empty": "Your cart is empty.",
+    "browse": "Browse products",
+    "sku": "SKU {sku}",
+    "unitPrice": "{price} each",
+    "quantity": "Quantity",
+    "decrease": "Decrease quantity",
+    "increase": "Increase quantity",
+    "remove": "Remove",
+    "store": "Store",
+    "itemTotal": "Items",
+    "total": "Total",
+    "checkout": "Checkout",
+    "lineIssues": {
+      "not_available": "No longer available and not counted in the total.",
+      "unpriced": "Has no price and is not counted in the total.",
+      "insufficient_stock": "{available, plural, =0 {Out of stock at this store.} other {Only # in stock at this store.}}"
+    },
+    "issues": {
+      "empty": "The cart is empty.",
+      "location_required": "Choose a store to continue.",
+      "location_unavailable": "The chosen store is no longer available, choose another one."
+    },
+    "errors": {
+      "line_limit": "The cart cannot hold more than 50 different items.",
+      "not_available": "This item cannot be bought now.",
+      "location_unavailable": "This store is not available.",
+      "invalid": "The request was not accepted.",
+      "generic": "Something went wrong. Please try again."
+    }
+  },
+  "weekday": {
+    "1": "Mon",
+    "2": "Tue",
+    "3": "Wed",
+    "4": "Thu",
+    "5": "Fri",
+    "6": "Sat",
+    "7": "Sun"
+  },
+  "checkout": {
+    "title": "Checkout",
+    "contact": "Your contact details",
+    "name": "Name",
+    "phone": "Phone",
+    "email": "Email (optional)",
+    "method": "How do you get it",
+    "pickup": "Pickup from the store",
+    "courier": "Courier delivery",
+    "free": "Free",
+    "hours": "Opening hours",
+    "dayOff": "closed",
+    "address": "Delivery address",
+    "mapLabel": "Delivery point map",
+    "mapHint": "Click the map to set the delivery point, drag the pin to adjust it.",
+    "deliveryCost": "Delivery: {cost}",
+    "courierReasons": {
+      "no_delivery": "This store does not deliver.",
+      "address_required": "Set the pin on the map to see the delivery cost.",
+      "out_of_zone": "The point is {distance} from the store, outside the delivery area.",
+      "below_minimum": "Delivery to this point needs an order of at least {minimum}."
+    },
+    "slot": "Delivery time",
+    "noFreeSlots": "No free delivery slots in the next 14 days — choose pickup or try later",
+    "slotRequired": "Choose a delivery time",
+    "pointRequired": "Set the delivery point on the map",
+    "someoneElse": "Someone else receives it",
+    "recipientName": "Recipient name",
+    "recipientPhone": "Recipient phone",
+    "anonymous": "Don't tell the recipient who sent it",
+    "cardMessage": "Card message",
+    "cardCounter": "{count} / {max}",
+    "summary": "Order summary",
+    "itemTotal": "Items",
+    "delivery": "Delivery",
+    "total": "Total",
+    "place": "Place order",
+    "placing": "Placing the order…",
+    "backToCart": "Back to the cart",
+    "fieldErrors": {
+      "required": "Required",
+      "too_long": "Too long",
+      "invalid": "Invalid value"
+    },
+    "errors": {
+      "cart_not_ready": "Your cart has changed and cannot be ordered as is.",
+      "no_delivery": "This store does not deliver.",
+      "address_required": "Set the delivery point on the map.",
+      "out_of_zone": "The delivery point is outside the delivery area.",
+      "below_minimum": "The order is below the minimum for this delivery point.",
+      "slot_required": "Choose a delivery time.",
+      "no_slots": "This store has no delivery times; the options were refreshed.",
+      "slot_unavailable": "That delivery time is no longer available, choose another one.",
+      "anonymous_needs_recipient": "Anonymous delivery needs a recipient.",
+      "invalid": "Some details were not accepted, please check the form.",
+      "unknown": "The order could not be placed. Please try again."
+    }
+  },
+  "order": {
+    "title": "Thank you for your order",
+    "number": "Order {number}",
+    "state": "Status",
+    "store": "Store",
+    "method": "Delivery method",
+    "slot": "Delivery time",
+    "items": "Items",
+    "sku": "SKU {sku}",
+    "adjustments": "Discounts and charges",
+    "itemTotal": "Items",
+    "delivery": "Delivery",
+    "total": "Total",
+    "payment": "Payment: pending",
+    "states": {
+      "placed": "Placed",
+      "confirmed": "Confirmed",
+      "assembling": "Being assembled",
+      "ready_for_pickup": "Ready for pickup",
+      "in_delivery": "On the way",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "pickup_expired": "Pickup expired"
+    },
+    "methods": {
+      "pickup": "Pickup from the store",
+      "courier": "Courier delivery"
+    }
   }
 }

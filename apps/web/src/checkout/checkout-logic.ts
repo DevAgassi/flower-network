@@ -1,0 +1,240 @@
+// Pure helpers of the checkout (STF-03): API refusals -> codes, client-side
+// validation, delivery slot grouping. No server-only imports, so unit tests
+// can load this file.
+
+/** Why the API refused to place the order, in terms the UI can show. */
+export type CheckoutErrorCode =
+  | 'cart_not_ready'
+  | 'no_delivery'
+  | 'address_required'
+  | 'out_of_zone'
+  | 'below_minimum'
+  | 'slot_required'
+  | 'no_slots'
+  | 'slot_unavailable'
+  | 'anonymous_needs_recipient'
+  | 'invalid'
+  | 'unknown';
+
+/** Known API messages (substrings) of a refused `POST /orders`, in match order. */
+const REFUSALS: readonly [string, CheckoutErrorCode][] = [
+  ['Cart is not ready for checkout', 'cart_not_ready'],
+  ['Choose an active store first', 'cart_not_ready'],
+  ['Cart not found', 'cart_not_ready'],
+  ['This store does not deliver', 'no_delivery'],
+  ['Courier delivery needs the delivery point', 'address_required'],
+  ["outside the store's delivery zones", 'out_of_zone'],
+  ['needs a goods total of at least', 'below_minimum'],
+  ['Choose a delivery slot', 'slot_required'],
+  ['This store has no delivery slots', 'no_slots'],
+  ['No such delivery slot', 'slot_unavailable'],
+  ['too soon to book', 'slot_unavailable'],
+  ['has already started', 'slot_unavailable'],
+  ['is full', 'slot_unavailable'],
+  ['isAnonymous needs a recipient', 'anonymous_needs_recipient'],
+];
+
+/**
+ * Maps a refused order (`400` or `409` with the API's message) to a code.
+ * Unknown messages: `invalid` for a `400`, `unknown` otherwise.
+ */
+export function checkoutErrorCode(
+  status: number,
+  message: string,
+): CheckoutErrorCode {
+  const known = REFUSALS.find(([part]) => message.includes(part));
+  if (known) return known[1];
+  return status === 400 ? 'invalid' : 'unknown';
+}
+
+// ---------------------------------------------------------------- validation
+
+/** The API's phone rule: digits, spaces, (), - and a leading +. */
+export const PHONE_PATTERN = /^\+?[0-9 ()-]{5,31}$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export const MAX_NAME = 200;
+export const MAX_ADDRESS = 500;
+export const MAX_CARD_MESSAGE = 500;
+
+export interface CheckoutForm {
+  name: string;
+  phone: string;
+  email: string;
+  method: 'pickup' | 'courier';
+  address: string;
+  point: { latitude: number; longitude: number } | null;
+  slotStart: string | null;
+  /** The store has delivery slots, so a courier order must pick one. */
+  slotsRequired: boolean;
+  hasRecipient: boolean;
+  recipientName: string;
+  recipientPhone: string;
+  isAnonymous: boolean;
+  cardMessage: string;
+}
+
+export type FieldError = 'required' | 'too_long' | 'invalid';
+export type CheckoutField =
+  | 'name'
+  | 'phone'
+  | 'email'
+  | 'address'
+  | 'point'
+  | 'slot'
+  | 'recipientName'
+  | 'recipientPhone'
+  | 'cardMessage';
+
+function text(
+  value: string,
+  max: number,
+  required = true,
+): FieldError | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return required ? 'required' : undefined;
+  return trimmed.length > max ? 'too_long' : undefined;
+}
+
+function phone(value: string): FieldError | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return 'required';
+  return PHONE_PATTERN.test(trimmed) ? undefined : 'invalid';
+}
+
+/** Field -> error code for everything the form can already see is wrong; the API stays the judge. */
+export function validateCheckout(
+  form: CheckoutForm,
+): Partial<Record<CheckoutField, FieldError>> {
+  const errors: Partial<Record<CheckoutField, FieldError>> = {};
+  const set = (field: CheckoutField, error: FieldError | undefined) => {
+    if (error) errors[field] = error;
+  };
+  set('name', text(form.name, MAX_NAME));
+  set('phone', phone(form.phone));
+  const email = form.email.trim();
+  if (email) {
+    set(
+      'email',
+      email.length > 254 || !EMAIL_PATTERN.test(email) ? 'invalid' : undefined,
+    );
+  }
+  if (form.method === 'courier') {
+    set('address', text(form.address, MAX_ADDRESS));
+    if (!form.point) errors.point = 'required';
+    if (form.slotsRequired && !form.slotStart) errors.slot = 'required';
+  }
+  if (form.hasRecipient) {
+    set('recipientName', text(form.recipientName, MAX_NAME));
+    set('recipientPhone', phone(form.recipientPhone));
+  }
+  if (form.cardMessage.length > MAX_CARD_MESSAGE) {
+    errors.cardMessage = 'too_long';
+  }
+  return errors;
+}
+
+// -------------------------------------------------------------------- slots
+
+export interface RawSlot {
+  startsAt: string;
+  endsAt: string;
+  available: boolean;
+}
+
+export interface SlotView {
+  startsAt: string;
+  available: boolean;
+  /** Start–end in the network time zone, e.g. `10:00–12:00`. */
+  label: string;
+}
+
+export interface SlotGroup {
+  /** `YYYY-MM-DD` in the network time zone. */
+  dateKey: string;
+  /** The date in words, in the page locale. */
+  dateText: string;
+  slots: SlotView[];
+}
+
+/** `YYYY-MM-DD` of an instant in a time zone. */
+function dateKeyOf(instant: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(instant);
+}
+
+function timeOf(instant: Date, timeZone: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(instant);
+}
+
+/** `10:00–12:00` in the time zone. */
+export function slotRange(
+  startsAt: string,
+  endsAt: string,
+  timeZone: string,
+  locale: string,
+): string {
+  return `${timeOf(new Date(startsAt), timeZone, locale)}–${timeOf(new Date(endsAt), timeZone, locale)}`;
+}
+
+/** Date and time range of a slot for the order page, e.g. `Mon, 5 May, 10:00–12:00`. */
+export function slotText(
+  startsAt: string,
+  endsAt: string,
+  timeZone: string,
+  locale: string,
+): string {
+  const date = new Intl.DateTimeFormat(locale, {
+    timeZone,
+    weekday: 'short',
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date(startsAt));
+  return `${date}, ${slotRange(startsAt, endsAt, timeZone, locale)}`;
+}
+
+/**
+ * Groups slots by calendar date in the network time zone, keeping the order
+ * of the input (the API sends them by time). All text is made here, on the
+ * server, so server and browser render the same.
+ */
+export function groupSlots(
+  slots: readonly RawSlot[],
+  timeZone: string,
+  locale: string,
+): SlotGroup[] {
+  const groups = new Map<string, SlotGroup>();
+  for (const slot of slots) {
+    const start = new Date(slot.startsAt);
+    const dateKey = dateKeyOf(start, timeZone);
+    let group = groups.get(dateKey);
+    if (!group) {
+      group = {
+        dateKey,
+        dateText: new Intl.DateTimeFormat(locale, {
+          timeZone,
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+        }).format(start),
+        slots: [],
+      };
+      groups.set(dateKey, group);
+    }
+    group.slots.push({
+      startsAt: slot.startsAt,
+      available: slot.available,
+      label: slotRange(slot.startsAt, slot.endsAt, timeZone, locale),
+    });
+  }
+  return [...groups.values()];
+}
