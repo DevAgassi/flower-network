@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
@@ -20,6 +21,15 @@ import { type OrderRow, orderItems, orders } from './orders.schema.js';
 /** Who caused a transition: a staff user's id, or `null` for the system. */
 export type TransitionActor = string | null;
 
+/** An online order locked for a payment attempt (`lockAwaitingPayment`). */
+export interface AwaitingPayment {
+  id: string;
+  number: string;
+  /** `total - payment_total`, `> 0`: the amount the attempt asks for. */
+  outstanding: bigint;
+  paymentExpiresAt: Date;
+}
+
 /**
  * The only writer of `orders.state`, `orders.payment_state` and
  * `orders.shipment_state` after placement (rule §8.8). Runs in the caller's
@@ -27,12 +37,15 @@ export type TransitionActor = string | null;
  * (ORD-03): `cancel` and `expire_pickup` release the order's stock
  * reservations; the goods leaving the store (`complete` of a pickup order,
  * `dispatch` of a courier order) turn them into the sale and fill the cost of
- * the order items; `mark_ready` sets the pickup deadline. One
+ * the order items; `mark_ready` sets the pickup deadline. Payments (PAY-01)
+ * reach the order only through `recordPayment` / `recordPaymentFailure`. One
  * place to extend: the history row (ORD-05) and the outbox event (NTF-02,
  * POS-03) go next to the update.
  */
 @Injectable()
 export class OrderTransitions {
+  private readonly logger = new Logger(OrderTransitions.name);
+
   constructor(
     private readonly shipments: ShipmentsService,
     private readonly reservations: StockReservations,
@@ -54,6 +67,16 @@ export class OrderTransitions {
     const order = await this.lock(tx, orderId);
     const to = nextOrderState(order.state, event);
     if (!to) throw forbidden(event, order.state);
+    if (
+      event === 'confirm' &&
+      order.paymentMethod === 'online' &&
+      order.paymentState !== 'paid'
+    ) {
+      // init.md §4.5.3: an online order is confirmed only once paid.
+      throw new ConflictException(
+        'Cannot confirm an order that awaits its online payment',
+      );
+    }
     const shipmentEvent = SHIPMENT_EVENT_OF[event];
     let shipmentState = order.shipmentState;
     let method: 'pickup' | 'courier' | null = null;
@@ -118,6 +141,120 @@ export class OrderTransitions {
     return updated!;
   }
 
+  /**
+   * Records money received for the order (PAY-01), in the caller's
+   * transaction, under the order's row lock: adds `amount` to
+   * `payment_total`; once it covers `total`, applies `pay`, clears the
+   * payment deadline and confirms an online order still `placed`. A payment
+   * that lands on a cancelled or expired order is still recorded (the money
+   * was taken) and logged: it needs a refund (PAY-03).
+   *
+   * `payment_total` is written here until `OrderUpdater` exists (ORD-06).
+   */
+  async recordPayment(
+    tx: Transaction,
+    orderId: string,
+    amount: bigint,
+    actor: TransitionActor,
+  ): Promise<OrderRow> {
+    if (amount <= 0n) throw new Error(`Payment amount must be positive`);
+    const order = await this.lock(tx, orderId);
+    const paymentTotal = order.paymentTotal + amount;
+    const changes: Partial<OrderRow> = { paymentTotal };
+    const covered = paymentTotal >= order.total;
+    if (covered) {
+      const to = nextPaymentState(order.paymentState, 'pay');
+      // Already `paid` (an overpayment) keeps its state.
+      if (to) changes.paymentState = to;
+      changes.paymentExpiresAt = null;
+    }
+    if (paymentTotal > order.total) {
+      this.logger.warn(
+        `Order ${order.number} overpaid: ${paymentTotal} of ${order.total}`,
+      );
+    }
+    const [updated] = await tx
+      .update(orders)
+      .set(changes)
+      .where(eq(orders.id, orderId))
+      .returning();
+    if (!covered) return updated!;
+    if (TERMINAL_STATES.has(order.state)) {
+      this.logger.warn(
+        `Order ${order.number} paid while ${order.state}: refund needed`,
+      );
+      return updated!;
+    }
+    if (order.paymentMethod === 'online' && order.state === 'placed') {
+      return this.changeState(tx, orderId, 'confirm', actor);
+    }
+    return updated!;
+  }
+
+  /**
+   * Locks the guest's order for starting an online payment (PAY-01) and
+   * returns what is still owed. Concurrent starts of one order serialize on
+   * this lock. `404` unknown token; `409` when the order does not await an
+   * online payment: paid in the store, already paid, no longer `placed`, or
+   * past its payment deadline (the sweep is about to cancel it).
+   */
+  async lockAwaitingPayment(
+    tx: Transaction,
+    token: string,
+    now: Date,
+  ): Promise<AwaitingPayment> {
+    const [order] = await tx
+      .select()
+      .from(orders)
+      .where(eq(orders.token, token))
+      .for('update');
+    if (!order) throw new NotFoundException('Order not found');
+    if (order.paymentMethod !== 'online') {
+      throw new ConflictException('The order is paid in the store');
+    }
+    if (order.paymentState !== 'pending' && order.paymentState !== 'failed') {
+      throw new ConflictException(
+        `The order's payment is already ${order.paymentState}`,
+      );
+    }
+    if (order.state !== 'placed') {
+      throw new ConflictException(`The order is ${order.state}`);
+    }
+    if (!order.paymentExpiresAt || order.paymentExpiresAt <= now) {
+      throw new ConflictException('The payment time of the order is over');
+    }
+    const outstanding = order.total - order.paymentTotal;
+    if (outstanding <= 0n) {
+      throw new ConflictException('Nothing is left to pay');
+    }
+    return {
+      id: order.id,
+      number: order.number,
+      outstanding,
+      paymentExpiresAt: order.paymentExpiresAt,
+    };
+  }
+
+  /**
+   * Records a failed payment attempt (PAY-01): `pending` → `failed`. An
+   * order already `failed` (a second failed attempt) or paid is left as it
+   * is: one failed attempt never undoes a successful one.
+   */
+  async recordPaymentFailure(
+    tx: Transaction,
+    orderId: string,
+  ): Promise<OrderRow> {
+    const order = await this.lock(tx, orderId);
+    const to = nextPaymentState(order.paymentState, 'fail');
+    if (!to) return order;
+    const [updated] = await tx
+      .update(orders)
+      .set({ paymentState: to })
+      .where(eq(orders.id, orderId))
+      .returning();
+    return updated!;
+  }
+
   /** Fills `cost` and `unit_cost` (half up) of the items the sale consumed. */
   private async setCosts(
     tx: Transaction,
@@ -151,6 +288,13 @@ export class OrderTransitions {
     return order;
   }
 }
+
+/** Fulfilment states nothing leaves; a payment there needs a refund. */
+const TERMINAL_STATES: ReadonlySet<OrderRow['state']> = new Set([
+  'completed',
+  'cancelled',
+  'pickup_expired',
+]);
 
 const forbidden = (event: string, state: string) =>
   new ConflictException(`Cannot apply ${event} to an order that is ${state}`);

@@ -65,6 +65,16 @@ export const adjustmentSource = pgEnum('adjustment_source', [
   'manual',
 ]);
 
+/**
+ * How the customer pays (PAY-01): `online` before the shop starts work, or
+ * `in_store` at the POS when collecting a pickup order. Not the instrument of
+ * one payment: that is `payments.method` (`online_card`, `pos_cash` …).
+ */
+export const orderPaymentMethod = pgEnum('order_payment_method', [
+  'online',
+  'in_store',
+]);
+
 const money = (name: string) => bigint(name, { mode: 'bigint' }).notNull();
 
 /**
@@ -94,6 +104,7 @@ export const orders = pgTable(
     shipmentState: orderShipmentState('shipment_state')
       .notNull()
       .default('pending'),
+    paymentMethod: orderPaymentMethod('payment_method').notNull(),
     contactName: varchar('contact_name', { length: 200 }).notNull(),
     contactPhone: varchar('contact_phone', { length: 32 }).notNull(),
     contactEmail: varchar('contact_email', { length: 254 }),
@@ -127,6 +138,12 @@ export const orders = pgTable(
      * from the store's pickup hold; the expiry sweep reads it.
      */
     pickupExpiresAt: timestamp('pickup_expires_at', { withTimezone: true }),
+    /**
+     * Until when an online order waits for its payment (PAY-01): set at
+     * placement, cleared when paid; the payment expiry sweep cancels the
+     * order after it. Always null for `in_store`.
+     */
+    paymentExpiresAt: timestamp('payment_expires_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -145,6 +162,13 @@ export const orders = pgTable(
     index('orders_pickup_expiry')
       .on(t.pickupExpiresAt)
       .where(sql`${t.state} = 'ready_for_pickup'`),
+    index('orders_payment_expiry')
+      .on(t.paymentExpiresAt)
+      .where(sql`${t.state} = 'placed' and ${t.paymentExpiresAt} is not null`),
+    check(
+      'orders_payment_deadline',
+      sql`${t.paymentMethod} = 'online' or ${t.paymentExpiresAt} is null`,
+    ),
     check('orders_number_format', sql`${t.number} ~ '^R[0-9]{9}$'`),
     check('orders_item_total', sql`${t.itemTotal} >= 0`),
     check('orders_promo_total', sql`${t.promoTotal} <= 0`),
@@ -254,6 +278,7 @@ export const orderAdjustments = pgTable(
 export type OrderRow = typeof orders.$inferSelect;
 export type OrderItemRow = typeof orderItems.$inferSelect;
 export type OrderAdjustmentRow = typeof orderAdjustments.$inferSelect;
+export type OrderPaymentMethod = (typeof orderPaymentMethod.enumValues)[number];
 export type OrderState = (typeof orderState.enumValues)[number];
 export type OrderPaymentState = (typeof orderPaymentState.enumValues)[number];
 export type OrderShipmentState = (typeof orderShipmentState.enumValues)[number];

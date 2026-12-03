@@ -6,6 +6,7 @@ import { eq, inArray, like } from 'drizzle-orm';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
+import { payments } from '../src/payments/payments.schema.js';
 import { cartItems, carts } from '../src/cart/cart.schema.js';
 import { hashCartToken } from '../src/cart/cart.service.js';
 import {
@@ -33,6 +34,7 @@ import {
   orderItems,
   orders,
 } from '../src/orders/orders.schema.js';
+import { withPayment } from './payment-helpers.js';
 
 /** Every slug, SKU and location name made here starts with the run's tag. */
 const TAG = `e2e${randomUUID().slice(0, 8)}`;
@@ -117,7 +119,7 @@ describe('Delivery slots (e2e)', () => {
     http()
       .post('/orders')
       .set('X-Cart-Token', token)
-      .send({ contact, shipment });
+      .send(withPayment({ contact, shipment }));
 
   /** Staff view of the store's slots. */
   const listed = async (): Promise<SlotView[]> =>
@@ -227,6 +229,7 @@ describe('Delivery slots (e2e)', () => {
             .delete(shippingRates)
             .where(inArray(shippingRates.shipmentId, ourShipments));
         }
+        await db.delete(payments).where(inArray(payments.orderId, ours));
         await db.delete(shipments).where(inArray(shipments.orderId, ours));
         await db.delete(orders).where(inArray(orders.id, ours));
       }

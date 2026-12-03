@@ -6,6 +6,7 @@ import { eq, inArray, like } from 'drizzle-orm';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
+import { payments } from '../src/payments/payments.schema.js';
 import { cartItems, carts } from '../src/cart/cart.schema.js';
 import { hashCartToken } from '../src/cart/cart.service.js';
 import {
@@ -31,6 +32,7 @@ import {
   shipments,
   shippingRates,
 } from '../src/fulfillment/fulfillment.schema.js';
+import { payOrder, withPayment } from './payment-helpers.js';
 
 /** Every slug, SKU and location name made here starts with the run's tag. */
 const TAG = `e2e${randomUUID().slice(0, 8)}`;
@@ -132,7 +134,11 @@ describe('Orders (e2e)', () => {
   const place = (
     cartToken: string,
     body: object = { contact, shipment: pickup },
-  ) => http().post('/orders').set('X-Cart-Token', cartToken).send(body);
+  ) =>
+    http()
+      .post('/orders')
+      .set('X-Cart-Token', cartToken)
+      .send(withPayment(body as { shipment?: unknown }));
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -197,6 +203,7 @@ describe('Orders (e2e)', () => {
             .delete(shippingRates)
             .where(inArray(shippingRates.shipmentId, ourShipments));
         }
+        await db.delete(payments).where(inArray(payments.orderId, ours));
         await db.delete(shipments).where(inArray(shipments.orderId, ours));
         await db.delete(orders).where(inArray(orders.id, ours));
       }
@@ -265,7 +272,10 @@ describe('Orders (e2e)', () => {
 
     expect(body.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(body.order).toMatchObject({
-      state: 'placed',
+      // Paid in the store: confirmed at placement (PAY-01).
+      state: 'confirmed',
+      paymentMethod: 'in_store',
+      paymentExpiresAt: null,
       paymentState: 'pending',
       locationId: SHOP,
       itemTotal: '45100',
@@ -493,7 +503,7 @@ describe('Orders (e2e)', () => {
     await as('owner').get('/orders/not-a-number').expect(400);
 
     const mine = await as('florist')
-      .get(`/orders?limit=200&state=placed`)
+      .get(`/orders?limit=200&state=confirmed`)
       .expect(200);
     const numbers = mine.body.items.map((o: { number: string }) => o.number);
     expect(numbers).toContain(here.number);
@@ -627,17 +637,30 @@ describe('Orders (e2e)', () => {
   });
 
   describe('state machine', () => {
-    /** A freshly placed order at `locationId`: its number and guest token. */
+    /**
+     * A freshly placed order at `locationId`: its number and guest token.
+     * A pickup is paid in the store (confirmed at placement), a courier
+     * order is paid online (the fake provider confirms it), unless
+     * `unpaid`: an online order still `placed`, waiting for its payment.
+     */
     const placedOrder = async (
       locationId = SHOP,
       shipment: object = pickup,
+      unpaid = false,
     ) => {
       const rose = await newVariant();
       await stock(rose.id, locationId);
       const { body } = await place(
         await filledCart(locationId, [{ variantId: rose.id, qty: 1 }]),
-        { contact, shipment },
+        {
+          contact,
+          shipment,
+          ...(unpaid ? { paymentMethod: 'online' } : {}),
+        },
       ).expect(201);
+      if (body.order.paymentMethod === 'online' && !unpaid) {
+        await payOrder(app.getHttpServer(), body.token).expect(201);
+      }
       return { number: body.order.number as string, token: body.token };
     };
     const send = (who: string, number: string, event: string) =>
@@ -647,8 +670,9 @@ describe('Orders (e2e)', () => {
 
     it('walks the pickup path and shows each state to the guest', async () => {
       const { number, token } = await placedOrder();
+      // Paid in the store, so already confirmed.
+      expect(await stateOf(number)).toBe('confirmed');
       for (const [event, state, shipmentState] of [
-        ['confirm', 'confirmed', 'pending'],
         ['start_assembly', 'assembling', 'pending'],
         ['mark_ready', 'ready_for_pickup', 'ready'],
         ['complete', 'completed', 'delivered'],
@@ -689,9 +713,9 @@ describe('Orders (e2e)', () => {
 
     it('walks the courier path and hides the address from the guest', async () => {
       const { number, token } = await placedOrder(SHOP, courier);
-      for (const event of ['confirm', 'start_assembly']) {
-        await send('florist', number, event).expect(200);
-      }
+      // Paid online, so already confirmed.
+      expect(await stateOf(number)).toBe('confirmed');
+      await send('florist', number, 'start_assembly').expect(200);
       // A courier delivery is never waiting at the store.
       const refused = await send('florist', number, 'mark_ready').expect(409);
       expect(refused.body.message).toBe(
@@ -734,12 +758,14 @@ describe('Orders (e2e)', () => {
     });
 
     it('refuses an event not allowed from the current state', async () => {
-      const { number } = await placedOrder();
+      const { number } = await placedOrder(SHOP, pickup, true);
       const { body } = await send('florist', number, 'complete').expect(409);
       expect(body.message).toBe(
         'Cannot apply complete to an order that is placed',
       );
       await send('florist', number, 'start_assembly').expect(409);
+      // An online order is confirmed only once paid.
+      await send('florist', number, 'confirm').expect(409);
       expect(await stateOf(number)).toBe('placed');
 
       // Not a staff event, or not an event at all.
@@ -771,7 +797,7 @@ describe('Orders (e2e)', () => {
       await send('florist', number, 'confirm').expect(409);
 
       const ready = (await placedOrder()).number;
-      for (const event of ['confirm', 'start_assembly', 'mark_ready']) {
+      for (const event of ['start_assembly', 'mark_ready']) {
         await send('florist', ready, event).expect(200);
       }
       await as('owner').post(`/orders/${ready}/cancel`).expect(200);
@@ -781,24 +807,24 @@ describe('Orders (e2e)', () => {
       const { number } = await placedOrder(OTHER_SHOP);
       await http()
         .post(`/orders/${number}/transitions`)
-        .send({ event: 'confirm' })
+        .send({ event: 'start_assembly' })
         .expect(401);
-      await send('courier', number, 'confirm').expect(403);
-      await send('florist', number, 'confirm').expect(403);
-      expect(await stateOf(number)).toBe('placed');
-      await send('admin', number, 'confirm').expect(200);
+      await send('courier', number, 'start_assembly').expect(403);
+      await send('florist', number, 'start_assembly').expect(403);
+      expect(await stateOf(number)).toBe('confirmed');
+      await send('admin', number, 'start_assembly').expect(200);
     });
 
     it('lets exactly one of two concurrent transitions through', async () => {
       const { number } = await placedOrder();
       const results = await Promise.all([
-        send('florist', number, 'confirm'),
-        send('owner', number, 'confirm'),
+        send('florist', number, 'start_assembly'),
+        send('owner', number, 'start_assembly'),
       ]);
       expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([
         200, 409,
       ]);
-      expect(await stateOf(number)).toBe('confirmed');
+      expect(await stateOf(number)).toBe('assembling');
     });
   });
 });

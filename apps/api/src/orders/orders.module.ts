@@ -8,6 +8,7 @@ import { PricingModule } from '../pricing/pricing.module.js';
 import { OrderTransitions } from './order-transitions.service.js';
 import { OrdersController } from './orders.controller.js';
 import { OrdersService } from './orders.service.js';
+import { PaymentExpiry } from './payment-expiry.service.js';
 import { PickupExpiry } from './pickup-expiry.service.js';
 
 /**
@@ -15,7 +16,7 @@ import { PickupExpiry } from './pickup-expiry.service.js';
  * staff reads (ORD-01); state machines and `OrderTransitions` (ORD-02), which
  * also move the order's shipment (FUL-01); the delivery cost of the
  * shipment's zone (FUL-02); stock reservations and the pickup expiry
- * sweep (ORD-03). Later: `OrderUpdater` (ORD-06).
+ * sweep (ORD-03); the payment deadline sweep (PAY-01). Later: `OrderUpdater` (ORD-06).
  */
 @Module({
   imports: [
@@ -27,7 +28,7 @@ import { PickupExpiry } from './pickup-expiry.service.js';
     PricingModule,
   ],
   controllers: [OrdersController],
-  providers: [OrdersService, OrderTransitions, PickupExpiry],
+  providers: [OrdersService, OrderTransitions, PaymentExpiry, PickupExpiry],
   exports: [OrdersService, OrderTransitions],
 })
 export class OrdersModule {}

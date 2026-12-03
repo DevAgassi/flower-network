@@ -10,8 +10,43 @@ const courier = {
   longitude: 30.52,
 };
 
-const parse = (shipment: object) =>
-  placeOrderRequestSchema.safeParse({ contact, shipment });
+const parse = (shipment: object, paymentMethod?: string) =>
+  placeOrderRequestSchema.safeParse({
+    contact,
+    shipment,
+    paymentMethod:
+      paymentMethod ??
+      ((shipment as { method: string }).method === 'courier'
+        ? 'online'
+        : 'in_store'),
+  });
+
+describe('placeOrderRequestSchema payment method (PAY-01)', () => {
+  it('requires a known payment method', () => {
+    expect(
+      placeOrderRequestSchema.safeParse({
+        contact,
+        shipment: { method: 'pickup' },
+      }).success,
+    ).toBe(false);
+    expect(parse({ method: 'pickup' }, 'cash').success).toBe(false);
+  });
+
+  it('accepts online for both methods and in_store for a pickup', () => {
+    expect(parse({ method: 'pickup' }, 'online').success).toBe(true);
+    expect(parse({ method: 'pickup' }, 'in_store').success).toBe(true);
+    expect(parse(courier, 'online').success).toBe(true);
+  });
+
+  it('refuses in_store for a courier order', () => {
+    const result = parse(courier, 'in_store');
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]).toMatchObject({
+      path: ['paymentMethod'],
+      message: 'Paying in the store is only for pickup orders',
+    });
+  });
+});
 
 describe('placeOrderRequestSchema shipment extras (FUL-04)', () => {
   it('rejects isAnonymous without a recipient, on the right path', () => {

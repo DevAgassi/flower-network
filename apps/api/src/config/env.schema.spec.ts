@@ -23,6 +23,7 @@ describe('parseEnv', () => {
       REDIS_URL: DEVELOPMENT_REDIS_URL,
       DATABASE_POOL_MAX: 10,
       OUTBOX_RELAY: 'on',
+      PAYMENT_PROVIDER: 'fake',
       LOG_LEVEL: 'info',
       OTEL_EXPORTER_OTLP_ENDPOINT: DEVELOPMENT_OTLP_ENDPOINT,
       METRICS_PORT: 9464,
@@ -80,6 +81,7 @@ describe('parseEnv', () => {
       REDIS_URL: 'rediss://cache:6380',
       DATABASE_POOL_MAX: 25,
       OUTBOX_RELAY: 'off',
+      PAYMENT_PROVIDER: 'none',
       LOG_LEVEL: 'debug',
       OTEL_EXPORTER_OTLP_ENDPOINT: 'http://otel-collector:4318',
       METRICS_PORT: 9100,
@@ -100,6 +102,33 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ NODE_ENV: 'production' })).toThrow(
       /DATABASE_URL: is required in production[\s\S]*REDIS_URL: is required in production/,
     );
+  });
+
+  describe('PAYMENT_PROVIDER', () => {
+    const production = {
+      NODE_ENV: 'production',
+      DATABASE_URL: DEVELOPMENT_DATABASE_URL,
+      REDIS_URL: DEVELOPMENT_REDIS_URL,
+      ...PRODUCTION_S3,
+    };
+
+    it('defaults to fake outside production and none in production', () => {
+      expect(parseEnv({}).PAYMENT_PROVIDER).toBe('fake');
+      expect(parseEnv({ NODE_ENV: 'test' }).PAYMENT_PROVIDER).toBe('fake');
+      expect(parseEnv(production).PAYMENT_PROVIDER).toBe('none');
+    });
+
+    it('accepts none anywhere and refuses fake in production', () => {
+      expect(parseEnv({ PAYMENT_PROVIDER: 'none' }).PAYMENT_PROVIDER).toBe(
+        'none',
+      );
+      expect(() =>
+        parseEnv({ ...production, PAYMENT_PROVIDER: 'fake' }),
+      ).toThrow(/PAYMENT_PROVIDER: "fake" is not allowed in production/);
+      expect(() => parseEnv({ PAYMENT_PROVIDER: 'stripe' })).toThrow(
+        /PAYMENT_PROVIDER/,
+      );
+    });
   });
 
   it('requires the S3 bucket, keys and public URL in production', () => {

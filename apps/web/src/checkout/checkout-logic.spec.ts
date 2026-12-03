@@ -3,11 +3,52 @@ import {
   type CheckoutForm,
   PHONE_PATTERN,
   checkoutErrorCode,
+  defaultPaymentMethod,
+  paymentOptions,
+  safeRedirectUrl,
   groupSlots,
   pickupByText,
   slotText,
   validateCheckout,
 } from './checkout-logic';
+
+describe('payment methods', () => {
+  it('offers in_store only for a pickup', () => {
+    expect(paymentOptions('pickup', ['online', 'in_store'])).toEqual([
+      'online',
+      'in_store',
+    ]);
+    expect(paymentOptions('courier', ['online', 'in_store'])).toEqual([
+      'online',
+    ]);
+  });
+
+  it('offers nothing for a courier order when online is not available', () => {
+    expect(paymentOptions('courier', ['in_store'])).toEqual([]);
+    expect(paymentOptions('pickup', ['in_store'])).toEqual(['in_store']);
+  });
+
+  it('defaults to online when offered, else in_store, else none', () => {
+    expect(defaultPaymentMethod(['online', 'in_store'])).toBe('online');
+    expect(defaultPaymentMethod(['in_store'])).toBe('in_store');
+    expect(defaultPaymentMethod([])).toBeNull();
+  });
+
+  it('accepts only http(s) redirect URLs', () => {
+    expect(safeRedirectUrl('https://pay.example/session/1')).toBe(
+      'https://pay.example/session/1',
+    );
+    expect(safeRedirectUrl('javascript:alert(1)')).toBeNull();
+    expect(safeRedirectUrl('not a url')).toBeNull();
+    expect(safeRedirectUrl(null)).toBeNull();
+  });
+
+  it('maps the online-payment-off refusal', () => {
+    expect(checkoutErrorCode(409, 'Online payment is not available')).toBe(
+      'online_unavailable',
+    );
+  });
+});
 
 describe('checkoutErrorCode', () => {
   it.each([
@@ -59,6 +100,7 @@ describe('validateCheckout', () => {
     phone: '+380 44 123 45 67',
     email: '',
     method: 'pickup',
+    paymentOptions: ['online', 'in_store'],
     address: '',
     point: null,
     slotStart: null,
@@ -69,6 +111,13 @@ describe('validateCheckout', () => {
     isAnonymous: false,
     cardMessage: '',
   };
+
+  it('refuses a form with no payment method on offer', () => {
+    expect(
+      validateCheckout({ ...ok, method: 'courier', paymentOptions: [] })
+        .payment,
+    ).toBe('required');
+  });
 
   it('accepts a valid pickup', () => {
     expect(validateCheckout(ok)).toEqual({});

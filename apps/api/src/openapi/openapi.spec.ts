@@ -61,6 +61,8 @@ describe('OpenAPI document', () => {
       'DELETE /cart/items/{variantId}',
       'POST /orders',
       'GET /orders/guest',
+      'POST /orders/guest/payments',
+      'GET /payments/methods',
       'GET /health',
       'GET /settings',
       'GET /storefront/locations',

@@ -116,6 +116,10 @@ export const envSchema = z
     OUTBOX_RELAY: optional(z.enum(['on', 'off'])).transform((v) => v ?? 'on'),
     // Default depends on the mode: 'silent' under Vitest, otherwise 'info'.
     LOG_LEVEL: optional(z.enum(LOG_LEVELS)),
+    // Payment provider (ADR-4). Default depends on the mode: 'fake' outside
+    // production, 'none' (online payment off) in production; 'fake' is
+    // refused in production.
+    PAYMENT_PROVIDER: optional(z.enum(['fake', 'none'])),
     // Where traces are sent (OTLP/HTTP). Not set outside development = tracing off.
     OTEL_EXPORTER_OTLP_ENDPOINT: optional(z.url({ protocol: /^https?$/ })),
     // Port of the worker's /metrics server (the API serves /metrics on PORT).
@@ -160,6 +164,13 @@ export const envSchema = z
       });
     }
     if (env.NODE_ENV !== 'production') return;
+    if (env.PAYMENT_PROVIDER === 'fake') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PAYMENT_PROVIDER'],
+        message: '"fake" is not allowed in production',
+      });
+    }
     for (const key of [
       'DATABASE_URL',
       'REDIS_URL',
@@ -191,6 +202,8 @@ export const envSchema = z
       TRUST_PROXY:
         env.TRUST_PROXY ??
         (env.NODE_ENV === 'production' ? (false as const) : ['loopback']),
+      PAYMENT_PROVIDER:
+        env.PAYMENT_PROVIDER ?? (dev ? ('fake' as const) : ('none' as const)),
       LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === 'test' ? 'silent' : 'info'),
       OTEL_EXPORTER_OTLP_ENDPOINT:
         env.OTEL_EXPORTER_OTLP_ENDPOINT ??

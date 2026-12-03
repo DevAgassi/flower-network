@@ -9,6 +9,7 @@ import {
 import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { CartService, hashCartToken } from '../cart/cart.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
+import { AppConfigService } from '../config/app-config.module.js';
 import {
   DATABASE,
   type Database,
@@ -42,11 +43,13 @@ import {
   orderItems,
   type OrderRow,
   orders,
+  type OrderPaymentMethod,
   type OrderState,
 } from './orders.schema.js';
 import { buildOrderRows, type OrderContact } from './order-snapshot.js';
 import type { OrderEvent } from './order-state-machine.js';
 import { OrderTransitions } from './order-transitions.service.js';
+import { ONLINE_PAYMENT_HOLD_MINUTES } from './payment-expiry.service.js';
 
 /**
  * An order with its lines, adjustments, shipment and the shipment's selected
@@ -108,6 +111,7 @@ export class OrdersService implements OnModuleInit {
     private readonly deliverySlots: DeliverySlotsService,
     private readonly pricing: PriceCalculator,
     private readonly reservations: StockReservations,
+    private readonly config: AppConfigService,
   ) {}
 
   onModuleInit(): void {
@@ -134,7 +138,14 @@ export class OrdersService implements OnModuleInit {
     cartToken: string,
     contact: OrderContact,
     shipment: ShipmentChoice,
+    paymentMethod: OrderPaymentMethod,
   ): Promise<{ token: string; view: OrderView }> {
+    if (
+      paymentMethod === 'online' &&
+      this.config.get('PAYMENT_PROVIDER', { infer: true }) === 'none'
+    ) {
+      throw new ConflictException('Online payment is not available');
+    }
     const cartTokenHash = hashCartToken(cartToken);
     return this.db.transaction(async (tx) => {
       let checkout;
@@ -207,13 +218,21 @@ export class OrdersService implements OnModuleInit {
         summaries,
         contact,
       });
+      const placedAt = new Date();
       const order = await this.insertOrder(tx, {
         ...rows.order,
         token,
         channel: 'online',
         locationId: checkout.locationId,
         cartTokenHash,
-        placedAt: new Date(),
+        placedAt,
+        paymentMethod,
+        paymentExpiresAt:
+          paymentMethod === 'online'
+            ? new Date(
+                placedAt.getTime() + ONLINE_PAYMENT_HOLD_MINUTES * 60_000,
+              )
+            : null,
       });
       const items = await tx
         .insert(orderItems)
@@ -264,10 +283,15 @@ export class OrdersService implements OnModuleInit {
             .returning()
         : [];
       await this.carts.complete(checkout.cartId, tx);
+      // Paid in the store: nothing to wait for, confirm at once (init.md �4.5.3).
+      const placed =
+        paymentMethod === 'in_store'
+          ? await this.transitions.changeState(tx, order.id, 'confirm', null)
+          : order;
       return {
         token,
         view: {
-          order,
+          order: placed,
           items,
           adjustments,
           shipment: created.shipment,
@@ -296,6 +320,24 @@ export class OrdersService implements OnModuleInit {
     if (!order) throw orderNotFound();
     assertLocationAccess(user, order.locationId);
     return this.view(this.db, order);
+  }
+
+  /**
+   * The id of the order with this number for a staff read of something that
+   * hangs off the order (its payments); `404`, `403` outside the user's
+   * locations.
+   */
+  async orderIdForStaff(
+    user: AuthenticatedUser,
+    number: string,
+  ): Promise<string> {
+    const [order] = await this.db
+      .select({ id: orders.id, locationId: orders.locationId })
+      .from(orders)
+      .where(eq(orders.number, number));
+    if (!order) throw orderNotFound();
+    assertLocationAccess(user, order.locationId);
+    return order.id;
   }
 
   /**
