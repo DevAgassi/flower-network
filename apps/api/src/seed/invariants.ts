@@ -647,6 +647,56 @@ export const INVARIANTS: readonly Invariant[] = [
         and o.state in ('completed', 'cancelled', 'pickup_expired', 'in_delivery')
     `,
   },
+  {
+    name: 'order_payment_total_matches_payments',
+    description:
+      'orders.payment_total equals the sum of the amounts of the order completed payments (PAY-01)',
+    query: sql`
+      select o.id as order_id, o.payment_total,
+        coalesce(sum(p.amount) filter (where p.state = 'completed'), 0) as completed_payments
+      from orders o
+      left join payments p on p.order_id = o.id
+      group by o.id
+      having o.payment_total <> coalesce(sum(p.amount) filter (where p.state = 'completed'), 0)
+    `,
+  },
+  {
+    name: 'online_orders_past_placed_are_paid',
+    description:
+      'an online order whose state is not placed, cancelled or pickup_expired has payment_state paid (PAY-01)',
+    query: sql`
+      select id as order_id, state, payment_state
+      from orders
+      where payment_method = 'online'
+        and state::text not in ('placed', 'cancelled', 'pickup_expired')
+        and payment_state <> 'paid'
+    `,
+  },
+  {
+    name: 'payment_deadline_only_while_awaiting_payment',
+    description:
+      'orders.payment_expires_at is set exactly for online orders whose payment_state is pending or failed (PAY-01)',
+    query: sql`
+      select id as order_id, payment_method, payment_state, payment_expires_at
+      from orders
+      where (payment_expires_at is not null)
+        <> (payment_method = 'online' and payment_state::text in ('pending', 'failed'))
+    `,
+  },
+  {
+    name: 'order_payment_method_fits_shipment',
+    description:
+      'a courier order is paid online, and an in_store order has no online_card payment (PAY-01)',
+    query: sql`
+      select o.id as order_id, o.payment_method, s.method as shipment_method
+      from orders o
+      join shipments s on s.order_id = o.id
+      where (s.method = 'courier' and o.payment_method <> 'online')
+        or (o.payment_method = 'in_store' and exists (
+          select 1 from payments p where p.order_id = o.id and p.method = 'online_card'
+        ))
+    `,
+  },
 ];
 
 export interface InvariantResult {

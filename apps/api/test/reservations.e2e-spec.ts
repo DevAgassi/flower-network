@@ -6,6 +6,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
+import { payments } from '../src/payments/payments.schema.js';
 import { cartItems, carts } from '../src/cart/cart.schema.js';
 import { hashCartToken } from '../src/cart/cart.service.js';
 import {
@@ -38,6 +39,7 @@ import {
 } from '../src/orders/orders.schema.js';
 import { PickupExpiry } from '../src/orders/pickup-expiry.service.js';
 import { purgeStock, receiveStock } from './stock-helpers.js';
+import { payOrder, withPayment } from './payment-helpers.js';
 
 /** Every slug, SKU and location name made here starts with the run's tag. */
 const TAG = `e2e${randomUUID().slice(0, 8)}`;
@@ -144,7 +146,7 @@ describe('Stock reservations (e2e)', () => {
     http()
       .post('/orders')
       .set('X-Cart-Token', cartToken)
-      .send({ contact, shipment });
+      .send(withPayment({ contact, shipment }));
 
   const orderId = async (number: string) =>
     (await db.select().from(orders).where(eq(orders.number, number)))[0]!.id;
@@ -171,12 +173,15 @@ describe('Stock reservations (e2e)', () => {
       await filledCart([{ variantId, qty }]),
       shipment,
     ).expect(201);
+    // A courier order is paid online; that confirms it (a pickup is paid in
+    // the store and confirmed at placement).
+    if (body.order.paymentMethod === 'online') {
+      await payOrder(app.getHttpServer(), body.token).expect(201);
+    }
     return body.order.number as string;
   };
   const readyOrder = async (number: string) => {
-    for (const event of ['confirm', 'start_assembly']) {
-      await send(number, event).expect(200);
-    }
+    await send(number, 'start_assembly').expect(200);
   };
 
   beforeAll(async () => {
@@ -230,6 +235,7 @@ describe('Stock reservations (e2e)', () => {
             .delete(shippingRates)
             .where(inArray(shippingRates.shipmentId, ourShipments));
         }
+        await db.delete(payments).where(inArray(payments.orderId, ours));
         await db.delete(shipments).where(inArray(shipments.orderId, ours));
         await db.delete(orders).where(inArray(orders.id, ours));
       }

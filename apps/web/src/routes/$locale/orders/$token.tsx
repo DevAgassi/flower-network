@@ -1,6 +1,9 @@
-import { createFileRoute, notFound } from '@tanstack/react-router';
+import { createFileRoute, notFound, useRouter } from '@tanstack/react-router';
+import { useServerFn } from '@tanstack/react-start';
+import { useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { getGuestOrder } from '#/checkout/checkout.functions';
+import { safeRedirectUrl } from '#/checkout/checkout-logic';
+import { getGuestOrder, startPayment } from '#/checkout/checkout.functions';
 import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
 import { NotFoundPage } from '#/components/not-found-page';
 import { seoHead } from '#/seo/seo';
@@ -34,6 +37,31 @@ export const Route = createFileRoute('/$locale/orders/$token')({
 function OrderStatus() {
   const t = useTranslations('order');
   const order = Route.useLoaderData();
+  const { token } = Route.useParams();
+  const router = useRouter();
+  const pay = useServerFn(startPayment);
+  const [paying, setPaying] = useState(false);
+  const [payFailed, setPayFailed] = useState(false);
+
+  async function payNow() {
+    if (paying) return;
+    setPaying(true);
+    setPayFailed(false);
+    try {
+      const result = await pay({ data: { token } });
+      const url = safeRedirectUrl(result.redirectUrl);
+      if (url) {
+        window.location.assign(url);
+        return;
+      }
+      setPayFailed(!result.ok);
+      await router.invalidate();
+    } catch {
+      setPayFailed(true);
+    } finally {
+      setPaying(false);
+    }
+  }
 
   return (
     <article>
@@ -59,6 +87,14 @@ function OrderStatus() {
           <dt className="text-sm text-neutral-600">{t('method')}</dt>
           <dd>{t(`methods.${order.method}`)}</dd>
         </div>
+        <div>
+          <dt className="text-sm text-neutral-600">{t('paymentMethod')}</dt>
+          <dd>{t(`paymentMethods.${order.paymentMethod}`)}</dd>
+        </div>
+        <div>
+          <dt className="text-sm text-neutral-600">{t('paymentState')}</dt>
+          <dd>{t(`paymentStates.${order.paymentState}`)}</dd>
+        </div>
         {order.slotText && (
           <div>
             <dt className="text-sm text-neutral-600">{t('slot')}</dt>
@@ -66,6 +102,34 @@ function OrderStatus() {
           </div>
         )}
       </dl>
+
+      {order.awaitingPayment && (
+        <section className="mt-4 rounded border p-3">
+          {order.paymentState === 'failed' && (
+            <p role="alert" className="text-red-700">
+              {t('paymentFailed')}
+            </p>
+          )}
+          {payFailed && order.paymentState !== 'failed' && (
+            <p role="alert" className="text-red-700">
+              {t('paymentFailed')}
+            </p>
+          )}
+          {order.paymentDeadlineText && (
+            <p className="font-semibold">
+              {t('payBy', { date: order.paymentDeadlineText })}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => void payNow()}
+            disabled={paying}
+            className="mt-2 rounded bg-neutral-900 px-5 py-2 text-white disabled:opacity-40"
+          >
+            {paying ? t('paying') : t('payNow')}
+          </button>
+        </section>
+      )}
 
       {order.pickupByText && (
         <p className="mt-4 font-semibold">
@@ -119,9 +183,6 @@ function OrderStatus() {
           <dd>{order.totalText}</dd>
         </div>
       </dl>
-      {order.paymentState === 'pending' && (
-        <p className="mt-4 text-sm text-neutral-600">{t('payment')}</p>
-      )}
     </article>
   );
 }

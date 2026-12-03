@@ -17,6 +17,7 @@ import {
   checkoutErrorCode,
   groupSlots,
   pickupByText,
+  safeRedirectUrl,
   slotText,
 } from './checkout-logic';
 
@@ -160,6 +161,52 @@ export const getDeliverySlots = createServerFn({ method: 'GET' })
     };
   });
 
+// ------------------------------------------------------------------ payment
+
+/** The payment methods the API offers (`online` only with a provider). */
+export const getPaymentMethods = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<('online' | 'in_store')[]> => {
+    privateResponse();
+    const { data, response } = await api().GET('/payments/methods');
+    if (!data) throw failed('/payments/methods', response.status);
+    return data.methods;
+  },
+);
+
+export type StartPaymentResult = {
+  /** The attempt was accepted: completed, or waiting at the provider. */
+  ok: boolean;
+  /** Where the customer finishes the payment; null when none is needed. */
+  redirectUrl: string | null;
+};
+
+/**
+ * Starts the online payment of an order. A refusal (`409`, `502` ...) is not
+ * an error for the page: it shows the order, which says what to do next.
+ */
+export const startPayment = createServerFn({ method: 'POST' })
+  .validator(z.object({ token: z.string().min(1).max(200) }))
+  .handler(async ({ data }): Promise<StartPaymentResult> => {
+    privateResponse();
+    const { data: payment, response } = await api().POST(
+      '/orders/guest/payments',
+      { params: { header: { 'X-Order-Token': data.token } } },
+    );
+    if (!payment) {
+      if ([400, 404, 409, 502].includes(response.status)) {
+        return { ok: false, redirectUrl: null };
+      }
+      throw failed('/orders/guest/payments', response.status);
+    }
+    return {
+      ok: payment.state !== 'failed',
+      redirectUrl:
+        payment.state === 'pending'
+          ? safeRedirectUrl(payment.redirectUrl)
+          : null,
+    };
+  });
+
 // -------------------------------------------------------------------- order
 
 const person = z.object({
@@ -186,7 +233,7 @@ const shipmentInput = z.discriminatedUnion('method', [
 ]);
 
 export type PlaceOrderResult =
-  | { ok: true; orderToken: string }
+  | { ok: true; orderToken: string; paymentMethod: 'online' | 'in_store' }
   | { ok: false; error: CheckoutErrorCode; message: string };
 
 function messageOf(error: unknown): string {
@@ -204,6 +251,7 @@ export const placeOrder = createServerFn({ method: 'POST' })
     localeInput.extend({
       contact: person.extend({ email: z.string().trim().max(254).optional() }),
       shipment: shipmentInput,
+      paymentMethod: z.enum(['online', 'in_store']),
     }),
   )
   .handler(async ({ data }): Promise<PlaceOrderResult> => {
@@ -226,11 +274,16 @@ export const placeOrder = createServerFn({ method: 'POST' })
           ...(contact.email ? { email: contact.email } : {}),
         },
         shipment: data.shipment,
+        paymentMethod: data.paymentMethod,
       },
     });
     if (placed) {
       deleteCookie(CART_COOKIE, { path: '/' });
-      return { ok: true, orderToken: placed.token };
+      return {
+        ok: true,
+        orderToken: placed.token,
+        paymentMethod: placed.order.paymentMethod,
+      };
     }
     if ([400, 404, 409].includes(response.status)) {
       const message = messageOf(error);
@@ -252,6 +305,14 @@ export type GuestOrderView = {
   state: ApiGuestOrder['state'];
   paymentState: ApiGuestOrder['paymentState'];
   shipmentState: ApiGuestOrder['shipmentState'];
+  paymentMethod: ApiGuestOrder['paymentMethod'];
+  /**
+   * The order waits for its online payment: online, `placed`, not paid and
+   * the deadline still ahead. The page offers "Pay now" only then.
+   */
+  awaitingPayment: boolean;
+  /** The payment deadline in the network time zone; set while awaiting. */
+  paymentDeadlineText: string | null;
   placedAt: string;
   store: { name: string; address: string } | null;
   method: ApiGuestOrder['shipment']['method'];
@@ -292,11 +353,27 @@ export const getGuestOrder = createServerFn({ method: 'GET' })
     ]);
     const store = stores.data?.items.find((s) => s.id === order.locationId);
     const { shipment } = order;
+    const awaitingPayment =
+      order.paymentMethod === 'online' &&
+      order.state === 'placed' &&
+      (order.paymentState === 'pending' || order.paymentState === 'failed') &&
+      order.paymentExpiresAt !== null &&
+      new Date(order.paymentExpiresAt) > new Date();
     return {
       number: order.number,
       state: order.state,
       paymentState: order.paymentState,
       shipmentState: order.shipmentState,
+      paymentMethod: order.paymentMethod,
+      awaitingPayment,
+      paymentDeadlineText:
+        awaitingPayment && order.paymentExpiresAt
+          ? pickupByText(
+              order.paymentExpiresAt,
+              settings.timeZone,
+              contentLocale(data.locale),
+            )
+          : null,
       placedAt: order.placedAt,
       store: store ? { name: store.name, address: store.address } : null,
       method: shipment.method,

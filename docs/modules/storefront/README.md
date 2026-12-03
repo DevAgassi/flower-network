@@ -9,7 +9,7 @@ audience: [developer]
 
 What a customer sees: category and product pages, search, option filters, sitemap, and the cart and checkout. A public read-only catalog API, the store directory of the locations module, and the pages in [`apps/web`](../../apps/web.md).
 
-Roadmap: STF-01 ([#52](https://github.com/DevAgassi/flower-network/issues/52)), STF-03 ([#60](https://github.com/DevAgassi/flower-network/issues/60)) in [ROADMAP.md](../../../ROADMAP.md) · Code: `storefront.*` in [`apps/api/src/catalog/`](../../../apps/api/src/catalog/), [`apps/web/src/`](../../../apps/web/src/) (`catalog/`, `cart/`, `checkout/`, `seo/`, `routes/$locale/`)
+Roadmap: STF-01 ([#52](https://github.com/DevAgassi/flower-network/issues/52)), STF-03 ([#60](https://github.com/DevAgassi/flower-network/issues/60)), PAY-01 ([#63](https://github.com/DevAgassi/flower-network/issues/63), payment step) in [ROADMAP.md](../../../ROADMAP.md) · Code: `storefront.*` in [`apps/api/src/catalog/`](../../../apps/api/src/catalog/), [`apps/web/src/`](../../../apps/web/src/) (`catalog/`, `cart/`, `checkout/`, `seo/`, `routes/$locale/`)
 
 ## Visibility
 
@@ -81,11 +81,13 @@ STF-03. Code: [`cart/`](../../../apps/web/src/cart/), [`checkout/`](../../../app
 - Shipping options are re-read from the API when the pin moves, debounced 300 ms; a latest-request guard drops answers of older requests.
 - Delivery slots are grouped by day in the network time zone. Distance, money and slot texts are formatted on the server (same CLDR reason as prices).
 - Optional recipient (name, phone), card message and the anonymous flag ([Shipments](../fulfillment/shipments.md)).
+- **Payment step** (PAY-01). The methods come from `GET /payments/methods` (`getPaymentMethods`); `paymentOptions` offers `online` only when the API lists it and `in_store` only for pickup, and `defaultPaymentMethod` picks online first. A courier order with no online payment available shows an explanation and the submit button is disabled (`deliveryNeedsOnline`). The chosen method goes in `POST /orders` as `paymentMethod`.
+- After an `online` order is placed, the checkout starts the payment at once (`startPayment`, `POST /orders/guest/payments`) and then opens the status page. If the provider answers with a redirect URL, the browser goes there, but only when the URL is `http` or `https` (`safeRedirectUrl`, never `javascript:` or the like); otherwise the status page opens. A failed start is not fatal: the status page offers "Pay now".
 - `409` (and `400`) from `POST /orders` is mapped by `checkoutErrorCode` from the API message text to a localized code (`cart_not_ready` (also for the `Insufficient stock` refusal of the reservation), `out_of_zone`, `below_minimum`, `slot_unavailable`, …); unknown messages become `invalid` (`400`) or `unknown`.
 
 ### Order status page
 
-`/{locale}/orders/{token}` shows the guest view of an order (number, state, store, method, slot, lines, totals; while the order is `ready_for_pickup` it shows "Pick up by …" from `pickupExpiresAt`); staff-only data is not part of it. The token is in the storefront URL by decision: the guest link is the customer's only handle on the order. The page is `noindex` and its `head` calls `seoHead` without `path`, so there is no canonical, `hreflang` or `og:url` that would repeat the token.
+`/{locale}/orders/{token}` shows the guest view of an order (number, state, store, method, slot, lines, totals; while the order is `ready_for_pickup` it shows "Pick up by …" from `pickupExpiresAt`); staff-only data is not part of it. It also shows the payment method and state. While the order awaits its payment (online, `placed`, payment `pending` or `failed`, deadline ahead) it shows the payment deadline and a **Pay now** button that calls `startPayment` (redirect rules as above); after a failed payment it shows a failure message and the button stays for a retry. An unpaid online order is cancelled by the API after the deadline ([Payment expiry](../orders/orders.md#payment-expiry)). The token is in the storefront URL by decision: the guest link is the customer's only handle on the order. The page is `noindex` and its `head` calls `seoHead` without `path`, so there is no canonical, `hreflang` or `og:url` that would repeat the token.
 
 ## SEO
 

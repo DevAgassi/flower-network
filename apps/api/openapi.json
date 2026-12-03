@@ -8693,7 +8693,7 @@
             }
           },
           "409": {
-            "description": "The cart is not ready (the message lists the issues), or courier delivery is not available for the address, or the delivery slot is missing, unknown, too soon or full",
+            "description": "The cart is not ready (the message lists the issues), or courier delivery is not available for the address, or the delivery slot is missing, unknown, too soon or full, or `online` is chosen while online payment is off",
             "content": {
               "application/json": {
                 "schema": {
@@ -9155,6 +9155,185 @@
           "orders"
         ],
         "x-required-permission": "orders:cancel"
+      }
+    },
+    "/payments/methods": {
+      "get": {
+        "description": "Public. `online` is listed only when a payment provider is configured. `in_store` is only for pickup orders; a courier order must be paid online.",
+        "operationId": "Payments_methods",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentMethods"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Payment methods available at checkout",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/orders/guest/payments": {
+      "post": {
+        "description": "Public. Opens an online payment for the amount still owed. With the fake provider the payment completes at once and the order is confirmed; with a redirect provider the answer carries `redirectUrl`. Idempotent while an attempt is open: a repeated call returns the same pending payment. A failed attempt may be retried until the payment deadline.",
+        "operationId": "Payments_start",
+        "parameters": [
+          {
+            "name": "X-Order-Token",
+            "in": "header",
+            "description": "The token `POST /orders` returned",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestPayment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Online payment is off, the order is paid in the store, already paid, not `placed` any more or past its payment deadline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The payment provider failed; try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Pay the order online",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/orders/{number}/payments": {
+      "get": {
+        "description": "Oldest first; limited to the locations the user works with.",
+        "operationId": "Payments_list",
+        "parameters": [
+          {
+            "name": "number",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^R[0-9]{9}$",
+              "example": "R123456789"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffPaymentList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `orders:read` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Payments of an order",
+        "tags": [
+          "payments"
+        ],
+        "x-required-permission": "orders:read"
       }
     },
     "/settings": {
@@ -15171,11 +15350,20 @@
           },
           "shipment": {
             "$ref": "#/components/schemas/ShipmentChoice"
+          },
+          "paymentMethod": {
+            "description": "How the customer pays; `in_store` only with a pickup (a courier order must be paid online). An `in_store` order is confirmed at once; an `online` one waits for its payment for 15 minutes",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderPaymentMethod"
+              }
+            ]
           }
         },
         "required": [
           "contact",
-          "shipment"
+          "shipment",
+          "paymentMethod"
         ]
       },
       "ShipmentChoice": {
@@ -15284,6 +15472,14 @@
           "phone"
         ]
       },
+      "OrderPaymentMethod": {
+        "type": "string",
+        "enum": [
+          "online",
+          "in_store"
+        ],
+        "description": "`online`: paid through the payment provider before the shop starts work; `in_store`: paid at the store when collecting (pickup only)"
+      },
       "PlacedOrder": {
         "type": "object",
         "properties": {
@@ -15315,6 +15511,16 @@
           },
           "paymentState": {
             "$ref": "#/components/schemas/OrderPaymentState"
+          },
+          "paymentMethod": {
+            "$ref": "#/components/schemas/OrderPaymentMethod"
+          },
+          "paymentExpiresAt": {
+            "nullable": true,
+            "description": "Deadline of an online order for its payment: unpaid, it is cancelled after it. Null for `in_store` orders and once the order is paid",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           },
           "shipmentState": {
             "$ref": "#/components/schemas/OrderShipmentState"
@@ -15375,6 +15581,8 @@
           "number",
           "state",
           "paymentState",
+          "paymentMethod",
+          "paymentExpiresAt",
           "shipmentState",
           "locationId",
           "placedAt",
@@ -15682,6 +15890,16 @@
           "paymentState": {
             "$ref": "#/components/schemas/OrderPaymentState"
           },
+          "paymentMethod": {
+            "$ref": "#/components/schemas/OrderPaymentMethod"
+          },
+          "paymentExpiresAt": {
+            "nullable": true,
+            "description": "Deadline of an online order for its payment: unpaid, it is cancelled after it. Null for `in_store` orders and once the order is paid",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
           "shipmentState": {
             "$ref": "#/components/schemas/OrderShipmentState"
           },
@@ -15747,6 +15965,8 @@
           "number",
           "state",
           "paymentState",
+          "paymentMethod",
+          "paymentExpiresAt",
           "shipmentState",
           "locationId",
           "placedAt",
@@ -15995,6 +16215,160 @@
           "complete"
         ],
         "description": "confirm: placed → confirmed; start_assembly: confirmed → assembling; mark_ready (pickup only): assembling → ready_for_pickup; dispatch (courier only): assembling → in_delivery; complete: ready_for_pickup / in_delivery → completed"
+      },
+      "PaymentMethods": {
+        "type": "object",
+        "properties": {
+          "methods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "online",
+                "in_store"
+              ]
+            },
+            "description": "Payment methods the storefront may offer: `online` only when a payment provider is configured; `in_store` is only for pickup orders"
+          }
+        },
+        "required": [
+          "methods"
+        ],
+        "additionalProperties": false
+      },
+      "GuestPayment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "method": {
+            "$ref": "#/components/schemas/PaymentInstrument"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PaymentAttemptState"
+          },
+          "redirectUrl": {
+            "nullable": true,
+            "description": "Where the customer completes a redirect payment; null when the provider answered at once",
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "settledAt": {
+            "nullable": true,
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "method",
+          "amount",
+          "state",
+          "redirectUrl",
+          "createdAt",
+          "settledAt"
+        ],
+        "additionalProperties": false
+      },
+      "PaymentInstrument": {
+        "type": "string",
+        "enum": [
+          "online_card",
+          "pos_cash",
+          "pos_card"
+        ],
+        "description": "How the payment was made: `online_card`, or at the counter `pos_cash` / `pos_card`"
+      },
+      "PaymentAttemptState": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "completed",
+          "failed"
+        ],
+        "description": "`pending` until the provider answers, then `completed` or `failed`"
+      },
+      "StaffPaymentList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffPayment"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "StaffPayment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "method": {
+            "$ref": "#/components/schemas/PaymentInstrument"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PaymentAttemptState"
+          },
+          "redirectUrl": {
+            "nullable": true,
+            "description": "Where the customer completes a redirect payment; null when the provider answered at once",
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "settledAt": {
+            "nullable": true,
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "provider": {
+            "type": "string",
+            "description": "Provider that took it"
+          },
+          "providerRef": {
+            "nullable": true,
+            "description": "The provider id of the payment; null until it answers",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "method",
+          "amount",
+          "state",
+          "redirectUrl",
+          "createdAt",
+          "settledAt",
+          "provider",
+          "providerRef"
+        ],
+        "additionalProperties": false
       },
       "Settings": {
         "type": "object",

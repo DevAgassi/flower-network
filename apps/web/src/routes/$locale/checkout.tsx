@@ -16,14 +16,20 @@ import {
   type CheckoutField,
   type FieldError,
   MAX_CARD_MESSAGE,
+  type PaymentMethod,
+  defaultPaymentMethod,
+  paymentOptions,
+  safeRedirectUrl,
   validateCheckout,
 } from '#/checkout/checkout-logic';
 import {
   type ShippingOptionView,
   getDeliverySlots,
   getMapConfig,
+  getPaymentMethods,
   getShippingOptions,
   placeOrder,
+  startPayment,
 } from '#/checkout/checkout.functions';
 import { DeliveryMap, type MapPoint } from '#/checkout/delivery-map';
 import { seoHead } from '#/seo/seo';
@@ -36,17 +42,25 @@ export const Route = createFileRoute('/$locale/checkout')({
     const data = { locale };
     const cart = await getCart({ data });
     if (!cart || !cart.checkoutReady) throw toCart();
-    const [stores, options, slots, map] = await Promise.all([
+    const [stores, options, slots, map, payments] = await Promise.all([
       getStoreLocations({ data }),
       getShippingOptions({ data }),
       getDeliverySlots({ data }),
       getMapConfig(),
+      getPaymentMethods(),
     ]);
     const store = stores.find((s) => s.id === cart.locationId);
     if (!store || options.status !== 'ok' || slots.status !== 'ok') {
       throw toCart();
     }
-    return { cart, store, options: options.options, groups: slots.groups, map };
+    return {
+      cart,
+      store,
+      options: options.options,
+      groups: slots.groups,
+      map,
+      payments,
+    };
   },
   head: ({ matches }) => {
     const data = localeDataOf(matches);
@@ -73,6 +87,7 @@ function Checkout() {
   const readOptions = useServerFn(getShippingOptions);
   const readSlots = useServerFn(getDeliverySlots);
   const place = useServerFn(placeOrder);
+  const pay = useServerFn(startPayment);
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -86,6 +101,9 @@ function Checkout() {
   const [recipientPhone, setRecipientPhone] = useState('');
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [cardMessage, setCardMessage] = useState('');
+  const [chosenPayment, setChosenPayment] = useState<PaymentMethod | null>(
+    null,
+  );
 
   const [options, setOptions] = useState<ShippingOptionView[]>(initial.options);
   const [groups, setGroups] = useState(initial.groups);
@@ -102,6 +120,13 @@ function Checkout() {
   const noFreeSlots =
     slotsRequired && !groups.some((g) => g.slots.some((s) => s.available));
   const selected = method === 'courier' ? courier : pickup;
+  const payOptions = paymentOptions(method, initial.payments);
+  const payment =
+    chosenPayment && payOptions.includes(chosenPayment)
+      ? chosenPayment
+      : defaultPaymentMethod(payOptions);
+  // Delivery is paid online; without a provider a courier order cannot be placed.
+  const onlineMissing = method === 'courier' && payOptions.length === 0;
 
   // Only the latest rates request may update the options.
   const latest = useRef(0);
@@ -177,6 +202,7 @@ function Checkout() {
       phone,
       email,
       method,
+      paymentOptions: payOptions,
       address,
       point,
       slotStart,
@@ -189,7 +215,7 @@ function Checkout() {
     });
     setFieldErrors(errors);
     setFailure(null);
-    if (Object.keys(errors).length > 0) return;
+    if (Object.keys(errors).length > 0 || !payment) return;
 
     const recipient = hasRecipient
       ? { name: recipientName.trim(), phone: recipientPhone.trim() }
@@ -219,10 +245,22 @@ function Checkout() {
                   ...extras,
                 }
               : { method: 'pickup', ...extras },
+          paymentMethod: payment,
         },
       });
       if (result.ok) {
         await invalidateBadge();
+        if (result.paymentMethod === 'online') {
+          // A failed start is not fatal: the status page offers "Pay now".
+          const started = await pay({
+            data: { token: result.orderToken },
+          }).catch(() => null);
+          const url = safeRedirectUrl(started?.redirectUrl ?? null);
+          if (url) {
+            window.location.assign(url);
+            return;
+          }
+        }
         await navigate({
           to: '/$locale/orders/$token',
           params: { locale, token: result.orderToken },
@@ -485,6 +523,39 @@ function Checkout() {
         </label>
       </fieldset>
 
+      <fieldset className="mt-6 space-y-3">
+        <legend className="text-xl font-semibold">{t('payment')}</legend>
+        {payOptions.includes('online') && (
+          <label className="flex items-start gap-2">
+            <input
+              type="radio"
+              name="payment"
+              checked={payment === 'online'}
+              onChange={() => setChosenPayment('online')}
+              className="mt-1"
+            />
+            <span>{t('payOnline')}</span>
+          </label>
+        )}
+        {payOptions.includes('in_store') && (
+          <label className="flex items-start gap-2">
+            <input
+              type="radio"
+              name="payment"
+              checked={payment === 'in_store'}
+              onChange={() => setChosenPayment('in_store')}
+              className="mt-1"
+            />
+            <span>{t('payInStore')}</span>
+          </label>
+        )}
+        {onlineMissing && (
+          <p role="alert" className="text-sm text-red-700">
+            {t('deliveryNeedsOnline')}
+          </p>
+        )}
+      </fieldset>
+
       <section className="mt-6 max-w-sm">
         <h2 className="text-xl font-semibold">{t('summary')}</h2>
         <dl className="mt-2 space-y-1">
@@ -505,7 +576,9 @@ function Checkout() {
 
       <button
         type="submit"
-        disabled={submitting || (method === 'courier' && noFreeSlots)}
+        disabled={
+          submitting || onlineMissing || (method === 'courier' && noFreeSlots)
+        }
         className="mt-6 rounded bg-neutral-900 px-5 py-2 text-white disabled:opacity-40"
       >
         {submitting ? t('placing') : t('place')}

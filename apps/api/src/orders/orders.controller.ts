@@ -107,7 +107,7 @@ export class OrdersController {
   @ApiResponse(
     error(
       HttpStatus.CONFLICT,
-      'The cart is not ready (the message lists the issues), or courier delivery is not available for the address, or the delivery slot is missing, unknown, too soon or full',
+      'The cart is not ready (the message lists the issues), or courier delivery is not available for the address, or the delivery slot is missing, unknown, too soon or full, or `online` is chosen while online payment is off',
     ),
   )
   async place(
@@ -125,6 +125,7 @@ export class OrdersController {
               : undefined,
           }
         : body.shipment,
+      body.paymentMethod,
     );
     return { token, order: toGuestDto(view) };
   }
@@ -351,6 +352,8 @@ function toGuestDto(view: OrderView): GuestOrderDto {
     number: order.number,
     state: order.state,
     paymentState: order.paymentState,
+    paymentMethod: order.paymentMethod,
+    paymentExpiresAt: order.paymentExpiresAt?.toISOString() ?? null,
     shipmentState: order.shipmentState,
     shipment: shipmentDto(view),
     locationId: order.locationId,

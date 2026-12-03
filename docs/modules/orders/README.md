@@ -9,7 +9,7 @@ audience: [developer]
 
 What a customer bought, from which store, at which price. A cart (ADR-9) becomes an order at checkout; from then on the order keeps its own snapshot of names, SKUs and prices, so catalog changes never rewrite history. Every discount or charge is a separate adjustment row with its level and source.
 
-Roadmap: ORD-01 ([#55](https://github.com/DevAgassi/flower-network/issues/55)), ORD-02 ([#61](https://github.com/DevAgassi/flower-network/issues/61)), ORD-03 ([#62](https://github.com/DevAgassi/flower-network/issues/62), stock reservations), FUL-01 ([#56](https://github.com/DevAgassi/flower-network/issues/56), shipments), FUL-02 ([#57](https://github.com/DevAgassi/flower-network/issues/57), delivery cost) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §4.5.3–4.5.6, §8.8, ADR-2, ADR-3](../../../init.md)
+Roadmap: ORD-01 ([#55](https://github.com/DevAgassi/flower-network/issues/55)), ORD-02 ([#61](https://github.com/DevAgassi/flower-network/issues/61)), ORD-03 ([#62](https://github.com/DevAgassi/flower-network/issues/62), stock reservations), FUL-01 ([#56](https://github.com/DevAgassi/flower-network/issues/56), shipments), FUL-02 ([#57](https://github.com/DevAgassi/flower-network/issues/57), delivery cost), PAY-01 ([#63](https://github.com/DevAgassi/flower-network/issues/63), payment method and deadline; see [Payments](../payments/README.md)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §4.5.3–4.5.6, §8.8, ADR-2, ADR-3](../../../init.md)
 
 ## Pieces
 
@@ -21,6 +21,7 @@ Roadmap: ORD-01 ([#55](https://github.com/DevAgassi/flower-network/issues/55)), 
 | State machines for `state` and `payment_state`                | [`order-state-machine.ts`](../../../apps/api/src/orders/order-state-machine.ts)             | [Orders](orders.md#states)           |
 | `OrderTransitions`: the only writer of the states             | [`order-transitions.service.ts`](../../../apps/api/src/orders/order-transitions.service.ts) | [Orders](orders.md#ordertransitions) |
 | `PickupExpiry`: cron that expires uncollected pickup orders   | [`pickup-expiry.service.ts`](../../../apps/api/src/orders/pickup-expiry.service.ts)         | [Orders](orders.md#pickup-expiry)    |
+| `PaymentExpiry`: cron that cancels unpaid online orders       | [`payment-expiry.service.ts`](../../../apps/api/src/orders/payment-expiry.service.ts)       | [Orders](orders.md#payment-expiry)   |
 | Endpoints `/orders`                                           | [`orders.controller.ts`](../../../apps/api/src/orders/orders.controller.ts)                 | [Orders](orders.md#endpoints)        |
 
 Tests: [`order-snapshot.spec.ts`](../../../apps/api/src/orders/order-snapshot.spec.ts), [`order-state-machine.spec.ts`](../../../apps/api/src/orders/order-state-machine.spec.ts), [`orders.e2e-spec.ts`](../../../apps/api/test/orders.e2e-spec.ts).
@@ -50,14 +51,14 @@ flowchart LR
 - Totals come from the `PriceCalculator` quote computed in that transaction; the order adds nothing up itself (rule §8.8).
 - The internal `id` is never shown: customers and staff see `number`, the guest link carries `token`.
 - Placing initialises the states (`placed`, `pending`, `pending`) and creates the order's [shipment](../fulfillment/shipments.md); after that only `OrderTransitions` changes the states, through the [state machines](orders.md#states), never a direct `UPDATE`. It moves the shipment in the same transaction.
+- Placing takes `paymentMethod`: an `in_store` order (pickup only) is confirmed at once, an `online` one waits for its payment at most 15 minutes, then `PaymentExpiry` cancels it. `OrderTransitions` is the only writer of `payment_total` and `payment_state` too.
 - Placing reserves the stock in the same transaction; `cancel` and `expire_pickup` release it; the sale is posted when the goods leave the store ([Reservations](../inventory/reservations.md)).
 - Staff reads require `orders:read`, transitions `orders:fulfil`, cancelling `orders:cancel`; all are limited to the user's locations; costs need `inventory:costs`.
 
 ## Not yet
 
 - History of transitions (`state_changes`): ORD-05.
-- The 15-minute hold of an online order awaiting payment: PAY-01.
-- Payment guard and automatic `confirm`: PAY-01.
+- Refund of an order paid after it was cancelled: PAY-03.
 - `OrderUpdater` recalculating totals after a change: ORD-06.
 - Payments and payment method: PAY-01. Recipient and card message are done (FUL-04, [Shipments](../fulfillment/shipments.md#recipient-and-card)). Delivery cost and zones are done (FUL-02, [Delivery zones](../fulfillment/delivery-zones.md)), and so are courier delivery slots (FUL-03, [Delivery slots](../fulfillment/delivery-slots.md#order-placement): `slotStart` in `POST /orders`). Shipments themselves: [Fulfillment](../fulfillment/README.md).
 - Customer accounts (`customer_id`): IAM-03. POS sales (`channel = pos`): POS-01.

@@ -11,6 +11,7 @@ import type { OrderEvent } from './order-state-machine.js';
 import {
   adjustmentSource,
   orderChannel,
+  orderPaymentMethod,
   orderPaymentState,
   orderShipmentState,
   orderState,
@@ -35,6 +36,11 @@ const orderStateSchema = z.enum(orderState.enumValues).meta({
 const orderPaymentStateSchema = z.enum(orderPaymentState.enumValues).meta({
   id: 'OrderPaymentState',
   description: 'Payment state; a new order is `pending`',
+});
+const orderPaymentMethodSchema = z.enum(orderPaymentMethod.enumValues).meta({
+  id: 'OrderPaymentMethod',
+  description:
+    '`online`: paid through the payment provider before the shop starts work; `in_store`: paid at the store when collecting (pickup only)',
 });
 const orderChannelSchema = z
   .enum(orderChannel.enumValues)
@@ -102,7 +108,18 @@ export const placeOrderRequestSchema = z
       email: emailSchema.optional(),
     }),
     shipment: shipmentChoiceSchema,
+    paymentMethod: orderPaymentMethodSchema.meta({
+      description:
+        'How the customer pays; `in_store` only with a pickup (a courier order must be paid online). An `in_store` order is confirmed at once; an `online` one waits for its payment for 15 minutes',
+    }),
   })
+  .refine(
+    (v) => v.paymentMethod !== 'in_store' || v.shipment.method !== 'courier',
+    {
+      path: ['paymentMethod'],
+      message: 'Paying in the store is only for pickup orders',
+    },
+  )
   .refine((v) => !v.shipment.isAnonymous || v.shipment.recipient, {
     path: ['shipment', 'isAnonymous'],
     message: 'isAnonymous needs a recipient',
@@ -203,6 +220,11 @@ const orderFields = {
   number: orderNumberSchema,
   state: orderStateSchema,
   paymentState: orderPaymentStateSchema,
+  paymentMethod: orderPaymentMethodSchema,
+  paymentExpiresAt: z.iso.datetime().nullable().meta({
+    description:
+      'Deadline of an online order for its payment: unpaid, it is cancelled after it. Null for `in_store` orders and once the order is paid',
+  }),
   shipmentState: orderShipmentStateSchema,
   locationId: z
     .uuid()

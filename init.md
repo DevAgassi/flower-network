@@ -178,7 +178,7 @@
    * **Онлайн-оплата:** `placed` переходить у `confirmed` лише після `payment_state = paid`.
    * **Оплата при отриманні:** `placed` → `confirmed` одразу; оплата фіксується на POS у момент видачі.
    * Кожен перехід записується в `state_changes` (див. 4.1). Змінювати стани можна лише через сервіс машини станів, не прямим `UPDATE`.
-   * Реалізація (ORD-02, #61): таблиці подій (`confirm`, `start_assembly`, `mark_ready`, `dispatch`, `complete`, `cancel`, `expire_pickup`; для оплати `pay`, `fail`, `refund`, `refund_partially`) і єдиний записувач `OrderTransitions` у транзакції того, хто викликає (блокування рядка замовлення). Персонал: `orders:fulfil` (owner, admin, florist), скасування — `orders:cancel` (owner, admin); `payment_state` змінюють лише оплати. До PAY-01 способу оплати в замовленні немає, тож `confirm` виконує персонал вручну; PAY-01 додає перевірку оплати та автоматичне підтвердження.
+   * Реалізація (ORD-02, #61): таблиці подій (`confirm`, `start_assembly`, `mark_ready`, `dispatch`, `complete`, `cancel`, `expire_pickup`; для оплати `pay`, `fail`, `refund`, `refund_partially`) і єдиний записувач `OrderTransitions` у транзакції того, хто викликає (блокування рядка замовлення). Персонал: `orders:fulfil` (owner, admin, florist), скасування — `orders:cancel` (owner, admin); `payment_state` змінюють лише оплати. **Реалізовано в PAY-01 ([#63](https://github.com/DevAgassi/flower-network/issues/63)):** замовлення має спосіб оплати `orders.payment_method` (`online` / `in_store`, `in_store` лише для самовивозу). `in_store` підтверджується при оформленні (система), `online` — автоматично, коли оплачено (`OrderTransitions.recordPayment`); `confirm` неоплаченого онлайн-замовлення — `409`.
 4. **Ідентифікація замовлення:** `number` (`R…`) для клієнта й персоналу; `token` — безпечне посилання, за яким гість бачить статус замовлення без входу в акаунт.
    * `number` = `R` + 9 випадкових цифр (не послідовність, як `GR-<n>`: номер бачать клієнти, і послідовність розкрила б обсяг замовлень мережі). `token` зберігається як є (на відміну від токена кошика): сповіщення (NTF-02) мають підставляти посилання в кожне повідомлення, а токен дає лише читання того самого рядка. Передається в заголовку `X-Order-Token` (ORD-01, #55).
    * Оформлення — `POST /orders` з `X-Cart-Token`; токен кошика є ключем ідемпотентності: один кошик → щонайбільше одне замовлення (`orders.cart_token_hash`), повтор повертає те саме замовлення.
@@ -190,7 +190,7 @@
    * Усі знижки, промокоди та вартість доставки виносяться в окрему таблицю `order_adjustments` (як у Spree) для прозорої фінансової аналітики.
    * Кожне коригування прив'язане до рівня (`order_id` обов'язковий + nullable `order_item_id` або `shipment_id`) і має джерело (`source_type`: `promotion` / `shipping` / `manual`, `source_id`) та `label`. Так видно, яка акція дала знижку на який рядок.
 7. **Транзакційне резервування (`stock_reservations`):**
-   * **Реалізовано в ORD-03 ([#62](https://github.com/DevAgassi/flower-network/issues/62)):** резерв створюється при оформленні (`StockReservations.reserve`), продаж проводиться при передачі товару (видача самовивозу — `complete`, відправка кур'єру — `dispatch`), вікно самовивозу — на точку (`locations.pickup_hold_hours`) і рахується від `mark_ready`; 15 хв для онлайн-оплати — у PAY-01.
+   * **Реалізовано в ORD-03 ([#62](https://github.com/DevAgassi/flower-network/issues/62)):** резерв створюється при оформленні (`StockReservations.reserve`), продаж проводиться при передачі товару (видача самовивозу — `complete`, відправка кур'єру — `dispatch`), вікно самовивозу — на точку (`locations.pickup_hold_hours`) і рахується від `mark_ready`; 15 хв для онлайн-оплати реалізовано в PAY-01 ([#63](https://github.com/DevAgassi/flower-network/issues/63)) як `orders.payment_expires_at` + cron-прибирання `PaymentExpiry` (без BullMQ): неоплачене онлайн-замовлення скасовується, резерв знімається.
    * При оформленні замовлення відбувається блокування рядка в `location_stocks` (`SELECT ... FOR UPDATE`), збільшується `reserved_qty` і створюється запис резерву.
    * **Термін резерву залежить від способу оплати:**
      * онлайн-оплата — 15 хвилин; якщо оплата не пройшла, воркер BullMQ скасовує резерв;
@@ -208,6 +208,7 @@
 * `payment_events`: сирі webhook-и провайдера; обробка ідемпотентна за `provider_ref` / ключем ідемпотентності.
 * `refunds`: повернення коштів, пов'язані з `payments`.
 * Провайдер підключається через інтерфейс `PaymentProvider` (конкретний провайдер — ADR-4).
+* **Реалізовано в PAY-01 ([#63](https://github.com/DevAgassi/flower-network/issues/63)):** таблиця `payments` зі станами `pending` / `completed` / `failed`, інтерфейс `PaymentProvider`, `fake`-провайдер для розробки й тестів (`PAYMENT_PROVIDER`, у production заборонений), єдиний шлях завершення `PaymentsService.settle`. `payment_events` і справжній провайдер — PAY-02, повернення коштів — PAY-03. Деталі: [payments](docs/modules/payments/payments.md).
 
 ### 4.7. Відвантаження та доставка (`shipments`)
 * `shipments`: `order_id`, `location_id` (точка, яка збирає замовлення), `method` (`pickup` / `courier`), `slot_start`, `slot_end`, `state`.
@@ -461,7 +462,7 @@
 |---|---|---|---|
 | ADR-2 | Одна точка на замовлення чи розділення на кілька відвантажень | Одна точка | Етап 3 |
 | ADR-3 | Обов'язкова реєстрація клієнта чи гостьове замовлення | Гостьове + опційний акаунт | Етап 3 |
-| ADR-4 | Платіжний провайдер | За інтерфейсом `PaymentProvider` | Етап 3 |
+| ADR-4 | Платіжний провайдер | За інтерфейсом `PaymentProvider` (інтерфейс і `fake`-провайдер є з PAY-01; конкретний провайдер — відкрито, PAY-02) | Етап 3 |
 | ADR-5 | Канал сповіщень (SMS / Viber / email) | Email + інтерфейс | Етап 3 |
 | ADR-6 | Тривалість резерву для оплати при самовивозі | Налаштування на рівні точки (`locations.pickup_hold_hours`) — вирішено в ORD-03 | Етап 3 |
 | ADR-7 | Середовище розгортання | — | Етап 4 |

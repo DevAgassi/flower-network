@@ -144,8 +144,13 @@
       "slot_unavailable": "That delivery time is no longer available, choose another one.",
       "anonymous_needs_recipient": "Anonymous delivery needs a recipient.",
       "invalid": "Some details were not accepted, please check the form.",
-      "unknown": "The order could not be placed. Please try again."
-    }
+      "unknown": "The order could not be placed. Please try again.",
+      "online_unavailable": "Online payment is not available right now. Choose to pay in the store, or try later."
+    },
+    "payment": "How do you pay",
+    "payOnline": "Pay online by card",
+    "payInStore": "Pay in the store when you collect",
+    "deliveryNeedsOnline": "Delivery needs online payment, which is not available right now. Choose pickup or try later."
   },
   "order": {
     "title": "Thank you for your order",
@@ -161,7 +166,6 @@
     "itemTotal": "Items",
     "delivery": "Delivery",
     "total": "Total",
-    "payment": "Payment: pending",
     "states": {
       "placed": "Placed",
       "confirmed": "Confirmed",
@@ -175,6 +179,23 @@
     "methods": {
       "pickup": "Pickup from the store",
       "courier": "Courier delivery"
+    },
+    "paymentMethod": "Payment method",
+    "paymentState": "Payment",
+    "payBy": "Pay by {date} or the order will be cancelled",
+    "payNow": "Pay now",
+    "paying": "Paying…",
+    "paymentFailed": "The payment did not go through, try again",
+    "paymentMethods": {
+      "online": "Online by card",
+      "in_store": "In the store"
+    },
+    "paymentStates": {
+      "pending": "Awaiting payment",
+      "paid": "Paid",
+      "failed": "Failed",
+      "refunded": "Refunded",
+      "partially_refunded": "Partially refunded"
     }
   }
 }

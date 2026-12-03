@@ -13,6 +13,7 @@ export type CheckoutErrorCode =
   | 'no_slots'
   | 'slot_unavailable'
   | 'anonymous_needs_recipient'
+  | 'online_unavailable'
   | 'invalid'
   | 'unknown';
 
@@ -33,6 +34,7 @@ const REFUSALS: readonly [string, CheckoutErrorCode][] = [
   ['has already started', 'slot_unavailable'],
   ['is full', 'slot_unavailable'],
   ['isAnonymous needs a recipient', 'anonymous_needs_recipient'],
+  ['Online payment is not available', 'online_unavailable'],
 ];
 
 /**
@@ -46,6 +48,49 @@ export function checkoutErrorCode(
   const known = REFUSALS.find(([part]) => message.includes(part));
   if (known) return known[1];
   return status === 400 ? 'invalid' : 'unknown';
+}
+
+// ------------------------------------------------------------------ payment
+
+/** How the customer pays (`orders.payment_method` of the API). */
+export type PaymentMethod = 'online' | 'in_store';
+
+/**
+ * The payment methods to offer: those the API lists as available, and
+ * `in_store` only for a pickup (a courier order is paid online, because the
+ * recipient is usually not the buyer). Empty means the order cannot be placed.
+ */
+export function paymentOptions(
+  shipment: 'pickup' | 'courier',
+  available: readonly PaymentMethod[],
+): PaymentMethod[] {
+  return (['online', 'in_store'] as const).filter(
+    (method) =>
+      available.includes(method) &&
+      (method === 'online' || shipment === 'pickup'),
+  );
+}
+
+/** Online when offered, else in the store; null when nothing is offered. */
+export function defaultPaymentMethod(
+  options: readonly PaymentMethod[],
+): PaymentMethod | null {
+  if (options.includes('online')) return 'online';
+  return options.includes('in_store') ? 'in_store' : null;
+}
+
+/**
+ * The page a provider asks the browser to go to, or null when it is not an
+ * http(s) URL: the value comes from outside, never navigate to `javascript:`.
+ */
+export function safeRedirectUrl(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    const { protocol } = new URL(url);
+    return protocol === 'https:' || protocol === 'http:' ? url : null;
+  } catch {
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------- validation
@@ -63,6 +108,8 @@ export interface CheckoutForm {
   phone: string;
   email: string;
   method: 'pickup' | 'courier';
+  /** What the payment step offers for `method`; empty blocks the order. */
+  paymentOptions: readonly PaymentMethod[];
   address: string;
   point: { latitude: number; longitude: number } | null;
   slotStart: string | null;
@@ -82,6 +129,7 @@ export type CheckoutField =
   | 'email'
   | 'address'
   | 'point'
+  | 'payment'
   | 'slot'
   | 'recipientName'
   | 'recipientPhone'
@@ -120,6 +168,7 @@ export function validateCheckout(
       email.length > 254 || !EMAIL_PATTERN.test(email) ? 'invalid' : undefined,
     );
   }
+  if (form.paymentOptions.length === 0) errors.payment = 'required';
   if (form.method === 'courier') {
     set('address', text(form.address, MAX_ADDRESS));
     if (!form.point) errors.point = 'required';

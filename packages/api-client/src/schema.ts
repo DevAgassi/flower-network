@@ -1547,6 +1547,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/payments/methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payment methods available at checkout
+         * @description Public. `online` is listed only when a payment provider is configured. `in_store` is only for pickup orders; a courier order must be paid online.
+         */
+        get: operations["Payments_methods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/guest/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pay the order online
+         * @description Public. Opens an online payment for the amount still owed. With the fake provider the payment completes at once and the order is confirmed; with a redirect provider the answer carries `redirectUrl`. Idempotent while an attempt is open: a repeated call returns the same pending payment. A failed attempt may be retried until the payment deadline.
+         */
+        post: operations["Payments_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{number}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payments of an order
+         * @description Oldest first; limited to the locations the user works with.
+         */
+        get: operations["Payments_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings": {
         parameters: {
             query?: never;
@@ -3383,6 +3443,8 @@ export interface components {
                 email?: string;
             };
             shipment: components["schemas"]["ShipmentChoice"];
+            /** @description How the customer pays; `in_store` only with a pickup (a courier order must be paid online). An `in_store` order is confirmed at once; an `online` one waits for its payment for 15 minutes */
+            paymentMethod: components["schemas"]["OrderPaymentMethod"];
         };
         /** @description How the order reaches the customer; the store of the cart assembles it either way */
         ShipmentChoice: {
@@ -3419,6 +3481,11 @@ export interface components {
             /** @example +380 44 123 45 67 */
             phone: string;
         };
+        /**
+         * @description `online`: paid through the payment provider before the shop starts work; `in_store`: paid at the store when collecting (pickup only)
+         * @enum {string}
+         */
+        OrderPaymentMethod: "online" | "in_store";
         PlacedOrder: {
             /** @description The guest link to the order; send it in the `X-Order-Token` header */
             token: string;
@@ -3430,6 +3497,12 @@ export interface components {
             number: string;
             state: components["schemas"]["OrderState"];
             paymentState: components["schemas"]["OrderPaymentState"];
+            paymentMethod: components["schemas"]["OrderPaymentMethod"];
+            /**
+             * Format: date-time
+             * @description Deadline of an online order for its payment: unpaid, it is cancelled after it. Null for `in_store` orders and once the order is paid
+             */
+            paymentExpiresAt: string | null;
             shipmentState: components["schemas"]["OrderShipmentState"];
             /**
              * Format: uuid
@@ -3550,6 +3623,12 @@ export interface components {
             number: string;
             state: components["schemas"]["OrderState"];
             paymentState: components["schemas"]["OrderPaymentState"];
+            paymentMethod: components["schemas"]["OrderPaymentMethod"];
+            /**
+             * Format: date-time
+             * @description Deadline of an online order for its payment: unpaid, it is cancelled after it. Null for `in_store` orders and once the order is paid
+             */
+            paymentExpiresAt: string | null;
             shipmentState: components["schemas"]["OrderShipmentState"];
             /**
              * Format: uuid
@@ -3643,6 +3722,53 @@ export interface components {
          * @enum {string}
          */
         StaffOrderEvent: "confirm" | "start_assembly" | "mark_ready" | "dispatch" | "complete";
+        PaymentMethods: {
+            /** @description Payment methods the storefront may offer: `online` only when a payment provider is configured; `in_store` is only for pickup orders */
+            methods: ("online" | "in_store")[];
+        };
+        GuestPayment: {
+            /** Format: uuid */
+            id: string;
+            method: components["schemas"]["PaymentInstrument"];
+            amount: components["schemas"]["MoneyAmount"];
+            state: components["schemas"]["PaymentAttemptState"];
+            /** @description Where the customer completes a redirect payment; null when the provider answered at once */
+            redirectUrl: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            settledAt: string | null;
+        };
+        /**
+         * @description How the payment was made: `online_card`, or at the counter `pos_cash` / `pos_card`
+         * @enum {string}
+         */
+        PaymentInstrument: "online_card" | "pos_cash" | "pos_card";
+        /**
+         * @description `pending` until the provider answers, then `completed` or `failed`
+         * @enum {string}
+         */
+        PaymentAttemptState: "pending" | "completed" | "failed";
+        StaffPaymentList: {
+            items: components["schemas"]["StaffPayment"][];
+        };
+        StaffPayment: {
+            /** Format: uuid */
+            id: string;
+            method: components["schemas"]["PaymentInstrument"];
+            amount: components["schemas"]["MoneyAmount"];
+            state: components["schemas"]["PaymentAttemptState"];
+            /** @description Where the customer completes a redirect payment; null when the provider answered at once */
+            redirectUrl: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            settledAt: string | null;
+            /** @description Provider that took it */
+            provider: string;
+            /** @description The provider id of the payment; null until it answers */
+            providerRef: string | null;
+        };
         Settings: {
             /**
              * @description ISO 4217 code of the network currency
@@ -9421,7 +9547,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description The cart is not ready (the message lists the issues), or courier delivery is not available for the address, or the delivery slot is missing, unknown, too soon or full */
+            /** @description The cart is not ready (the message lists the issues), or courier delivery is not available for the address, or the delivery slot is missing, unknown, too soon or full, or `online` is chosen while online payment is off */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9645,6 +9771,135 @@ export interface operations {
             };
             /** @description The order can no longer be cancelled */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Payments_methods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentMethods"];
+                };
+            };
+        };
+    };
+    Payments_start: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The token `POST /orders` returned */
+                "X-Order-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestPayment"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Online payment is off, the order is paid in the store, already paid, not `placed` any more or past its payment deadline */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The payment provider failed; try again */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Payments_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffPaymentList"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
