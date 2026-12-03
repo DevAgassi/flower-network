@@ -302,6 +302,16 @@ function toStaffDto(view: OrderView, user: AuthenticatedUser): StaffOrderDto {
       latitude: view.shipment.deliveryLatitude,
       longitude: view.shipment.deliveryLongitude,
       distanceM: view.selectedRate.distanceM,
+      recipient:
+        view.shipment.recipientName !== null &&
+        view.shipment.recipientPhone !== null
+          ? {
+              name: view.shipment.recipientName,
+              phone: view.shipment.recipientPhone,
+            }
+          : null,
+      cardMessage: view.shipment.cardMessage,
+      isAnonymous: view.shipment.isAnonymous,
     },
     items: view.items.map((i) => ({
       ...toItemDto(i),

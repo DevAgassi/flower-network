@@ -34,6 +34,12 @@ export interface NewShipment {
    * copied onto the shipment. The caller books it, in the same transaction.
    */
   slot?: { id: string; startsAt: Date; endsAt: Date };
+  /** Who receives the order when it is not the contact (FUL-04). */
+  recipient?: { name: string; phone: string };
+  /** Text of the greeting card (FUL-04). */
+  cardMessage?: string;
+  /** Do not tell the recipient who sent the order; needs `recipient`. */
+  isAnonymous?: boolean;
 }
 
 /** A new shipment with its frozen rates. */
@@ -72,6 +78,9 @@ export class ShipmentsService {
     if (input.slot && !courier) {
       throw new Error('Only a courier shipment can hold a delivery slot');
     }
+    if (input.isAnonymous && !input.recipient) {
+      throw new Error('An anonymous shipment needs a recipient');
+    }
     const [shipment] = await tx
       .insert(shipments)
       .values({
@@ -84,6 +93,10 @@ export class ShipmentsService {
         deliverySlotId: input.slot?.id ?? null,
         slotStart: input.slot?.startsAt ?? null,
         slotEnd: input.slot?.endsAt ?? null,
+        recipientName: input.recipient?.name ?? null,
+        recipientPhone: input.recipient?.phone ?? null,
+        cardMessage: input.cardMessage ?? null,
+        isAnonymous: input.isAnonymous ?? false,
       })
       .returning();
     const rates = await tx

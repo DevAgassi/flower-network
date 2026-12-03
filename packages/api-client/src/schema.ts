@@ -3344,7 +3344,17 @@ export interface components {
         ShipmentChoice: {
             /** @enum {string} */
             method: "pickup";
+            recipient?: components["schemas"]["ShipmentRecipient"];
+            /** @description Text of the greeting card; line breaks allowed */
+            cardMessage?: string;
+            /** @description Do not tell the recipient who sent the order; only with `recipient` */
+            isAnonymous?: boolean;
         } | {
+            recipient?: components["schemas"]["ShipmentRecipient"];
+            /** @description Text of the greeting card; line breaks allowed */
+            cardMessage?: string;
+            /** @description Do not tell the recipient who sent the order; only with `recipient` */
+            isAnonymous?: boolean;
             /** @enum {string} */
             method: "courier";
             /** @description Delivery address as the customer wrote it */
@@ -3358,6 +3368,12 @@ export interface components {
              * @description Start of the chosen delivery slot, an instant from `GET /cart/delivery-slots`; required when the store has a delivery schedule, refused otherwise
              */
             slotStart?: string;
+        };
+        /** @description Who receives the order when it is not the contact; absent means the contact receives it */
+        ShipmentRecipient: {
+            name: string;
+            /** @example +380 44 123 45 67 */
+            phone: string;
         };
         PlacedOrder: {
             /** @description The guest link to the order; send it in the `X-Order-Token` header */
@@ -3532,6 +3548,15 @@ export interface components {
             longitude: number | null;
             /** @description Straight-line meters from the store to the delivery point at placement */
             distanceM: number | null;
+            /** @description Who receives the order; null when the contact receives it */
+            recipient: {
+                name: string;
+                phone: string;
+            } | null;
+            /** @description Text of the greeting card; null without a card */
+            cardMessage: string | null;
+            /** @description Do not tell the recipient who sent the order */
+            isAnonymous: boolean;
         };
         StaffOrderItem: {
             /** Format: uuid */

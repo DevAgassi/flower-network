@@ -45,10 +45,32 @@ const orderShipmentStateSchema = z.enum(orderShipmentState.enumValues).meta({
   description:
     'Shipment state; a new order is `pending`, a pickup becomes `ready`, a courier delivery `shipped`, both end `delivered` or `cancelled`',
 });
+const recipientFields = {
+  recipient: z
+    .object({
+      name: z.string().trim().min(1).max(200),
+      phone: phoneSchema,
+    })
+    .optional()
+    .meta({
+      id: 'ShipmentRecipient',
+      description:
+        'Who receives the order when it is not the contact; absent means the contact receives it',
+    }),
+  cardMessage: z.string().trim().min(1).max(500).optional().meta({
+    description: 'Text of the greeting card; line breaks allowed',
+  }),
+  isAnonymous: z.boolean().optional().meta({
+    description:
+      'Do not tell the recipient who sent the order; only with `recipient`',
+  }),
+};
+
 const shipmentChoiceSchema = z
   .discriminatedUnion('method', [
-    z.object({ method: z.literal('pickup') }),
+    z.object({ method: z.literal('pickup'), ...recipientFields }),
     z.object({
+      ...recipientFields,
       method: z.literal('courier'),
       address: z.string().trim().min(1).max(500).meta({
         description: 'Delivery address as the customer wrote it',
@@ -80,6 +102,10 @@ export const placeOrderRequestSchema = z
       email: emailSchema.optional(),
     }),
     shipment: shipmentChoiceSchema,
+  })
+  .refine((v) => !v.shipment.isAnonymous || v.shipment.recipient, {
+    path: ['shipment', 'isAnonymous'],
+    message: 'isAnonymous needs a recipient',
   })
   .meta({ id: 'PlaceOrderRequest' });
 export type PlaceOrderRequest = z.infer<typeof placeOrderRequestSchema>;
@@ -156,6 +182,19 @@ const staffShipmentSchema = guestShipmentSchema
     distanceM: z.number().int().nullable().meta({
       description:
         'Straight-line meters from the store to the delivery point at placement',
+    }),
+    recipient: z
+      .object({ name: z.string(), phone: z.string() })
+      .nullable()
+      .meta({
+        description:
+          'Who receives the order; null when the contact receives it',
+      }),
+    cardMessage: z.string().nullable().meta({
+      description: 'Text of the greeting card; null without a card',
+    }),
+    isAnonymous: z.boolean().meta({
+      description: 'Do not tell the recipient who sent the order',
     }),
   })
   .meta({ id: 'StaffShipment' });

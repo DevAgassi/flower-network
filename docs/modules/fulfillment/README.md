@@ -71,7 +71,7 @@ The dependency points one way: `OrdersModule` imports `FulfillmentModule`, never
 - Geocoding the address into coordinates: the storefront's job (STF-03); the API takes latitude and longitude.
 - Polygon zones and road distance (would need PostGIS); free-delivery promotions.
 - Changing the method or address after placement.
-- Recipient and card message: FUL-04.
+- Checkout UI for the recipient and card (STF-03), staff and courier screens, card printing, notifications that honour `isAnonymous`, editing after placement.
 - Pickup time slots: ORD-03. Configurable lead time and horizon (now constants), one-off extra windows for a single date.
 - Courier role permissions and a courier app; history of state changes (ORD-05); outbox events (NTF-02).
 

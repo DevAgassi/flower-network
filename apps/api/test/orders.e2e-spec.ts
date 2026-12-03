@@ -514,6 +514,119 @@ describe('Orders (e2e)', () => {
     ]);
   });
 
+  describe('recipient and card (FUL-04)', () => {
+    const recipient = { name: 'Olena Koval', phone: '+380 67 111 22 33' };
+    const cardMessage = 'Happy birthday!\nWith love';
+    const GUEST_HIDDEN = ['recipient', 'cardMessage', 'isAnonymous'];
+
+    const placeWith = async (shipment: object) => {
+      const rose = await newVariant();
+      await stock(rose.id, SHOP);
+      const cartToken = await filledCart(SHOP, [
+        { variantId: rose.id, qty: 1 },
+      ]);
+      return { cartToken, res: await place(cartToken, { contact, shipment }) };
+    };
+
+    it('shows recipient, card and anonymity to staff, never to the guest', async () => {
+      const { res } = await placeWith({
+        ...courier,
+        recipient,
+        cardMessage,
+        isAnonymous: true,
+      });
+      expect(res.status).toBe(201);
+      for (const key of GUEST_HIDDEN) {
+        expect(res.body.order.shipment).not.toHaveProperty(key);
+      }
+      const staffView = await as('owner')
+        .get(`/orders/${res.body.order.number}`)
+        .expect(200);
+      expect(staffView.body.shipment).toMatchObject({
+        recipient,
+        cardMessage,
+        isAnonymous: true,
+      });
+      const guest = await http()
+        .get('/orders/guest')
+        .set('X-Order-Token', res.body.token)
+        .expect(200);
+      for (const key of GUEST_HIDDEN) {
+        expect(guest.body.shipment).not.toHaveProperty(key);
+      }
+      expect(JSON.stringify(guest.body)).not.toContain(recipient.name);
+    });
+
+    it('accepts a card on a pickup without a recipient', async () => {
+      const { res } = await placeWith({ ...pickup, cardMessage });
+      expect(res.status).toBe(201);
+      const { body } = await as('owner')
+        .get(`/orders/${res.body.order.number}`)
+        .expect(200);
+      expect(body.shipment).toMatchObject({
+        recipient: null,
+        cardMessage,
+        isAnonymous: false,
+      });
+    });
+
+    it('defaults to no recipient, no card, not anonymous', async () => {
+      const { res } = await placeWith(pickup);
+      expect(res.status).toBe(201);
+      const { body } = await as('owner')
+        .get(`/orders/${res.body.order.number}`)
+        .expect(200);
+      expect(body.shipment).toMatchObject({
+        recipient: null,
+        cardMessage: null,
+        isAnonymous: false,
+      });
+    });
+
+    it('refuses bad input with 400 and keeps the cart', async () => {
+      const { cartToken, res } = await placeWith({
+        ...pickup,
+        isAnonymous: true,
+      });
+      expect(res.status).toBe(400);
+      for (const shipment of [
+        { ...courier, isAnonymous: true },
+        { ...pickup, cardMessage: '   ' },
+        { ...pickup, cardMessage: 'x'.repeat(501) },
+        { ...pickup, recipient: { ...recipient, phone: 'call me' } },
+        { ...pickup, recipient: { name: ' ', phone: recipient.phone } },
+      ]) {
+        await place(cartToken, { contact, shipment }).expect(400);
+      }
+      await http().get('/cart').set('X-Cart-Token', cartToken).expect(200);
+      await place(cartToken, {
+        contact,
+        shipment: { ...pickup, recipient, isAnonymous: true },
+      }).expect(201);
+    });
+
+    it('the database refuses a half-filled recipient or a lone anonymity', async () => {
+      const { res } = await placeWith(pickup);
+      const [order] = await db
+        .select({ id: orders.id })
+        .from(orders)
+        .where(eq(orders.number, res.body.order.number));
+      for (const bad of [
+        { recipientName: 'Olena' },
+        { recipientPhone: recipient.phone },
+        { recipientName: ' ', recipientPhone: recipient.phone },
+        { cardMessage: ' ' },
+        { isAnonymous: true },
+      ]) {
+        await expect(
+          db.update(shipments).set(bad).where(eq(shipments.orderId, order!.id)),
+        ).rejects.toMatchObject({
+          cause: expect.objectContaining({ constraint: 'shipments_recipient' }),
+        });
+      }
+    });
+  });
+
   describe('state machine', () => {
     /** A freshly placed order at `locationId`: its number and guest token. */
     const placedOrder = async (

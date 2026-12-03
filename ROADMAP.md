@@ -253,7 +253,7 @@ The `Issue` column is filled in once the issue is created.
 | FUL-01 | E_FUL_S3 | Shipments: pickup / courier, single fulfilling location (ADR-2) | ORD-01, LOC-01 | done | [#56](https://github.com/DevAgassi/flower-network/issues/56) |
 | FUL-02 | E_FUL_S3 | Delivery zones & pricing (ADR-8), `shipping_rates` with selected rate | FUL-01 | done | [#57](https://github.com/DevAgassi/flower-network/issues/57) |
 | FUL-03 | E_FUL_S3 | Delivery time slots with capacity | FUL-01 | done | [#58](https://github.com/DevAgassi/flower-network/issues/58) |
-| FUL-04 | E_FUL_S3 | Recipient fields, card message, anonymous delivery | FUL-01 | todo | [#59](https://github.com/DevAgassi/flower-network/issues/59) |
+| FUL-04 | E_FUL_S3 | Recipient fields, card message, anonymous delivery | FUL-01 | done | [#59](https://github.com/DevAgassi/flower-network/issues/59) |
 | NTF-01 | E_NTF_S3 | ADR-5: `NotificationChannel` interface, templates | PLT-04 | todo | [#65](https://github.com/DevAgassi/flower-network/issues/65) |
 | NTF-02 | E_NTF_S3 | Order & shipment status triggers | NTF-01, ORD-02 | todo | [#66](https://github.com/DevAgassi/flower-network/issues/66) |
 | IAM-03 | E_IAM_S3 | ADR-3: guest checkout by phone, optional customer account | IAM-01 | todo | [#67](https://github.com/DevAgassi/flower-network/issues/67) |

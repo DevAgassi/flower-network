@@ -60,14 +60,22 @@ export interface OrderView {
 }
 
 /** How the customer chose to receive the order. */
-export type ShipmentChoice =
+export type ShipmentChoice = {
+  /** Who receives the order when it is not the contact (FUL-04). */
+  recipient?: { name: string; phone: string };
+  /** Text of the greeting card (FUL-04). */
+  cardMessage?: string;
+  /** Do not tell the recipient who sent the order; needs `recipient`. */
+  isAnonymous?: boolean;
+} & (
   | { method: 'pickup' }
   | ({
       method: 'courier';
       address: string;
       /** Start of the chosen delivery slot (FUL-03); see `placeFromCart`. */
       slotStart?: Date;
-    } & GeoPoint);
+    } & GeoPoint)
+);
 
 /** Label of the delivery cost adjustment. */
 const DELIVERY_LABEL = 'Delivery';
@@ -220,6 +228,9 @@ export class OrdersService implements OnModuleInit {
         point,
         slot,
         rates,
+        recipient: shipment.recipient,
+        cardMessage: shipment.cardMessage,
+        isAnonymous: shipment.isAnonymous,
       });
       const adjustments = rows.adjustments.length
         ? await tx
