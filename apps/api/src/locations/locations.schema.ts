@@ -36,6 +36,8 @@ export const locations = pgTable(
     latitude: doublePrecision('latitude'),
     longitude: doublePrecision('longitude'),
     phone: varchar('phone', { length: 32 }),
+    /** How long a ready pickup order waits before it expires (ORD-03, ADR-6). */
+    pickupHoldHours: smallint('pickup_hold_hours').notNull().default(24),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -54,6 +56,10 @@ export const locations = pgTable(
     check(
       'locations_coordinates_pair',
       sql`(${t.latitude} is null) = (${t.longitude} is null)`,
+    ),
+    check(
+      'locations_pickup_hold_hours',
+      sql`${t.pickupHoldHours} between 1 and 168`,
     ),
     check(
       'locations_store_coordinates',

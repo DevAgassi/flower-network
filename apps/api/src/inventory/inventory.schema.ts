@@ -43,6 +43,13 @@ export const stockSourceType = pgEnum('stock_source_type', [
   'assembly',
 ]);
 
+/** Lifecycle of a reservation: open, given back, or turned into a sale. */
+export const stockReservationState = pgEnum('stock_reservation_state', [
+  'active',
+  'released',
+  'consumed',
+]);
+
 /**
  * Stock of one variant at one location: a cache derived from the ledger,
  * written only together with a `stock_movements` row (`StockLedger`).
@@ -711,3 +718,48 @@ export type StockTransferStatus =
 export type StockCount = typeof stockCounts.$inferSelect;
 export type StockCountItem = typeof stockCountItems.$inferSelect;
 export type StockCountStatus = (typeof stockCountStatus.enumValues)[number];
+
+/**
+ * Pieces of a stock variant promised to a document line (ORD-03): still in
+ * `location_stocks.physical_qty`, no longer for sale (`reserved_qty`). Written
+ * only by `StockReservations`, together with `reserved_qty`. `variant_id` is
+ * the stock variant (a component for a made-to-order kit). `source_id` and
+ * `source_line_id` have no foreign keys: the document feature owns them.
+ */
+export const stockReservations = pgTable(
+  'stock_reservations',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => productVariants.id),
+    qty: integer('qty').notNull(),
+    sourceType: stockSourceType('source_type').notNull(),
+    sourceId: uuid('source_id').notNull(),
+    sourceLineId: uuid('source_line_id').notNull(),
+    state: stockReservationState('state').notNull().default('active'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    /** Null exactly while the reservation is active. */
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('stock_reservations_source_idx').on(t.sourceType, t.sourceId),
+    index('stock_reservations_active_idx')
+      .on(t.locationId, t.variantId)
+      .where(sql`${t.state} = 'active'`),
+    check('stock_reservations_qty', sql`${t.qty} > 0`),
+    check(
+      'stock_reservations_closed',
+      sql`(${t.state} = 'active') = (${t.closedAt} is null)`,
+    ),
+  ],
+);
+
+export type StockReservation = typeof stockReservations.$inferSelect;

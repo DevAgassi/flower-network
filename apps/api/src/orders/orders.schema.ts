@@ -122,6 +122,11 @@ export const orders = pgTable(
       .notNull()
       .default({}),
     placedAt: timestamp('placed_at', { withTimezone: true }).notNull(),
+    /**
+     * When a ready pickup order expires (ORD-03): set by `mark_ready`
+     * from the store's pickup hold; the expiry sweep reads it.
+     */
+    pickupExpiresAt: timestamp('pickup_expires_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -137,6 +142,9 @@ export const orders = pgTable(
       .on(t.cartTokenHash)
       .where(sql`${t.cartTokenHash} is not null`),
     index('orders_location_id_idx').on(t.locationId, t.id),
+    index('orders_pickup_expiry')
+      .on(t.pickupExpiresAt)
+      .where(sql`${t.state} = 'ready_for_pickup'`),
     check('orders_number_format', sql`${t.number} ~ '^R[0-9]{9}$'`),
     check('orders_item_total', sql`${t.itemTotal} >= 0`),
     check('orders_promo_total', sql`${t.promoTotal} <= 0`),

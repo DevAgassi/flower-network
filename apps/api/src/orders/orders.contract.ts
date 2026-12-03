@@ -208,6 +208,10 @@ const orderFields = {
     .uuid()
     .meta({ description: 'The store that fulfils the order' }),
   placedAt: z.iso.datetime(),
+  pickupExpiresAt: z.iso.datetime().nullable().meta({
+    description:
+      'Deadline set when a pickup order becomes ready: it expires if nobody collects it by then. Kept after the order leaves ready_for_pickup; null for courier orders and before mark_ready',
+  }),
   adjustments: z.array(orderAdjustmentSchema),
   itemTotal: moneyAmount,
   adjustmentTotal: moneyAmount,

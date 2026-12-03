@@ -33,6 +33,7 @@ function NewLocation() {
           latitude: values.latitude ?? undefined,
           longitude: values.longitude ?? undefined,
           phone: values.phone ?? undefined,
+          pickupHoldHours: values.pickupHoldHours,
           hours: values.hours,
         },
       });

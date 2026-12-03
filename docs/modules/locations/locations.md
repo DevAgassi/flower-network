@@ -11,7 +11,9 @@ Issue: [#33](https://github.com/DevAgassi/flower-network/issues/33).
 
 ## Data
 
-**`locations`** — `id` (UUIDv7), `name` (unique, case-insensitive), `kind` (`store` / `warehouse`), `status` (`active` / `archived`), `address`, `latitude` / `longitude` (`double precision`, WGS 84), `phone`, `created_at`, `updated_at`.
+**`locations`** — `id` (UUIDv7), `name` (unique, case-insensitive), `kind` (`store` / `warehouse`), `status` (`active` / `archived`), `address`, `latitude` / `longitude` (`double precision`, WGS 84), `phone`, `pickup_hold_hours`, `created_at`, `updated_at`.
+
+`pickup_hold_hours` (`smallint`, default 24, CHECK 1–168) is how long a ready pickup order waits for the customer (ADR-6). The [pickup expiry](../orders/orders.md#pickup-expiry) counts it from `mark_ready`. It is read, created and updated as `pickupHoldHours` (integer 1–168) and is meaningful for stores.
 
 The database enforces: latitude in −90…90, longitude in −180…180, both or neither, and a **store always has coordinates** (map, delivery radius). A warehouse may have none.
 

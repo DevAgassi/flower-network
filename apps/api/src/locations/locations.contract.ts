@@ -64,6 +64,8 @@ const locationTranslationsPatch = translationsPatch(
   'LocationTranslationInput',
 );
 
+const pickupHoldHours = z.number().int().min(1).max(168);
+
 const latitude = z.number().min(-90).max(90);
 const longitude = z.number().min(-180).max(180);
 
@@ -77,6 +79,10 @@ export const locationSchema = z
     latitude: z.number().nullable(),
     longitude: z.number().nullable(),
     phone: z.string().nullable(),
+    pickupHoldHours: pickupHoldHours.meta({
+      description:
+        'Hours a ready pickup order waits for the customer before it expires (1..168, default 24)',
+    }),
     hours: z.array(openingHoursSchema),
     translations: locationTranslations,
     createdAt: z.iso.datetime(),
@@ -92,6 +98,7 @@ export const createLocationRequestSchema = z
     latitude: latitude.optional(),
     longitude: longitude.optional(),
     phone: phone.optional(),
+    pickupHoldHours: pickupHoldHours.optional(),
     hours: hoursSchema.default([]),
   })
   .meta({ id: 'CreateLocationRequest' });
@@ -105,6 +112,7 @@ export const updateLocationRequestSchema = z
     latitude: latitude.nullable(),
     longitude: longitude.nullable(),
     phone: phone.nullable(),
+    pickupHoldHours,
     hours: hoursSchema.meta({ description: 'Replaces the whole week' }),
     translations: locationTranslationsPatch,
   })

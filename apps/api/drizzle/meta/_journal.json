@@ -190,6 +190,13 @@
       "when": 1796294669117,
       "tag": "0026_shipment-recipient",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796299173525,
+      "tag": "0027_stock_reservations",
+      "breakpoints": true
     }
   ]
 }

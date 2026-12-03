@@ -40,6 +40,8 @@ export interface LocationFormValues {
   latitude: number | null;
   longitude: number | null;
   phone: string | null;
+  /** Hours a ready pickup order waits before it expires (1..168). */
+  pickupHoldHours: number;
   hours: OpeningHours[];
 }
 
@@ -73,6 +75,9 @@ export function LocationForm({
     location?.longitude == null ? '' : String(location.longitude),
   );
   const [phone, setPhone] = useState(location?.phone ?? '');
+  const [pickupHold, setPickupHold] = useState(
+    String(location?.pickupHoldHours ?? 24),
+  );
   const [days, setDays] = useState(() => hoursToForm(location?.hours ?? []));
   // Problems appear after the first submit and then follow the inputs.
   const [submitted, setSubmitted] = useState(false);
@@ -94,6 +99,11 @@ export function LocationForm({
       latitude: coordinates.latitude,
       longitude: coordinates.longitude,
       phone: phone.trim() === '' ? null : phone.trim(),
+      // Only stores hand out pickups; a hidden field must not block the save.
+      pickupHoldHours:
+        kind === 'store'
+          ? Number(pickupHold)
+          : (location?.pickupHoldHours ?? 24),
       hours: formToHours(days),
     });
   }
@@ -190,6 +200,23 @@ export function LocationForm({
         />
         <p className="text-muted-foreground text-sm">{t('phoneHint')}</p>
       </div>
+      {kind === 'store' && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="location-pickup-hold">{t('pickupHold')}</Label>
+          <Input
+            id="location-pickup-hold"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={168}
+            step={1}
+            required
+            value={pickupHold}
+            onChange={(event) => setPickupHold(event.target.value)}
+          />
+          <p className="text-muted-foreground text-sm">{t('pickupHoldHint')}</p>
+        </div>
+      )}
       <HoursEditor
         days={days}
         problems={submitted ? hoursProblems : []}

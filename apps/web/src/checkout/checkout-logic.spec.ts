@@ -4,6 +4,7 @@ import {
   PHONE_PATTERN,
   checkoutErrorCode,
   groupSlots,
+  pickupByText,
   slotText,
   validateCheckout,
 } from './checkout-logic';
@@ -16,6 +17,7 @@ describe('checkoutErrorCode', () => {
       'cart_not_ready',
     ],
     [404, 'Cart not found', 'cart_not_ready'],
+    [409, 'Insufficient stock', 'cart_not_ready'],
     [409, 'This store does not deliver', 'no_delivery'],
     [409, 'Courier delivery needs the delivery point', 'address_required'],
     [
@@ -190,5 +192,13 @@ describe('slotText', () => {
     );
     expect(text).toContain('4 May');
     expect(text.endsWith(', 10:00–12:00')).toBe(true);
+  });
+});
+
+describe('pickupByText', () => {
+  it('has the date and the time in the network time zone', () => {
+    const text = pickupByText('2026-05-04T15:00:00Z', 'Europe/Kyiv', 'en-GB');
+    expect(text).toContain('4 May');
+    expect(text.endsWith('18:00')).toBe(true);
   });
 });

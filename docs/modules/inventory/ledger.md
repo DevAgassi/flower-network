@@ -15,7 +15,7 @@ Issue: [#41](https://github.com/DevAgassi/flower-network/issues/41). Batches add
 
 - CHECK: `physical_qty >= 0`, `reserved_qty >= 0`. `reserved_qty <= physical_qty` is not enforced: a write-off may drop physical stock below active reservations.
 - Rows are never deleted and have no `deleted_at`: a zero row is harmless.
-- `physical_qty` changes only through `StockLedger`; `reserved_qty` is written by reservations (ORD-03, not built yet).
+- `physical_qty` changes only through `StockLedger`; `reserved_qty` is written by [reservations](reservations.md) (ORD-03).
 
 **`stock_movements`** — the ledger, immutable (never updated or deleted): `id` (UUIDv7), `location_id`, `variant_id`, `type`, `qty` (signed, never 0), `qty_after` (physical quantity right after the movement), `source_type`, `source_id`, `reason` (up to 500 characters, optional), `user_id` (null for system jobs), `created_at`.
 
@@ -68,7 +68,7 @@ The sign is checked in code and by a database CHECK; the type and source pairing
 
 ### Locking
 
-`lockStocks(tx, keys)` creates missing `location_stocks` rows (`INSERT … ON CONFLICT DO NOTHING`) and locks them `FOR UPDATE` in the order `(location_id, variant_id)`. Every writer of `location_stocks` takes its locks through it, so two documents touching the same items in opposite order do not deadlock, and a sale racing another sale waits and then sees the real balance. Reservations (ORD-03) will use the same helper. It must be the first and only lock on `location_stocks` in its transaction, taken with all keys at once: locking more rows later breaks the order and can deadlock.
+`lockStocks(tx, keys)` creates missing `location_stocks` rows (`INSERT … ON CONFLICT DO NOTHING`) and locks them `FOR UPDATE` in the order `(location_id, variant_id)`. Every writer of `location_stocks` takes its locks through it, so two documents touching the same items in opposite order do not deadlock, and a sale racing another sale waits and then sees the real balance. [Reservations](reservations.md) use the same helper. It must be the first and only lock on `location_stocks` in its transaction, taken with all keys at once: locking more rows later breaks the order and can deadlock.
 
 ## Read API
 
@@ -85,5 +85,5 @@ Both answer `400`, `401`, `403`, `404` (unknown location). Both use cursor pagin
 
 - No write endpoint; tests and the seed generator (PLT-08) call the service.
 - No outbox event: there is no consumer yet. INV-07 ([availability](availability.md)) is a pull API and adds none; the first consumer adds `inventory.stock_changed`.
-- No reservations (ORD-03) or reconciliation (INV-08). Batches and FIFO: [Stock batches](batches.md).
+- No reconciliation (INV-08). Reservations: [Reservations](reservations.md). Batches and FIFO: [Stock batches](batches.md).
 - No metrics: a counter inside the caller's transaction would count rolled-back movements.

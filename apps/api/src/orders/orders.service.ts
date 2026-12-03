@@ -28,6 +28,7 @@ import {
 } from '../fulfillment/shipping-options.js';
 import type { AuthenticatedUser } from '../identity/authenticated-user.js';
 import { assertLocationAccess } from '../identity/location-scope.js';
+import { StockReservations } from '../inventory/stock-reservations.service.js';
 import { toPage } from '../openapi/pagination.contract.js';
 import {
   PriceCalculator,
@@ -106,6 +107,7 @@ export class OrdersService implements OnModuleInit {
     private readonly deliveryZones: DeliveryZonesService,
     private readonly deliverySlots: DeliverySlotsService,
     private readonly pricing: PriceCalculator,
+    private readonly reservations: StockReservations,
   ) {}
 
   onModuleInit(): void {
@@ -219,6 +221,16 @@ export class OrdersService implements OnModuleInit {
         .returning();
       const itemIdByKey = new Map(
         rows.items.map((i, index) => [i.key, items[index]!.id]),
+      );
+      await this.reservations.reserve(
+        tx,
+        { type: 'order', id: order.id },
+        order.locationId,
+        items.map((i) => ({
+          lineId: i.id,
+          variantId: i.variantId,
+          qty: i.qty,
+        })),
       );
       const created = await this.shipments.create(tx, {
         orderId: order.id,

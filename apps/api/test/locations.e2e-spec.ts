@@ -102,6 +102,28 @@ describe('Locations (e2e)', () => {
     await as('florist').post('/locations', store('Denied')).expect(403);
   });
 
+  it('keeps a pickup hold of 1 to 168 hours, 24 by default (ADR-6)', async () => {
+    const { body: created } = await as('admin')
+      .post('/locations', store('Hold'))
+      .expect(201);
+    const id = (created as { id: string }).id;
+    expect(created).toMatchObject({ pickupHoldHours: 24 });
+
+    await as('admin')
+      .post('/locations', { ...store('Hold zero'), pickupHoldHours: 0 })
+      .expect(400);
+    await as('admin')
+      .patch(`/locations/${id}`, { pickupHoldHours: 169 })
+      .expect(400);
+    await as('admin')
+      .patch(`/locations/${id}`, { pickupHoldHours: 48 })
+      .expect(200);
+    const { body: read } = await as('florist')
+      .get(`/locations/${id}`)
+      .expect(200);
+    expect(read).toMatchObject({ pickupHoldHours: 48 });
+  });
+
   it('requires coordinates for a store, not for a warehouse', async () => {
     const {
       latitude: _lat,

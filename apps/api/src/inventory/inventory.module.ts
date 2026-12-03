@@ -10,6 +10,7 @@ import { InventoryService } from './inventory.service.js';
 import { StockCountsController } from './stock-counts.controller.js';
 import { StockCountsService } from './stock-counts.service.js';
 import { StockLedger } from './stock-ledger.service.js';
+import { StockReservations } from './stock-reservations.service.js';
 import { StockTransfersController } from './stock-transfers.controller.js';
 import { StockTransfersService } from './stock-transfers.service.js';
 import { WriteOffsController } from './write-offs.controller.js';
@@ -32,6 +33,7 @@ import { WriteOffsService } from './write-offs.service.js';
   ],
   providers: [
     StockLedger,
+    StockReservations,
     InventoryService,
     WriteOffsService,
     AssembliesService,
@@ -39,6 +41,6 @@ import { WriteOffsService } from './write-offs.service.js';
     StockCountsService,
     AvailabilityService,
   ],
-  exports: [StockLedger, AvailabilityService],
+  exports: [StockLedger, StockReservations, AvailabilityService],
 })
 export class InventoryModule {}

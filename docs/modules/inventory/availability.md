@@ -21,7 +21,7 @@ Pure computation in [`availability.ts`](../../../apps/api/src/inventory/availabi
 
 ## AvailabilityService
 
-`available(variantIds, locationIds, db?)` returns `Map<variantId, Map<locationId, qty>>`; every requested pair is present. It runs one query on `location_stocks` (existing indexes, no migration). `db` lets a caller read inside its own transaction. `InventoryModule` exports the service (the cart re-check and order reservations will use it).
+`available(variantIds, locationIds, db?)` returns `Map<variantId, Map<locationId, qty>>`; every requested pair is present. It runs one query on `location_stocks` (existing indexes, no migration). `db` lets a caller read inside its own transaction. `InventoryModule` exports the service (the cart re-check and order reservations use it).
 
 ## GET /availability
 
@@ -52,5 +52,5 @@ Response `Availability` `{ items: AvailabilityItem[] }`; an item is `{ variantId
 
 ## Not done yet
 
-- Reservations at checkout (ORD-03) change `reserved_qty`; availability already subtracts it.
+- Reservations at checkout are done (ORD-03, [Reservations](reservations.md)): they change `reserved_qty`, availability subtracts it.
 - Cache and the stock-changed event, see above.

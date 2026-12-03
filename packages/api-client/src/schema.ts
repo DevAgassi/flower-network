@@ -1723,6 +1723,8 @@ export interface components {
             latitude: number | null;
             longitude: number | null;
             phone: string | null;
+            /** @description Hours a ready pickup order waits for the customer before it expires (1..168, default 24) */
+            pickupHoldHours: number;
             hours: components["schemas"]["OpeningHours"][];
             /** @description Every stored translation by locale; a null field falls back to the base value */
             translations: {
@@ -1763,6 +1765,7 @@ export interface components {
             longitude?: number;
             /** @example +380 44 123 45 67 */
             phone?: string;
+            pickupHoldHours?: number;
             /**
              * @description Weekly schedule in the network time zone (settings). A missing weekday is a day off; 00:00–24:00 is around the clock
              * @default []
@@ -1778,6 +1781,7 @@ export interface components {
             longitude?: number | null;
             /** @example +380 44 123 45 67 */
             phone?: string | null;
+            pickupHoldHours?: number;
             /** @description Replaces the whole week */
             hours?: components["schemas"]["OpeningHours"][];
             /**
@@ -3434,6 +3438,11 @@ export interface components {
             locationId: string;
             /** Format: date-time */
             placedAt: string;
+            /**
+             * Format: date-time
+             * @description Deadline set when a pickup order becomes ready: it expires if nobody collects it by then. Kept after the order leaves ready_for_pickup; null for courier orders and before mark_ready
+             */
+            pickupExpiresAt: string | null;
             adjustments: components["schemas"]["OrderAdjustment"][];
             itemTotal: components["schemas"]["MoneyAmount"];
             adjustmentTotal: components["schemas"]["MoneyAmount"];
@@ -3549,6 +3558,11 @@ export interface components {
             locationId: string;
             /** Format: date-time */
             placedAt: string;
+            /**
+             * Format: date-time
+             * @description Deadline set when a pickup order becomes ready: it expires if nobody collects it by then. Kept after the order leaves ready_for_pickup; null for courier orders and before mark_ready
+             */
+            pickupExpiresAt: string | null;
             adjustments: components["schemas"]["OrderAdjustment"][];
             itemTotal: components["schemas"]["MoneyAmount"];
             adjustmentTotal: components["schemas"]["MoneyAmount"];

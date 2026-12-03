@@ -17,7 +17,8 @@ import { DATABASE, type Database } from '../src/database/database.module.js';
 import { type StaffRole, users } from '../src/identity/identity.schema.js';
 import { SessionStore } from '../src/identity/session.store.js';
 import { UsersService } from '../src/identity/users.service.js';
-import { locationStocks } from '../src/inventory/inventory.schema.js';
+import { StockLedger } from '../src/inventory/stock-ledger.service.js';
+import { purgeStock, receiveStock } from './stock-helpers.js';
 import { locations } from '../src/locations/locations.schema.js';
 import { LocationsService } from '../src/locations/locations.service.js';
 import {
@@ -105,7 +106,7 @@ describe('Orders (e2e)', () => {
   };
 
   const stock = (variantId: string, locationId: string, physicalQty = 20) =>
-    db.insert(locationStocks).values({ variantId, locationId, physicalQty });
+    receiveStock(db, app.get(StockLedger), locationId, variantId, physicalQty);
 
   /** A cart at `locationId` holding `lines`; returns its token. */
   const filledCart = async (
@@ -206,9 +207,7 @@ describe('Orders (e2e)', () => {
         .where(inArray(carts.tokenHash, cartTokens.map(hashCartToken)));
     }
     if (locationIds.length) {
-      await db
-        .delete(locationStocks)
-        .where(inArray(locationStocks.locationId, locationIds));
+      await purgeStock(db, locationIds);
     }
     for (const id of userIds) await app.get(SessionStore).revokeAll(id);
     if (userIds.length)

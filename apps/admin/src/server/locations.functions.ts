@@ -19,6 +19,7 @@ const phoneSchema = z
   .string()
   .trim()
   .regex(/^\+?[0-9 ()-]{5,31}$/);
+const pickupHoldSchema = z.number().int().min(1).max(168);
 const hoursSchema = z
   .array(
     z.object({
@@ -69,6 +70,7 @@ export const createLocation = createServerFn({ method: 'POST' })
       latitude: latitudeSchema.optional(),
       longitude: longitudeSchema.optional(),
       phone: phoneSchema.optional(),
+      pickupHoldHours: pickupHoldSchema.optional(),
       hours: hoursSchema,
     }),
   )
@@ -96,6 +98,7 @@ export const updateLocation = createServerFn({ method: 'POST' })
       latitude: latitudeSchema.nullable().optional(),
       longitude: longitudeSchema.nullable().optional(),
       phone: phoneSchema.nullable().optional(),
+      pickupHoldHours: pickupHoldSchema.optional(),
       hours: hoursSchema.optional(),
     }),
   )

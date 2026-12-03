@@ -385,6 +385,8 @@
       },
       "phone": "Phone",
       "phoneHint": "Digits, spaces, (), - and a leading +.",
+      "pickupHold": "Pickup hold, hours",
+      "pickupHoldHint": "How long a ready pickup order waits for the customer (1-168 hours).",
       "fixProblems": "Fix the marked fields and save again."
     },
     "hours": {
