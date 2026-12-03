@@ -1,0 +1,325 @@
+import { type ApiSchemas, createApiClient } from '@flower/api-client';
+import { createServerFn } from '@tanstack/react-start';
+import {
+  deleteCookie,
+  getCookie,
+  setResponseHeader,
+} from '@tanstack/react-start/server';
+import { exactLocale } from '@flower/i18n';
+import { z } from 'zod';
+import { CART_COOKIE } from '#/cart/cart-cookie';
+import { getServerEnv } from '#/env.server';
+import { moneyFormatter } from '#/i18n/money.server';
+import { getNetworkSettings } from '#/i18n/network-settings';
+import {
+  type CheckoutErrorCode,
+  type SlotGroup,
+  checkoutErrorCode,
+  groupSlots,
+  slotText,
+} from './checkout-logic';
+
+// Server functions of the checkout and the order status page (STF-03).
+// Money and dates are formatted here only (hydration lesson of STF-01). The
+// cart token stays in its httpOnly cookie; the order token is returned on
+// purpose, it is the status link.
+
+const api = () => createApiClient(getServerEnv().API_URL);
+
+const TOKEN_HEADER = 'X-Cart-Token';
+
+/** Attribution of the default (OpenStreetMap) tiles; also used for a custom URL. */
+const MAP_ATTRIBUTION = '© OpenStreetMap contributors';
+
+const localeInput = z.object({ locale: z.string().max(35) });
+
+/** A supported locale for Intl; the input is untrusted. */
+function contentLocale(locale: string): string {
+  const env = getServerEnv();
+  return exactLocale(locale, env.LOCALES) ?? env.DEFAULT_LOCALE;
+}
+
+function failed(path: string, status: number): Error {
+  return new Error(`API ${path} responded ${status}`);
+}
+
+function privateResponse(): void {
+  setResponseHeader('Cache-Control', 'private, no-store');
+}
+
+/** Tiles and attribution of the delivery map. */
+export const getMapConfig = createServerFn({ method: 'GET' }).handler(
+  (): { tileUrl: string; attribution: string } => ({
+    tileUrl: getServerEnv().MAP_TILE_URL,
+    attribution: MAP_ATTRIBUTION,
+  }),
+);
+
+// ----------------------------------------------------------------- shipping
+
+type ApiShippingOption = ApiSchemas['ShippingOption'];
+
+export type ShippingOptionView = ApiShippingOption & {
+  costText: string | null;
+  minOrderTotalText: string | null;
+  /** Goods total of the cart plus this option's cost; null when unavailable. */
+  totalWithDeliveryText: string | null;
+  /** `distanceM` in kilometers, e.g. `12.3 km`; null when unknown. */
+  distanceText: string | null;
+};
+
+/** `no_cart`: no cookie, a gone cart or a cart without a store: the page goes back to the cart. */
+export type ShippingOptionsResult =
+  { status: 'ok'; options: ShippingOptionView[] } | { status: 'no_cart' };
+
+export const getShippingOptions = createServerFn({ method: 'GET' })
+  .validator(
+    localeInput.extend({
+      latitude: z.number().min(-90).max(90).optional(),
+      longitude: z.number().min(-180).max(180).optional(),
+    }),
+  )
+  .handler(async ({ data }): Promise<ShippingOptionsResult> => {
+    privateResponse();
+    const token = getCookie(CART_COOKIE);
+    if (!token) return { status: 'no_cart' };
+    const hasPoint =
+      data.latitude !== undefined && data.longitude !== undefined;
+    const headers = { [TOKEN_HEADER]: token };
+    const [rates, cart] = await Promise.all([
+      api().GET('/cart/shipping-rates', {
+        params: {
+          header: headers,
+          query: hasPoint
+            ? {
+                latitude: String(data.latitude),
+                longitude: String(data.longitude),
+              }
+            : {},
+        },
+      }),
+      api().GET('/cart', { params: { header: headers } }),
+    ]);
+    if (
+      [404, 409, 400].includes(rates.response.status) ||
+      cart.response.status === 404
+    ) {
+      return { status: 'no_cart' };
+    }
+    if (!rates.data) {
+      throw failed('/cart/shipping-rates', rates.response.status);
+    }
+    if (!cart.data) throw failed('/cart', cart.response.status);
+    const goods = BigInt(cart.data.total);
+    const format = await moneyFormatter(data.locale);
+    const km = new Intl.NumberFormat(contentLocale(data.locale), {
+      style: 'unit',
+      unit: 'kilometer',
+      maximumFractionDigits: 1,
+    });
+    return {
+      status: 'ok',
+      options: rates.data.options.map((option) => ({
+        ...option,
+        costText: option.cost === null ? null : format(option.cost),
+        minOrderTotalText:
+          option.minOrderTotal === null ? null : format(option.minOrderTotal),
+        distanceText:
+          option.distanceM === null ? null : km.format(option.distanceM / 1000),
+        totalWithDeliveryText:
+          option.cost === null
+            ? null
+            : format((goods + BigInt(option.cost)).toString()),
+      })),
+    };
+  });
+
+// -------------------------------------------------------------------- slots
+
+export type DeliverySlotsResult =
+  { status: 'ok'; groups: SlotGroup[] } | { status: 'no_cart' };
+
+export const getDeliverySlots = createServerFn({ method: 'GET' })
+  .validator(localeInput)
+  .handler(async ({ data }): Promise<DeliverySlotsResult> => {
+    privateResponse();
+    const token = getCookie(CART_COOKIE);
+    if (!token) return { status: 'no_cart' };
+    const { data: body, response } = await api().GET('/cart/delivery-slots', {
+      params: { header: { [TOKEN_HEADER]: token } },
+    });
+    if ([404, 409, 400].includes(response.status)) {
+      return { status: 'no_cart' };
+    }
+    if (!body) throw failed('/cart/delivery-slots', response.status);
+    const { timeZone } = await getNetworkSettings();
+    return {
+      status: 'ok',
+      groups: groupSlots(body.slots, timeZone, contentLocale(data.locale)),
+    };
+  });
+
+// -------------------------------------------------------------------- order
+
+const person = z.object({
+  name: z.string().trim().min(1).max(200),
+  phone: z.string().trim().min(1).max(40),
+});
+
+const extras = {
+  recipient: person.optional(),
+  cardMessage: z.string().max(500).optional(),
+  isAnonymous: z.boolean().optional(),
+};
+
+const shipmentInput = z.discriminatedUnion('method', [
+  z.object({ method: z.literal('pickup'), ...extras }),
+  z.object({
+    method: z.literal('courier'),
+    address: z.string().trim().min(1).max(500),
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
+    slotStart: z.iso.datetime().optional(),
+    ...extras,
+  }),
+]);
+
+export type PlaceOrderResult =
+  | { ok: true; orderToken: string }
+  | { ok: false; error: CheckoutErrorCode; message: string };
+
+function messageOf(error: unknown): string {
+  const message = (error as { message?: string | string[] } | undefined)
+    ?.message;
+  return Array.isArray(message) ? message.join('; ') : (message ?? '');
+}
+
+/**
+ * Places the cart as an order. On success the cart cookie is dropped and the
+ * order token (the status link) is returned.
+ */
+export const placeOrder = createServerFn({ method: 'POST' })
+  .validator(
+    localeInput.extend({
+      contact: person.extend({ email: z.string().trim().max(254).optional() }),
+      shipment: shipmentInput,
+    }),
+  )
+  .handler(async ({ data }): Promise<PlaceOrderResult> => {
+    privateResponse();
+    const token = getCookie(CART_COOKIE);
+    if (!token) {
+      return { ok: false, error: 'cart_not_ready', message: 'No cart' };
+    }
+    const { contact } = data;
+    const {
+      data: placed,
+      response,
+      error,
+    } = await api().POST('/orders', {
+      params: { header: { [TOKEN_HEADER]: token } },
+      body: {
+        contact: {
+          name: contact.name,
+          phone: contact.phone,
+          ...(contact.email ? { email: contact.email } : {}),
+        },
+        shipment: data.shipment,
+      },
+    });
+    if (placed) {
+      deleteCookie(CART_COOKIE, { path: '/' });
+      return { ok: true, orderToken: placed.token };
+    }
+    if ([400, 404, 409].includes(response.status)) {
+      const message = messageOf(error);
+      return {
+        ok: false,
+        error: checkoutErrorCode(response.status, message),
+        message,
+      };
+    }
+    throw failed('/orders', response.status);
+  });
+
+// -------------------------------------------------------------- guest order
+
+type ApiGuestOrder = ApiSchemas['GuestOrder'];
+
+export type GuestOrderView = {
+  number: string;
+  state: ApiGuestOrder['state'];
+  paymentState: ApiGuestOrder['paymentState'];
+  shipmentState: ApiGuestOrder['shipmentState'];
+  placedAt: string;
+  store: { name: string; address: string } | null;
+  method: ApiGuestOrder['shipment']['method'];
+  /** Delivery slot in the network time zone; null without one. */
+  slotText: string | null;
+  items: {
+    id: string;
+    productName: string;
+    sku: string;
+    qty: number;
+    unitPriceText: string;
+    totalText: string;
+  }[];
+  adjustments: { label: string; amountText: string }[];
+  itemTotalText: string;
+  shipmentTotalText: string;
+  totalText: string;
+};
+
+/** The order of a status link; null when the token is unknown. */
+export const getGuestOrder = createServerFn({ method: 'GET' })
+  .validator(localeInput.extend({ token: z.string().min(1).max(200) }))
+  .handler(async ({ data }): Promise<GuestOrderView | null> => {
+    privateResponse();
+    const { data: order, response } = await api().GET('/orders/guest', {
+      params: { header: { 'X-Order-Token': data.token } },
+    });
+    if (response.status === 404 || response.status === 400) return null;
+    if (!order) throw failed('/orders/guest', response.status);
+    const [format, settings, stores] = await Promise.all([
+      moneyFormatter(data.locale),
+      getNetworkSettings(),
+      api().GET('/storefront/locations', {
+        params: { query: { locale: data.locale } },
+      }),
+    ]);
+    const store = stores.data?.items.find((s) => s.id === order.locationId);
+    const { shipment } = order;
+    return {
+      number: order.number,
+      state: order.state,
+      paymentState: order.paymentState,
+      shipmentState: order.shipmentState,
+      placedAt: order.placedAt,
+      store: store ? { name: store.name, address: store.address } : null,
+      method: shipment.method,
+      slotText:
+        shipment.slotStart && shipment.slotEnd
+          ? slotText(
+              shipment.slotStart,
+              shipment.slotEnd,
+              settings.timeZone,
+              contentLocale(data.locale),
+            )
+          : null,
+      items: order.items.map((item) => ({
+        id: item.id,
+        productName: item.productName,
+        sku: item.sku,
+        qty: item.qty,
+        unitPriceText: format(item.unitPrice),
+        totalText: format(item.total),
+      })),
+      adjustments: order.adjustments.map((a) => ({
+        label: a.label,
+        amountText: format(a.amount),
+      })),
+      itemTotalText: format(order.itemTotal),
+      shipmentTotalText: format(shipment.cost),
+      totalText: format(order.total),
+    };
+  });

@@ -2,6 +2,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslations } from 'use-intl';
 import { categorySplat, childTaxons } from '#/catalog/catalog-paths';
 import { localeRoute } from '#/catalog/locale-data';
+import { useCartQuery } from '#/cart/use-cart';
 import { LanguageSwitcher } from './language-switcher';
 
 /** Logo, top-level categories of every taxonomy, search and language. */
@@ -9,6 +10,8 @@ export function SiteHeader() {
   const t = useTranslations('nav');
   const { locale, taxonomies } = localeRoute.useLoaderData();
   const navigate = useNavigate();
+  const { data: cart } = useCartQuery(locale);
+  const lines = cart?.items.length ?? 0;
 
   return (
     <header className="border-b">
@@ -44,6 +47,19 @@ export function SiteHeader() {
             {t('search')}
           </button>
         </form>
+        <Link
+          to="/$locale/cart"
+          params={{ locale }}
+          className="rounded border px-3 py-1"
+          aria-label={t('cartLabel', { count: lines })}
+        >
+          {t('cart')}
+          {lines > 0 && (
+            <span className="ml-1 rounded-full bg-neutral-900 px-2 text-xs text-white">
+              {lines}
+            </span>
+          )}
+        </Link>
         <LanguageSwitcher />
       </div>
       <nav

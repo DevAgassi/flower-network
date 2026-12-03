@@ -14,9 +14,11 @@ import {
 } from '../database/database.module.js';
 import { ContentLocales } from '../i18n/content-locales.js';
 import {
+  localizedColumn,
   readTranslations,
   type TranslationTable,
   type Translations,
+  translationJoin,
   type TranslationsPatch,
   writeTranslations,
 } from '../i18n/content-translations.js';
@@ -45,6 +47,17 @@ export type LocationWithHours = Location & {
   hours: OpeningHours[];
   translations: Translations<'name' | 'address'>;
 };
+
+/** A store as the public storefront shows it. */
+export interface StorefrontStore {
+  id: string;
+  name: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  phone: string | null;
+  hours: { weekday: number; opensAt: string; closesAt: string }[];
+}
 
 export interface NewLocation {
   name: string;
@@ -93,6 +106,65 @@ export class LocationsService {
       )
       .orderBy(asc(locations.kind), asc(locations.name));
     return this.withHours(rows);
+  }
+
+  /**
+   * Active stores for the public storefront, by name: name and address in
+   * the requested locale (per-field fallback), weekly hours by weekday.
+   */
+  async storefrontStores(localeTag?: string): Promise<StorefrontStore[]> {
+    const locale = this.contentLocales.resolve(localeTag);
+    const rows = await this.db
+      .select({
+        id: locations.id,
+        name: localizedColumn<string>(
+          locationTranslations.name,
+          locations.name,
+        ),
+        address: localizedColumn<string>(
+          locationTranslations.address,
+          locations.address,
+        ),
+        latitude: locations.latitude,
+        longitude: locations.longitude,
+        phone: locations.phone,
+      })
+      .from(locations)
+      .leftJoin(
+        locationTranslations,
+        translationJoin(LOCATION_TRANSLATIONS, locations.id, locale),
+      )
+      .where(and(eq(locations.kind, 'store'), eq(locations.status, 'active')))
+      .orderBy(asc(locations.name), asc(locations.id));
+    if (!rows.length) return [];
+    const hours = await this.db
+      .select()
+      .from(locationHours)
+      .where(
+        inArray(
+          locationHours.locationId,
+          rows.map((r) => r.id),
+        ),
+      )
+      .orderBy(asc(locationHours.weekday), asc(locationHours.opensAt));
+    return rows.flatMap((row) =>
+      row.latitude === null || row.longitude === null
+        ? []
+        : [
+            {
+              ...row,
+              latitude: row.latitude,
+              longitude: row.longitude,
+              hours: hours
+                .filter((h) => h.locationId === row.id)
+                .map((h) => ({
+                  weekday: h.weekday,
+                  opensAt: h.opensAt.slice(0, 5),
+                  closesAt: h.closesAt.slice(0, 5),
+                })),
+            },
+          ],
+    );
   }
 
   /**

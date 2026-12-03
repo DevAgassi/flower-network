@@ -20,6 +20,15 @@ describe('envSchema', () => {
     });
   });
 
+  it('defaults MAP_TILE_URL and requires its placeholders', () => {
+    expect(envSchema.safeParse({}).data?.MAP_TILE_URL).toBe(
+      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    );
+    expect(
+      issuePaths({ MAP_TILE_URL: 'https://tiles.example/map.png' }),
+    ).toContain('MAP_TILE_URL');
+  });
+
   it('canonicalizes and dedupes LOCALES', () => {
     const result = envSchema.safeParse({ LOCALES: ' en , uk-ua, en ' });
     expect(result.success).toBe(true);

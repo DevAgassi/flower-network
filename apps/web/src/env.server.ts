@@ -7,6 +7,9 @@ const DEVELOPMENT_API_URL = 'http://localhost:3001';
 /** Default public origin of the storefront for local development. */
 const DEVELOPMENT_SITE_URL = 'http://localhost:3000';
 
+/** Default raster tiles of the checkout delivery map. */
+const DEFAULT_MAP_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
 /**
  * .env files read outside production, relative to the app directory
  * (scripts run with cwd = apps/web). Real environment variables always win.
@@ -25,6 +28,15 @@ export const envSchema = z
     API_URL: optional(z.url({ protocol: /^https?$/ })),
     // Public origin of the storefront for canonical links, hreflang and the sitemap.
     SITE_URL: optional(z.url({ protocol: /^https?$/ })),
+    // Raster tile URL template of the checkout map; must keep {z}, {x} and {y}.
+    MAP_TILE_URL: optional(
+      z
+        .string()
+        .refine(
+          (v) => ['{z}', '{x}', '{y}'].every((p) => v.includes(p)),
+          'must contain {z}, {x} and {y}',
+        ),
+    ),
     // Supported UI locales (BCP 47, comma-separated), each needs messages/<locale>.json.
     LOCALES: optional(z.string()).transform((value, ctx) => {
       try {
@@ -67,6 +79,7 @@ export const envSchema = z
     API_URL: env.API_URL ?? DEVELOPMENT_API_URL,
     // Without a trailing slash, so paths can be appended.
     SITE_URL: (env.SITE_URL ?? DEVELOPMENT_SITE_URL).replace(/\/+$/, ''),
+    MAP_TILE_URL: env.MAP_TILE_URL ?? DEFAULT_MAP_TILE_URL,
     DEFAULT_LOCALE:
       exactLocale(env.DEFAULT_LOCALE, env.LOCALES) ?? env.DEFAULT_LOCALE,
   }));

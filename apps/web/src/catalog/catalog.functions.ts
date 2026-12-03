@@ -1,9 +1,8 @@
 import { type ApiSchemas, createApiClient } from '@flower/api-client';
-import { exactLocale, formatMoney } from '@flower/i18n';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { getServerEnv } from '#/env.server';
-import { getNetworkSettings } from '#/i18n/network-settings';
+import { moneyFormatter } from '#/i18n/money.server';
 
 // Server functions over the public storefront API (STF-01): the API address
 // stays on the server. Content is read in the page's URL locale.
@@ -32,16 +31,6 @@ function failed(path: string, status: number): Error {
 }
 
 const localeInput = z.object({ locale: z.string().max(35) });
-
-/** Formats minor units in the locale (one of LOCALES, else the default) and the network currency. */
-async function moneyFormatter(
-  locale: string,
-): Promise<(amount: string) => string> {
-  const env = getServerEnv();
-  const tag = exactLocale(locale, env.LOCALES) ?? env.DEFAULT_LOCALE;
-  const { currency } = await getNetworkSettings();
-  return (amount) => formatMoney(amount, currency, tag);
-}
 
 export const getTaxonomies = createServerFn({ method: 'GET' })
   .validator(localeInput)

@@ -8,6 +8,26 @@ const site = {
   defaultLocale: 'uk',
 };
 
+describe('seoHead without a path', () => {
+  it('keeps noindex but emits no canonical, alternates or og:url', () => {
+    const head = seoHead(
+      {
+        siteUrl: 'https://x.test',
+        locale: 'en',
+        locales: ['en', 'uk'],
+        defaultLocale: 'en',
+      },
+      { title: 'Cart', noindex: true },
+    );
+    expect(head.links).toEqual([]);
+    expect(head.meta).toContainEqual({
+      name: 'robots',
+      content: 'noindex,follow',
+    });
+    expect(head.meta.some((m) => m.property === 'og:url')).toBe(false);
+  });
+});
+
 describe('seoHead', () => {
   it('gives canonical, hreflang alternates and Open Graph tags', () => {
     const head = seoHead(site, {

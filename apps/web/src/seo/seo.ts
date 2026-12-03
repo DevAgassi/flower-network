@@ -11,8 +11,12 @@ export interface SiteContext {
 }
 
 export interface PageSeo {
-  /** Path after the locale: '' for home, '/p/rose' for a product. */
-  path: string;
+  /**
+   * Path after the locale: '' for home, '/p/rose' for a product. Omitted for
+   * private pages (cart, checkout, order status): no canonical, hreflang or
+   * og:url is emitted for them.
+   */
+  path?: string;
   title: string;
   description?: string | null;
   image?: string | null;
@@ -49,15 +53,17 @@ export function seoHead(
   site: SiteContext,
   page: PageSeo,
 ): { meta: MetaTag[]; links: LinkTag[] } {
-  const url = pageUrl(site.siteUrl, site.locale, page.path);
+  const { path } = page;
+  const url =
+    path === undefined ? undefined : pageUrl(site.siteUrl, site.locale, path);
   const description = excerpt(page.description);
   const meta: MetaTag[] = [
     { title: page.title },
     { property: 'og:title', content: page.title },
     { property: 'og:type', content: page.type ?? 'website' },
-    { property: 'og:url', content: url },
     { property: 'og:locale', content: site.locale.replace('-', '_') },
   ];
+  if (url) meta.push({ property: 'og:url', content: url });
   if (description) {
     meta.push(
       { name: 'description', content: description },
@@ -66,19 +72,22 @@ export function seoHead(
   }
   if (page.image) meta.push({ property: 'og:image', content: page.image });
   if (page.noindex) meta.push({ name: 'robots', content: 'noindex,follow' });
-  const links: LinkTag[] = [
-    { rel: 'canonical', href: url },
-    ...site.locales.map((locale) => ({
-      rel: 'alternate',
-      hrefLang: locale,
-      href: pageUrl(site.siteUrl, locale, page.path),
-    })),
-    {
-      rel: 'alternate',
-      hrefLang: 'x-default',
-      href: pageUrl(site.siteUrl, site.defaultLocale, page.path),
-    },
-  ];
+  const links: LinkTag[] =
+    url === undefined || path === undefined
+      ? []
+      : [
+          { rel: 'canonical', href: url },
+          ...site.locales.map((locale) => ({
+            rel: 'alternate',
+            hrefLang: locale,
+            href: pageUrl(site.siteUrl, locale, path),
+          })),
+          {
+            rel: 'alternate',
+            hrefLang: 'x-default',
+            href: pageUrl(site.siteUrl, site.defaultLocale, path),
+          },
+        ];
   return { meta, links };
 }
 

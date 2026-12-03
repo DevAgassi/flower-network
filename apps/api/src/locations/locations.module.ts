@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { I18nModule } from '../i18n/content-locales.js';
 import { LocationsController } from './locations.controller.js';
+import { StorefrontLocationsController } from './storefront-locations.controller.js';
 import { LocationsService } from './locations.service.js';
 
 /**
@@ -9,7 +10,7 @@ import { LocationsService } from './locations.service.js';
  */
 @Module({
   imports: [I18nModule],
-  controllers: [LocationsController],
+  controllers: [LocationsController, StorefrontLocationsController],
   providers: [LocationsService],
   exports: [LocationsService],
 })

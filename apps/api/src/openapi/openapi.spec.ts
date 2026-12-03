@@ -63,6 +63,7 @@ describe('OpenAPI document', () => {
       'GET /orders/guest',
       'GET /health',
       'GET /settings',
+      'GET /storefront/locations',
       'GET /storefront/taxonomies',
       'GET /storefront/option-types',
       'GET /storefront/products',

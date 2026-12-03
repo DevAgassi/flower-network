@@ -54,6 +54,16 @@ A location is referenced by history (stock movements, orders, cash shifts), so t
 - `PATCH` also takes `translations` (`name`, `address` per locale); `Location` returns it in the list, get, create and patch. Rules: [Content translations](../platform/localization.md#content-translations).
 - Validation: `HH:MM` times (`closes` may be `24:00`), `opens < closes`, each weekday at most once, coordinates in range, a store needs coordinates.
 
+## Storefront directory
+
+`GET /storefront/locations` (`@Public()`, tag `storefront`, [`storefront-locations.controller.ts`](../../../apps/api/src/locations/storefront-locations.controller.ts)) lists the stores a customer can choose at checkout and see on the order page.
+
+- Active stores only: never warehouses or archived locations. Ordered by name.
+- Optional `locale` query: `name` and `address` in that locale, falling back per field to the base text ([localization](../platform/localization.md#the-locale-query-parameter)).
+- Response `{ items }`; each item: `id`, `name`, `address`, `latitude`, `longitude`, `phone` (or null), `hours`.
+- `hours` items are `{ weekday, opensAt, closesAt }` (ISO weekday, `HH:MM`), by weekday. The names differ from the staff `opens` / `closes` above. A weekday without an item is a day off.
+- Used by [Cart and checkout](../storefront/README.md#cart-and-checkout) (STF-03).
+
 ## For other modules
 
 ```ts
