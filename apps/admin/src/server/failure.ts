@@ -21,7 +21,8 @@ export type ApiError =
   | 'currencyLocked'
   | 'unsupportedImage'
   | 'imageTooLarge'
-  | 'mediaLimitReached';
+  | 'mediaLimitReached'
+  | 'slotPassed';
 
 /** Errors a 409 can map to. */
 export type ConflictError = Exclude<

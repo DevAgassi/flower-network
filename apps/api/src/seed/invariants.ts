@@ -573,6 +573,33 @@ export const INVARIANTS: readonly Invariant[] = [
     `,
   },
   {
+    name: 'delivery_slots_booked_matches_shipments',
+    description:
+      'delivery_slots.booked equals the number of non-cancelled shipments holding the slot (FUL-03)',
+    query: sql`
+      select d.id as slot_id, d.booked,
+        count(s.id) filter (where s.state <> 'cancelled')::int as held
+      from delivery_slots d
+      left join shipments s on s.delivery_slot_id = d.id
+      group by d.id, d.booked
+      having d.booked <> count(s.id) filter (where s.state <> 'cancelled')
+    `,
+  },
+  {
+    name: 'shipment_slot_matches_slot_row',
+    description:
+      'a shipment with a slot copies its window: slot_start / slot_end equal the slot row starts_at / ends_at, at the same store (FUL-03)',
+    query: sql`
+      select s.id as shipment_id, s.slot_start, s.slot_end,
+        d.starts_at, d.ends_at
+      from shipments s
+      join delivery_slots d on d.id = s.delivery_slot_id
+      where s.slot_start <> d.starts_at
+        or s.slot_end <> d.ends_at
+        or s.location_id <> d.location_id
+    `,
+  },
+  {
     name: 'settings_single_row',
     description: 'exactly one settings row exists',
     query: sql`

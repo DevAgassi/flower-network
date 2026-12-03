@@ -27,7 +27,7 @@ The shipment of an order: its method, state, address and delivery point. Overvie
 
 CHECK `shipments_delivery_address`: the address exists exactly when the method is `courier`, and is not blank. CHECK `shipments_delivery_point`: the two coordinates are both null or both set, only for `courier`, within latitude and longitude ranges. Shipments are never deleted.
 
-The address is one text field; the coordinates feed the zone check ([Delivery zones](delivery-zones.md)). Each shipment has [`shipping_rates`](delivery-zones.md#frozen-rates), one of them selected. Slot columns come with FUL-03; recipient columns with FUL-04.
+The address is one text field; the coordinates feed the zone check ([Delivery zones](delivery-zones.md)). Each shipment has [`shipping_rates`](delivery-zones.md#frozen-rates), one of them selected. Courier shipments may hold a [delivery slot](delivery-slots.md#booking): `delivery_slot_id` (FK to `delivery_slots`, indexed), `slot_start`, `slot_end` (`timestamptz`, a copy of the slot window, so a later schedule change does not alter the order). CHECK `shipments_slot`: the three are all null or all set, only for `courier`, with `slot_start < slot_end`. Cancelling the shipment releases the slot. Recipient columns come with FUL-04.
 
 ## States
 

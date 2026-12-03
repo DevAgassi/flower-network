@@ -1274,6 +1274,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cart/delivery-slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Delivery slots of the cart store
+         * @description Public list for the checkout: the next 14 days of the cart's store, slots less than 60 minutes ahead left out, full or closed ones marked `available: false`. Empty when the store has no delivery schedule (courier orders then need no slot). Send the chosen `startsAt` as `slotStart` in `POST /orders`.
+         */
+        get: operations["Cart_deliverySlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cart/location": {
         parameters: {
             query?: never;
@@ -1332,6 +1352,70 @@ export interface paths {
          * @description Replaces the whole set; an empty list stops courier delivery. Radii are unique. Placed orders keep the cost they were placed with.
          */
         put: operations["DeliveryZones_replace"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/locations/{id}/delivery-schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The store's weekly delivery schedule
+         * @description Delivery windows per ISO weekday in the network time zone, each with a capacity. A store without windows takes courier orders without a time.
+         */
+        get: operations["DeliverySlots_schedule"];
+        /**
+         * Replace the store's weekly delivery schedule
+         * @description Replaces the whole set; an empty list removes the schedule (courier orders then need no slot). At most 12 windows per weekday, no overlap. Placed orders keep their slot.
+         */
+        put: operations["DeliverySlots_replaceSchedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/locations/{id}/delivery-slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The store's upcoming delivery slots
+         * @description The next 14 days computed from the schedule, with booked count and capacity (override applied). Slots less than 60 minutes ahead are left out.
+         */
+        get: operations["DeliverySlots_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/locations/{id}/delivery-slots/{startsAt}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Override the capacity of one delivery slot
+         * @description Sets the capacity for one date's window (`0` closes it) or, with `null`, takes the schedule's again. `startsAt` must be the start of a schedule window. Existing bookings are kept; lowering below them just makes the slot full.
+         */
+        put: operations["DeliverySlots_override"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3146,6 +3230,18 @@ export interface components {
          * @enum {string}
          */
         CourierUnavailableReason: "no_delivery" | "address_required" | "out_of_zone" | "below_minimum";
+        /** @description Delivery slots of the cart's store; empty when the store has no schedule */
+        CartDeliverySlots: {
+            slots: components["schemas"]["CartDeliverySlot"][];
+        };
+        CartDeliverySlot: {
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @description False when the slot is full or closed */
+            available: boolean;
+        };
         SetCartLocationRequest: {
             /** Format: uuid */
             locationId: string;
@@ -3183,6 +3279,57 @@ export interface components {
                 minOrderTotal?: string;
             }[];
         };
+        DeliverySchedule: {
+            /** Format: uuid */
+            locationId: string;
+            /** @description By weekday, then start time */
+            windows: components["schemas"]["DeliveryScheduleWindow"][];
+        };
+        DeliveryScheduleWindow: {
+            /** Format: uuid */
+            id: string;
+            weekday: number;
+            /** @description Wall-clock time HH:MM in the network time zone */
+            startsAt: string;
+            /** @description Wall-clock time HH:MM in the network time zone */
+            endsAt: string;
+            capacity: number;
+        };
+        ReplaceDeliveryScheduleRequest: {
+            windows: {
+                /** @description ISO weekday: 1 = Monday … 7 = Sunday */
+                weekday: number;
+                /** @description Wall-clock time HH:MM in the network time zone */
+                startsAt: string;
+                /** @description Wall-clock time HH:MM in the network time zone */
+                endsAt: string;
+                /** @description Courier orders the window takes on one date */
+                capacity: number;
+            }[];
+        };
+        DeliverySlots: {
+            /** Format: uuid */
+            locationId: string;
+            /** @description The next 14 days in time order; slots less than 60 minutes ahead are left out */
+            slots: components["schemas"]["DeliverySlot"][];
+        };
+        DeliverySlot: {
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @description Effective capacity: the override, else the schedule's */
+            capacity: number;
+            booked: number;
+            /** @description True when staff set the capacity for this date */
+            overridden: boolean;
+            /** @description booked < capacity */
+            available: boolean;
+        };
+        OverrideSlotCapacityRequest: {
+            /** @description Capacity for this date: 0 closes the slot, null takes the schedule's again */
+            capacity: number | null;
+        };
         PlaceOrderRequest: {
             contact: {
                 name: string;
@@ -3206,6 +3353,11 @@ export interface components {
             latitude: number;
             /** @description Delivery point, WGS 84 degrees */
             longitude: number;
+            /**
+             * Format: date-time
+             * @description Start of the chosen delivery slot, an instant from `GET /cart/delivery-slots`; required when the store has a delivery schedule, refused otherwise
+             */
+            slotStart?: string;
         };
         PlacedOrder: {
             /** @description The guest link to the order; send it in the `X-Order-Token` header */
@@ -3274,6 +3426,16 @@ export interface components {
             state: components["schemas"]["OrderShipmentState"];
             /** @description Delivery cost of the selected rate, frozen at placement; 0 for a pickup */
             cost: components["schemas"]["MoneyAmount"];
+            /**
+             * Format: date-time
+             * @description Start of the booked delivery slot; null for a pickup and for a store without a schedule
+             */
+            slotStart: string | null;
+            /**
+             * Format: date-time
+             * @description End of the booked delivery slot; null when `slotStart` is
+             */
+            slotEnd: string | null;
         };
         OrderItem: {
             /** Format: uuid */
@@ -3353,6 +3515,16 @@ export interface components {
             state: components["schemas"]["OrderShipmentState"];
             /** @description Delivery cost of the selected rate, frozen at placement; 0 for a pickup */
             cost: components["schemas"]["MoneyAmount"];
+            /**
+             * Format: date-time
+             * @description Start of the booked delivery slot; null for a pickup and for a store without a schedule
+             */
+            slotStart: string | null;
+            /**
+             * Format: date-time
+             * @description End of the booked delivery slot; null when `slotStart` is
+             */
+            slotEnd: string | null;
             /** @description Delivery address; null for a pickup */
             address: string | null;
             /** @description Delivery point; null for a pickup and for orders placed before delivery zones */
@@ -8515,6 +8687,54 @@ export interface operations {
             };
         };
     };
+    Cart_deliverySlots: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The token `POST /cart` returned */
+                "X-Cart-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CartDeliverySlots"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown or expired cart */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The cart has no active store */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     Cart_setLocation: {
         parameters: {
             query?: never;
@@ -8768,6 +8988,236 @@ export interface operations {
             };
         };
     };
+    DeliverySlots_schedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverySchedule"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown location */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    DeliverySlots_replaceSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceDeliveryScheduleRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverySchedule"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `locations:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown location */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The location is a warehouse */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    DeliverySlots_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverySlots"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown location */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    DeliverySlots_override: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                /** @description Start instant of a schedule window, ISO 8601 (URL-encode `+`) */
+                startsAt: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideSlotCapacityRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverySlot"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `locations:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown location, or no such slot */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The location is a warehouse, or the slot is past */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     Orders_list: {
         parameters: {
             query?: {
@@ -8862,7 +9312,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description The cart is not ready (the message lists the issues), or courier delivery is not available for the address */
+            /** @description The cart is not ready (the message lists the issues), or courier delivery is not available for the address, or the delivery slot is missing, unknown, too soon or full */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -163,3 +163,96 @@ export const replaceDeliveryZones = createServerFn({ method: 'POST' })
       return { ok: true, zones: data };
     },
   );
+
+export type DeliverySchedule = ApiSchemas['DeliverySchedule'];
+export type DeliverySlots = ApiSchemas['DeliverySlots'];
+export type DeliverySlot = ApiSchemas['DeliverySlot'];
+
+/** The store's weekly delivery schedule, or null when the API answers 404. */
+export const getDeliverySchedule = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .validator(z.object({ id: idSchema }))
+  .handler(
+    async ({ context, data: { id } }): Promise<DeliverySchedule | null> => {
+      const { data, response } = await context.api.GET(
+        '/locations/{id}/delivery-schedule',
+        { params: { path: { id } } },
+      );
+      if (data) return data;
+      onUnauthorized(response);
+      if (response.status === 404) return null;
+      throw new Error(`API responded ${response.status}`);
+    },
+  );
+
+/** The store's slots for the next 14 days, or null when the API answers 404. */
+export const getDeliverySlots = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .validator(z.object({ id: idSchema }))
+  .handler(async ({ context, data: { id } }): Promise<DeliverySlots | null> => {
+    const { data, response } = await context.api.GET(
+      '/locations/{id}/delivery-slots',
+      { params: { path: { id } } },
+    );
+    if (data) return data;
+    onUnauthorized(response);
+    if (response.status === 404) return null;
+    throw new Error(`API responded ${response.status}`);
+  });
+
+// Mirrors the schedule request of apps/api/src/fulfillment/fulfillment.contract.ts.
+const timeOfDaySchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+/** Replaces the whole schedule; the editor only shows it for stores. */
+export const replaceDeliverySchedule = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(
+    z.object({
+      id: idSchema,
+      windows: z.array(
+        z.object({
+          weekday: z.number().int().min(1).max(7),
+          startsAt: timeOfDaySchema,
+          endsAt: timeOfDaySchema,
+          capacity: z.number().int().min(1).max(1000),
+        }),
+      ),
+    }),
+  )
+  .handler(
+    async ({
+      context,
+      data: { id, windows },
+    }): Promise<{ ok: true; schedule: DeliverySchedule } | Failure> => {
+      const { data, response } = await context.api.PUT(
+        '/locations/{id}/delivery-schedule',
+        { params: { path: { id } }, body: { windows } },
+      );
+      if (!data) return failure(response);
+      return { ok: true, schedule: data };
+    },
+  );
+
+/** Sets (`null` resets) the capacity of one date's slot. */
+export const overrideSlotCapacity = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(
+    z.object({
+      id: idSchema,
+      startsAt: z.iso.datetime(),
+      capacity: z.number().int().min(0).max(1000).nullable(),
+    }),
+  )
+  .handler(
+    async ({
+      context,
+      data: { id, startsAt, capacity },
+    }): Promise<{ ok: true; slot: DeliverySlot } | Failure> => {
+      const { data, response } = await context.api.PUT(
+        '/locations/{id}/delivery-slots/{startsAt}',
+        { params: { path: { id, startsAt } }, body: { capacity } },
+      );
+      if (!data) return failure(response, 'slotPassed');
+      return { ok: true, slot: data };
+    },
+  );

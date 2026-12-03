@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  type AnyPgColumn,
   check,
   doublePrecision,
   index,
@@ -9,6 +10,8 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  smallint,
+  time,
   timestamp,
   uniqueIndex,
   uuid,
@@ -37,9 +40,10 @@ export const shipmentState = pgEnum('shipment_state', [
 /**
  * How an order leaves its store (FUL-01): picked up or delivered by courier.
  * One shipment per order (ADR-2), assembled by the order's store; its
- * delivery options are `shipping_rates` (FUL-02). Slots (FUL-03) and the
- * recipient (FUL-04) arrive with the features that write them. Never
- * deleted, like orders.
+ * delivery options are `shipping_rates` (FUL-02); a courier shipment may hold
+ * a booked delivery slot (FUL-03) and keeps a copy of its window. The
+ * recipient (FUL-04) arrives with the feature that writes it. Never deleted,
+ * like orders.
  */
 export const shipments = pgTable(
   'shipments',
@@ -64,6 +68,13 @@ export const shipments = pgTable(
      */
     deliveryLatitude: doublePrecision('delivery_latitude'),
     deliveryLongitude: doublePrecision('delivery_longitude'),
+    /** The booked delivery slot (courier, FUL-03); null without a schedule. */
+    deliverySlotId: uuid('delivery_slot_id').references(
+      (): AnyPgColumn => deliverySlots.id,
+    ),
+    /** Copy of the slot window, kept when the schedule changes later. */
+    slotStart: timestamp('slot_start', { withTimezone: true }),
+    slotEnd: timestamp('slot_end', { withTimezone: true }),
     publicMetadata: jsonb('public_metadata')
       .$type<Record<string, unknown>>()
       .notNull()
@@ -87,6 +98,11 @@ export const shipments = pgTable(
     check(
       'shipments_delivery_address',
       sql`(${t.method} = 'courier') = (${t.deliveryAddress} is not null) and coalesce(length(trim(${t.deliveryAddress})), 1) > 0`,
+    ),
+    index('shipments_delivery_slot_id_idx').on(t.deliverySlotId),
+    check(
+      'shipments_slot',
+      sql`(${t.deliverySlotId} is null) = (${t.slotStart} is null) and (${t.slotStart} is null) = (${t.slotEnd} is null) and (${t.method} = 'courier' or ${t.slotStart} is null) and (${t.slotStart} is null or ${t.slotStart} < ${t.slotEnd})`,
     ),
     check(
       'shipments_delivery_point',
@@ -178,7 +194,91 @@ export const shippingRates = pgTable(
   ],
 );
 
+/**
+ * A store's weekly delivery windows (FUL-03): per ISO weekday, wall-clock
+ * times in the network time zone, each with a capacity. Replaced as a whole
+ * set per store; concrete dates are `delivery_slots`.
+ */
+export const deliverySchedule = pgTable(
+  'delivery_schedule',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    /** ISO weekday, 1 = Monday. */
+    weekday: smallint('weekday').notNull(),
+    startsAt: time('starts_at').notNull(),
+    endsAt: time('ends_at').notNull(),
+    /** Courier orders one date's window takes. */
+    capacity: integer('capacity').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex('delivery_schedule_location_weekday_start_unique').on(
+      t.locationId,
+      t.weekday,
+      t.startsAt,
+    ),
+    check('delivery_schedule_weekday', sql`${t.weekday} between 1 and 7`),
+    check('delivery_schedule_window', sql`${t.startsAt} < ${t.endsAt}`),
+    check('delivery_schedule_capacity', sql`${t.capacity} between 1 and 1000`),
+  ],
+);
+
+/**
+ * A concrete delivery window of a store on a date (FUL-03). A row exists only
+ * once the window is first booked or its capacity overridden; listing
+ * computes the rest from the schedule. Never deleted.
+ */
+export const deliverySlots = pgTable(
+  'delivery_slots',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+    /** Override: null takes the schedule's capacity, 0 closes the slot. */
+    capacity: integer('capacity'),
+    /** Non-cancelled courier shipments holding this slot. */
+    booked: integer('booked').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex('delivery_slots_location_starts_unique').on(
+      t.locationId,
+      t.startsAt,
+    ),
+    check('delivery_slots_window', sql`${t.startsAt} < ${t.endsAt}`),
+    check(
+      'delivery_slots_capacity',
+      sql`${t.capacity} is null or ${t.capacity} between 0 and 1000`,
+    ),
+    check('delivery_slots_booked', sql`${t.booked} >= 0`),
+  ],
+);
+
 export type ShipmentRow = typeof shipments.$inferSelect;
+export type DeliveryScheduleRow = typeof deliverySchedule.$inferSelect;
+export type DeliverySlotRow = typeof deliverySlots.$inferSelect;
 export type DeliveryZoneRow = typeof deliveryZones.$inferSelect;
 export type ShippingRateRow = typeof shippingRates.$inferSelect;
 export type ShipmentMethod = (typeof shipmentMethod.enumValues)[number];

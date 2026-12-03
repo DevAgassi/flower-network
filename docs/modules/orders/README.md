@@ -56,7 +56,7 @@ flowchart LR
 - History of transitions (`state_changes`): ORD-05. Stock reservations at placement, their release on cancel and the `expire_pickup` worker: ORD-03.
 - Payment guard and automatic `confirm`: PAY-01.
 - `OrderUpdater` recalculating totals after a change: ORD-06.
-- Payments and payment method: PAY-01. Delivery slots and recipient: FUL-03, FUL-04. Delivery cost and zones are done (FUL-02, [Delivery zones](../fulfillment/delivery-zones.md)). Shipments themselves: [Fulfillment](../fulfillment/README.md).
+- Payments and payment method: PAY-01. Recipient: FUL-04. Delivery cost and zones are done (FUL-02, [Delivery zones](../fulfillment/delivery-zones.md)), and so are courier delivery slots (FUL-03, [Delivery slots](../fulfillment/delivery-slots.md#order-placement): `slotStart` in `POST /orders`). Shipments themselves: [Fulfillment](../fulfillment/README.md).
 - Customer accounts (`customer_id`): IAM-03. POS sales (`channel = pos`): POS-01.
 - Outbox events on placement and on transitions (first consumers: NTF-02, POS-03); an admin orders screen; seed orders.
 
