@@ -107,6 +107,30 @@ export const DELIVERY_ZONES = [
   { radiusM: 12000, cost: 25000n, minOrderTotal: 100000n },
 ] as const;
 
+/**
+ * Delivery schedule of every store (FUL-03): Monday to Saturday five
+ * two-hour windows, Sunday two three-hour ones, wall clock of the network
+ * time zone.
+ */
+export const DELIVERY_SCHEDULE = [
+  ...[1, 2, 3, 4, 5, 6].flatMap((weekday) =>
+    [
+      ['10:00', '12:00'],
+      ['12:00', '14:00'],
+      ['14:00', '16:00'],
+      ['16:00', '18:00'],
+      ['18:00', '20:00'],
+    ].map(([startsAt, endsAt]) => ({
+      weekday,
+      startsAt: startsAt!,
+      endsAt: endsAt!,
+      capacity: 4,
+    })),
+  ),
+  { weekday: 7, startsAt: '11:00', endsAt: '14:00', capacity: 3 },
+  { weekday: 7, startsAt: '14:00', endsAt: '17:00', capacity: 3 },
+];
+
 function point(random: Random): { latitude: number; longitude: number } {
   return {
     latitude: Number(random.float(50.36, 50.53).toFixed(6)),

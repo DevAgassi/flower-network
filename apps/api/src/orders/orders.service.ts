@@ -14,6 +14,7 @@ import {
   type Database,
   type Transaction,
 } from '../database/database.module.js';
+import { DeliverySlotsService } from '../fulfillment/delivery-slots.service.js';
 import { DeliveryZonesService } from '../fulfillment/delivery-zones.service.js';
 import type {
   ShipmentRow,
@@ -60,7 +61,13 @@ export interface OrderView {
 
 /** How the customer chose to receive the order. */
 export type ShipmentChoice =
-  { method: 'pickup' } | ({ method: 'courier'; address: string } & GeoPoint);
+  | { method: 'pickup' }
+  | ({
+      method: 'courier';
+      address: string;
+      /** Start of the chosen delivery slot (FUL-03); see `placeFromCart`. */
+      slotStart?: Date;
+    } & GeoPoint);
 
 /** Label of the delivery cost adjustment. */
 const DELIVERY_LABEL = 'Delivery';
@@ -89,6 +96,7 @@ export class OrdersService implements OnModuleInit {
     private readonly transitions: OrderTransitions,
     private readonly shipments: ShipmentsService,
     private readonly deliveryZones: DeliveryZonesService,
+    private readonly deliverySlots: DeliverySlotsService,
     private readonly pricing: PriceCalculator,
   ) {}
 
@@ -150,6 +158,33 @@ export class OrdersService implements OnModuleInit {
       const rates = options.filter(
         (o): o is AvailableShippingOption => o.available,
       );
+      // A store with a schedule takes courier orders only into a slot; the
+      // booking is part of this transaction, so a failed order frees it.
+      let slot: { id: string; startsAt: Date; endsAt: Date } | undefined;
+      if (courier) {
+        const scheduled = await this.deliverySlots.hasSchedule(
+          tx,
+          checkout.locationId,
+        );
+        if (scheduled && !shipment.slotStart) {
+          throw new ConflictException('Choose a delivery slot');
+        }
+        if (!scheduled && shipment.slotStart) {
+          throw new ConflictException('This store has no delivery slots');
+        }
+        if (scheduled) {
+          const booked = await this.deliverySlots.book(
+            tx,
+            checkout.locationId,
+            shipment.slotStart!,
+          );
+          slot = {
+            id: booked.id,
+            startsAt: booked.startsAt,
+            endsAt: booked.endsAt,
+          };
+        }
+      }
       const quote = this.withDelivery(checkout.quote, chosen.cost);
 
       const summaries = await this.catalog.variantSummaries(
@@ -183,6 +218,7 @@ export class OrdersService implements OnModuleInit {
         method: shipment.method,
         address: courier ? shipment.address : undefined,
         point,
+        slot,
         rates,
       });
       const adjustments = rows.adjustments.length

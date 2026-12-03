@@ -60,6 +60,10 @@ const shipmentChoiceSchema = z
       longitude: longitudeSchema.meta({
         description: 'Delivery point, WGS 84 degrees',
       }),
+      slotStart: z.iso.datetime({ offset: true }).optional().meta({
+        description:
+          'Start of the chosen delivery slot, an instant from `GET /cart/delivery-slots`; required when the store has a delivery schedule, refused otherwise',
+      }),
     }),
   ])
   .meta({
@@ -125,6 +129,13 @@ const guestShipmentSchema = z
     cost: moneyAmount.meta({
       description:
         'Delivery cost of the selected rate, frozen at placement; 0 for a pickup',
+    }),
+    slotStart: z.iso.datetime().nullable().meta({
+      description:
+        'Start of the booked delivery slot; null for a pickup and for a store without a schedule',
+    }),
+    slotEnd: z.iso.datetime().nullable().meta({
+      description: 'End of the booked delivery slot; null when `slotStart` is',
     }),
   })
   .meta({

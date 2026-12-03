@@ -107,7 +107,7 @@ export class OrdersController {
   @ApiResponse(
     error(
       HttpStatus.CONFLICT,
-      'The cart is not ready (the message lists the issues), or courier delivery is not available for the address',
+      'The cart is not ready (the message lists the issues), or courier delivery is not available for the address, or the delivery slot is missing, unknown, too soon or full',
     ),
   )
   async place(
@@ -117,7 +117,14 @@ export class OrdersController {
     const { token, view } = await this.orders.placeFromCart(
       cartToken,
       body.contact,
-      body.shipment,
+      body.shipment.method === 'courier'
+        ? {
+            ...body.shipment,
+            slotStart: body.shipment.slotStart
+              ? new Date(body.shipment.slotStart)
+              : undefined,
+          }
+        : body.shipment,
     );
     return { token, order: toGuestDto(view) };
   }
@@ -323,6 +330,8 @@ function shipmentDto({ shipment, selectedRate }: OrderView) {
     method: shipment.method,
     state: shipment.state,
     cost: toMoney(selectedRate.cost),
+    slotStart: shipment.slotStart?.toISOString() ?? null,
+    slotEnd: shipment.slotEnd?.toISOString() ?? null,
   };
 }
 

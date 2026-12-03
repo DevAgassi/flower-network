@@ -21,6 +21,7 @@ Roadmap: CRT-01 ([#54](https://github.com/DevAgassi/flower-network/issues/54)) i
 | `buildCartView`: pure view with issues                    | [`cart-view.ts`](../../../apps/api/src/cart/cart-view.ts)                       | [Cart](cart.md#the-cart-view)         |
 | Public endpoints `/cart`                                  | [`cart.controller.ts`](../../../apps/api/src/cart/cart.controller.ts)           | [Cart](cart.md#endpoints)             |
 | Shipping rate preview `GET /cart/shipping-rates`          | [`cart.controller.ts`](../../../apps/api/src/cart/cart.controller.ts)           | [Cart](cart.md#shipping-rate-preview) |
+| Delivery slot preview `GET /cart/delivery-slots`          | [`cart.controller.ts`](../../../apps/api/src/cart/cart.controller.ts)           | [Cart](cart.md#delivery-slot-preview) |
 | Hourly cleanup of expired carts                           | [`cart-cleanup.service.ts`](../../../apps/api/src/cart/cart-cleanup.service.ts) | [Cart](cart.md#expiry)                |
 
 Tests: [`cart-view.spec.ts`](../../../apps/api/src/cart/cart-view.spec.ts), [`cart.e2e-spec.ts`](../../../apps/api/test/cart.e2e-spec.ts).

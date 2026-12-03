@@ -164,7 +164,8 @@
     "insufficientStock": "There is not enough stock for these lines:",
     "unsupportedImage": "This file is not a JPEG, PNG or WebP image. Other formats (HEIC, PDF, ...) are not accepted.",
     "imageTooLarge": "The file is larger than 15 MB.",
-    "mediaLimitReached": "A product can have at most 20 photos."
+    "mediaLimitReached": "A product can have at most 20 photos.",
+    "slotPassed": "This delivery slot has already started."
   },
   "products": {
     "title": "Products",
@@ -421,6 +422,35 @@
         "minInvalid": "Enter a minimum like 500 or leave it empty.",
         "minTooLarge": "The minimum is too large."
       }
+    },
+    "schedule": {
+      "title": "Delivery schedule",
+      "hint": "Weekly courier delivery windows in the network time zone, each with the number of orders it takes. With windows, a courier order must pick a slot; with none, delivery has no time. Placed orders keep their slot.",
+      "noWindows": "No windows.",
+      "from": "From",
+      "to": "To",
+      "capacity": "Capacity",
+      "fieldLabel": "{field}, {day} window {number}",
+      "add": "Add window",
+      "addFor": "Add a window on {day}",
+      "remove": "Remove",
+      "saved": "Delivery schedule saved.",
+      "problems": {
+        "time": "Enter times like 10:00.",
+        "order": "A window must start before it ends.",
+        "overlap": "Windows of one day must not overlap.",
+        "capacity": "Capacity must be a number from 1 to 1000."
+      }
+    },
+    "slots": {
+      "title": "Upcoming delivery slots",
+      "hint": "The next 14 days. Set a capacity for one date (0 closes the slot) or reset it to the schedule's. Existing bookings are kept.",
+      "empty": "No upcoming slots.",
+      "booked": "{booked} / {capacity} booked",
+      "overridden": "capacity changed",
+      "overrideLabel": "Capacity for {range}, {day}",
+      "set": "Set",
+      "reset": "Reset"
     },
     "create": {
       "title": "Add location",

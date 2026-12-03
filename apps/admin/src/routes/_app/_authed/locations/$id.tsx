@@ -8,6 +8,8 @@ import {
 import { useServerFn } from '@tanstack/react-start';
 import { useTranslations } from 'use-intl';
 import { ConfirmDialog } from '#/components/confirm-dialog';
+import { DeliveryScheduleEditor } from '#/components/delivery-schedule-editor';
+import { DeliverySlotsList } from '#/components/delivery-slots-list';
 import { DeliveryZonesEditor } from '#/components/delivery-zones-editor';
 import {
   LocationForm,
@@ -18,6 +20,8 @@ import { Badge } from '#/components/ui/badge';
 import { Button } from '#/components/ui/button';
 import type { ApiError } from '#/server/failure';
 import {
+  getDeliverySchedule,
+  getDeliverySlots,
   getDeliveryZones,
   getLocation,
   updateLocation,
@@ -28,17 +32,26 @@ export const Route = createFileRoute('/_app/_authed/locations/$id')({
     const location = await getLocation({ data: { id: params.id } });
     if (!location) throw notFound();
     // Only stores deliver; a warehouse has no zones.
-    const zones =
-      location.kind === 'store'
-        ? await getDeliveryZones({ data: { id: params.id } })
-        : null;
-    return { location, zones: zones?.zones ?? null };
+    const store = location.kind === 'store';
+    const [zones, schedule, slots] = store
+      ? await Promise.all([
+          getDeliveryZones({ data: { id: params.id } }),
+          getDeliverySchedule({ data: { id: params.id } }),
+          getDeliverySlots({ data: { id: params.id } }),
+        ])
+      : [null, null, null];
+    return {
+      location,
+      zones: zones?.zones ?? null,
+      schedule: schedule?.windows ?? null,
+      slots: slots?.slots ?? null,
+    };
   },
   component: LocationDetail,
 });
 
 function LocationDetail() {
-  const { location, zones } = Route.useLoaderData();
+  const { location, zones, schedule, slots } = Route.useLoaderData();
   const t = useTranslations('locations.detail');
   const common = useTranslations('common');
   const statuses = useTranslations('locations.statuses');
@@ -144,6 +157,20 @@ function LocationDetail() {
           key={zones.map((z) => z.id).join(',')}
           locationId={location.id}
           zones={zones}
+        />
+      )}
+      {schedule && (
+        <DeliveryScheduleEditor
+          key={schedule.map((w) => w.id).join(',')}
+          locationId={location.id}
+          windows={schedule}
+        />
+      )}
+      {slots && schedule && schedule.length > 0 && (
+        <DeliverySlotsList
+          key={schedule.map((w) => w.id).join(',')}
+          locationId={location.id}
+          slots={slots}
         />
       )}
       <ConfirmDialog

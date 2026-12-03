@@ -61,6 +61,141 @@ export const deliveryZonesSchema = z
   .meta({ id: 'DeliveryZones' });
 export type DeliveryZonesDto = z.infer<typeof deliveryZonesSchema>;
 
+const MAX_WINDOWS_PER_WEEKDAY = 12;
+
+const timeOfDaySchema = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM, 24-hour')
+  .meta({ description: 'Wall-clock time HH:MM in the network time zone' });
+
+const scheduleWindowInputSchema = z
+  .object({
+    weekday: z.number().int().min(1).max(7).meta({
+      description: 'ISO weekday: 1 = Monday … 7 = Sunday',
+    }),
+    startsAt: timeOfDaySchema,
+    endsAt: timeOfDaySchema,
+    capacity: z.number().int().min(1).max(1000).meta({
+      description: 'Courier orders the window takes on one date',
+    }),
+  })
+  .refine((w) => w.startsAt < w.endsAt, 'A window must start before it ends');
+
+/** True when two windows of one weekday overlap or exceed the per-day limit. */
+function hasWindowProblem(
+  windows: readonly z.infer<typeof scheduleWindowInputSchema>[],
+): string | null {
+  for (let weekday = 1; weekday <= 7; weekday++) {
+    const day = windows
+      .filter((w) => w.weekday === weekday)
+      .sort((a, b) => (a.startsAt < b.startsAt ? -1 : 1));
+    if (day.length > MAX_WINDOWS_PER_WEEKDAY) {
+      return `At most ${MAX_WINDOWS_PER_WEEKDAY} windows per weekday`;
+    }
+    for (let i = 1; i < day.length; i++) {
+      if (day[i]!.startsAt < day[i - 1]!.endsAt) {
+        return 'Windows of one weekday must not overlap';
+      }
+    }
+  }
+  return null;
+}
+
+export const replaceDeliveryScheduleRequestSchema = z
+  .object({ windows: z.array(scheduleWindowInputSchema) })
+  .superRefine((value, ctx) => {
+    const problem = hasWindowProblem(value.windows);
+    if (problem) ctx.addIssue({ code: 'custom', message: problem });
+  })
+  .meta({ id: 'ReplaceDeliveryScheduleRequest' });
+export type ReplaceDeliveryScheduleRequest = z.infer<
+  typeof replaceDeliveryScheduleRequestSchema
+>;
+
+export const deliveryScheduleWindowSchema = z
+  .object({
+    id: z.uuid(),
+    weekday: z.number().int(),
+    startsAt: timeOfDaySchema,
+    endsAt: timeOfDaySchema,
+    capacity: z.number().int(),
+  })
+  .meta({ id: 'DeliveryScheduleWindow' });
+
+export const deliveryScheduleSchema = z
+  .object({
+    locationId: z.uuid(),
+    windows: z.array(deliveryScheduleWindowSchema).meta({
+      description: 'By weekday, then start time',
+    }),
+  })
+  .meta({ id: 'DeliverySchedule' });
+export type DeliveryScheduleDto = z.infer<typeof deliveryScheduleSchema>;
+
+export const deliverySlotSchema = z
+  .object({
+    startsAt: z.iso.datetime(),
+    endsAt: z.iso.datetime(),
+    capacity: z.number().int().meta({
+      description: "Effective capacity: the override, else the schedule's",
+    }),
+    booked: z.number().int(),
+    overridden: z.boolean().meta({
+      description: 'True when staff set the capacity for this date',
+    }),
+    available: z.boolean().meta({ description: 'booked < capacity' }),
+  })
+  .meta({ id: 'DeliverySlot' });
+export type DeliverySlotDto = z.infer<typeof deliverySlotSchema>;
+
+export const deliverySlotsSchema = z
+  .object({
+    locationId: z.uuid(),
+    slots: z.array(deliverySlotSchema).meta({
+      description:
+        'The next 14 days in time order; slots less than 60 minutes ahead are left out',
+    }),
+  })
+  .meta({ id: 'DeliverySlots' });
+export type DeliverySlotsDto = z.infer<typeof deliverySlotsSchema>;
+
+export const overrideSlotCapacityRequestSchema = z
+  .object({
+    capacity: z.number().int().min(0).max(1000).nullable().meta({
+      description:
+        "Capacity for this date: 0 closes the slot, null takes the schedule's again",
+    }),
+  })
+  .meta({ id: 'OverrideSlotCapacityRequest' });
+export type OverrideSlotCapacityRequest = z.infer<
+  typeof overrideSlotCapacityRequestSchema
+>;
+
+export const slotStartParamSchema = z.iso.datetime({ offset: true }).meta({
+  description: 'Start instant of a schedule window, ISO 8601 (URL-encode `+`)',
+});
+
+export const cartDeliverySlotsSchema = z
+  .object({
+    slots: z.array(
+      z
+        .object({
+          startsAt: z.iso.datetime(),
+          endsAt: z.iso.datetime(),
+          available: z.boolean().meta({
+            description: 'False when the slot is full or closed',
+          }),
+        })
+        .meta({ id: 'CartDeliverySlot' }),
+    ),
+  })
+  .meta({
+    id: 'CartDeliverySlots',
+    description:
+      "Delivery slots of the cart's store; empty when the store has no schedule",
+  });
+export type CartDeliverySlotsDto = z.infer<typeof cartDeliverySlotsSchema>;
+
 export const courierUnavailableReasonSchema = z
   .enum(['no_delivery', 'address_required', 'out_of_zone', 'below_minimum'])
   .meta({

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import type { Database, Transaction } from '../database/database.module.js';
+import { DeliverySlotsService } from './delivery-slots.service.js';
 import {
   type ShipmentMethod,
   type ShipmentRow,
@@ -28,6 +29,11 @@ export interface NewShipment {
    * rates, the one of `method` selected. Must contain `method`.
    */
   rates: readonly AvailableShippingOption[];
+  /**
+   * The delivery slot booked for this shipment (courier only); its window is
+   * copied onto the shipment. The caller books it, in the same transaction.
+   */
+  slot?: { id: string; startsAt: Date; endsAt: Date };
 }
 
 /** A new shipment with its frozen rates. */
@@ -49,6 +55,8 @@ export type ShipmentApplyResult =
  */
 @Injectable()
 export class ShipmentsService {
+  constructor(private readonly deliverySlots: DeliverySlotsService) {}
+
   /**
    * Inserts the order's shipment, `pending`, with its rates; the rate of the
    * chosen method is selected and its cost is what the order charges.
@@ -61,6 +69,9 @@ export class ShipmentsService {
     if (!input.rates.some((r) => r.method === input.method)) {
       throw new Error(`No ${input.method} rate to select`);
     }
+    if (input.slot && !courier) {
+      throw new Error('Only a courier shipment can hold a delivery slot');
+    }
     const [shipment] = await tx
       .insert(shipments)
       .values({
@@ -70,6 +81,9 @@ export class ShipmentsService {
         deliveryAddress: courier ? input.address! : null,
         deliveryLatitude: courier ? input.point!.latitude : null,
         deliveryLongitude: courier ? input.point!.longitude : null,
+        deliverySlotId: input.slot?.id ?? null,
+        slotStart: input.slot?.startsAt ?? null,
+        slotEnd: input.slot?.endsAt ?? null,
       })
       .returning();
     const rates = await tx
@@ -116,6 +130,9 @@ export class ShipmentsService {
       .set({ state: to })
       .where(eq(shipments.id, shipment.id))
       .returning();
+    if (to === 'cancelled' && shipment.deliverySlotId) {
+      await this.deliverySlots.release(tx, shipment.deliverySlotId);
+    }
     return { applied: true, shipment: updated! };
   }
 

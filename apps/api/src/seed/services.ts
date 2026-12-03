@@ -3,6 +3,7 @@ import { CatalogService } from '../catalog/catalog.service.js';
 import { ProductMediaService } from '../catalog/media.service.js';
 import { OptionTypeService } from '../catalog/option-types.service.js';
 import { TaxonomyService } from '../catalog/taxonomy.service.js';
+import { DeliverySlotsService } from '../fulfillment/delivery-slots.service.js';
 import { DeliveryZonesService } from '../fulfillment/delivery-zones.service.js';
 import { UsersService } from '../identity/users.service.js';
 import { ContentLocales } from '../i18n/content-locales.js';
@@ -18,6 +19,7 @@ import { SuppliersService } from '../procurement/suppliers.service.js';
 export interface SeedServices {
   locations: LocationsService;
   deliveryZones: DeliveryZonesService;
+  deliverySlots: DeliverySlotsService;
   users: UsersService;
   suppliers: SuppliersService;
   catalog: CatalogService;
@@ -39,6 +41,7 @@ export function resolveServices(app: INestApplicationContext): SeedServices {
   return {
     locations: get(LocationsService),
     deliveryZones: get(DeliveryZonesService),
+    deliverySlots: get(DeliverySlotsService),
     users: get(UsersService),
     suppliers: get(SuppliersService),
     catalog: get(CatalogService),

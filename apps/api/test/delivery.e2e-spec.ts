@@ -498,6 +498,8 @@ describe('Delivery zones and shipping rates (e2e)', () => {
         method: 'courier',
         state: 'pending',
         cost: '10000',
+        slotStart: null,
+        slotEnd: null,
       });
       await putZones('owner', SHOP, ZONES).expect(200);
     });

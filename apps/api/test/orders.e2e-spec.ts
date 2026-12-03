@@ -336,6 +336,8 @@ describe('Orders (e2e)', () => {
       method: 'pickup',
       state: 'pending',
       cost: '0',
+      slotStart: null,
+      slotEnd: null,
     });
     const rows = await db
       .select({ id: orders.id })
@@ -605,6 +607,8 @@ describe('Orders (e2e)', () => {
         method: 'courier',
         state: 'shipped',
         cost: '0',
+        slotStart: null,
+        slotEnd: null,
       });
       expect(JSON.stringify(guest.body)).not.toContain(courier.address);
 

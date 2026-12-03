@@ -13,6 +13,8 @@ import {
   type Transaction,
 } from '../database/database.module.js';
 import { AvailabilityService } from '../inventory/availability.service.js';
+import type { Slot } from '../fulfillment/delivery-slots.js';
+import { DeliverySlotsService } from '../fulfillment/delivery-slots.service.js';
 import { DeliveryZonesService } from '../fulfillment/delivery-zones.service.js';
 import type {
   GeoPoint,
@@ -64,6 +66,7 @@ export class CartService {
     private readonly pricing: PriceCalculator,
     private readonly locations: LocationsService,
     private readonly deliveryZones: DeliveryZonesService,
+    private readonly deliverySlots: DeliverySlotsService,
   ) {}
 
   /** A new empty cart; the token is returned only here. */
@@ -103,6 +106,18 @@ export class CartService {
       point,
       goodsTotal: quote.itemTotal + quote.adjustmentTotal,
     });
+  }
+
+  /**
+   * Delivery slots of the cart's store for the checkout (FUL-03); empty when
+   * the store has no schedule. `409` when the cart has no active store.
+   */
+  async deliverySlotsOf(token: string): Promise<Slot[]> {
+    const cart = await this.load(token);
+    if ((await this.storeOf(cart, this.db)) !== 'active') {
+      throw new ConflictException('Choose an active store first');
+    }
+    return this.deliverySlots.slots(this.db, cart.locationId!);
   }
 
   async setLocation(token: string, locationId: string): Promise<CartView> {

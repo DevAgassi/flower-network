@@ -29,10 +29,11 @@ All public (`@Public()`), tag `cart`. Every write answers with the fresh [cart v
 | `PUT`    | `/cart/items/{variantId}` | `{ qty }`         | **set** the quantity, adding the line when missing (idempotent)           |
 | `DELETE` | `/cart/items/{variantId}` | —                 | remove the line; `200` also when it was not there                         |
 | `GET`    | `/cart/shipping-rates`    | —                 | [shipping options](#shipping-rate-preview); query `latitude`, `longitude` |
+| `GET`    | `/cart/delivery-slots`    | —                 | [delivery slots](#delivery-slot-preview) of the cart's store              |
 
 Limits: `qty` is an integer 1–99 (`400` otherwise); at most 50 lines (`409` for a new line beyond). `PUT` of an item refuses (`400`) a variant that is not storefront-visible (`CatalogService.storefrontVisible`: live, sellable, of an active product) or has no price. Stock is not checked on a write: the customer may still switch the store.
 
-`GET /cart/shipping-rates` returns `{ options }`, not the cart view.
+`GET /cart/shipping-rates` returns `{ options }` and `GET /cart/delivery-slots` returns `{ slots }`, not the cart view.
 
 `PUT` sets rather than adds, so a retried request does not double the quantity. "Add one more" is `PUT` with the current quantity + 1.
 
@@ -68,6 +69,10 @@ A line has at most one issue, in that order. `checkoutReady` is true only with n
 `GET /cart/shipping-rates?latitude&longitude` (public, header `X-Cart-Token`) shows what delivery would cost now. Send both coordinates or none (`400` otherwise); without a point the courier option is `address_required`. `409` when the cart has no active store; `404` for an unknown cart.
 
 It answers `{ options: ShippingOption[] }`, pickup first, then courier, each with `method`, `available`, `cost` (`null` when unavailable), `reason`, `distanceM`, `minOrderTotal` ([options and reasons](../fulfillment/delivery-zones.md#options)). It is a preview on the cart's current goods total: placing the order computes it again and may refuse. The cart calls `DeliveryZonesService`; `CartModule` imports `FulfillmentModule`.
+
+## Delivery slot preview
+
+`GET /cart/delivery-slots` (public, header `X-Cart-Token`) lists the courier delivery slots of the cart's store for the next 14 days: `{ slots: [{ startsAt, endsAt, available }] }`, a full slot with `available: false`, slots less than 60 minutes ahead left out. Empty for a store without a delivery schedule. Capacity and booked counts are not exposed. `409` when the cart has no active store; `404` for an unknown cart. The checkout sends the chosen `startsAt` as `slotStart` of `POST /orders` ([order placement](../fulfillment/delivery-slots.md#order-placement)).
 
 ## Expiry
 

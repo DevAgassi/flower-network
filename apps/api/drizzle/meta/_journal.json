@@ -176,6 +176,13 @@
       "when": 1796063701196,
       "tag": "0024_delivery-zones",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796292206358,
+      "tag": "0025_sharp_lionheart",
+      "breakpoints": true
     }
   ]
 }

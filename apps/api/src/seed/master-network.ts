@@ -11,6 +11,7 @@ import { createSupplierRequestSchema } from '../procurement/procurement.contract
 import {
   buildLocations,
   buildSuppliers,
+  DELIVERY_SCHEDULE,
   DELIVERY_ZONES,
   staffName,
 } from './network-data.js';
@@ -29,8 +30,8 @@ export interface Network {
 }
 
 /**
- * Locations with the stores' delivery zones, staff and suppliers, in this
- * order (staff need location ids).
+ * Locations with the stores' delivery zones and schedules, staff and
+ * suppliers, in this order (staff need location ids).
  */
 export async function createNetwork(
   services: SeedServices,
@@ -61,6 +62,7 @@ export async function createNetwork(
   const storeRows = created.filter((l) => l.kind === 'store');
   for (const row of storeRows) {
     await services.deliveryZones.replace(row.id, DELIVERY_ZONES);
+    await services.deliverySlots.replaceSchedule(row.id, DELIVERY_SCHEDULE);
   }
 
   const newStaff = async (

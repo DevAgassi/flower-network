@@ -20,7 +20,11 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { Request } from 'express';
-import { toShippingOptionDto } from '../fulfillment/fulfillment.contract.js';
+import {
+  type CartDeliverySlotsDto,
+  cartDeliverySlotsSchema,
+  toShippingOptionDto,
+} from '../fulfillment/fulfillment.contract.js';
 import { Public } from '../identity/auth.decorators.js';
 import { apiErrorSchema } from '../openapi/errors.contract.js';
 import type { CartView } from './cart-view.js';
@@ -153,6 +157,33 @@ export class CartController {
       latitude === undefined ? undefined : { latitude, longitude: longitude! },
     );
     return { options: options.map(toShippingOptionDto) };
+  }
+
+  @Get('delivery-slots')
+  @tokenHeader
+  @ApiOperation({
+    summary: 'Delivery slots of the cart store',
+    description:
+      "Public list for the checkout: the next 14 days of the cart's store, slots less than 60 minutes ahead left out, full or closed ones marked `available: false`. Empty when the store has no delivery schedule (courier orders then need no slot). Send the chosen `startsAt` as `slotStart` in `POST /orders`.",
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    standardSchema: cartDeliverySlotsSchema,
+  })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(error(HttpStatus.NOT_FOUND, 'Unknown or expired cart'))
+  @ApiResponse(error(HttpStatus.CONFLICT, 'The cart has no active store'))
+  async deliverySlots(
+    @CartToken() token: string,
+  ): Promise<CartDeliverySlotsDto> {
+    const slots = await this.carts.deliverySlotsOf(token);
+    return {
+      slots: slots.map((s) => ({
+        startsAt: s.startsAt.toISOString(),
+        endsAt: s.endsAt.toISOString(),
+        available: s.available,
+      })),
+    };
   }
 
   @Put('location')
