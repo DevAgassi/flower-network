@@ -23,6 +23,7 @@ import { type StaffRole, users } from '../src/identity/identity.schema.js';
 import { SessionStore } from '../src/identity/session.store.js';
 import { UsersService } from '../src/identity/users.service.js';
 import { locationStocks } from '../src/inventory/inventory.schema.js';
+import { purgeStock } from './stock-helpers.js';
 import { locations } from '../src/locations/locations.schema.js';
 import { LocationsService } from '../src/locations/locations.service.js';
 import {
@@ -210,9 +211,7 @@ describe('Delivery zones and shipping rates (e2e)', () => {
         .where(inArray(carts.tokenHash, cartTokens.map(hashCartToken)));
     }
     if (locationIds.length) {
-      await db
-        .delete(locationStocks)
-        .where(inArray(locationStocks.locationId, locationIds));
+      await purgeStock(db, locationIds);
     }
     for (const id of userIds) await app.get(SessionStore).revokeAll(id);
     if (userIds.length)

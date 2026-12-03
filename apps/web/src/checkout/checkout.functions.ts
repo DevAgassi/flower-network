@@ -16,6 +16,7 @@ import {
   type SlotGroup,
   checkoutErrorCode,
   groupSlots,
+  pickupByText,
   slotText,
 } from './checkout-logic';
 
@@ -256,6 +257,8 @@ export type GuestOrderView = {
   method: ApiGuestOrder['shipment']['method'];
   /** Delivery slot in the network time zone; null without one. */
   slotText: string | null;
+  /** Pickup deadline while the order is ready for pickup; null otherwise. */
+  pickupByText: string | null;
   items: {
     id: string;
     productName: string;
@@ -302,6 +305,14 @@ export const getGuestOrder = createServerFn({ method: 'GET' })
           ? slotText(
               shipment.slotStart,
               shipment.slotEnd,
+              settings.timeZone,
+              contentLocale(data.locale),
+            )
+          : null,
+      pickupByText:
+        order.state === 'ready_for_pickup' && order.pickupExpiresAt
+          ? pickupByText(
+              order.pickupExpiresAt,
               settings.timeZone,
               contentLocale(data.locale),
             )

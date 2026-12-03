@@ -355,6 +355,7 @@ function toGuestDto(view: OrderView): GuestOrderDto {
     shipment: shipmentDto(view),
     locationId: order.locationId,
     placedAt: order.placedAt.toISOString(),
+    pickupExpiresAt: order.pickupExpiresAt?.toISOString() ?? null,
     items: items.map(toItemDto),
     adjustments: adjustments.map((a) => ({
       orderItemId: a.orderItemId,

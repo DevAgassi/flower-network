@@ -66,6 +66,7 @@ export interface NewLocation {
   latitude?: number;
   longitude?: number;
   phone?: string;
+  pickupHoldHours?: number;
   hours: OpeningHours[];
 }
 
@@ -77,6 +78,7 @@ export interface LocationChanges {
   latitude?: number | null;
   longitude?: number | null;
   phone?: string | null;
+  pickupHoldHours?: number;
   /** Replaces the whole week. */
   hours?: OpeningHours[];
   translations?: TranslationsPatch<'name' | 'address'>;
@@ -233,6 +235,22 @@ export class LocationsService {
     };
   }
 
+  /**
+   * Hours a ready pickup order of this location waits before it expires
+   * (ORD-03); `404` for an unknown id. Reads in `db` when given.
+   */
+  async pickupHoldHours(
+    id: string,
+    db: Database | Transaction = this.db,
+  ): Promise<number> {
+    const [row] = await db
+      .select({ hours: locations.pickupHoldHours })
+      .from(locations)
+      .where(eq(locations.id, id));
+    if (!row) throw new NotFoundException('Location not found');
+    return row.hours;
+  }
+
   async get(id: string): Promise<LocationWithHours> {
     const [row] = await this.db
       .select()
@@ -256,6 +274,7 @@ export class LocationsService {
           latitude: input.latitude,
           longitude: input.longitude,
           phone: input.phone,
+          pickupHoldHours: input.pickupHoldHours,
         })
         .returning();
       await insertHours(tx, row.id, input.hours);

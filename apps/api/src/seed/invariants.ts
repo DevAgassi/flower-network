@@ -618,6 +618,35 @@ export const INVARIANTS: readonly Invariant[] = [
         or not exists (select 1 from pg_timezone_names where name = time_zone)
     `,
   },
+  {
+    name: 'reserved_qty_matches_reservations',
+    description:
+      'location_stocks.reserved_qty equals the sum of the active reservations of its key',
+    query: sql`
+      select coalesce(s.location_id, r.location_id) as location_id,
+        coalesce(s.variant_id, r.variant_id) as variant_id,
+        s.reserved_qty, r.reserved_sum
+      from location_stocks s
+      full join (
+        select location_id, variant_id, sum(qty)::int as reserved_sum
+        from stock_reservations where state = 'active'
+        group by location_id, variant_id
+      ) r on r.location_id = s.location_id and r.variant_id = s.variant_id
+      where coalesce(s.reserved_qty, -1) <> coalesce(r.reserved_sum, 0)
+    `,
+  },
+  {
+    name: 'no_active_reservation_of_closed_order',
+    description:
+      'no active reservation belongs to an order that is completed, cancelled, expired or already with the courier',
+    query: sql`
+      select r.id, r.source_id, o.state
+      from stock_reservations r
+      join orders o on o.id = r.source_id
+      where r.source_type = 'order' and r.state = 'active'
+        and o.state in ('completed', 'cancelled', 'pickup_expired', 'in_delivery')
+    `,
+  },
 ];
 
 export interface InvariantResult {

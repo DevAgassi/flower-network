@@ -21,6 +21,7 @@ const REFUSALS: readonly [string, CheckoutErrorCode][] = [
   ['Cart is not ready for checkout', 'cart_not_ready'],
   ['Choose an active store first', 'cart_not_ready'],
   ['Cart not found', 'cart_not_ready'],
+  ['Insufficient stock', 'cart_not_ready'],
   ['This store does not deliver', 'no_delivery'],
   ['Courier delivery needs the delivery point', 'address_required'],
   ["outside the store's delivery zones", 'out_of_zone'],
@@ -200,6 +201,22 @@ export function slotText(
     month: 'long',
   }).format(new Date(startsAt));
   return `${date}, ${slotRange(startsAt, endsAt, timeZone, locale)}`;
+}
+
+/** Deadline of a ready pickup order for the order page, e.g. `Mon, 5 May, 18:00`. */
+export function pickupByText(
+  expiresAt: string,
+  timeZone: string,
+  locale: string,
+): string {
+  return new Intl.DateTimeFormat(locale, {
+    timeZone,
+    weekday: 'short',
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(expiresAt));
 }
 
 /**

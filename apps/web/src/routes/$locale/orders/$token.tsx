@@ -67,6 +67,12 @@ function OrderStatus() {
         )}
       </dl>
 
+      {order.pickupByText && (
+        <p className="mt-4 font-semibold">
+          {t('pickupBy', { date: order.pickupByText })}
+        </p>
+      )}
+
       <h2 className="mt-6 text-xl font-semibold">{t('items')}</h2>
       <ul className="mt-2 divide-y">
         {order.items.map((item) => (

@@ -81,11 +81,11 @@ STF-03. Code: [`cart/`](../../../apps/web/src/cart/), [`checkout/`](../../../app
 - Shipping options are re-read from the API when the pin moves, debounced 300 ms; a latest-request guard drops answers of older requests.
 - Delivery slots are grouped by day in the network time zone. Distance, money and slot texts are formatted on the server (same CLDR reason as prices).
 - Optional recipient (name, phone), card message and the anonymous flag ([Shipments](../fulfillment/shipments.md)).
-- `409` (and `400`) from `POST /orders` is mapped by `checkoutErrorCode` from the API message text to a localized code (`cart_not_ready`, `out_of_zone`, `below_minimum`, `slot_unavailable`, …); unknown messages become `invalid` (`400`) or `unknown`.
+- `409` (and `400`) from `POST /orders` is mapped by `checkoutErrorCode` from the API message text to a localized code (`cart_not_ready` (also for the `Insufficient stock` refusal of the reservation), `out_of_zone`, `below_minimum`, `slot_unavailable`, …); unknown messages become `invalid` (`400`) or `unknown`.
 
 ### Order status page
 
-`/{locale}/orders/{token}` shows the guest view of an order (number, state, store, method, slot, lines, totals); staff-only data is not part of it. The token is in the storefront URL by decision: the guest link is the customer's only handle on the order. The page is `noindex` and its `head` calls `seoHead` without `path`, so there is no canonical, `hreflang` or `og:url` that would repeat the token.
+`/{locale}/orders/{token}` shows the guest view of an order (number, state, store, method, slot, lines, totals; while the order is `ready_for_pickup` it shows "Pick up by …" from `pickupExpiresAt`); staff-only data is not part of it. The token is in the storefront URL by decision: the guest link is the customer's only handle on the order. The page is `noindex` and its `head` calls `seoHead` without `path`, so there is no canonical, `hreflang` or `og:url` that would repeat the token.
 
 ## SEO
 

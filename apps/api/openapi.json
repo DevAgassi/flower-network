@@ -9749,6 +9749,12 @@
             "nullable": true,
             "type": "string"
           },
+          "pickupHoldHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 168,
+            "description": "Hours a ready pickup order waits for the customer before it expires (1..168, default 24)"
+          },
           "hours": {
             "type": "array",
             "items": {
@@ -9782,6 +9788,7 @@
           "latitude",
           "longitude",
           "phone",
+          "pickupHoldHours",
           "hours",
           "translations",
           "createdAt",
@@ -9881,6 +9888,11 @@
             "pattern": "^\\+?[0-9 ()-]{5,31}$",
             "example": "+380 44 123 45 67"
           },
+          "pickupHoldHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 168
+          },
           "hours": {
             "default": [],
             "maxItems": 7,
@@ -9941,6 +9953,11 @@
             "type": "string",
             "pattern": "^\\+?[0-9 ()-]{5,31}$",
             "example": "+380 44 123 45 67"
+          },
+          "pickupHoldHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 168
           },
           "hours": {
             "maxItems": 7,
@@ -15313,6 +15330,13 @@
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           },
+          "pickupExpiresAt": {
+            "nullable": true,
+            "description": "Deadline set when a pickup order becomes ready: it expires if nobody collects it by then. Kept after the order leaves ready_for_pickup; null for courier orders and before mark_ready",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
           "adjustments": {
             "type": "array",
             "items": {
@@ -15354,6 +15378,7 @@
           "shipmentState",
           "locationId",
           "placedAt",
+          "pickupExpiresAt",
           "adjustments",
           "itemTotal",
           "adjustmentTotal",
@@ -15671,6 +15696,13 @@
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           },
+          "pickupExpiresAt": {
+            "nullable": true,
+            "description": "Deadline set when a pickup order becomes ready: it expires if nobody collects it by then. Kept after the order leaves ready_for_pickup; null for courier orders and before mark_ready",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
           "adjustments": {
             "type": "array",
             "items": {
@@ -15718,6 +15750,7 @@
           "shipmentState",
           "locationId",
           "placedAt",
+          "pickupExpiresAt",
           "adjustments",
           "itemTotal",
           "adjustmentTotal",

@@ -25,14 +25,14 @@ The token is **stored as is**, unlike the cart token (SHA-256 only). Notificatio
 
 Tag `orders`.
 
-| Method | Path                           | Access                         | What                                                                                                                                                  |
-| ------ | ------------------------------ | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST` | `/orders`                      | public, header `X-Cart-Token`  | place the cart → `201 { token, order }` (guest view); body `{ contact: { name, phone, email? }, shipment }`                                           |
-| `GET`  | `/orders/guest`                | public, header `X-Order-Token` | guest view: number, states, store, lines, adjustments, totals, `shipment: { method, state, cost }` — **no contact data, no address**                  |
-| `GET`  | `/orders`                      | `orders:read`                  | cursor page of summaries (with `shipmentState`), newest first; `?locationId`, `?state`                                                                |
-| `GET`  | `/orders/{number}`             | `orders:read`                  | staff view: guest view + `channel`, `contact`, line `unitCost` / `cost`, `shipment: { method, state, address, cost, latitude, longitude, distanceM }` |
-| `POST` | `/orders/{number}/transitions` | `orders:fulfil`                | body `{ event }`: `confirm`, `start_assembly`, `mark_ready`, `dispatch`, `complete` → staff view                                                      |
-| `POST` | `/orders/{number}/cancel`      | `orders:cancel`                | cancel → staff view                                                                                                                                   |
+| Method | Path                           | Access                         | What                                                                                                                                                                           |
+| ------ | ------------------------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST` | `/orders`                      | public, header `X-Cart-Token`  | place the cart → `201 { token, order }` (guest view); body `{ contact: { name, phone, email? }, shipment }`                                                                    |
+| `GET`  | `/orders/guest`                | public, header `X-Order-Token` | guest view: number, states, store, `pickupExpiresAt`, lines, adjustments, totals, `shipment: { method, state, cost }` — **no contact data, no address**                        |
+| `GET`  | `/orders`                      | `orders:read`                  | cursor page of summaries (with `shipmentState`), newest first; `?locationId`, `?state`                                                                                         |
+| `GET`  | `/orders/{number}`             | `orders:read`                  | staff view: guest view (with `pickupExpiresAt`) + `channel`, `contact`, line `unitCost` / `cost`, `shipment: { method, state, address, cost, latitude, longitude, distanceM }` |
+| `POST` | `/orders/{number}/transitions` | `orders:fulfil`                | body `{ event }`: `confirm`, `start_assembly`, `mark_ready`, `dispatch`, `complete` → staff view                                                                               |
+| `POST` | `/orders/{number}/cancel`      | `orders:cancel`                | cancel → staff view                                                                                                                                                            |
 
 - `shipment` is `{ method: 'pickup' }` or `{ method: 'courier', address, latitude, longitude }` (address 1–500 characters, trimmed; the point is where the courier goes); see [Shipments](../fulfillment/shipments.md#placing). The delivery cost is part of `shipmentTotal` and `total`; see [Delivery zones](../fulfillment/delivery-zones.md#delivery-cost-in-the-order).
 - `POST /orders`: `400` bad header or body (including a missing or invalid `shipment`); `404` unknown or expired cart with no order from it; `409` the cart is not ready, the message lists the cart and line issues (`location_required`, `insufficient_stock (<variantId>)`, …), or the chosen delivery is refused (the store does not deliver, the address is outside the zones, the goods total is below the zone's minimum); nothing is written and the cart is kept.
@@ -50,7 +50,7 @@ Tag `orders`.
 4. Insert, in this order: `orders` (`channel = online`, `state = placed`, `payment_state = pending`, `shipment_state = pending`, `location_id` = the cart's store), `order_items`, the [shipment](../fulfillment/shipments.md) with its rates (`ShipmentsService.create(tx, …)`, from the body's `shipment`, the cart's store, `pending`), then `order_adjustments` (the shipping one gets `shipment_id` and `source_id` = the selected rate id).
 5. `CartService.complete(cartId, tx)` deletes the cart.
 
-ORD-03 adds the stock reservation to the same transaction.
+`StockReservations.reserve` runs after the items are inserted, in the same transaction, for the order's store: `made_to_order` kits reserve their components. Short stock → `409`, nothing is written ([Reservations](../inventory/reservations.md)).
 
 ### Idempotency
 
@@ -89,7 +89,7 @@ stateDiagram-v2
 | `dispatch`       | `assembling`                                            | `in_delivery`      | staff, `orders:fulfil` |
 | `complete`       | `ready_for_pickup`, `in_delivery`                       | `completed`        | staff, `orders:fulfil` |
 | `cancel`         | `placed`, `confirmed`, `assembling`, `ready_for_pickup` | `cancelled`        | staff, `orders:cancel` |
-| `expire_pickup`  | `ready_for_pickup`                                      | `pickup_expired`   | system (ORD-03 worker) |
+| `expire_pickup`  | `ready_for_pickup`                                      | `pickup_expired`   | system (PickupExpiry)  |
 
 - `completed`, `cancelled`, `pickup_expired` are terminal.
 - An order with the courier is not cancelled: a failed delivery is a return (ORD-04).
@@ -115,16 +115,39 @@ The machine lives with the shipment, in [Fulfillment](../fulfillment/shipments.m
 
 ### `OrderTransitions`
 
-[`order-transitions.service.ts`](../../../apps/api/src/orders/order-transitions.service.ts), exported from `OrdersModule`, is the only writer of `state`, `payment_state` and `shipment_state` after placement (rule §8.8). `changeState(tx, orderId, event, actor)` / `changePaymentState(…)` run in the **caller's** transaction, so a transition commits with its consequences (reservation release, payment record):
+[`order-transitions.service.ts`](../../../apps/api/src/orders/order-transitions.service.ts), exported from `OrdersModule`, is the only writer of `state`, `payment_state` and `shipment_state` after placement (rule §8.8). `changeState(tx, orderId, event, actor)` / `changePaymentState(…)` run in the **caller's** transaction, so a transition commits with its consequences (stock reservation, payment record):
 
 1. `SELECT … FOR UPDATE` the order: concurrent transitions of one order serialize, the second sees the first one's result.
 2. Ask the machine; not allowed → `409 Cannot apply <event> to an order that is <state>`.
 3. `changeState` only: apply the mapped shipment event with `ShipmentsService.apply` (locks the shipment row). Refused → `409 Cannot apply dispatch to a pickup order` / `Cannot apply mark_ready to a courier order`, nothing is written.
-4. `UPDATE` `state` and `shipment_state` together (or `payment_state`), return the row.
+4. `UPDATE` `state` and `shipment_state` together (or `payment_state`), return the row. `mark_ready` also sets `pickup_expires_at` = now + the store's `pickup_hold_hours`.
+5. Stock consequences, in the same transaction ([Reservations](../inventory/reservations.md)):
+   - `cancel` and `expire_pickup` release the order's reservations;
+   - the goods leaving the store post the sale: `complete` of a pickup order and `dispatch` of a courier order consume the reservations (`sale_online`, FIFO) and fill `order_items.cost` and `unit_cost` (the cost divided by `qty`, rounded half up). `complete` of a courier order posts nothing. Short physical stock → `409`, the transition is not applied.
 
 `actor` is the staff user id, `null` for the system. Step 4 is where the history row (ORD-05, `state_changes`) and the outbox event (NTF-02, POS-03) go. No event is published yet: there is no consumer.
 
 **Why lock, then decide in TypeScript**, not one `UPDATE … WHERE state IN (…)`: guards that read other fields (the shipment method now, the payment method with PAY-01) stay unit-testable. **Why no library** (XState …): seven and four rows, no nesting or timers.
+
+## Pickup expiry
+
+A ready pickup order waits for the customer for the store's `pickup_hold_hours` ([Stores](../locations/locations.md), default 24, 1–168). The clock starts at `mark_ready`: `orders.pickup_expires_at`.
+
+[`PickupExpiry`](../../../apps/api/src/orders/pickup-expiry.service.ts) is a cron job (`@nestjs/schedule`, every minute, name `order-pickup-expiry`) that runs where `OUTBOX_RELAY` is not `off`, like the cart cleanup:
+
+1. Read up to 100 orders in `ready_for_pickup` with `pickup_expires_at <= now`, oldest first (partial index `orders_pickup_expiry`); repeat while a full batch was expired.
+2. Each order in its own transaction: `SELECT … FOR UPDATE SKIP LOCKED` (an order a staff member is changing is left for the next run), then `OrderTransitions.changeState(tx, id, 'expire_pickup', null)`: state `pickup_expired`, the shipment cancelled, the reservations released.
+3. An order that fails is logged (`warn`) and skipped; the others go on.
+
+**Why a cron sweep over a DB deadline** and not BullMQ delayed jobs: the deadline is a column, so a Redis loss, a missed minute or a changed `pickup_hold_hours` cannot lose or strand an expiry; it only delays it. No new dependency or queue yet (reasons in [#62](https://github.com/DevAgassi/flower-network/issues/62)).
+
+## Decisions (ORD-03)
+
+| Decision                                         | Why                                                                     |
+| ------------------------------------------------ | ----------------------------------------------------------------------- |
+| Cron sweep over BullMQ delayed jobs              | see above                                                               |
+| The sale is posted at handover, not at placement | the goods are in the store until then; a cancel or expiry only releases |
+| The pickup clock starts at `mark_ready`          | the customer is told to come only when the bouquet is ready             |
 
 ## Snapshot
 
@@ -136,14 +159,14 @@ The machine lives with the shipment, in [Fulfillment](../fulfillment/shipments.m
 
 It throws on what an order cannot hold (a caller bug): an unpriced line, a missing variant summary. Shipment-level adjustments are allowed: they carry the `shipment_id` of the order's shipment.
 
-**Cost.** Cost is FIFO over stock batches: known only when the sale consumes them. `unit_cost` and `cost` stay `null` at placement and are set when the sale movement is posted (ORD-03 / completion), like `write_off_items.cost`.
+**Cost.** Cost is FIFO over stock batches: known only when the sale consumes them. `unit_cost` and `cost` stay `null` at placement and are set when the sale is posted at handover (pickup `complete`, courier `dispatch`), like `write_off_items.cost`.
 
 ## Tables
 
-| Table               | Key columns                                                                                                                                                                              | Constraints                                                                                                                                         |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `orders`            | `number`, `token`, `channel`, `location_id`, `state`, `payment_state`, `shipment_state`, `contact_*`, totals, `payment_total` (default 0), `cart_token_hash?`, `*_metadata`, `placed_at` | unique `number`, `token`, `cart_token_hash`; `total = item_total + shipment_total + adjustment_total`, signs of totals                              |
-| `order_items`       | `order_id`, `variant_id`, `product_name`, `sku`, `qty`, `unit_price`, `amount`, `adjustment_total`, `total`, `unit_cost?`, `cost?`                                                       | `amount = unit_price × qty`, `total = amount + adjustment_total ≥ 0`, cost pair both null or both set                                               |
-| `order_adjustments` | `order_id`, `order_item_id?` (null = order level), `shipment_id?` (FK), `source_type`, `source_id?`, `label`, `amount`                                                                   | `order_adjustments_target`: a `shipping` adjustment has `shipment_id`; `shipment_id` and `order_item_id` are never both set; a `promotion` is `≤ 0` |
+| Table               | Key columns                                                                                                                                                                                                    | Constraints                                                                                                                                                                                                  |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `orders`            | `number`, `token`, `channel`, `location_id`, `state`, `payment_state`, `shipment_state`, `contact_*`, totals, `payment_total` (default 0), `cart_token_hash?`, `pickup_expires_at?`, `*_metadata`, `placed_at` | unique `number`, `token`, `cart_token_hash`; partial index `orders_pickup_expiry` on `pickup_expires_at` where `ready_for_pickup`; `total = item_total + shipment_total + adjustment_total`, signs of totals |
+| `order_items`       | `order_id`, `variant_id`, `product_name`, `sku`, `qty`, `unit_price`, `amount`, `adjustment_total`, `total`, `unit_cost?`, `cost?`                                                                             | `amount = unit_price × qty`, `total = amount + adjustment_total ≥ 0`, cost pair both null or both set                                                                                                        |
+| `order_adjustments` | `order_id`, `order_item_id?` (null = order level), `shipment_id?` (FK), `source_type`, `source_id?`, `label`, `amount`                                                                                         | `order_adjustments_target`: a `shipping` adjustment has `shipment_id`; `shipment_id` and `order_item_id` are never both set; a `promotion` is `≤ 0`                                                          |
 
 Enums: `order_state` (all states of init.md §4.5.3, see [States](#states)), `order_payment_state`, `order_shipment_state`, `order_channel` (`online`, `pos`), `adjustment_source`. Orders and their rows are never deleted. Any order locks the network currency (`MoneySourceRegistry`, source `orders`).

@@ -154,6 +154,7 @@
     "store": "Store",
     "method": "Delivery method",
     "slot": "Delivery time",
+    "pickupBy": "Pick up by {date}",
     "items": "Items",
     "sku": "SKU {sku}",
     "adjustments": "Discounts and charges",

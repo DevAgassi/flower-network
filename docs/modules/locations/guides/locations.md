@@ -15,8 +15,9 @@ Open **Locations** in the menu. A location is a **store** (sells at the counter)
 2. Enter the name and choose the kind: store or warehouse.
 3. Enter the address and, optionally, the phone (digits, spaces, `()`, `-` and a leading `+`).
 4. Enter the **latitude** and **longitude**. A store needs both. For a warehouse fill in both or leave both empty. Example: 50.4501.
-5. Set the opening hours (below).
-6. Press **Create**.
+5. For a store, set **Pickup hold, hours**: how long a ready pickup order waits for the customer before it expires (1 to 168, default 24).
+6. Set the opening hours (below).
+7. Press **Create**.
 
 ## Opening hours
 

@@ -126,6 +126,7 @@ function toDto(location: LocationWithHours): LocationDto {
     latitude: location.latitude,
     longitude: location.longitude,
     phone: location.phone,
+    pickupHoldHours: location.pickupHoldHours,
     hours: location.hours,
     translations: location.translations,
     createdAt: location.createdAt.toISOString(),
