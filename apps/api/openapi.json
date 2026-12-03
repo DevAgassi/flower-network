@@ -15047,6 +15047,19 @@
                 "enum": [
                   "pickup"
                 ]
+              },
+              "recipient": {
+                "$ref": "#/components/schemas/ShipmentRecipient"
+              },
+              "cardMessage": {
+                "description": "Text of the greeting card; line breaks allowed",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "isAnonymous": {
+                "description": "Do not tell the recipient who sent the order; only with `recipient`",
+                "type": "boolean"
               }
             },
             "required": [
@@ -15056,6 +15069,19 @@
           {
             "type": "object",
             "properties": {
+              "recipient": {
+                "$ref": "#/components/schemas/ShipmentRecipient"
+              },
+              "cardMessage": {
+                "description": "Text of the greeting card; line breaks allowed",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "isAnonymous": {
+                "description": "Do not tell the recipient who sent the order; only with `recipient`",
+                "type": "boolean"
+              },
               "method": {
                 "type": "string",
                 "enum": [
@@ -15096,6 +15122,26 @@
           }
         ],
         "description": "How the order reaches the customer; the store of the cart assembles it either way"
+      },
+      "ShipmentRecipient": {
+        "description": "Who receives the order when it is not the contact; absent means the contact receives it",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+?[0-9 ()-]{5,31}$",
+            "example": "+380 44 123 45 67"
+          }
+        },
+        "required": [
+          "name",
+          "phone"
+        ]
       },
       "PlacedOrder": {
         "type": "object",
@@ -15634,6 +15680,33 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "recipient": {
+            "nullable": true,
+            "description": "Who receives the order; null when the contact receives it",
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "phone"
+            ],
+            "additionalProperties": false
+          },
+          "cardMessage": {
+            "nullable": true,
+            "description": "Text of the greeting card; null without a card",
+            "type": "string"
+          },
+          "isAnonymous": {
+            "type": "boolean",
+            "description": "Do not tell the recipient who sent the order"
           }
         },
         "required": [
@@ -15645,7 +15718,10 @@
           "address",
           "latitude",
           "longitude",
-          "distanceM"
+          "distanceM",
+          "recipient",
+          "cardMessage",
+          "isAnonymous"
         ],
         "additionalProperties": false
       },

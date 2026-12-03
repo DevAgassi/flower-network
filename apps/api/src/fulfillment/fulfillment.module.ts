@@ -9,9 +9,9 @@ import { ShipmentsService } from './shipments.service.js';
 /**
  * Fulfillment: how an order reaches the customer — shipments with their
  * method and state machine (FUL-01), delivery zones and frozen shipping rates
- * (FUL-02), delivery schedules and slots with capacity (FUL-03). Used by the
+ * (FUL-02), delivery schedules and slots with capacity (FUL-03), the recipient and card on the shipment (FUL-04). Used by the
  * orders and cart modules inside their transactions; it never reads orders
- * or carts itself. Later: recipient (FUL-04).
+ * or carts itself.
  */
 @Module({
   imports: [LocationsModule],

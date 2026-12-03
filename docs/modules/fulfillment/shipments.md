@@ -13,21 +13,30 @@ The shipment of an order: its method, state, address and delivery point. Overvie
 
 `shipments` ([`fulfillment.schema.ts`](../../../apps/api/src/fulfillment/fulfillment.schema.ts)):
 
-| Column                                    | Meaning                                                                                  |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `id`                                      | UUIDv7                                                                                   |
-| `order_id`                                | the order; unique, so one shipment per order (ADR-2)                                     |
-| `location_id`                             | the store that assembles and hands over the order (= the order's store)                  |
-| `method`                                  | enum `shipment_method`: `pickup`, `courier`                                              |
-| `state`                                   | enum `shipment_state`: `pending` (default), `ready`, `shipped`, `delivered`, `cancelled` |
-| `delivery_address`                        | `varchar(500)`; required for `courier`, null for `pickup`                                |
-| `delivery_latitude`, `delivery_longitude` | the delivery point; courier only; null on courier shipments placed before FUL-02         |
-| `public_metadata`, `private_metadata`     | `jsonb`, default `{}`                                                                    |
-| `created_at`, `updated_at`                | `timestamptz`                                                                            |
+| Column                                    | Meaning                                                                                                |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `id`                                      | UUIDv7                                                                                                 |
+| `order_id`                                | the order; unique, so one shipment per order (ADR-2)                                                   |
+| `location_id`                             | the store that assembles and hands over the order (= the order's store)                                |
+| `method`                                  | enum `shipment_method`: `pickup`, `courier`                                                            |
+| `state`                                   | enum `shipment_state`: `pending` (default), `ready`, `shipped`, `delivered`, `cancelled`               |
+| `delivery_address`                        | `varchar(500)`; required for `courier`, null for `pickup`                                              |
+| `delivery_latitude`, `delivery_longitude` | the delivery point; courier only; null on courier shipments placed before FUL-02                       |
+| `recipient_name`, `recipient_phone`       | `varchar(200)`, `varchar(32)`; who receives the order; both null (the contact receives it) or both set |
+| `card_message`                            | `varchar(500)`, null or not blank; line breaks allowed                                                 |
+| `is_anonymous`                            | `boolean not null default false`; do not reveal the sender to the recipient                            |
+| `public_metadata`, `private_metadata`     | `jsonb`, default `{}`                                                                                  |
+| `created_at`, `updated_at`                | `timestamptz`                                                                                          |
 
 CHECK `shipments_delivery_address`: the address exists exactly when the method is `courier`, and is not blank. CHECK `shipments_delivery_point`: the two coordinates are both null or both set, only for `courier`, within latitude and longitude ranges. Shipments are never deleted.
 
-The address is one text field; the coordinates feed the zone check ([Delivery zones](delivery-zones.md)). Each shipment has [`shipping_rates`](delivery-zones.md#frozen-rates), one of them selected. Courier shipments may hold a [delivery slot](delivery-slots.md#booking): `delivery_slot_id` (FK to `delivery_slots`, indexed), `slot_start`, `slot_end` (`timestamptz`, a copy of the slot window, so a later schedule change does not alter the order). CHECK `shipments_slot`: the three are all null or all set, only for `courier`, with `slot_start < slot_end`. Cancelling the shipment releases the slot. Recipient columns come with FUL-04.
+The address is one text field; the coordinates feed the zone check ([Delivery zones](delivery-zones.md)). Each shipment has [`shipping_rates`](delivery-zones.md#frozen-rates), one of them selected. Courier shipments may hold a [delivery slot](delivery-slots.md#booking): `delivery_slot_id` (FK to `delivery_slots`, indexed), `slot_start`, `slot_end` (`timestamptz`, a copy of the slot window, so a later schedule change does not alter the order). CHECK `shipments_slot`: the three are all null or all set, only for `courier`, with `slot_start < slot_end`. Cancelling the shipment releases the slot. Recipient columns: [below](#recipient-and-card).
+
+## Recipient and card
+
+The recipient is often not the buyer. CHECK `shipments_recipient`: name and phone are both null or both set and not blank; the card message is null or not blank; `is_anonymous` is true only with a recipient. Migration [`0026_shipment-recipient.sql`](../../../apps/api/drizzle/0026_shipment-recipient.sql) has no backfill: existing shipments get null and `false`. Values are frozen at placement; there is no edit afterwards.
+
+`is_anonymous` is an instruction to staff, the courier and future notifications not to reveal the sender to the recipient. Staff still see the contact. No recipient means the contact receives the order.
 
 ## States
 
@@ -57,7 +66,7 @@ stateDiagram-v2
 
 [`shipments.service.ts`](../../../apps/api/src/fulfillment/shipments.service.ts). Every method runs in the caller's transaction.
 
-- `create(tx, { orderId, locationId, method, address, point, rates })`: inserts a `pending` shipment and one rate per available option in `rates`, the chosen method selected. Returns `{ shipment, rates, selectedRate }`.
+- `create(tx, { orderId, locationId, method, address, point, recipient, cardMessage, isAnonymous, rates })`: throws on `isAnonymous` without a `recipient`; inserts a `pending` shipment and one rate per available option in `rates`, the chosen method selected. Returns `{ shipment, rates, selectedRate }`.
 - `apply(tx, orderId, event)`: locks the shipment row `FOR UPDATE`, asks the machine and updates the state. Returns `{ applied, shipment }`. A refused event does not throw: the caller explains it.
 - `forOrder(db, orderId)`: reads the order's shipment and its selected rate: `{ shipment, selectedRate }`.
 
@@ -89,17 +98,23 @@ Unit tests check that every order event and the shipment machine agree ("order e
 - `{ "method": "pickup" }`, or
 - `{ "method": "courier", "address": "<1–500 characters, trimmed>", "latitude": <number>, "longitude": <number> }`.
 
-Anything else is `400`. `OrdersService.placeFromCart` computes the [shipping options](delivery-zones.md#options) in the checkout transaction. A chosen method that is not available is `409` with the refusal message (`This store does not deliver`, `The address is outside the store's delivery zones (N m away)`, `Delivery to this address needs a goods total of at least N (minor units)`); nothing is written and the cart is kept. Otherwise it inserts, in this order: the order, its items, the shipment with its rates (the cart's store, `pending`), then the adjustments. A courier cost above 0 adds a `shipping` adjustment labelled `Delivery` bound to the shipment ([details](delivery-zones.md#delivery-cost-in-the-order)); a cost of 0 adds none. Pickup without a point stores only the pickup rate. An idempotent retry returns the existing order with its own shipment, whatever the retry's body says.
+Both methods also accept, all optional:
+
+- `recipient`: `{ "name": "<1–200 characters, trimmed>", "phone": "<contact phone rules>" }` (OpenAPI `ShipmentRecipient`);
+- `cardMessage`: 1–500 characters after trim, line breaks allowed;
+- `isAnonymous`: boolean, default `false`.
+
+`isAnonymous: true` without `recipient` is `400` (`isAnonymous needs a recipient`, a refine on `PlaceOrderRequest`). Anything else is `400`. `OrdersService.placeFromCart` computes the [shipping options](delivery-zones.md#options) in the checkout transaction. A chosen method that is not available is `409` with the refusal message (`This store does not deliver`, `The address is outside the store's delivery zones (N m away)`, `Delivery to this address needs a goods total of at least N (minor units)`); nothing is written and the cart is kept. Otherwise it inserts, in this order: the order, its items, the shipment with its rates (the cart's store, `pending`), then the adjustments. A courier cost above 0 adds a `shipping` adjustment labelled `Delivery` bound to the shipment ([details](delivery-zones.md#delivery-cost-in-the-order)); a cost of 0 adds none. Pickup without a point stores only the pickup rate. An idempotent retry returns the existing order with its own shipment, whatever the retry's body says.
 
 ## Views
 
-| View                           | Shipment data                                                                                                                                                          |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Guest (`GET /orders/guest`)    | `shipmentState`, `shipment: { method, state, cost }`, **no address, no coordinates**                                                                                   |
-| Staff (`GET /orders/{number}`) | `shipment: { method, state, address, cost, latitude, longitude, distanceM }`; address and point are `null` for pickup (and for courier shipments placed before FUL-02) |
-| Summaries (`GET /orders`)      | `shipmentState`                                                                                                                                                        |
+| View                           | Shipment data                                                                                                                                                                                                                                                                            |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Guest (`GET /orders/guest`)    | `shipmentState`, `shipment: { method, state, cost }`, **no address, no coordinates, no recipient, no card message, no anonymity flag**                                                                                                                                                   |
+| Staff (`GET /orders/{number}`) | `shipment: { method, state, address, cost, latitude, longitude, distanceM, recipient, cardMessage, isAnonymous }`; address and point are `null` for pickup (and for courier shipments placed before FUL-02); `recipient` is `{ name, phone }` or `null`, `cardMessage` is text or `null` |
+| Summaries (`GET /orders`)      | `shipmentState`                                                                                                                                                                                                                                                                          |
 
-`cost` is the selected rate's frozen cost. Every adjustment, in both views, carries `shipmentId`. The guest view leaves out the address for the same reason as the contact: status links get forwarded.
+`cost` is the selected rate's frozen cost. Every adjustment, in both views, carries `shipmentId`. The guest view leaves out the address and the recipient data for the same reason as the contact: status links get forwarded.
 
 ## Migration backfill
 

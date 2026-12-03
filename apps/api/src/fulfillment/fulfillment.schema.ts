@@ -41,9 +41,9 @@ export const shipmentState = pgEnum('shipment_state', [
  * How an order leaves its store (FUL-01): picked up or delivered by courier.
  * One shipment per order (ADR-2), assembled by the order's store; its
  * delivery options are `shipping_rates` (FUL-02); a courier shipment may hold
- * a booked delivery slot (FUL-03) and keeps a copy of its window. The
- * recipient (FUL-04) arrives with the feature that writes it. Never deleted,
- * like orders.
+ * a booked delivery slot (FUL-03) and keeps a copy of its window. It also
+ * holds the recipient, the greeting card and the anonymity flag (FUL-04),
+ * written at placement and never changed. Never deleted, like orders.
  */
 export const shipments = pgTable(
   'shipments',
@@ -75,6 +75,13 @@ export const shipments = pgTable(
     /** Copy of the slot window, kept when the schedule changes later. */
     slotStart: timestamp('slot_start', { withTimezone: true }),
     slotEnd: timestamp('slot_end', { withTimezone: true }),
+    /** Who receives the order when it is not the contact (FUL-04); both or neither. */
+    recipientName: varchar('recipient_name', { length: 200 }),
+    recipientPhone: varchar('recipient_phone', { length: 32 }),
+    /** Text of the greeting card; null without a card. */
+    cardMessage: varchar('card_message', { length: 500 }),
+    /** Do not tell the recipient who sent the order; needs a recipient. */
+    isAnonymous: boolean('is_anonymous').notNull().default(false),
     publicMetadata: jsonb('public_metadata')
       .$type<Record<string, unknown>>()
       .notNull()
@@ -98,6 +105,10 @@ export const shipments = pgTable(
     check(
       'shipments_delivery_address',
       sql`(${t.method} = 'courier') = (${t.deliveryAddress} is not null) and coalesce(length(trim(${t.deliveryAddress})), 1) > 0`,
+    ),
+    check(
+      'shipments_recipient',
+      sql`(${t.recipientName} is null) = (${t.recipientPhone} is null) and coalesce(length(trim(${t.recipientName})), 1) > 0 and coalesce(length(trim(${t.recipientPhone})), 1) > 0 and coalesce(length(trim(${t.cardMessage})), 1) > 0 and (not ${t.isAnonymous} or ${t.recipientName} is not null)`,
     ),
     index('shipments_delivery_slot_id_idx').on(t.deliverySlotId),
     check(
