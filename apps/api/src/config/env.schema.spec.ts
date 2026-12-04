@@ -1,17 +1,21 @@
 import {
   DEVELOPMENT_DATABASE_URL,
+  DEVELOPMENT_MAIL_FROM,
+  DEVELOPMENT_SMTP_URL,
   DEVELOPMENT_OTLP_ENDPOINT,
   DEVELOPMENT_REDIS_URL,
   DEVELOPMENT_S3,
   parseEnv,
 } from './env.schema.js';
 
-/** The variables production needs besides the database and Redis URLs. */
+/** The variables production needs besides the database and Redis URLs (object storage, email). */
 const PRODUCTION_S3 = {
   S3_BUCKET: 'shop-media',
   S3_ACCESS_KEY: 'key',
   S3_SECRET_KEY: 'secret',
   S3_PUBLIC_URL: 'https://media.example.com',
+  SMTP_URL: 'smtp://mail.example.com:587',
+  MAIL_FROM: 'Shop <no-reply@example.com>',
 };
 
 describe('parseEnv', () => {
@@ -23,6 +27,9 @@ describe('parseEnv', () => {
       REDIS_URL: DEVELOPMENT_REDIS_URL,
       DATABASE_POOL_MAX: 10,
       OUTBOX_RELAY: 'on',
+      NOTIFICATION_CHANNELS: ['email'],
+      SMTP_URL: DEVELOPMENT_SMTP_URL,
+      MAIL_FROM: DEVELOPMENT_MAIL_FROM,
       PAYMENT_PROVIDERS: ['fake'],
       LIQPAY_SANDBOX: false,
       API_PUBLIC_URL: 'http://localhost:3001',
@@ -84,6 +91,9 @@ describe('parseEnv', () => {
       REDIS_URL: 'rediss://cache:6380',
       DATABASE_POOL_MAX: 25,
       OUTBOX_RELAY: 'off',
+      NOTIFICATION_CHANNELS: ['email'],
+      SMTP_URL: 'smtp://mail.example.com:587',
+      MAIL_FROM: 'Shop <no-reply@example.com>',
       PAYMENT_PROVIDERS: [],
       LIQPAY_SANDBOX: false,
       API_PUBLIC_URL: '',
@@ -108,6 +118,57 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ NODE_ENV: 'production' })).toThrow(
       /DATABASE_URL: is required in production[\s\S]*REDIS_URL: is required in production/,
     );
+  });
+
+  describe('NOTIFICATION_CHANNELS', () => {
+    const production = {
+      NODE_ENV: 'production',
+      DATABASE_URL: DEVELOPMENT_DATABASE_URL,
+      REDIS_URL: DEVELOPMENT_REDIS_URL,
+      ...PRODUCTION_S3,
+    };
+    const { SMTP_URL: _smtp, MAIL_FROM: _from, ...withoutMail } = production;
+
+    it('defaults to email, with Mailpit as the development server', () => {
+      const env = parseEnv({});
+      expect(env.NOTIFICATION_CHANNELS).toEqual(['email']);
+      expect(env.SMTP_URL).toBe(DEVELOPMENT_SMTP_URL);
+      expect(env.MAIL_FROM).toBe(DEVELOPMENT_MAIL_FROM);
+    });
+
+    it('is off when empty or none, and refuses unknown names', () => {
+      expect(
+        parseEnv({ NOTIFICATION_CHANNELS: '' }).NOTIFICATION_CHANNELS,
+      ).toEqual([]);
+      expect(
+        parseEnv({ NOTIFICATION_CHANNELS: 'none' }).NOTIFICATION_CHANNELS,
+      ).toEqual([]);
+      expect(() => parseEnv({ NOTIFICATION_CHANNELS: 'sms' })).toThrow(
+        /"sms": expected email or none/,
+      );
+    });
+
+    it('requires SMTP_URL and MAIL_FROM in production while email is listed', () => {
+      expect(() => parseEnv(withoutMail)).toThrow(
+        /SMTP_URL: is required in production[\s\S]*MAIL_FROM: is required in production/,
+      );
+      expect(() =>
+        parseEnv({ ...withoutMail, NOTIFICATION_CHANNELS: 'email' }),
+      ).toThrow(/SMTP_URL/);
+      expect(() => parseEnv(production)).not.toThrow();
+    });
+
+    it('does not need them in production when notifications are off', () => {
+      expect(() =>
+        parseEnv({ ...withoutMail, NOTIFICATION_CHANNELS: 'none' }),
+      ).not.toThrow();
+    });
+
+    it('rejects an SMTP_URL that is not smtp(s)', () => {
+      expect(() => parseEnv({ SMTP_URL: 'http://mail:25' })).toThrow(
+        /SMTP_URL/,
+      );
+    });
   });
 
   describe('PAYMENT_PROVIDERS', () => {

@@ -25,3 +25,7 @@ The new time zone and language show everywhere within about a minute.
 Amounts are stored as whole minor units (for example cents) without a currency next to each one. Changing the currency later would turn every old amount into a different sum. So as soon as the first goods receipt or stock batch exists, the currency field is disabled and the screen explains why. The country, time zone and language can still change at any time.
 
 If you picked the wrong currency before any goods came in, change it now. After the lock, it cannot be changed.
+
+## Check that email works
+
+The **Test email** block on the same page sends a test message to your own address. See [Check that email delivery works](../../notifications/guides/owner.md).

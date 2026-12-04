@@ -12,6 +12,10 @@ export const DEVELOPMENT_REDIS_URL = 'redis://localhost:6379';
 /** OTLP/HTTP endpoint of Jaeger in compose.yaml (development only). */
 export const DEVELOPMENT_OTLP_ENDPOINT = 'http://localhost:4318';
 
+/** Mailpit in compose.yaml: catches every mail (development and tests only). */
+export const DEVELOPMENT_SMTP_URL = 'smtp://localhost:1025';
+export const DEVELOPMENT_MAIL_FROM = 'Flower Network <no-reply@localhost>';
+
 /** The S3 service in compose.yaml (development and tests only). */
 export const DEVELOPMENT_S3 = {
   endpoint: 'http://localhost:9000',
@@ -37,6 +41,11 @@ const optional = <T extends z.ZodType>(schema: T) =>
 /** Payment providers the API can run (ADR-4). */
 export const PAYMENT_PROVIDER_NAMES = ['fake', 'liqpay'] as const;
 export type PaymentProviderName = (typeof PAYMENT_PROVIDER_NAMES)[number];
+
+/** Notification channels the API can run (ADR-5); email first. */
+export const NOTIFICATION_CHANNEL_NAMES = ['email'] as const;
+export type NotificationChannelName =
+  (typeof NOTIFICATION_CHANNEL_NAMES)[number];
 
 /** Express `trust proxy` keywords accepted in TRUST_PROXY. */
 const TRUST_PROXY_KEYWORDS = ['loopback', 'linklocal', 'uniquelocal'];
@@ -132,6 +141,40 @@ function parsePaymentProviders(
 }
 
 /**
+ * NOTIFICATION_CHANNELS: comma-separated channel names, the first is the
+ * default; empty or `none` = notifications off. Returns undefined when not
+ * set (the default is `email`).
+ */
+function parseNotificationChannels(
+  value: string | undefined,
+  ctx: z.RefinementCtx,
+): NotificationChannelName[] | undefined {
+  if (value === undefined) return undefined;
+  const items = value
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (items.length === 0 || (items.length === 1 && items[0] === 'none')) {
+    return [];
+  }
+  const names = NOTIFICATION_CHANNEL_NAMES as readonly string[];
+  const problems = items
+    .map((item) =>
+      item === 'none'
+        ? '"none" cannot be combined with other values'
+        : names.includes(item)
+          ? undefined
+          : `"${item}": expected ${names.join(', ')} or none`,
+    )
+    .filter((problem) => problem !== undefined);
+  if (problems.length) {
+    for (const message of problems) ctx.addIssue({ code: 'custom', message });
+    return z.NEVER;
+  }
+  return [...new Set(items)] as NotificationChannelName[];
+}
+
+/**
  * Environment of the API. Every variable the app reads is declared here;
  * the app does not start when validation fails.
  */
@@ -163,6 +206,16 @@ export const envSchema = z
     LIQPAY_PRIVATE_KEY: optional(z.string().min(1)),
     // 'true' adds `sandbox: 1` to checkouts and counts the `sandbox` status as paid.
     LIQPAY_SANDBOX: optional(z.enum(['true', 'false'])),
+    // Notification channels (ADR-5), comma-separated, the first is the default.
+    // Default `email`; empty or 'none' = notifications off.
+    NOTIFICATION_CHANNELS: z
+      .string()
+      .optional()
+      .transform(parseNotificationChannels),
+    // SMTP server and sender of the email channel. Outside production they
+    // default to Mailpit of compose.yaml; required in production with `email`.
+    SMTP_URL: optional(z.url({ protocol: /^smtps?$/ })),
+    MAIL_FROM: optional(z.string().min(3).max(300)),
     // Public base URL of this API (webhook `server_url`) and of the storefront
     // (return page). Default outside production: the local dev servers.
     API_PUBLIC_URL: optional(z.url({ protocol: /^https?$/ })),
@@ -233,6 +286,18 @@ export const envSchema = z
       }
     }
     if (env.NODE_ENV !== 'production') return;
+    if ((env.NOTIFICATION_CHANNELS ?? ['email']).includes('email')) {
+      for (const key of ['SMTP_URL', 'MAIL_FROM'] as const) {
+        if (!env[key]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message:
+              'is required in production when NOTIFICATION_CHANNELS has email (the default)',
+          });
+        }
+      }
+    }
     if (env.PAYMENT_PROVIDERS?.includes('fake')) {
       ctx.addIssue({
         code: 'custom',
@@ -274,6 +339,11 @@ export const envSchema = z
       PAYMENT_PROVIDERS:
         env.PAYMENT_PROVIDERS ??
         (dev ? ['fake' as const] : ([] as PaymentProviderName[])),
+      NOTIFICATION_CHANNELS:
+        env.NOTIFICATION_CHANNELS ?? (['email'] as NotificationChannelName[]),
+      // Required in production (superRefine), so the fallbacks are development only.
+      SMTP_URL: env.SMTP_URL ?? DEVELOPMENT_SMTP_URL,
+      MAIL_FROM: env.MAIL_FROM ?? DEVELOPMENT_MAIL_FROM,
       LIQPAY_SANDBOX: env.LIQPAY_SANDBOX === 'true',
       API_PUBLIC_URL: (
         env.API_PUBLIC_URL ?? (dev ? 'http://localhost:3001' : '')

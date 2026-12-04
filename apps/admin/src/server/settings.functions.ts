@@ -49,3 +49,20 @@ export const updateSettings = createServerFn({ method: 'POST' })
       return failure(response, 'currencyLocked');
     },
   );
+
+/**
+ * Queues a test email to the signed-in owner (the API's default recipient):
+ * the check of the SMTP settings after a deploy. `queued: false` means
+ * notifications are off.
+ */
+export const sendTestEmail = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .handler(
+    async ({ context }): Promise<{ ok: true; queued: boolean } | Failure> => {
+      const { data, response } = await context.api.POST('/notifications/test', {
+        body: {},
+      });
+      if (data) return { ok: true, queued: data.queued };
+      return failure(response);
+    },
+  );

@@ -22,7 +22,7 @@ Before working on a module, read its `docs/modules/<module>/` folder, including 
 
 ```bash
 pnpm install
-pnpm infra:up                          # Docker: PostgreSQL :5433, pgAdmin :5051, Redis, S3, Prometheus, Grafana :3030, Jaeger :16686
+pnpm infra:up                          # Docker: PostgreSQL :5433, pgAdmin :5051, Redis, S3, Mailpit :8025 (SMTP :1025), Prometheus, Grafana :3030, Jaeger :16686
 pnpm db:migrate                        # Drizzle migrations + outbox schema
 pnpm db:seed --profile demo --reset      # fill the database with a simulated network (tiny|demo|volume; --database <name> for a separate one)
 pnpm db:verify                         # check the data invariants, exit 1 on a violation

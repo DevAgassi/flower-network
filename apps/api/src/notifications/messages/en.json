@@ -1,0 +1,11 @@
+{
+  "layout": {
+    "footer": "This message was sent automatically by Flower Network. Please do not reply to it."
+  },
+  "staff": {
+    "test": {
+      "subject": "Test email from Flower Network",
+      "body": "Hello, {name}!\n\nThis is a test message. If you can read it, email delivery of your Flower Network is set up correctly."
+    }
+  }
+}

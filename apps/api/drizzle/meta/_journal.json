@@ -225,6 +225,13 @@
       "when": 1796394166736,
       "tag": "0031_order_adjustment_requested_amount",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796395739727,
+      "tag": "0032_ntf01_notifications",
+      "breakpoints": true
     }
   ]
 }

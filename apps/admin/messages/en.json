@@ -738,7 +738,16 @@
     },
     "search": "Search",
     "noMatches": "Nothing matches the search.",
-    "loadFailed": "Could not load the settings."
+    "loadFailed": "Could not load the settings.",
+    "testEmail": {
+      "title": "Test email",
+      "description": "Send a test message to {email} to check that email delivery works. The message arrives within a minute.",
+      "button": "Send test email",
+      "sending": "Sending...",
+      "queued": "The test email is on its way. Check the inbox.",
+      "off": "Notifications are turned off on this server, nothing was sent.",
+      "failed": "Could not queue the test email. Try again."
+    }
   },
   "stockTransfers": {
     "title": "Stock transfers",

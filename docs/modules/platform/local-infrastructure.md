@@ -11,15 +11,16 @@ Everything the apps need locally runs in Docker, defined in [compose.yaml](../..
 
 ## Services
 
-| Service             | URL / address                                                                     | Login                                                                                  | Used by                                                    |
-| ------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| PostgreSQL 17       | `localhost:5433`, database `flower`                                               | `flower` / `flower`                                                                    | API: all data, outbox                                      |
-| pgAdmin 9           | http://localhost:5051                                                             | none — opens directly, the database is already connected                               | Developers                                                 |
-| Redis 8             | `localhost:6379`                                                                  | —                                                                                      | Sessions and login limits (identity), delayed jobs (later) |
-| S3 storage (RustFS) | API `http://localhost:9000`, console http://localhost:9001, bucket `flower-media` | `flower` / `flower-secret`                                                             | Product media (CAT-05)                                     |
-| Prometheus 3        | http://localhost:9090                                                             | —                                                                                      | Metrics: scrapes API :3001 and worker :9464                |
-| Grafana 13          | http://localhost:3030                                                             | `admin` / `admin`, Prometheus data source and the API overview dashboard preconfigured | Dashboards ([Observability](observability.md))             |
-| Jaeger 2            | UI http://localhost:16686, OTLP/HTTP `localhost:4318`                             | —                                                                                      | Traces ([Observability](observability.md))                 |
+| Service             | URL / address                                                                     | Login                                                                                  | Used by                                                                         |
+| ------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| PostgreSQL 17       | `localhost:5433`, database `flower`                                               | `flower` / `flower`                                                                    | API: all data, outbox                                                           |
+| pgAdmin 9           | http://localhost:5051                                                             | none — opens directly, the database is already connected                               | Developers                                                                      |
+| Redis 8             | `localhost:6379`                                                                  | —                                                                                      | Sessions and login limits (identity), delayed jobs (later)                      |
+| S3 storage (RustFS) | API `http://localhost:9000`, console http://localhost:9001, bucket `flower-media` | `flower` / `flower-secret`                                                             | Product media (CAT-05)                                                          |
+| Prometheus 3        | http://localhost:9090                                                             | —                                                                                      | Metrics: scrapes API :3001 and worker :9464                                     |
+| Grafana 13          | http://localhost:3030                                                             | `admin` / `admin`, Prometheus data source and the API overview dashboard preconfigured | Dashboards ([Observability](observability.md))                                  |
+| Mailpit 1           | SMTP `localhost:1025`, UI http://localhost:8025                                   | —                                                                                      | Catches every email the API sends ([Notifications](../notifications/README.md)) |
+| Jaeger 2            | UI http://localhost:16686, OTLP/HTTP `localhost:4318`                             | —                                                                                      | Traces ([Observability](observability.md))                                      |
 
 ## Commands
 
@@ -39,6 +40,7 @@ Everything the apps need locally runs in Docker, defined in [compose.yaml](../..
 - **Rerun the policy** with `docker compose up s3-init`: it is idempotent (the bucket is created only when missing, the policy is replaced every run).
 - **Prometheus** scrapes the apps on the host through `host.docker.internal` (API `:3001`, worker `:9464`); a target is DOWN while its process is not running. Config: [infra/prometheus/prometheus.yml](../../../infra/prometheus/prometheus.yml).
 - **Grafana** data source and dashboards are provisioned from [infra/grafana/](../../../infra/grafana/) and are read-only in the UI.
+- **Mailpit** accepts every mail and shows it in its web UI; nothing leaves the machine. Mail is kept in memory and is gone after a restart. Ports: `MAILPIT_SMTP_PORT`, `MAILPIT_UI_PORT`.
 - **Jaeger** keeps traces in memory; they are gone after a restart. It is not a Grafana data source: Grafana 13.2's Jaeger plugin still calls the `/api` endpoints that Jaeger 2.23 no longer serves (see the [journal](journal.md)).
 - Image versions are pinned; update them deliberately.
 

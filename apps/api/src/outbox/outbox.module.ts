@@ -12,6 +12,30 @@ import { OutboxRetention } from './outbox-retention.service.js';
 /** PostgreSQL schema that holds the outbox tables (messages, inbox, dead letters). */
 export const OUTBOX_SCHEMA = 'nest_outbox';
 
+/** Exponential backoff of a topic's retries. */
+export interface Backoff {
+  delayMs: number;
+  factor: number;
+  maxDelayMs: number;
+}
+const DEFAULT_BACKOFF: Backoff = {
+  delayMs: 1_000,
+  factor: 2,
+  maxDelayMs: 300_000,
+};
+
+/** Exponential backoff with "equal" jitter (uniform in [d/2, d]), like the library default. */
+export function retryBackoff(
+  attempt: number,
+  topic: string,
+  topicBackoff: Readonly<Record<string, Backoff>> = {},
+): number {
+  const { delayMs, factor, maxDelayMs } =
+    topicBackoff[topic] ?? DEFAULT_BACKOFF;
+  const d = Math.min(delayMs * factor ** (attempt - 1), maxDelayMs);
+  return Math.round(d / 2 + Math.random() * (d / 2));
+}
+
 /**
  * The outbox as modules inject it: `constructor(private readonly outbox: AppOutbox) {}`,
  * then `await this.outbox.add(tx, { topic, key, payload })` inside `db.transaction()`.
@@ -23,6 +47,8 @@ export interface AppOutboxOptions {
   schema?: string;
   /** Overrides OUTBOX_RELAY; tests turn the poll loop off and call relay.runOnce(). */
   relayEnabled?: boolean;
+  /** Retry backoff per topic; topics not listed use the default (1 s, x2, 5 min cap). */
+  topicBackoff?: Record<string, Backoff>;
 }
 
 /**
@@ -40,6 +66,10 @@ export class AppOutboxModule {
         OutboxModule.forRootAsync({
           inject: [AppConfigService],
           useFactory: (config: AppConfigService) => ({
+            retry: {
+              backoff: (attempt, _error, message) =>
+                retryBackoff(attempt, message.topic, options.topicBackoff),
+            },
             relay: {
               enabled:
                 options.relayEnabled ??
