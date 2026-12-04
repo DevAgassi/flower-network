@@ -1,9 +1,12 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   createParamDecorator,
   type ExecutionContext,
   Get,
+  Headers,
+  HttpCode,
   HttpStatus,
   Param,
   Post,
@@ -35,6 +38,11 @@ import {
   guestPaymentSchema,
   type PaymentMethodsDto,
   paymentMethodsSchema,
+  type StartPaymentDto,
+  startPaymentSchema,
+  type WebhookAckDto,
+  webhookAckSchema,
+  webhookProviderSchema,
   type StaffPaymentListDto,
   staffPaymentListSchema,
 } from './payments.contract.js';
@@ -78,15 +86,11 @@ export class PaymentsController {
   @ApiOperation({
     summary: 'Payment methods available at checkout',
     description:
-      'Public. `online` is listed only when a payment provider is configured. `in_store` is only for pickup orders; a courier order must be paid online.',
+      'Public. `online` is listed only when an enabled provider accepts the network currency; `providers` names them, the default first. `in_store` is only for pickup orders; a courier order must be paid online.',
   })
   @ApiResponse({ status: HttpStatus.OK, standardSchema: paymentMethodsSchema })
-  methods(): PaymentMethodsDto {
-    return {
-      methods: this.payments.onlineAvailable
-        ? ['online', 'in_store']
-        : ['in_store'],
-    };
+  methods(): Promise<PaymentMethodsDto> {
+    return this.payments.methods();
   }
 
   @Post('orders/guest/payments')
@@ -99,7 +103,7 @@ export class PaymentsController {
   @ApiOperation({
     summary: 'Pay the order online',
     description:
-      'Public. Opens an online payment for the amount still owed. With the fake provider the payment completes at once and the order is confirmed; with a redirect provider the answer carries `redirectUrl`. Idempotent while an attempt is open: a repeated call returns the same pending payment. A failed attempt may be retried until the payment deadline.',
+      'Public. Opens an online payment for the amount still owed at `provider` (default the first enabled). With the fake provider the payment completes at once and the order is confirmed; with a redirect provider the answer carries `redirectUrl` and the provider webhook settles it. The body is optional. Idempotent while an attempt is open: a repeated call returns the same pending payment (an attempt that never got a redirect URL is first checked at its provider). A failed attempt may be retried until the payment deadline.',
   })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -116,8 +120,32 @@ export class PaymentsController {
   @ApiResponse(
     error(HttpStatus.BAD_GATEWAY, 'The payment provider failed; try again'),
   )
-  async start(@OrderToken() token: string): Promise<GuestPaymentDto> {
-    return toGuestPayment(await this.payments.start(token));
+  async start(
+    @OrderToken() token: string,
+    @Body({ schema: startPaymentSchema.optional() })
+    body: StartPaymentDto | undefined,
+  ): Promise<GuestPaymentDto> {
+    return toGuestPayment(await this.payments.start(token, body));
+  }
+
+  @Post('payments/webhooks/:provider')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Payment provider webhook',
+    description:
+      'Public, called by the payment provider (LiqPay posts `application/x-www-form-urlencoded` with `data` and `signature`). The provider verifies the request itself. `200` when processed or already processed; `400` bad signature or payload (nothing stored); `404` unknown or disabled provider. Not for the storefront.',
+  })
+  @ApiResponse({ status: HttpStatus.OK, standardSchema: webhookAckSchema })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST, 'Bad signature or payload'))
+  @ApiResponse(error(HttpStatus.NOT_FOUND, 'Unknown or disabled provider'))
+  async webhook(
+    @Param('provider', { schema: webhookProviderSchema }) provider: string,
+    @Headers() headers: Record<string, string | string[] | undefined>,
+    @Body() body: unknown,
+  ): Promise<WebhookAckDto> {
+    await this.payments.handleWebhook(provider, { headers, body });
+    return { received: true };
   }
 
   @Get('orders/:number/payments')

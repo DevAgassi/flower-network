@@ -249,7 +249,7 @@ The `Issue` column is filled in once the issue is created.
 | ORD-02 | E_ORD_S3 | State machines: `state`, `payment_state`, `shipment_state` | ORD-01 | done | [#61](https://github.com/DevAgassi/flower-network/issues/61) |
 | ORD-03 | E_ORD_S3 | Stock reservations: pickup hold, expiry sweep, `pickup_expired` | ORD-02, INV-01 | done | [#62](https://github.com/DevAgassi/flower-network/issues/62) |
 | PAY-01 | E_PAY_S3 | Payments model and `PaymentProvider` interface | ORD-01 | done | [#63](https://github.com/DevAgassi/flower-network/issues/63) |
-| PAY-02 | E_PAY_S3 | ADR-4: provider integration, idempotent webhooks (`payment_events`) | PAY-01, PLT-04 | todo | [#64](https://github.com/DevAgassi/flower-network/issues/64) |
+| PAY-02 | E_PAY_S3 | ADR-4: provider integration, idempotent webhooks (`payment_events`) | PAY-01, PLT-04 | done | [#64](https://github.com/DevAgassi/flower-network/issues/64) |
 | FUL-01 | E_FUL_S3 | Shipments: pickup / courier, single fulfilling location (ADR-2) | ORD-01, LOC-01 | done | [#56](https://github.com/DevAgassi/flower-network/issues/56) |
 | FUL-02 | E_FUL_S3 | Delivery zones & pricing (ADR-8), `shipping_rates` with selected rate | FUL-01 | done | [#57](https://github.com/DevAgassi/flower-network/issues/57) |
 | FUL-03 | E_FUL_S3 | Delivery time slots with capacity | FUL-01 | done | [#58](https://github.com/DevAgassi/flower-network/issues/58) |
@@ -272,6 +272,8 @@ The `Issue` column is filled in once the issue is created.
 | FSC-01 | E_FSC_S4 | `FiscalProvider` interface + stub implementation | PAY-01 | todo | [#73](https://github.com/DevAgassi/flower-network/issues/73) |
 | ORD-04 | E_ORD_S4 | Returns: authorizations, return items, reasons; restock or write-off | ORD-02, INV-03 | todo | [#74](https://github.com/DevAgassi/flower-network/issues/74) |
 | PAY-03 | E_PAY_S4 | Refunds | PAY-02, ORD-04 | todo | [#75](https://github.com/DevAgassi/flower-network/issues/75) |
+| PAY-04 | E_PAY_S4 | monobank (Plata by mono) payment provider | PAY-02 | todo | — |
+| PAY-05 | E_PAY_S4 | WayForPay payment provider | PAY-02 | todo | — |
 | ANL-01 | E_ANL_S4 | Materialized views + concurrent refresh cron | ORD-02, INV-03 | todo | [#76](https://github.com/DevAgassi/flower-network/issues/76) |
 | ANL-02 | E_ANL_S4 | Rollup table via outbox, idempotent increments | PLT-04, ORD-02 | todo | [#77](https://github.com/DevAgassi/flower-network/issues/77) |
 | ANL-03 | E_ANL_S4 | Owner dashboard: sales, margin, waste in UAH | ANL-01, ANL-02 | todo | [#78](https://github.com/DevAgassi/flower-network/issues/78) |

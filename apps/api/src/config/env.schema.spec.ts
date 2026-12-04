@@ -23,7 +23,10 @@ describe('parseEnv', () => {
       REDIS_URL: DEVELOPMENT_REDIS_URL,
       DATABASE_POOL_MAX: 10,
       OUTBOX_RELAY: 'on',
-      PAYMENT_PROVIDER: 'fake',
+      PAYMENT_PROVIDERS: ['fake'],
+      LIQPAY_SANDBOX: false,
+      API_PUBLIC_URL: 'http://localhost:3001',
+      STOREFRONT_URL: 'http://localhost:3000',
       LOG_LEVEL: 'info',
       OTEL_EXPORTER_OTLP_ENDPOINT: DEVELOPMENT_OTLP_ENDPOINT,
       METRICS_PORT: 9464,
@@ -81,7 +84,10 @@ describe('parseEnv', () => {
       REDIS_URL: 'rediss://cache:6380',
       DATABASE_POOL_MAX: 25,
       OUTBOX_RELAY: 'off',
-      PAYMENT_PROVIDER: 'none',
+      PAYMENT_PROVIDERS: [],
+      LIQPAY_SANDBOX: false,
+      API_PUBLIC_URL: '',
+      STOREFRONT_URL: '',
       LOG_LEVEL: 'debug',
       OTEL_EXPORTER_OTLP_ENDPOINT: 'http://otel-collector:4318',
       METRICS_PORT: 9100,
@@ -104,29 +110,84 @@ describe('parseEnv', () => {
     );
   });
 
-  describe('PAYMENT_PROVIDER', () => {
+  describe('PAYMENT_PROVIDERS', () => {
     const production = {
       NODE_ENV: 'production',
       DATABASE_URL: DEVELOPMENT_DATABASE_URL,
       REDIS_URL: DEVELOPMENT_REDIS_URL,
       ...PRODUCTION_S3,
     };
+    const liqpay = {
+      PAYMENT_PROVIDERS: 'liqpay',
+      LIQPAY_PUBLIC_KEY: 'pub',
+      LIQPAY_PRIVATE_KEY: 'priv',
+      API_PUBLIC_URL: 'https://api.example.com/',
+      STOREFRONT_URL: 'https://shop.example.com//',
+    };
 
-    it('defaults to fake outside production and none in production', () => {
-      expect(parseEnv({}).PAYMENT_PROVIDER).toBe('fake');
-      expect(parseEnv({ NODE_ENV: 'test' }).PAYMENT_PROVIDER).toBe('fake');
-      expect(parseEnv(production).PAYMENT_PROVIDER).toBe('none');
+    it('defaults to fake outside production and to none in production', () => {
+      expect(parseEnv({}).PAYMENT_PROVIDERS).toEqual(['fake']);
+      expect(parseEnv({ NODE_ENV: 'test' }).PAYMENT_PROVIDERS).toEqual([
+        'fake',
+      ]);
+      expect(parseEnv(production).PAYMENT_PROVIDERS).toEqual([]);
     });
 
-    it('accepts none anywhere and refuses fake in production', () => {
-      expect(parseEnv({ PAYMENT_PROVIDER: 'none' }).PAYMENT_PROVIDER).toBe(
-        'none',
+    it('parses a list: trimmed, deduplicated, order kept', () => {
+      expect(
+        parseEnv({ ...liqpay, PAYMENT_PROVIDERS: ' liqpay , fake,liqpay ' })
+          .PAYMENT_PROVIDERS,
+      ).toEqual(['liqpay', 'fake']);
+    });
+
+    it('treats an empty value and none as online payment off', () => {
+      expect(parseEnv({ PAYMENT_PROVIDERS: '' }).PAYMENT_PROVIDERS).toEqual([]);
+      expect(parseEnv({ PAYMENT_PROVIDERS: 'none' }).PAYMENT_PROVIDERS).toEqual(
+        [],
+      );
+      expect(() => parseEnv({ PAYMENT_PROVIDERS: 'none,fake' })).toThrow(
+        /cannot be combined/,
+      );
+    });
+
+    it('refuses fake in production and unknown names', () => {
+      expect(() =>
+        parseEnv({ ...production, PAYMENT_PROVIDERS: 'fake' }),
+      ).toThrow(/PAYMENT_PROVIDERS: "fake" is not allowed in production/);
+      expect(() => parseEnv({ PAYMENT_PROVIDERS: 'stripe' })).toThrow(
+        /PAYMENT_PROVIDERS: "stripe"/,
+      );
+    });
+
+    it('requires the LiqPay keys and, in production, both URLs for liqpay', () => {
+      expect(() => parseEnv({ PAYMENT_PROVIDERS: 'liqpay' })).toThrow(
+        /LIQPAY_PUBLIC_KEY: is required[\s\S]*LIQPAY_PRIVATE_KEY: is required/,
       );
       expect(() =>
-        parseEnv({ ...production, PAYMENT_PROVIDER: 'fake' }),
-      ).toThrow(/PAYMENT_PROVIDER: "fake" is not allowed in production/);
-      expect(() => parseEnv({ PAYMENT_PROVIDER: 'stripe' })).toThrow(
-        /PAYMENT_PROVIDER/,
+        parseEnv({
+          ...production,
+          PAYMENT_PROVIDERS: 'liqpay',
+          LIQPAY_PUBLIC_KEY: 'pub',
+          LIQPAY_PRIVATE_KEY: 'priv',
+        }),
+      ).toThrow(
+        /API_PUBLIC_URL: is required[\s\S]*STOREFRONT_URL: is required/,
+      );
+      const env = parseEnv({ ...production, ...liqpay });
+      expect(env).toMatchObject({
+        PAYMENT_PROVIDERS: ['liqpay'],
+        LIQPAY_SANDBOX: false,
+        API_PUBLIC_URL: 'https://api.example.com',
+        STOREFRONT_URL: 'https://shop.example.com',
+      });
+    });
+
+    it('reads LIQPAY_SANDBOX and rejects other values', () => {
+      expect(
+        parseEnv({ ...liqpay, LIQPAY_SANDBOX: 'true' }).LIQPAY_SANDBOX,
+      ).toBe(true);
+      expect(() => parseEnv({ LIQPAY_SANDBOX: 'yes' })).toThrow(
+        /LIQPAY_SANDBOX/,
       );
     });
   });

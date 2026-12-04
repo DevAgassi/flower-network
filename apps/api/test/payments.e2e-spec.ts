@@ -1,8 +1,8 @@
 // Uses the real PostgreSQL and Redis: run `pnpm infra:up` and `pnpm db:migrate`.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { eq, inArray, like } from 'drizzle-orm';
+import { eq, inArray, like, or } from 'drizzle-orm';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
@@ -36,14 +36,19 @@ import {
   orderItems,
   orders,
 } from '../src/orders/orders.schema.js';
+import { LiqPayProvider } from '../src/payments/liqpay-payment.provider.js';
 import {
-  PAYMENT_PROVIDER,
   type CreatePaymentInput,
+  InvalidWebhookError,
+  PAYMENT_PROVIDER_LIST,
   type PaymentProvider,
   type ProviderPaymentResult,
+  type ProviderStatus,
 } from '../src/payments/payment-provider.js';
+import { PaymentReconciliation } from '../src/payments/payment-reconciliation.service.js';
 import { PaymentsService } from '../src/payments/payments.service.js';
-import { payments } from '../src/payments/payments.schema.js';
+import { paymentEvents, payments } from '../src/payments/payments.schema.js';
+import { SettingsService } from '../src/settings/settings.service.js';
 import { payOrder } from './payment-helpers.js';
 import { purgeStock, receiveStock } from './stock-helpers.js';
 
@@ -62,6 +67,7 @@ const courier = {
 /** A provider whose answer the test controls. */
 class TestProvider implements PaymentProvider {
   readonly name = 'test';
+  readonly currencies = ['*'];
   calls = 0;
   inputs: CreatePaymentInput[] = [];
   behave: (input: CreatePaymentInput) => Promise<ProviderPaymentResult> = (
@@ -78,6 +84,10 @@ class TestProvider implements PaymentProvider {
     return this.behave(input);
   }
 
+  parseWebhook(): never {
+    throw new InvalidWebhookError();
+  }
+
   reset(): void {
     this.calls = 0;
     this.inputs = [];
@@ -89,6 +99,30 @@ class TestProvider implements PaymentProvider {
   }
 }
 
+/** The test keys of the LiqPay provider under test. */
+const LIQPAY_PRIVATE = 'test_private';
+const liqpay = new LiqPayProvider({
+  publicKey: 'test_public',
+  privateKey: LIQPAY_PRIVATE,
+  sandbox: false,
+  apiPublicUrl: 'http://localhost:3001',
+});
+
+/** `data` and `signature` the way LiqPay builds them (independent of the provider code). */
+function liqpayForm(
+  params: Record<string, unknown>,
+  privateKey = LIQPAY_PRIVATE,
+) {
+  const data = Buffer.from(JSON.stringify(params)).toString('base64');
+  const signature = createHash('sha1')
+    .update(privateKey + data + privateKey)
+    .digest('base64');
+  return { data, signature };
+}
+
+/** Minor units as LiqPay sends them: a JSON number in major units. */
+const liqpayAmount = (minor: string) => Number(BigInt(minor)) / 100;
+
 describe('Payments (e2e)', () => {
   let app: INestApplication<App>;
   let db: Database;
@@ -96,6 +130,9 @@ describe('Payments (e2e)', () => {
   let OTHER_SHOP: string;
   let counter = 0;
   const provider = new TestProvider();
+  const eventKeys: string[] = [];
+  let liqpayCounter = 0;
+  let currency: string;
   const cartTokens: string[] = [];
   const userIds: string[] = [];
   const sessions: Record<string, string> = {};
@@ -117,6 +154,50 @@ describe('Payments (e2e)', () => {
         .send(body),
   });
   const pay = (token: string) => payOrder(app.getHttpServer(), token);
+  const payWith = (token: string, body: object) => pay(token).send(body);
+
+  /** Posts a LiqPay webhook for `paymentId`; returns the supertest request. */
+  const liqpayWebhook = (
+    paymentId: string,
+    total: string,
+    extra: Record<string, unknown> = {},
+    status = 'success',
+    privateKey = LIQPAY_PRIVATE,
+  ) => {
+    const liqpayId = `${Date.now()}${++liqpayCounter}`;
+    eventKeys.push(`${liqpayId}:${status}`);
+    const params = {
+      status,
+      order_id: paymentId,
+      payment_id: Number(liqpayId),
+      amount: liqpayAmount(total),
+      currency,
+      ...extra,
+    };
+    return {
+      params,
+      send: () =>
+        http()
+          .post('/payments/webhooks/liqpay')
+          .type('form')
+          .send(liqpayForm(params, privateKey)),
+    };
+  };
+  const eventsOf = (paymentId: string) =>
+    db
+      .select()
+      .from(paymentEvents)
+      .where(eq(paymentEvents.paymentId, paymentId));
+
+  /** An online order with an open LiqPay attempt; returns its ids. */
+  const liqpayAttempt = async () => {
+    const order = await onlineOrder();
+    const { body } = await payWith(order.token, {
+      provider: 'liqpay',
+      locale: 'uk',
+    }).expect(201);
+    return { ...order, paymentId: body.id as string, payment: body };
+  };
   const guest = async (token: string) =>
     (await http().get('/orders/guest').set('X-Order-Token', token).expect(200))
       .body;
@@ -209,12 +290,13 @@ describe('Payments (e2e)', () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(PAYMENT_PROVIDER)
-      .useValue(provider)
+      .overrideProvider(PAYMENT_PROVIDER_LIST)
+      .useValue([provider, liqpay])
       .compile();
     app = moduleRef.createNestApplication();
     await app.init();
     db = app.get(DATABASE);
+    currency = (await app.get(SettingsService).get()).currency;
 
     const directory = app.get(LocationsService);
     const shop = (suffix: string) =>
@@ -268,6 +350,26 @@ describe('Payments (e2e)', () => {
             .delete(shippingRates)
             .where(inArray(shippingRates.shipmentId, ourShipments));
         }
+        const ourPayments = (
+          await db
+            .select({ id: payments.id })
+            .from(payments)
+            .where(inArray(payments.orderId, ours))
+        ).map((p) => p.id);
+        if (ourPayments.length || eventKeys.length) {
+          await db
+            .delete(paymentEvents)
+            .where(
+              or(
+                ourPayments.length
+                  ? inArray(paymentEvents.paymentId, ourPayments)
+                  : undefined,
+                eventKeys.length
+                  ? inArray(paymentEvents.eventKey, eventKeys)
+                  : undefined,
+              ),
+            );
+        }
         await db.delete(payments).where(inArray(payments.orderId, ours));
         await db.delete(shipments).where(inArray(shipments.orderId, ours));
         await db.delete(orders).where(inArray(orders.id, ours));
@@ -316,7 +418,10 @@ describe('Payments (e2e)', () => {
 
   it('lists the payment methods publicly', async () => {
     const { body } = await http().get('/payments/methods').expect(200);
-    expect(body).toEqual({ methods: ['online', 'in_store'] });
+    expect(body).toEqual({
+      methods: ['online', 'in_store'],
+      providers: ['test', 'liqpay'],
+    });
   });
 
   describe('placement', () => {
@@ -579,6 +684,373 @@ describe('Payments (e2e)', () => {
     });
   });
 
+  describe('providers', () => {
+    it('opens a LiqPay checkout with a signed link back to the order page', async () => {
+      const { token, total, payment } = await liqpayAttempt();
+      expect(payment).toMatchObject({ state: 'pending', amount: total });
+      const url = new URL(payment.redirectUrl);
+      expect(url.origin + url.pathname).toBe(
+        'https://www.liqpay.ua/api/3/checkout',
+      );
+      const data = url.searchParams.get('data')!;
+      const decoded = JSON.parse(Buffer.from(data, 'base64').toString());
+      expect(decoded).toMatchObject({
+        version: 3,
+        public_key: 'test_public',
+        action: 'pay',
+        currency,
+        order_id: payment.id,
+        language: 'uk',
+        server_url: 'http://localhost:3001/payments/webhooks/liqpay',
+      });
+      expect(decoded.amount).toBe(Number(total) / 100);
+      expect(decoded.result_url).toBe(
+        `http://localhost:3000/uk/orders/${token}?payment=return`,
+      );
+      expect(url.searchParams.get('signature')).toBe(
+        createHash('sha1')
+          .update(LIQPAY_PRIVATE + data + LIQPAY_PRIVATE)
+          .digest('base64'),
+      );
+      // The same attempt comes back, whatever provider is asked for.
+      const again = await payWith(token, { provider: 'test' }).expect(201);
+      expect(again.body.id).toBe(payment.id);
+    });
+
+    it('refuses an unknown provider or locale and defaults to the first provider', async () => {
+      const { token } = await onlineOrder();
+      await payWith(token, { provider: 'nope' }).expect(400);
+      await payWith(token, { locale: 'xx' }).expect(400);
+      expect(provider.calls).toBe(0);
+      const ok = await payWith(token, {}).expect(201);
+      expect(ok.body.state).toBe('completed');
+      expect(provider.calls).toBe(1);
+    });
+
+    it('accepts a start without a body', async () => {
+      const { token } = await onlineOrder();
+      await pay(token).expect(201);
+      expect(provider.calls).toBe(1);
+    });
+  });
+
+  describe('webhooks', () => {
+    it('completes the payment, confirms the order and stores one event; a repeat changes nothing', async () => {
+      const { token, total, paymentId, number } = await liqpayAttempt();
+      const hook = liqpayWebhook(paymentId, total);
+      await hook.send().expect(200, { received: true });
+      expect(await guest(token)).toMatchObject({
+        state: 'confirmed',
+        paymentState: 'paid',
+        paymentTotal: total,
+      });
+      const [payment] = await paymentsOf(number);
+      expect(payment).toMatchObject({
+        state: 'completed',
+        providerRef: String(hook.params.payment_id),
+      });
+      const events = await eventsOf(paymentId);
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({
+        provider: 'liqpay',
+        status: 'success',
+        outcome: 'completed',
+      });
+
+      await hook.send().expect(200, { received: true });
+      expect(await eventsOf(paymentId)).toHaveLength(1);
+      expect(await guest(token)).toMatchObject({ paymentTotal: total });
+      // A late failure for the same attempt is stored but cannot undo it.
+      await liqpayWebhook(paymentId, total, {}, 'failure').send().expect(200);
+      expect(await eventsOf(paymentId)).toHaveLength(2);
+      expect((await paymentsOf(number))[0]!.state).toBe('completed');
+    });
+
+    it('marks the attempt failed on a failure webhook and lets the customer pay again', async () => {
+      const { token, paymentId, total, number } = await liqpayAttempt();
+      await liqpayWebhook(
+        paymentId,
+        total,
+        { err_code: 'card_declined', err_description: 'declined' },
+        'failure',
+      )
+        .send()
+        .expect(200);
+      expect(await guest(token)).toMatchObject({
+        state: 'placed',
+        paymentState: 'failed',
+        paymentTotal: '0',
+      });
+      const retry = await payWith(token, { provider: 'liqpay' }).expect(201);
+      expect(retry.body.id).not.toBe(paymentId);
+      expect(retry.body.state).toBe('pending');
+      expect((await paymentsOf(number)).map((p) => p.state).sort()).toEqual([
+        'failed',
+        'pending',
+      ]);
+    });
+
+    it('records a success that arrives after a failure of the same attempt', async () => {
+      const { token, paymentId, total, number } = await liqpayAttempt();
+      await liqpayWebhook(paymentId, total, {}, 'failure').send().expect(200);
+      expect((await paymentsOf(number))[0]!.state).toBe('failed');
+      // The customer retried on LiqPay's page with another card: the money
+      // was taken, so the failed attempt becomes completed.
+      await liqpayWebhook(paymentId, total).send().expect(200);
+      expect((await paymentsOf(number))[0]!.state).toBe('completed');
+      expect(await guest(token)).toMatchObject({
+        state: 'confirmed',
+        paymentState: 'paid',
+        paymentTotal: total,
+      });
+    });
+
+    it('keeps a pending status and an ignored one away from the payment', async () => {
+      const { paymentId, total, number } = await liqpayAttempt();
+      await liqpayWebhook(paymentId, total, {}, 'processing')
+        .send()
+        .expect(200);
+      await liqpayWebhook(paymentId, total, {}, 'reversed').send().expect(200);
+      // `sandbox` pays only when LIQPAY_SANDBOX is on.
+      await liqpayWebhook(paymentId, total, {}, 'sandbox').send().expect(200);
+      const outcomes = (await eventsOf(paymentId)).map((e) => e.outcome).sort();
+      expect(outcomes).toEqual(['ignored', 'ignored', 'pending']);
+      expect((await paymentsOf(number))[0]!.state).toBe('pending');
+    });
+
+    it('answers 400 and stores nothing for a bad signature or payload', async () => {
+      const { paymentId, total, number } = await liqpayAttempt();
+      const before = eventKeys.length;
+      await liqpayWebhook(paymentId, total, {}, 'success', 'wrong_key')
+        .send()
+        .expect(400);
+      await http()
+        .post('/payments/webhooks/liqpay')
+        .type('form')
+        .send({ data: 'e30=', signature: 'x' })
+        .expect(400);
+      await http().post('/payments/webhooks/liqpay').send({}).expect(400);
+      await http().post('/payments/webhooks/liqpay').expect(400);
+      expect(eventKeys.length).toBeGreaterThan(before);
+      expect(await eventsOf(paymentId)).toHaveLength(0);
+      expect((await paymentsOf(number))[0]!.state).toBe('pending');
+    });
+
+    it('stores an event for an unknown payment as ignored', async () => {
+      const key = eventKeys.length;
+      await liqpayWebhook(randomUUID(), '1000').send().expect(200);
+      await liqpayWebhook('not-a-uuid', '1000').send().expect(200);
+      const stored = await db
+        .select()
+        .from(paymentEvents)
+        .where(inArray(paymentEvents.eventKey, eventKeys.slice(key)));
+      expect(stored).toHaveLength(2);
+      for (const event of stored) {
+        expect(event).toMatchObject({ paymentId: null, outcome: 'ignored' });
+      }
+    });
+
+    it('stores a mismatching amount or currency and does not settle', async () => {
+      const { paymentId, total, number, token } = await liqpayAttempt();
+      await liqpayWebhook(paymentId, String(BigInt(total) - 100n))
+        .send()
+        .expect(200);
+      await liqpayWebhook(paymentId, total, { currency: 'XXX' })
+        .send()
+        .expect(200);
+      expect((await eventsOf(paymentId)).map((e) => e.outcome)).toEqual([
+        'mismatch',
+        'mismatch',
+      ]);
+      expect((await paymentsOf(number))[0]!.state).toBe('pending');
+      expect(await guest(token)).toMatchObject({ paymentTotal: '0' });
+    });
+
+    it('treats a payment of another provider as unknown', async () => {
+      const { token, total, number } = await onlineOrder();
+      provider.behave = (input) =>
+        Promise.resolve({
+          status: 'pending',
+          providerRef: `t_${input.paymentId}`,
+          redirectUrl: `https://pay.example/${input.paymentId}`,
+        });
+      const { body } = await pay(token).expect(201);
+      // The attempt belongs to `test`: a signed LiqPay webhook cannot settle it.
+      await liqpayWebhook(body.id, total).send().expect(200);
+      expect((await paymentsOf(number))[0]!.state).toBe('pending');
+      const stored = await db
+        .select()
+        .from(paymentEvents)
+        .where(inArray(paymentEvents.eventKey, eventKeys.slice(-1)));
+      expect(stored[0]).toMatchObject({ paymentId: null, outcome: 'ignored' });
+    });
+
+    it('answers 404 for an unknown provider and 400 where the provider rejects the payload', async () => {
+      await http().post('/payments/webhooks/nope').send({}).expect(404);
+      await http().post('/payments/webhooks/NOPE!').send({}).expect(400);
+      await http().post('/payments/webhooks/test').send({}).expect(400);
+    });
+  });
+
+  describe('orphan attempts and reconciliation', () => {
+    const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+    let fetchStatus: ReturnType<typeof vi.spyOn>;
+    let answers: Map<string, ProviderStatus>;
+
+    beforeEach(() => {
+      answers = new Map();
+      // Only the attempts of this run get an answer; others stay pending.
+      fetchStatus = vi
+        .spyOn(liqpay, 'fetchStatus')
+        .mockImplementation((id: string) =>
+          Promise.resolve(answers.get(id) ?? { status: 'pending' }),
+        );
+    });
+    afterEach(() => fetchStatus.mockRestore());
+
+    /** An open attempt that never got its redirect URL, created `minutes` ago. */
+    const orphan = async (minutes: number) => {
+      const order = await onlineOrder();
+      const [row] = await db
+        .insert(payments)
+        .values({
+          orderId: (await rowOf(order.number)).id,
+          method: 'online_card',
+          provider: 'liqpay',
+          amount: BigInt(order.total),
+          createdAt: ago(minutes),
+        })
+        .returning();
+      return { ...order, paymentId: row!.id };
+    };
+
+    it('opens a new attempt after an orphan the provider does not know', async () => {
+      const { token, paymentId, number } = await orphan(2);
+      answers.set(paymentId, { status: 'not_found' });
+      const { body } = await payWith(token, { provider: 'liqpay' }).expect(201);
+      expect(body.id).not.toBe(paymentId);
+      expect(body).toMatchObject({ state: 'pending' });
+      expect(body.redirectUrl).toContain('liqpay.ua');
+      const rows = await paymentsOf(number);
+      expect(rows.map((p) => p.state).sort()).toEqual(['failed', 'pending']);
+    });
+
+    it('returns the settled payment when the orphan was paid after all', async () => {
+      const { token, paymentId, total } = await orphan(2);
+      answers.set(paymentId, {
+        status: 'completed',
+        providerRef: '777',
+        amount: BigInt(total),
+        currency,
+      });
+      const { body } = await payWith(token, { provider: 'liqpay' }).expect(201);
+      expect(body).toMatchObject({ id: paymentId, state: 'completed' });
+      expect(await guest(token)).toMatchObject({
+        state: 'confirmed',
+        paymentState: 'paid',
+        paymentTotal: total,
+      });
+    });
+
+    it('does not settle an orphan whose provider status has another amount', async () => {
+      const { token, paymentId, total } = await orphan(2);
+      answers.set(paymentId, {
+        status: 'completed',
+        providerRef: '778',
+        amount: BigInt(total) + 1n,
+        currency,
+      });
+      const { body } = await payWith(token, { provider: 'liqpay' }).expect(201);
+      expect(body).toMatchObject({ id: paymentId, state: 'pending' });
+      expect(await guest(token)).toMatchObject({ paymentTotal: '0' });
+    });
+
+    it('leaves a young orphan, a pending one and an unreachable provider alone', async () => {
+      const young = await orphan(0);
+      answers.set(young.paymentId, { status: 'not_found' });
+      expect(
+        (await payWith(young.token, { provider: 'liqpay' }).expect(201)).body
+          .id,
+      ).toBe(young.paymentId);
+      expect(fetchStatus).not.toHaveBeenCalled();
+
+      const stuck = await orphan(2);
+      expect(
+        (await payWith(stuck.token, { provider: 'liqpay' }).expect(201)).body
+          .id,
+      ).toBe(stuck.paymentId);
+
+      const broken = await orphan(2);
+      fetchStatus.mockRejectedValueOnce(new Error('network down'));
+      expect(
+        (await payWith(broken.token, { provider: 'liqpay' }).expect(201)).body
+          .id,
+      ).toBe(broken.paymentId);
+    });
+
+    it('settles a pending attempt from the provider status', async () => {
+      const paid = await liqpayAttempt();
+      const failed = await liqpayAttempt();
+      const young = await liqpayAttempt();
+      const unknownYet = await liqpayAttempt();
+      const abandoned = await liqpayAttempt();
+      const waiting = await liqpayAttempt();
+      for (const [a, minutes] of [
+        [paid, 11],
+        [failed, 11],
+        [unknownYet, 11],
+        [abandoned, 31],
+        [waiting, 40],
+      ] as const) {
+        await db
+          .update(payments)
+          .set({ createdAt: ago(minutes) })
+          .where(eq(payments.id, a.paymentId));
+      }
+      answers.set(paid.paymentId, {
+        status: 'completed',
+        providerRef: '1',
+        amount: BigInt(paid.total),
+        currency,
+      });
+      answers.set(failed.paymentId, {
+        status: 'failed',
+        providerRef: null,
+        reason: 'declined',
+      });
+      answers.set(young.paymentId, {
+        status: 'completed',
+        providerRef: '2',
+        amount: BigInt(young.total),
+        currency,
+      });
+      answers.set(unknownYet.paymentId, { status: 'not_found' });
+      answers.set(abandoned.paymentId, { status: 'not_found' });
+      answers.set(waiting.paymentId, { status: 'pending' });
+
+      const result = await app.get(PaymentReconciliation).reconcile(new Date());
+      expect(result.settled).toBeGreaterThanOrEqual(2);
+      expect(result.abandoned).toBeGreaterThanOrEqual(1);
+
+      const stateOf = async (id: string) =>
+        (await db.select().from(payments).where(eq(payments.id, id)))[0]!;
+      expect(await guest(paid.token)).toMatchObject({
+        state: 'confirmed',
+        paymentState: 'paid',
+      });
+      expect((await stateOf(failed.paymentId)).state).toBe('failed');
+      expect((await stateOf(young.paymentId)).state).toBe('pending');
+      expect((await stateOf(unknownYet.paymentId)).state).toBe('pending');
+      expect(await stateOf(abandoned.paymentId)).toMatchObject({
+        state: 'failed',
+      });
+      expect((await stateOf(waiting.paymentId)).state).toBe('pending');
+      // Settling twice is harmless.
+      await app.get(PaymentReconciliation).reconcile(new Date());
+      expect(await guest(paid.token)).toMatchObject({ paymentState: 'paid' });
+    });
+  });
+
   describe('staff payments list', () => {
     it('shows the payments of an order within the user locations', async () => {
       const { number, token } = await onlineOrder();
@@ -619,21 +1091,21 @@ describe('Payments (e2e)', () => {
   });
 });
 
-describe('Payments with PAYMENT_PROVIDER=none (e2e)', () => {
+describe('Payments with PAYMENT_PROVIDERS empty (e2e)', () => {
   let app: INestApplication<App>;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(PAYMENT_PROVIDER)
-      .useValue(null)
+      .overrideProvider(PAYMENT_PROVIDER_LIST)
+      .useValue([])
       .compile();
     app = moduleRef.createNestApplication();
     await app.init();
-    // What `PAYMENT_PROVIDER=none` makes of the config.
+    // What an empty `PAYMENT_PROVIDERS` makes of the config.
     const config = app.get(AppConfigService);
     const get = config.get.bind(config) as (key: string) => unknown;
     vi.spyOn(config, 'get').mockImplementation(((key: string) =>
-      key === 'PAYMENT_PROVIDER' ? 'none' : get(key)) as never);
+      key === 'PAYMENT_PROVIDERS' ? [] : get(key)) as never);
   });
 
   afterAll(async () => {
@@ -643,7 +1115,7 @@ describe('Payments with PAYMENT_PROVIDER=none (e2e)', () => {
   it('does not offer online payment and refuses to start one', async () => {
     const server = request(app.getHttpServer());
     const { body } = await server.get('/payments/methods').expect(200);
-    expect(body).toEqual({ methods: ['in_store'] });
+    expect(body).toEqual({ methods: ['in_store'], providers: [] });
     // The refusal comes before the cart is read, so any cart token will do.
     const res = await server
       .post('/orders')

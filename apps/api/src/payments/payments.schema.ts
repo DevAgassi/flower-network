@@ -97,3 +97,44 @@ export const payments = pgTable(
 );
 
 export type PaymentRow = typeof payments.$inferSelect;
+
+/** What the app did with a provider's webhook. */
+export const paymentEventOutcome = pgEnum('payment_event_outcome', [
+  'completed',
+  'failed',
+  'pending',
+  'ignored',
+  'mismatch',
+]);
+
+/**
+ * Every provider webhook the app accepted (PAY-02), stored raw. The unique
+ * `(provider, event_key)` makes a repeated webhook a no-op; the row is
+ * inserted in the same transaction that settles the payment.
+ */
+export const paymentEvents = pgTable(
+  'payment_events',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    provider: varchar('provider', { length: 50 }).notNull(),
+    /** Provider-specific idempotency key (LiqPay: `{payment_id}:{status}`). */
+    eventKey: varchar('event_key', { length: 200 }).notNull(),
+    /** Null when the event names no attempt of ours. */
+    paymentId: uuid('payment_id').references(() => payments.id),
+    /** The provider's raw status. */
+    status: varchar('status', { length: 50 }).notNull(),
+    outcome: paymentEventOutcome('outcome').notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('payment_events_provider_event_key').on(t.provider, t.eventKey),
+    index('payment_events_payment_id_idx').on(t.paymentId),
+  ],
+);
+
+export type PaymentEventRow = typeof paymentEvents.$inferSelect;

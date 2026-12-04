@@ -9159,7 +9159,7 @@
     },
     "/payments/methods": {
       "get": {
-        "description": "Public. `online` is listed only when a payment provider is configured. `in_store` is only for pickup orders; a courier order must be paid online.",
+        "description": "Public. `online` is listed only when an enabled provider accepts the network currency; `providers` names them, the default first. `in_store` is only for pickup orders; a courier order must be paid online.",
         "operationId": "Payments_methods",
         "parameters": [],
         "responses": {
@@ -9182,7 +9182,7 @@
     },
     "/orders/guest/payments": {
       "post": {
-        "description": "Public. Opens an online payment for the amount still owed. With the fake provider the payment completes at once and the order is confirmed; with a redirect provider the answer carries `redirectUrl`. Idempotent while an attempt is open: a repeated call returns the same pending payment. A failed attempt may be retried until the payment deadline.",
+        "description": "Public. Opens an online payment for the amount still owed at `provider` (default the first enabled). With the fake provider the payment completes at once and the order is confirmed; with a redirect provider the answer carries `redirectUrl` and the provider webhook settles it. The body is optional. Idempotent while an attempt is open: a repeated call returns the same pending payment (an attempt that never got a redirect URL is first checked at its provider). A failed attempt may be retried until the payment deadline.",
         "operationId": "Payments_start",
         "parameters": [
           {
@@ -9195,6 +9195,20 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/StartPayment"
+                  }
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "",
@@ -9248,6 +9262,61 @@
           }
         },
         "summary": "Pay the order online",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/payments/webhooks/{provider}": {
+      "post": {
+        "description": "Public, called by the payment provider (LiqPay posts `application/x-www-form-urlencoded` with `data` and `signature`). The provider verifies the request itself. `200` when processed or already processed; `400` bad signature or payload (nothing stored); `404` unknown or disabled provider. Not for the storefront.",
+        "operationId": "Payments_webhook",
+        "parameters": [
+          {
+            "name": "provider",
+            "required": true,
+            "in": "path",
+            "description": "Provider name, as in `GET /payments/methods`",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9_-]{1,50}$",
+              "description": "Provider name, as in `GET /payments/methods`"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookAck"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad signature or payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or disabled provider",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Payment provider webhook",
         "tags": [
           "payments"
         ]
@@ -16228,13 +16297,36 @@
                 "in_store"
               ]
             },
-            "description": "Payment methods the storefront may offer: `online` only when a payment provider is configured; `in_store` is only for pickup orders"
+            "description": "Payment methods the storefront may offer: `online` only when a payment provider accepts the network currency; `in_store` is only for pickup orders"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of the enabled providers that accept the network currency, the default first (`liqpay`, `fake`); empty when online payment is off. Pass one as `provider` to start a payment"
           }
         },
         "required": [
-          "methods"
+          "methods",
+          "providers"
         ],
         "additionalProperties": false
+      },
+      "StartPayment": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "description": "Provider to pay with, one of `GET /payments/methods` `providers`; default the first. Ignored when an attempt is already open",
+            "type": "string",
+            "maxLength": 50
+          },
+          "locale": {
+            "description": "BCP 47 locale of the storefront page (one of LOCALES), for the provider checkout and the return URL; default DEFAULT_LOCALE",
+            "type": "string",
+            "maxLength": 35
+          }
+        }
       },
       "GuestPayment": {
         "type": "object",
@@ -16298,6 +16390,21 @@
           "failed"
         ],
         "description": "`pending` until the provider answers, then `completed` or `failed`"
+      },
+      "WebhookAck": {
+        "type": "object",
+        "properties": {
+          "received": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "received"
+        ],
+        "additionalProperties": false
       },
       "StaffPaymentList": {
         "type": "object",

@@ -186,6 +186,13 @@
     "payNow": "Pay now",
     "paying": "Paying…",
     "paymentFailed": "The payment did not go through, try again",
+    "payWith": "Pay with {provider}",
+    "confirmingPayment": "Confirming your payment…",
+    "confirmingPaymentSlow": "The payment is not confirmed yet. Refresh the page in a minute.",
+    "paymentProviders": {
+      "liqpay": "LiqPay",
+      "fake": "Test payment"
+    },
     "paymentMethods": {
       "online": "Online by card",
       "in_store": "In the store"

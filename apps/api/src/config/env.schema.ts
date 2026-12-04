@@ -34,6 +34,10 @@ export const LOG_LEVELS = [
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
 
+/** Payment providers the API can run (ADR-4). */
+export const PAYMENT_PROVIDER_NAMES = ['fake', 'liqpay'] as const;
+export type PaymentProviderName = (typeof PAYMENT_PROVIDER_NAMES)[number];
+
 /** Express `trust proxy` keywords accepted in TRUST_PROXY. */
 const TRUST_PROXY_KEYWORDS = ['loopback', 'linklocal', 'uniquelocal'];
 
@@ -94,6 +98,40 @@ function parseTrustProxy(
 }
 
 /**
+ * PAYMENT_PROVIDERS: comma-separated provider names, the first is the
+ * default; empty or `none` = online payment off. Returns undefined when not
+ * set (the default depends on the mode).
+ */
+function parsePaymentProviders(
+  value: string | undefined,
+  ctx: z.RefinementCtx,
+): PaymentProviderName[] | undefined {
+  if (value === undefined) return undefined;
+  const items = value
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (items.length === 0 || (items.length === 1 && items[0] === 'none')) {
+    return [];
+  }
+  const names = PAYMENT_PROVIDER_NAMES as readonly string[];
+  const problems = items
+    .map((item) =>
+      item === 'none'
+        ? '"none" cannot be combined with other values'
+        : names.includes(item)
+          ? undefined
+          : `"${item}": expected ${names.join(', ')} or none`,
+    )
+    .filter((problem) => problem !== undefined);
+  if (problems.length) {
+    for (const message of problems) ctx.addIssue({ code: 'custom', message });
+    return z.NEVER;
+  }
+  return [...new Set(items)] as PaymentProviderName[];
+}
+
+/**
  * Environment of the API. Every variable the app reads is declared here;
  * the app does not start when validation fails.
  */
@@ -116,10 +154,19 @@ export const envSchema = z
     OUTBOX_RELAY: optional(z.enum(['on', 'off'])).transform((v) => v ?? 'on'),
     // Default depends on the mode: 'silent' under Vitest, otherwise 'info'.
     LOG_LEVEL: optional(z.enum(LOG_LEVELS)),
-    // Payment provider (ADR-4). Default depends on the mode: 'fake' outside
-    // production, 'none' (online payment off) in production; 'fake' is
-    // refused in production.
-    PAYMENT_PROVIDER: optional(z.enum(['fake', 'none'])),
+    // Payment providers (ADR-4), comma-separated, the first is the default.
+    // Default depends on the mode: 'fake' outside production, none (online
+    // payment off) in production; empty or 'none' = off; 'fake' is refused
+    // in production. An empty value is "off", not "not set".
+    PAYMENT_PROVIDERS: z.string().optional().transform(parsePaymentProviders),
+    LIQPAY_PUBLIC_KEY: optional(z.string().min(1)),
+    LIQPAY_PRIVATE_KEY: optional(z.string().min(1)),
+    // 'true' adds `sandbox: 1` to checkouts and counts the `sandbox` status as paid.
+    LIQPAY_SANDBOX: optional(z.enum(['true', 'false'])),
+    // Public base URL of this API (webhook `server_url`) and of the storefront
+    // (return page). Default outside production: the local dev servers.
+    API_PUBLIC_URL: optional(z.url({ protocol: /^https?$/ })),
+    STOREFRONT_URL: optional(z.url({ protocol: /^https?$/ })),
     // Where traces are sent (OTLP/HTTP). Not set outside development = tracing off.
     OTEL_EXPORTER_OTLP_ENDPOINT: optional(z.url({ protocol: /^https?$/ })),
     // Port of the worker's /metrics server (the API serves /metrics on PORT).
@@ -163,11 +210,33 @@ export const envSchema = z
         message: `must be one of LOCALES (${env.LOCALES.join(', ')})`,
       });
     }
+    if (env.PAYMENT_PROVIDERS?.includes('liqpay')) {
+      for (const key of ['LIQPAY_PUBLIC_KEY', 'LIQPAY_PRIVATE_KEY'] as const) {
+        if (!env[key]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'is required when PAYMENT_PROVIDERS has liqpay',
+          });
+        }
+      }
+      // Outside production the URLs default to the local dev servers.
+      for (const key of ['API_PUBLIC_URL', 'STOREFRONT_URL'] as const) {
+        if (env.NODE_ENV === 'production' && !env[key]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message:
+              'is required in production when PAYMENT_PROVIDERS has liqpay',
+          });
+        }
+      }
+    }
     if (env.NODE_ENV !== 'production') return;
-    if (env.PAYMENT_PROVIDER === 'fake') {
+    if (env.PAYMENT_PROVIDERS?.includes('fake')) {
       ctx.addIssue({
         code: 'custom',
-        path: ['PAYMENT_PROVIDER'],
+        path: ['PAYMENT_PROVIDERS'],
         message: '"fake" is not allowed in production',
       });
     }
@@ -202,8 +271,16 @@ export const envSchema = z
       TRUST_PROXY:
         env.TRUST_PROXY ??
         (env.NODE_ENV === 'production' ? (false as const) : ['loopback']),
-      PAYMENT_PROVIDER:
-        env.PAYMENT_PROVIDER ?? (dev ? ('fake' as const) : ('none' as const)),
+      PAYMENT_PROVIDERS:
+        env.PAYMENT_PROVIDERS ??
+        (dev ? ['fake' as const] : ([] as PaymentProviderName[])),
+      LIQPAY_SANDBOX: env.LIQPAY_SANDBOX === 'true',
+      API_PUBLIC_URL: (
+        env.API_PUBLIC_URL ?? (dev ? 'http://localhost:3001' : '')
+      ).replace(/\/+$/, ''),
+      STOREFRONT_URL: (
+        env.STOREFRONT_URL ?? (dev ? 'http://localhost:3000' : '')
+      ).replace(/\/+$/, ''),
       LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === 'test' ? 'silent' : 'info'),
       OTEL_EXPORTER_OTLP_ENDPOINT:
         env.OTEL_EXPORTER_OTLP_ENDPOINT ??

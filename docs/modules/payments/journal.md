@@ -1,0 +1,30 @@
+---
+title: Payments journal
+module: payments
+kind: journal
+audience: [developer]
+---
+
+# Payments journal
+
+Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
+
+## 2026-12-04 · Two concurrent webhooks deadlocked on the payment row (PAY-02)
+
+**Symptom.** Two webhooks for the same payment, sent at the same time, made PostgreSQL abort one of them with a deadlock.
+
+**Cause.** The insert into `payment_events` has a foreign key to `payments`, so it takes a `KEY SHARE` lock on the payment row. Both transactions took that lock first, then `settleIn` asked for `FOR UPDATE` on the same row, and each waited for the other.
+
+**Fix.** The webhook transaction locks the payment `FOR UPDATE` first, then inserts the event, then calls `settleIn`. The second webhook waits for the first and then finds a duplicate.
+
+**Lesson.** Take the strongest lock on a row before any statement that takes a weaker one implicitly, and remember that a foreign key insert locks the parent row.
+
+## 2026-12-04 · A late success after a failure was silently dropped (PAY-02)
+
+**Symptom.** A customer paid and the order stayed unpaid, with no error anywhere.
+
+**Cause.** `settle` is idempotent: a payment that is not `pending` is returned unchanged. A payment already settled `failed` (a declined card, then a retry on LiqPay's page; or an attempt closed as `abandoned` that was paid after all) ignored the later `success`, so the money was taken and never recorded.
+
+**Fix.** One exception to idempotency: `completed` after `failed` is recorded, with a warning. `failed` still never overrides `completed`. The order side accepts `failed` → `paid`.
+
+**Lesson.** "Settled means final" is wrong when the outcome comes from an outside system: a failure is a guess, a success is a fact. Never drop a success silently.

@@ -209,6 +209,7 @@
 * `refunds`: повернення коштів, пов'язані з `payments`.
 * Провайдер підключається через інтерфейс `PaymentProvider` (конкретний провайдер — ADR-4).
 * **Реалізовано в PAY-01 ([#63](https://github.com/DevAgassi/flower-network/issues/63)):** таблиця `payments` зі станами `pending` / `completed` / `failed`, інтерфейс `PaymentProvider`, `fake`-провайдер для розробки й тестів (`PAYMENT_PROVIDER`, у production заборонений), єдиний шлях завершення `PaymentsService.settle`. `payment_events` і справжній провайдер — PAY-02, повернення коштів — PAY-03. Деталі: [payments](docs/modules/payments/payments.md).
+* **Реалізовано в PAY-02 ([#64](https://github.com/DevAgassi/flower-network/issues/64)):** реєстр провайдерів (`PAYMENT_PROVIDERS`: `fake`, `liqpay`; перший — типовий), провайдер LiqPay (Checkout API v3, підпис посилання локально), ідемпотентні вебхуки `POST /payments/webhooks/{provider}` з журналом `payment_events` (унікальність `(provider, event_key)`, перевірка суми й валюти), звірка зависших спроб кроном (`PaymentReconciliation`). monobank — PAY-04, WayForPay — PAY-05. Деталі: [payments](docs/modules/payments/payments.md).
 
 ### 4.7. Відвантаження та доставка (`shipments`)
 * `shipments`: `order_id`, `location_id` (точка, яка збирає замовлення), `method` (`pickup` / `courier`), `slot_start`, `slot_end`, `state`.
@@ -462,7 +463,7 @@
 |---|---|---|---|
 | ADR-2 | Одна точка на замовлення чи розділення на кілька відвантажень | Одна точка | Етап 3 |
 | ADR-3 | Обов'язкова реєстрація клієнта чи гостьове замовлення | Гостьове + опційний акаунт | Етап 3 |
-| ADR-4 | Платіжний провайдер | За інтерфейсом `PaymentProvider` (інтерфейс і `fake`-провайдер є з PAY-01; конкретний провайдер — відкрито, PAY-02) | Етап 3 |
+| ADR-4 | Платіжний провайдер | За інтерфейсом `PaymentProvider`, кілька провайдерів поруч (реєстр, `PAYMENT_PROVIDERS`): LiqPay першим (PAY-02), monobank (PAY-04) і WayForPay (PAY-05) заплановані | Етап 3 |
 | ADR-5 | Канал сповіщень (SMS / Viber / email) | Email + інтерфейс | Етап 3 |
 | ADR-6 | Тривалість резерву для оплати при самовивозі | Налаштування на рівні точки (`locations.pickup_hold_hours`) — вирішено в ORD-03 | Етап 3 |
 | ADR-7 | Середовище розгортання | — | Етап 4 |

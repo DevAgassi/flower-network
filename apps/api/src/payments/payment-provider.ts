@@ -1,17 +1,31 @@
 /**
- * The seam to an external payment service (ADR-4). The concrete provider
- * comes with PAY-02; until then `FakePaymentProvider` stands in outside
- * production. The app talks to a provider only through this interface.
+ * The seam to an external payment service (ADR-4). Several providers run
+ * side by side (`PAYMENT_PROVIDERS`); each attempt records the provider that
+ * opened it, and webhooks and status checks go to that one. The app talks to
+ * a provider only through this interface.
  */
 export interface PaymentProvider {
-  /** Stored in `payments.provider`; stable, lowercase (`fake`, …). */
+  /** Stored in `payments.provider`; stable, lowercase (`fake`, `liqpay`). */
   readonly name: string;
+  /** ISO 4217 codes the provider accepts; `['*']` = every currency. */
+  readonly currencies: readonly string[];
   /**
    * Opens a payment at the provider. Called outside any database
    * transaction. Throwing means the outcome is unknown to the app: the
    * attempt is recorded as `failed` and the customer may try again.
    */
   createPayment(input: CreatePaymentInput): Promise<ProviderPaymentResult>;
+  /**
+   * Verifies a webhook of the provider and turns it into an event. Throws
+   * `InvalidWebhookError` for a bad signature or payload.
+   */
+  parseWebhook(request: WebhookRequest): ParsedWebhook;
+  /**
+   * Asks the provider for the status of an attempt (reconciliation). Absent
+   * when the provider settles synchronously. Throws when the provider cannot
+   * be reached or answers with an error.
+   */
+  fetchStatus?(paymentId: string): Promise<ProviderStatus>;
 }
 
 export interface CreatePaymentInput {
@@ -24,13 +38,17 @@ export interface CreatePaymentInput {
   currency: string;
   /** The order's payment deadline; the provider session must not outlive it. */
   expiresAt: Date;
+  /** Where the provider sends the customer back (the order page). */
+  returnUrl: string;
+  /** BCP 47 locale of the customer's page, for the provider's checkout. */
+  language: string;
 }
 
 /** What the provider answered at once. */
 export type ProviderPaymentResult =
   | { status: 'completed'; providerRef: string }
   | { status: 'failed'; providerRef: string | null; reason: string }
-  /** The customer finishes at `redirectUrl`; a webhook settles it (PAY-02). */
+  /** The customer finishes at `redirectUrl`; a webhook settles it. */
   | { status: 'pending'; providerRef: string; redirectUrl: string };
 
 /** The final outcome of an attempt, as `PaymentsService.settle` takes it. */
@@ -38,8 +56,56 @@ export type PaymentOutcome =
   | { status: 'completed'; providerRef: string | null }
   | { status: 'failed'; providerRef: string | null; reason: string };
 
+/** A webhook request as the provider sent it. */
+export interface WebhookRequest {
+  headers: Record<string, string | string[] | undefined>;
+  /** Parsed body: an object for form or JSON bodies. */
+  body: unknown;
+}
+
+/** A verified webhook, reduced to what the app acts on. */
+export interface ParsedWebhook {
+  /** Provider-specific idempotency key; unique with the provider name. */
+  eventKey: string;
+  /** Our payment id when the provider echoed it back; null when unknown. */
+  paymentId: string | null;
+  /** The provider's raw status. */
+  status: string;
+  outcome: 'completed' | 'failed' | 'pending' | 'ignored';
+  providerRef: string | null;
+  /** Minor units of `currency`; null when the event carries no amount. */
+  amount: bigint | null;
+  currency: string | null;
+  /** Provider's explanation of a failure; never customer data. */
+  reason?: string;
+  /** What is stored in `payment_events.payload`. */
+  payload: Record<string, unknown>;
+}
+
+/** The provider's view of an attempt, for reconciliation. */
+export type ProviderStatus =
+  | {
+      status: 'completed';
+      providerRef: string | null;
+      /** What the provider took, in minor units; checked against the attempt. */
+      amount: bigint;
+      currency: string;
+    }
+  | { status: 'failed'; providerRef: string | null; reason: string }
+  | { status: 'pending' }
+  | { status: 'not_found' };
+
+/** A webhook with a bad signature or payload; answered `400`. */
+export class InvalidWebhookError extends Error {
+  constructor(message = 'Invalid webhook') {
+    super(message);
+    this.name = 'InvalidWebhookError';
+  }
+}
+
 /**
- * Injection token of the configured provider; `null` when online payment
- * is off (`PAYMENT_PROVIDER=none`).
+ * Injection token of the providers enabled by `PAYMENT_PROVIDERS`, in
+ * config order (an empty array when online payment is off). The
+ * `PaymentProviders` registry wraps it.
  */
-export const PAYMENT_PROVIDER = Symbol('PAYMENT_PROVIDER');
+export const PAYMENT_PROVIDER_LIST = Symbol('PAYMENT_PROVIDER_LIST');
