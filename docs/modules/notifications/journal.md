@@ -9,6 +9,16 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+## 2026-12-04 · The test mail was missing from the capture in the full e2e run (PRI-02)
+
+**Symptom.** `POST /notifications/test > sends the test mail…` failed now and then in the full `test:e2e` run with `expected undefined to be defined`, and always passed alone. The notification row was `sent`, but the capturing channel held no message for the recipient.
+
+**Cause.** Every e2e spec boots its own app, and each app runs an outbox relay on the shared dev database. Any relay may claim any message. Only the notifications spec replaces the email channel with a capturing one; when another spec's relay claimed the message first, it sent the mail through the real channel (Mailpit) and marked the row `sent`. Counting per recipient (entry below) cannot help, because the message never reaches this app.
+
+**Fix.** [`vitest.config.e2e.ts`](../../../apps/api/vitest.config.e2e.ts) splits the e2e run into two project groups: every other spec runs in parallel first, then the notifications spec runs alone (`sequence.groupOrder`), when no other relay is alive.
+
+**Lesson.** A spec that replaces a provider of an outbox handler must not run next to apps with the real provider: the outbox gives a message to whichever relay claims it first. Run such a spec alone, or check the result through a source every relay shares (the database row).
+
 ## 2026-12-04 · A notifications e2e test failed only next to the order-email spec (NTF-02)
 
 **Symptom.** `completes without sending when the row is deleted before the relay runs` passed alone but failed when run together with `order-notifications.e2e-spec.ts`: the channel's send count grew by about ten.
