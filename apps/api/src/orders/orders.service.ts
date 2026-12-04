@@ -9,7 +9,6 @@ import {
 import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { CartService, hashCartToken } from '../cart/cart.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
-import { AppConfigService } from '../config/app-config.module.js';
 import {
   DATABASE,
   type Database,
@@ -36,6 +35,7 @@ import {
   type Quote,
 } from '../pricing/price-calculator.service.js';
 import { MoneySourceRegistry } from '../settings/money-source.registry.js';
+import { OnlinePaymentGate } from './online-payment-gate.js';
 import {
   type OrderAdjustmentRow,
   orderAdjustments,
@@ -111,7 +111,7 @@ export class OrdersService implements OnModuleInit {
     private readonly deliverySlots: DeliverySlotsService,
     private readonly pricing: PriceCalculator,
     private readonly reservations: StockReservations,
-    private readonly config: AppConfigService,
+    private readonly onlinePayment: OnlinePaymentGate,
   ) {}
 
   onModuleInit(): void {
@@ -140,10 +140,7 @@ export class OrdersService implements OnModuleInit {
     shipment: ShipmentChoice,
     paymentMethod: OrderPaymentMethod,
   ): Promise<{ token: string; view: OrderView }> {
-    if (
-      paymentMethod === 'online' &&
-      this.config.get('PAYMENT_PROVIDERS', { infer: true }).length === 0
-    ) {
+    if (paymentMethod === 'online' && !(await this.onlinePayment.available())) {
       throw new ConflictException('Online payment is not available');
     }
     const cartTokenHash = hashCartToken(cartToken);

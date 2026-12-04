@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AppConfigService } from '../config/app-config.module.js';
 import { OrdersModule } from '../orders/orders.module.js';
+import { PaymentEventRetention } from './payment-event-retention.service.js';
 import { PAYMENT_PROVIDER_LIST } from './payment-provider.js';
 import { PaymentReconciliation } from './payment-reconciliation.service.js';
 import {
@@ -23,6 +24,7 @@ import { PaymentsService } from './payments.service.js';
     PaymentsService,
     PaymentProviders,
     PaymentReconciliation,
+    PaymentEventRetention,
     {
       provide: PAYMENT_PROVIDER_LIST,
       useFactory: createPaymentProviders,
