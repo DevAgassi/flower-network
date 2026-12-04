@@ -61,6 +61,12 @@ describe('visibleNavItems', () => {
     );
   });
 
+  it('shows Promotions with promotions:manage', () => {
+    expect(
+      visibleNavItems(['promotions:manage']).map((item) => item.to),
+    ).toEqual(['/', '/promotions', '/docs']);
+  });
+
   it('shows Locations with locations:manage', () => {
     expect(
       visibleNavItems(['locations:manage']).map((item) => item.to),

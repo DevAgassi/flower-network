@@ -15,6 +15,8 @@ export type ApiError =
   | 'usedInRecipe'
   | 'componentCannotBeKit'
   | 'supplierTaken'
+  | 'couponCodeTaken'
+  | 'couponCodeUsed'
   | 'documentNotDraft'
   | 'documentStatusChanged'
   | 'insufficientStock'

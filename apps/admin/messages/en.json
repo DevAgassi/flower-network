@@ -30,6 +30,7 @@
     "categories": "Categories",
     "locations": "Locations",
     "options": "Options",
+    "promotions": "Promotions",
     "stock": "Stock",
     "stockTransfers": "Transfers",
     "stockCounts": "Stock counts",
@@ -65,6 +66,7 @@
       "locations": "Stores and warehouses, their address and opening hours.",
       "staff": "Add and manage the people who work in the network.",
       "options": "Option types such as size or color, and their values.",
+      "promotions": "Discounts and coupon codes: rules, rewards and codes for flyers and partners.",
       "stock": "What each location holds: balances, batches and movements.",
       "stockTransfers": "Move goods between locations and review shortfalls.",
       "stockCounts": "Count the shelf and bring the stock back in line.",
@@ -158,6 +160,8 @@
     "usedInRecipe": "This item is a component of a bouquet. Remove it from the bouquet's composition first.",
     "componentCannotBeKit": "This variant is a component of another bouquet, so it cannot be a bouquet itself.",
     "supplierTaken": "A supplier with this name or tax id already exists.",
+    "couponCodeTaken": "This code is already taken.",
+    "couponCodeUsed": "A used code cannot be deleted, switch the promotion off instead.",
     "documentNotDraft": "This document is no longer a draft: someone changed it meanwhile. Reload the page.",
     "currencyLocked": "The currency cannot be changed after money has been recorded.",
     "documentStatusChanged": "This document changed status meanwhile. Reload the page.",
@@ -580,6 +584,168 @@
       "return": "Return",
       "write_off": "Write-off",
       "assembly": "Assembly"
+    }
+  },
+  "promotions": {
+    "title": "Promotions",
+    "add": "New promotion",
+    "empty": "There are no promotions yet.",
+    "emptyFiltered": "No promotions match the filter.",
+    "loadFailed": "Could not load the promotions.",
+    "filters": {
+      "label": "Show",
+      "all": "All promotions",
+      "active": "Active only",
+      "inactive": "Switched off only"
+    },
+    "columns": {
+      "name": "Name",
+      "status": "Status",
+      "period": "Period",
+      "usage": "Used",
+      "codes": "Codes"
+    },
+    "statuses": {
+      "inactive": "Switched off",
+      "scheduled": "Scheduled",
+      "expired": "Expired",
+      "usedUp": "Used up",
+      "running": "Running"
+    },
+    "period": {
+      "always": "No time limit",
+      "from": "From {start}",
+      "until": "Until {end}",
+      "range": "{start} – {end}"
+    },
+    "usage": "{count} / {limit}",
+    "usageUnlimited": "{count} / ∞",
+    "create": {
+      "title": "New promotion",
+      "description": "A discount or free delivery that customers get with a coupon code. Add the codes after saving.",
+      "submit": "Create promotion"
+    },
+    "detail": {
+      "saved": "Saved.",
+      "usage": "Used {count} of {limit} times",
+      "usageUnlimited": "Used {count} times, no limit"
+    },
+    "form": {
+      "name": "Name",
+      "description": "Description",
+      "active": "Active",
+      "activeHint": "A switched-off promotion does not apply, even with a valid code. Promotions are never deleted: switch them off instead.",
+      "startsAt": "Starts at",
+      "expiresAt": "Expires at",
+      "periodHint": "Leave empty for no limit. Time is in your browser's time zone.",
+      "usageLimit": "Usage limit",
+      "usageLimitHint": "Most uses over all codes of the promotion. Leave empty for unlimited.",
+      "remove": "Remove",
+      "addCondition": "Add a condition:",
+      "addReward": "Add a reward:",
+      "conditions": {
+        "title": "Conditions",
+        "description": "All conditions must be met for the promotion to apply. At most one of each kind.",
+        "none": "No conditions: the promotion applies to any cart with a valid code."
+      },
+      "rewards": {
+        "title": "Rewards",
+        "description": "What the customer gets. At least one, at most one of each kind.",
+        "none": "Add at least one reward."
+      },
+      "ruleTypes": {
+        "item_total": "Minimum items total",
+        "product": "Products",
+        "taxon": "Categories",
+        "location": "Stores"
+      },
+      "actionTypes": {
+        "order_discount": "Order discount",
+        "line_discount": "Discount on matching items",
+        "free_shipping": "Free delivery"
+      },
+      "minAmount": "Items total is at least",
+      "discountKind": "Kind of discount",
+      "percent": "Percent",
+      "amount": "Amount",
+      "percentValue": "Percent (1–100)",
+      "amountValue": "Amount off the order",
+      "amountPerUnit": "Amount off each unit",
+      "freeShippingHint": "The delivery cost is not charged.",
+      "lineDiscountHint": "Applies to the items that match the Products or Categories condition, or to every item without one.",
+      "products": {
+        "search": "Search products by name or SKU",
+        "searchButton": "Search",
+        "searchFailed": "The search failed. Try again.",
+        "noResults": "No products found.",
+        "add": "Add",
+        "added": "Added",
+        "none": "No products chosen.",
+        "unknown": "Unknown product",
+        "limit": "At most {max} products."
+      },
+      "taxons": {
+        "none": "There are no categories yet.",
+        "unknown": "Unknown category"
+      },
+      "locations": {
+        "none": "There are no stores yet.",
+        "archived": "{name} (archived)",
+        "unknown": "Unknown store"
+      }
+    },
+    "problems": {
+      "name": "Enter a name of up to 120 characters.",
+      "description": "The description is longer than 2000 characters.",
+      "period": "The start must be before the expiry.",
+      "usageLimit": "The usage limit must be a whole number of at least 1, or empty.",
+      "minAmount": "The minimum items total must be a positive amount.",
+      "minAmountTooLarge": "The minimum items total is too large.",
+      "percent": "A percent must be a whole number from 1 to 100.",
+      "amount": "A discount amount must be positive.",
+      "amountTooLarge": "A discount amount is too large.",
+      "ids": "Each product, category or store condition needs 1 to 100 entries.",
+      "duplicate": "Each kind of condition or reward can be added only once.",
+      "noActions": "Add at least one reward."
+    },
+    "codes": {
+      "title": "Coupon codes",
+      "description": "What the customer types into the cart. A promotion can have many codes.",
+      "addOne": "Add one code",
+      "code": "Code",
+      "limit": "Uses per code",
+      "codeHint": "3–32 characters: A–Z, 0–9, \"_\" and \"-\". Case does not matter. Leave the limit empty for unlimited.",
+      "add": "Add code",
+      "generate": "Generate a batch",
+      "count": "How many",
+      "prefix": "Prefix",
+      "generateButton": "Generate",
+      "batchHint": "Up to {max} random codes. The prefix is up to 10 characters A–Z 0–9; ten random characters follow it.",
+      "problems": {
+        "code": "A code is 3–32 characters: A–Z, 0–9, \"_\" and \"-\", starting with a letter or digit.",
+        "limit": "Uses per code must be a whole number of at least 1, or empty.",
+        "count": "Enter a number from 1 to 1000.",
+        "prefix": "A prefix is up to 10 characters: A–Z and 0–9."
+      },
+      "empty": "There are no codes yet.",
+      "loadFailed": "Could not load the codes.",
+      "columns": {
+        "code": "Code",
+        "uses": "Used",
+        "created": "Created",
+        "actions": "Actions"
+      },
+      "uses": "{count} / {limit}",
+      "usesUnlimited": "{count} / ∞",
+      "deleteTitle": "Delete the code?",
+      "deleteDescription": "The code {code} will stop working. A code that was already used cannot be deleted.",
+      "batchResult": {
+        "title": "Generated codes",
+        "description": "{count, plural, one {# code was} other {# codes were}} created. Copy or download them now: you can also find them in the list.",
+        "copyAll": "Copy all",
+        "copyFailed": "Could not copy. Select the codes and copy them by hand.",
+        "downloadCsv": "Download CSV"
+      }
     }
   },
   "suppliers": {

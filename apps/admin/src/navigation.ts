@@ -13,6 +13,7 @@ import {
   PackagePlus,
   Settings,
   Store,
+  TicketPercent,
   Truck,
   Users,
   type LucideIcon,
@@ -26,6 +27,7 @@ export interface NavItem {
     | '/products'
     | '/taxonomies'
     | '/option-types'
+    | '/promotions'
     | '/locations'
     | '/stock'
     | '/stock-transfers'
@@ -43,6 +45,7 @@ export interface NavItem {
     | 'products'
     | 'categories'
     | 'options'
+    | 'promotions'
     | 'locations'
     | 'stock'
     | 'stockTransfers'
@@ -59,6 +62,7 @@ export interface NavItem {
     | 'descriptions.products'
     | 'descriptions.categories'
     | 'descriptions.options'
+    | 'descriptions.promotions'
     | 'descriptions.locations'
     | 'descriptions.stock'
     | 'descriptions.stockTransfers'
@@ -105,6 +109,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: SlidersHorizontal,
     permission: 'catalog:manage',
     guide: 'modules/catalog/guides/options',
+  },
+  {
+    to: '/promotions',
+    labelKey: 'promotions',
+    descriptionKey: 'descriptions.promotions',
+    icon: TicketPercent,
+    permission: 'promotions:manage',
+    guide: 'modules/pricing/guides/promotions',
   },
   {
     to: '/locations',
