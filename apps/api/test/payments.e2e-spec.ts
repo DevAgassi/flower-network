@@ -6,7 +6,6 @@ import { eq, inArray, like, or } from 'drizzle-orm';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
-import { AppConfigService } from '../src/config/app-config.module.js';
 import { cartItems, carts } from '../src/cart/cart.schema.js';
 import { hashCartToken } from '../src/cart/cart.service.js';
 import {
@@ -36,6 +35,7 @@ import {
   orderItems,
   orders,
 } from '../src/orders/orders.schema.js';
+import { FakePaymentProvider } from '../src/payments/fake-payment.provider.js';
 import { LiqPayProvider } from '../src/payments/liqpay-payment.provider.js';
 import {
   type CreatePaymentInput,
@@ -45,6 +45,10 @@ import {
   type ProviderPaymentResult,
   type ProviderStatus,
 } from '../src/payments/payment-provider.js';
+import {
+  PAYMENT_EVENT_PAYLOAD_RETENTION_DAYS,
+  PaymentEventRetention,
+} from '../src/payments/payment-event-retention.service.js';
 import { PaymentReconciliation } from '../src/payments/payment-reconciliation.service.js';
 import { PaymentsService } from '../src/payments/payments.service.js';
 import { paymentEvents, payments } from '../src/payments/payments.schema.js';
@@ -892,6 +896,39 @@ describe('Payments (e2e)', () => {
     });
   });
 
+  describe('payload retention', () => {
+    it('clears the payload of old events and keeps the rest', async () => {
+      const { paymentId, total } = await liqpayAttempt();
+      await liqpayWebhook(paymentId, total, {}, 'processing')
+        .send()
+        .expect(200);
+      await liqpayWebhook(paymentId, total).send().expect(200);
+      const events = await eventsOf(paymentId);
+      const older = events.find((e) => e.status === 'processing')!;
+      const recent = events.find((e) => e.status === 'success')!;
+      expect(older.payload).not.toEqual({});
+      const days = (n: number) => new Date(Date.now() - n * 86_400_000);
+      await db
+        .update(paymentEvents)
+        .set({ receivedAt: days(PAYMENT_EVENT_PAYLOAD_RETENTION_DAYS + 1) })
+        .where(eq(paymentEvents.id, older.id));
+
+      const retention = app.get(PaymentEventRetention);
+      expect(await retention.clearPayloads(new Date())).toBeGreaterThanOrEqual(
+        1,
+      );
+      const after = new Map((await eventsOf(paymentId)).map((e) => [e.id, e]));
+      expect(after.get(older.id)).toMatchObject({
+        payload: {},
+        status: 'processing',
+        outcome: older.outcome,
+        eventKey: older.eventKey,
+        paymentId,
+      });
+      expect(after.get(recent.id)!.payload).toEqual(recent.payload);
+    });
+  });
+
   describe('orphan attempts and reconciliation', () => {
     const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000);
     let fetchStatus: ReturnType<typeof vi.spyOn>;
@@ -1101,11 +1138,6 @@ describe('Payments with PAYMENT_PROVIDERS empty (e2e)', () => {
       .compile();
     app = moduleRef.createNestApplication();
     await app.init();
-    // What an empty `PAYMENT_PROVIDERS` makes of the config.
-    const config = app.get(AppConfigService);
-    const get = config.get.bind(config) as (key: string) => unknown;
-    vi.spyOn(config, 'get').mockImplementation(((key: string) =>
-      key === 'PAYMENT_PROVIDERS' ? [] : get(key)) as never);
   });
 
   afterAll(async () => {
@@ -1127,5 +1159,38 @@ describe('Payments with PAYMENT_PROVIDERS empty (e2e)', () => {
       .post('/orders/guest/payments')
       .set('X-Order-Token', 'A'.repeat(43))
       .expect(409);
+  });
+});
+
+describe('Payments when no provider accepts the network currency (e2e)', () => {
+  let app: INestApplication<App>;
+
+  beforeAll(async () => {
+    // A provider is configured, but only for a currency the network does not use.
+    const provider = Object.assign(new FakePaymentProvider(), {
+      currencies: ['XTS'],
+    });
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(PAYMENT_PROVIDER_LIST)
+      .useValue([provider])
+      .compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  it('does not offer online payment and refuses an online order', async () => {
+    const server = request(app.getHttpServer());
+    const { body } = await server.get('/payments/methods').expect(200);
+    expect(body).toEqual({ methods: ['in_store'], providers: [] });
+    const res = await server
+      .post('/orders')
+      .set('X-Cart-Token', 'A'.repeat(43))
+      .send({ contact, shipment: pickup, paymentMethod: 'online' })
+      .expect(409);
+    expect(res.body.message).toBe('Online payment is not available');
   });
 });

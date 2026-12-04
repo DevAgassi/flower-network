@@ -21,6 +21,7 @@ import {
   type AwaitingPayment,
   OrderTransitions,
 } from '../orders/order-transitions.service.js';
+import { OnlinePaymentGate } from '../orders/online-payment-gate.js';
 import { MoneySourceRegistry } from '../settings/money-source.registry.js';
 import { SettingsService } from '../settings/settings.service.js';
 import {
@@ -83,6 +84,7 @@ export class PaymentsService implements OnModuleInit {
     private readonly settings: SettingsService,
     private readonly moneySources: MoneySourceRegistry,
     private readonly config: AppConfigService,
+    private readonly onlinePayment: OnlinePaymentGate,
     registry: Registry,
   ) {
     this.webhooks = new Counter({
@@ -94,6 +96,10 @@ export class PaymentsService implements OnModuleInit {
   }
 
   onModuleInit(): void {
+    // New orders may choose `online` only when a provider can take them.
+    this.onlinePayment.register(
+      async () => (await this.methods()).providers.length > 0,
+    );
     // Payment amounts are in the network currency: any payment locks it.
     this.moneySources.register('payments', async () => {
       const rows = await this.db

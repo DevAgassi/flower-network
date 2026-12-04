@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
   ApiHeader,
   ApiOperation,
   ApiResponse,
@@ -120,6 +121,8 @@ export class PaymentsController {
   @ApiResponse(
     error(HttpStatus.BAD_GATEWAY, 'The payment provider failed; try again'),
   )
+  // The body may be left out: the generated contract says so, too.
+  @ApiBody({ required: false })
   async start(
     @OrderToken() token: string,
     @Body({ schema: startPaymentSchema.optional() })

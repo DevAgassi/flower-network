@@ -5,6 +5,7 @@ import { FulfillmentModule } from '../fulfillment/fulfillment.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { LocationsModule } from '../locations/locations.module.js';
 import { PricingModule } from '../pricing/pricing.module.js';
+import { OnlinePaymentGate } from './online-payment-gate.js';
 import { OrderTransitions } from './order-transitions.service.js';
 import { OrdersController } from './orders.controller.js';
 import { OrdersService } from './orders.service.js';
@@ -28,7 +29,13 @@ import { PickupExpiry } from './pickup-expiry.service.js';
     PricingModule,
   ],
   controllers: [OrdersController],
-  providers: [OrdersService, OrderTransitions, PaymentExpiry, PickupExpiry],
-  exports: [OrdersService, OrderTransitions],
+  providers: [
+    OrdersService,
+    OrderTransitions,
+    OnlinePaymentGate,
+    PaymentExpiry,
+    PickupExpiry,
+  ],
+  exports: [OrdersService, OrderTransitions, OnlinePaymentGate],
 })
 export class OrdersModule {}

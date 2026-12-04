@@ -87,7 +87,7 @@ Several providers run side by side (ADR-4). The variable `PAYMENT_PROVIDERS` is 
 
 [`payment-providers.ts`](../../../apps/api/src/payments/payment-providers.ts): `createPaymentProviders(config)` builds the enabled providers, injected as the `PAYMENT_PROVIDER_LIST` token. The `PaymentProviders` registry wraps it: `get(name)`, `enabled()`, `available(currency)` and `default(currency)`. A provider declares the `currencies` it accepts (`fake`: every currency, LiqPay: `UAH`, `USD`, `EUR`); one that does not accept the network currency is not offered.
 
-Each attempt records `payments.provider`; its webhooks and status checks go to that provider. With no provider available, `GET /payments/methods` lists only `in_store`, `POST /orders` with `online` answers `409` and `POST /orders/guest/payments` answers `409`.
+Each attempt records `payments.provider`; its webhooks and status checks go to that provider. With no provider available (none enabled, or none accepting the network currency), `GET /payments/methods` lists only `in_store`, `POST /orders` with `online` answers `409` and `POST /orders/guest/payments` answers `409`. Orders learn this through `OnlinePaymentGate` (orders module): the payments module registers the check there, because it imports orders and not the other way round.
 
 ### Fake provider
 
@@ -173,7 +173,11 @@ Code: [`payments.schema.ts`](../../../apps/api/src/payments/payments.schema.ts),
 | `payload`     | jsonb, the raw event                                                                  |
 | `received_at` | when it arrived                                                                       |
 
-Unique on `(provider, event_key)`; index on `payment_id`. The payload may hold the payer's masked card or phone number. No endpoint exposes it and there is no retention job yet.
+Unique on `(provider, event_key)`; index on `payment_id`. The payload may hold the payer's masked card, phone, name or IP; no endpoint exposes it.
+
+### Payload retention
+
+[`PaymentEventRetention`](../../../apps/api/src/payments/payment-event-retention.service.ts) runs every day at 03:00 (skipped with `OUTBOX_RELAY=off`) and sets `payload` to `{}` on events received more than `PAYMENT_EVENT_PAYLOAD_RETENTION_DAYS` (180) days ago, 1000 rows per statement. Provider, event key, status, outcome and the payment link stay, so the history of an attempt and the duplicate check survive; the money record is `payments`. 180 days cover the card schemes' chargeback window (about 120 days) with a margin; the raw payload is not needed after that, and personal data is kept no longer than its purpose needs. A constant, not a setting.
 
 ## Reconciliation
 
@@ -226,15 +230,12 @@ Tag `payments`. Code: [`payments.controller.ts`](../../../apps/api/src/payments/
 | Reconciliation leaves `pending` alone          | money may still arrive; only `not_found` after 30 minutes becomes `abandoned`                                                           |
 | Webhook payload stored raw                     | for investigation; never exposed, never logged                                                                                          |
 
-## Known gaps
+## Accepted trade-off: the order token in `result_url`
 
-- `POST /orders` accepts `online` when `PAYMENT_PROVIDERS` is not empty even if no provider accepts the network currency; starting the payment then answers `409`.
-- OpenAPI marks the `StartPayment` body required although the server accepts none.
-- The guest order token is part of LiqPay's `result_url`, so LiqPay sees it.
+The guest order token is part of LiqPay's `result_url`, so LiqPay sees it. The token only opens the order's status page and starts its payment; LiqPay is a regulated payment institution that already processes the payment itself. Leaving the token out would need the browser to remember it across the redirect, which breaks when a bank app returns the customer to another browser. Revisit when customer accounts or order notifications give another way back to the order.
 
 ## Not done yet
 
 - monobank: PAY-04. WayForPay: PAY-05.
 - Refunds: PAY-03 ([#75](https://github.com/DevAgassi/flower-network/issues/75)). POS payments and payment at pickup: POS-01 / POS-05.
 - An admin screen for orders and payments; choosing the provider per location or in the admin.
-- A retention job for `payment_events.payload`.
