@@ -185,12 +185,21 @@ export type StartPaymentResult = {
  * an error for the page: it shows the order, which says what to do next.
  */
 export const startPayment = createServerFn({ method: 'POST' })
-  .validator(z.object({ token: z.string().min(1).max(200) }))
+  .validator(
+    z.object({
+      token: z.string().min(1).max(200),
+      provider: z.string().max(50).optional(),
+      locale: z.string().max(35),
+    }),
+  )
   .handler(async ({ data }): Promise<StartPaymentResult> => {
     privateResponse();
     const { data: payment, response } = await api().POST(
       '/orders/guest/payments',
-      { params: { header: { 'X-Order-Token': data.token } } },
+      {
+        params: { header: { 'X-Order-Token': data.token } },
+        body: { provider: data.provider, locale: data.locale },
+      },
     );
     if (!payment) {
       if ([400, 404, 409, 502].includes(response.status)) {
@@ -313,6 +322,11 @@ export type GuestOrderView = {
   awaitingPayment: boolean;
   /** The payment deadline in the network time zone; set while awaiting. */
   paymentDeadlineText: string | null;
+  /**
+   * Providers the customer may pay with, default first; filled only while
+   * awaiting a payment. One button per provider when there are several.
+   */
+  paymentProviders: string[];
   placedAt: string;
   store: { name: string; address: string } | null;
   method: ApiGuestOrder['shipment']['method'];
@@ -344,21 +358,22 @@ export const getGuestOrder = createServerFn({ method: 'GET' })
     });
     if (response.status === 404 || response.status === 400) return null;
     if (!order) throw failed('/orders/guest', response.status);
-    const [format, settings, stores] = await Promise.all([
-      moneyFormatter(data.locale),
-      getNetworkSettings(),
-      api().GET('/storefront/locations', {
-        params: { query: { locale: data.locale } },
-      }),
-    ]);
-    const store = stores.data?.items.find((s) => s.id === order.locationId);
-    const { shipment } = order;
     const awaitingPayment =
       order.paymentMethod === 'online' &&
       order.state === 'placed' &&
       (order.paymentState === 'pending' || order.paymentState === 'failed') &&
       order.paymentExpiresAt !== null &&
       new Date(order.paymentExpiresAt) > new Date();
+    const [format, settings, stores, methods] = await Promise.all([
+      moneyFormatter(data.locale),
+      getNetworkSettings(),
+      api().GET('/storefront/locations', {
+        params: { query: { locale: data.locale } },
+      }),
+      awaitingPayment ? api().GET('/payments/methods') : undefined,
+    ]);
+    const store = stores.data?.items.find((s) => s.id === order.locationId);
+    const { shipment } = order;
     return {
       number: order.number,
       state: order.state,
@@ -374,6 +389,7 @@ export const getGuestOrder = createServerFn({ method: 'GET' })
               contentLocale(data.locale),
             )
           : null,
+      paymentProviders: awaitingPayment ? (methods?.data?.providers ?? []) : [],
       placedAt: order.placedAt,
       store: store ? { name: store.name, address: store.address } : null,
       method: shipment.method,

@@ -1,28 +1,31 @@
 import { Module } from '@nestjs/common';
 import { AppConfigService } from '../config/app-config.module.js';
 import { OrdersModule } from '../orders/orders.module.js';
-import { FakePaymentProvider } from './fake-payment.provider.js';
-import { PAYMENT_PROVIDER } from './payment-provider.js';
+import { PAYMENT_PROVIDER_LIST } from './payment-provider.js';
+import { PaymentReconciliation } from './payment-reconciliation.service.js';
+import {
+  createPaymentProviders,
+  PaymentProviders,
+} from './payment-providers.js';
 import { PaymentsController } from './payments.controller.js';
 import { PaymentsService } from './payments.service.js';
 
 /**
- * Payments (PAY-01): payment attempts of orders behind the `PaymentProvider`
- * interface (ADR-4). The provider is chosen by `PAYMENT_PROVIDER`; `none`
- * leaves it `null` and online payment off. The orders module never imports
- * this one: it reads the config itself.
+ * Payments (PAY-01, PAY-02): payment attempts of orders behind the
+ * `PaymentProvider` interface (ADR-4). The providers are the ones named by
+ * `PAYMENT_PROVIDERS`, in that order; an empty list leaves online payment
+ * off. The orders module never imports this one: it reads the config itself.
  */
 @Module({
   imports: [OrdersModule],
   controllers: [PaymentsController],
   providers: [
     PaymentsService,
+    PaymentProviders,
+    PaymentReconciliation,
     {
-      provide: PAYMENT_PROVIDER,
-      useFactory: (config: AppConfigService) =>
-        config.get('PAYMENT_PROVIDER', { infer: true }) === 'fake'
-          ? new FakePaymentProvider()
-          : null,
+      provide: PAYMENT_PROVIDER_LIST,
+      useFactory: createPaymentProviders,
       inject: [AppConfigService],
     },
   ],

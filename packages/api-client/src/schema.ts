@@ -1556,7 +1556,7 @@ export interface paths {
         };
         /**
          * Payment methods available at checkout
-         * @description Public. `online` is listed only when a payment provider is configured. `in_store` is only for pickup orders; a courier order must be paid online.
+         * @description Public. `online` is listed only when an enabled provider accepts the network currency; `providers` names them, the default first. `in_store` is only for pickup orders; a courier order must be paid online.
          */
         get: operations["Payments_methods"];
         put?: never;
@@ -1578,9 +1578,29 @@ export interface paths {
         put?: never;
         /**
          * Pay the order online
-         * @description Public. Opens an online payment for the amount still owed. With the fake provider the payment completes at once and the order is confirmed; with a redirect provider the answer carries `redirectUrl`. Idempotent while an attempt is open: a repeated call returns the same pending payment. A failed attempt may be retried until the payment deadline.
+         * @description Public. Opens an online payment for the amount still owed at `provider` (default the first enabled). With the fake provider the payment completes at once and the order is confirmed; with a redirect provider the answer carries `redirectUrl` and the provider webhook settles it. The body is optional. Idempotent while an attempt is open: a repeated call returns the same pending payment (an attempt that never got a redirect URL is first checked at its provider). A failed attempt may be retried until the payment deadline.
          */
         post: operations["Payments_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/payments/webhooks/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Payment provider webhook
+         * @description Public, called by the payment provider (LiqPay posts `application/x-www-form-urlencoded` with `data` and `signature`). The provider verifies the request itself. `200` when processed or already processed; `400` bad signature or payload (nothing stored); `404` unknown or disabled provider. Not for the storefront.
+         */
+        post: operations["Payments_webhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3723,8 +3743,16 @@ export interface components {
          */
         StaffOrderEvent: "confirm" | "start_assembly" | "mark_ready" | "dispatch" | "complete";
         PaymentMethods: {
-            /** @description Payment methods the storefront may offer: `online` only when a payment provider is configured; `in_store` is only for pickup orders */
+            /** @description Payment methods the storefront may offer: `online` only when a payment provider accepts the network currency; `in_store` is only for pickup orders */
             methods: ("online" | "in_store")[];
+            /** @description Names of the enabled providers that accept the network currency, the default first (`liqpay`, `fake`); empty when online payment is off. Pass one as `provider` to start a payment */
+            providers: string[];
+        };
+        StartPayment: {
+            /** @description Provider to pay with, one of `GET /payments/methods` `providers`; default the first. Ignored when an attempt is already open */
+            provider?: string;
+            /** @description BCP 47 locale of the storefront page (one of LOCALES), for the provider checkout and the return URL; default DEFAULT_LOCALE */
+            locale?: string;
         };
         GuestPayment: {
             /** Format: uuid */
@@ -3749,6 +3777,10 @@ export interface components {
          * @enum {string}
          */
         PaymentAttemptState: "pending" | "completed" | "failed";
+        WebhookAck: {
+            /** @enum {boolean} */
+            received: true;
+        };
         StaffPaymentList: {
             items: components["schemas"]["StaffPayment"][];
         };
@@ -9809,7 +9841,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartPayment"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -9846,6 +9882,46 @@ export interface operations {
             };
             /** @description The payment provider failed; try again */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Payments_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Provider name, as in `GET /payments/methods` */
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookAck"];
+                };
+            };
+            /** @description Bad signature or payload */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown or disabled provider */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

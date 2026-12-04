@@ -63,6 +63,7 @@ describe('OpenAPI document', () => {
       'GET /orders/guest',
       'POST /orders/guest/payments',
       'GET /payments/methods',
+      'POST /payments/webhooks/{provider}',
       'GET /health',
       'GET /settings',
       'GET /storefront/locations',

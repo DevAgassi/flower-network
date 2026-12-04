@@ -81,13 +81,16 @@ export function defaultPaymentMethod(
 
 /**
  * The page a provider asks the browser to go to, or null when it is not an
- * http(s) URL: the value comes from outside, never navigate to `javascript:`.
+ * acceptable URL: the value comes from outside, never navigate to
+ * `javascript:`. Production builds accept `https:` only; development also
+ * `http:` (a local fake provider).
  */
 export function safeRedirectUrl(url: string | null): string | null {
   if (!url) return null;
   try {
     const { protocol } = new URL(url);
-    return protocol === 'https:' || protocol === 'http:' ? url : null;
+    if (protocol === 'https:') return url;
+    return protocol === 'http:' && !import.meta.env.PROD ? url : null;
   } catch {
     return null;
   }

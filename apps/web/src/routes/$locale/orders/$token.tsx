@@ -1,6 +1,6 @@
 import { createFileRoute, notFound, useRouter } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { safeRedirectUrl } from '#/checkout/checkout-logic';
 import { getGuestOrder, startPayment } from '#/checkout/checkout.functions';
@@ -14,6 +14,9 @@ import { seoHead } from '#/seo/seo';
  * the token, so canonical, hreflang and og:url do not leak it.
  */
 export const Route = createFileRoute('/$locale/orders/$token')({
+  // `?payment=return`: the provider sent the customer back to this page.
+  validateSearch: (search: Record<string, unknown>): { payment?: 'return' } =>
+    search.payment === 'return' ? { payment: 'return' } : {},
   loader: async ({ params }) => {
     const order = await getGuestOrder({
       data: { locale: params.locale, token: params.token },
@@ -34,21 +37,51 @@ export const Route = createFileRoute('/$locale/orders/$token')({
   notFoundComponent: NotFoundPage,
 });
 
+/** How often and for how long the page re-reads an order whose payment is being confirmed. */
+const CONFIRM_POLL_MS = 3000;
+const CONFIRM_POLL_LIMIT_MS = 60_000;
+
 function OrderStatus() {
   const t = useTranslations('order');
   const order = Route.useLoaderData();
-  const { token } = Route.useParams();
+  const { token, locale } = Route.useParams();
+  const { payment } = Route.useSearch();
   const router = useRouter();
   const pay = useServerFn(startPayment);
   const [paying, setPaying] = useState(false);
   const [payFailed, setPayFailed] = useState(false);
+  const [confirmTimedOut, setConfirmTimedOut] = useState(false);
 
-  async function payNow() {
+  // Back from the provider while its webhook has not arrived yet: re-read the
+  // order every few seconds for a minute, then ask the customer to refresh.
+  const confirming =
+    payment === 'return' &&
+    order.state === 'placed' &&
+    order.paymentState === 'pending';
+  useEffect(() => {
+    if (!confirming) return;
+    const startedAt = Date.now();
+    const timer = setInterval(() => {
+      if (Date.now() - startedAt >= CONFIRM_POLL_LIMIT_MS) {
+        clearInterval(timer);
+        setConfirmTimedOut(true);
+        return;
+      }
+      void router.invalidate();
+    }, CONFIRM_POLL_MS);
+    return () => clearInterval(timer);
+  }, [confirming, router]);
+
+  const providers = order.paymentProviders;
+  const providerLabel = (name: string) =>
+    name === 'liqpay' || name === 'fake' ? t(`paymentProviders.${name}`) : name;
+
+  async function payNow(provider?: string) {
     if (paying) return;
     setPaying(true);
     setPayFailed(false);
     try {
-      const result = await pay({ data: { token } });
+      const result = await pay({ data: { token, provider, locale } });
       const url = safeRedirectUrl(result.redirectUrl);
       if (url) {
         window.location.assign(url);
@@ -120,14 +153,37 @@ function OrderStatus() {
               {t('payBy', { date: order.paymentDeadlineText })}
             </p>
           )}
-          <button
-            type="button"
-            onClick={() => void payNow()}
-            disabled={paying}
-            className="mt-2 rounded bg-neutral-900 px-5 py-2 text-white disabled:opacity-40"
-          >
-            {paying ? t('paying') : t('payNow')}
-          </button>
+          {confirming && (
+            <p role="status" className="font-semibold">
+              {confirmTimedOut
+                ? t('confirmingPaymentSlow')
+                : t('confirmingPayment')}
+            </p>
+          )}
+          {providers.length > 1 ? (
+            providers.map((name) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => void payNow(name)}
+                disabled={paying}
+                className="mr-2 mt-2 rounded bg-neutral-900 px-5 py-2 text-white disabled:opacity-40"
+              >
+                {paying
+                  ? t('paying')
+                  : t('payWith', { provider: providerLabel(name) })}
+              </button>
+            ))
+          ) : (
+            <button
+              type="button"
+              onClick={() => void payNow()}
+              disabled={paying}
+              className="mt-2 rounded bg-neutral-900 px-5 py-2 text-white disabled:opacity-40"
+            >
+              {paying ? t('paying') : t('payNow')}
+            </button>
+          )}
         </section>
       )}
 

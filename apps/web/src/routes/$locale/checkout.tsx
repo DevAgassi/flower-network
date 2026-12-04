@@ -253,7 +253,7 @@ function Checkout() {
         if (result.paymentMethod === 'online') {
           // A failed start is not fatal: the status page offers "Pay now".
           const started = await pay({
-            data: { token: result.orderToken },
+            data: { token: result.orderToken, locale },
           }).catch(() => null);
           const url = safeRedirectUrl(started?.redirectUrl ?? null);
           if (url) {

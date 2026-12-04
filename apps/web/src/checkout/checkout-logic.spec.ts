@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   type CheckoutForm,
   PHONE_PATTERN,
@@ -32,6 +32,24 @@ describe('payment methods', () => {
     expect(defaultPaymentMethod(['online', 'in_store'])).toBe('online');
     expect(defaultPaymentMethod(['in_store'])).toBe('in_store');
     expect(defaultPaymentMethod([])).toBeNull();
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('accepts only https redirect URLs in production builds', () => {
+    vi.stubEnv('PROD', true);
+    expect(safeRedirectUrl('https://pay.example/session/1')).toBe(
+      'https://pay.example/session/1',
+    );
+    expect(safeRedirectUrl('http://pay.example/session/1')).toBeNull();
+    expect(safeRedirectUrl('javascript:alert(1)')).toBeNull();
+  });
+
+  it('accepts http(s) redirect URLs in development', () => {
+    vi.stubEnv('PROD', false);
+    expect(safeRedirectUrl('http://localhost:3001/pay')).toBe(
+      'http://localhost:3001/pay',
+    );
   });
 
   it('accepts only http(s) redirect URLs', () => {

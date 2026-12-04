@@ -142,7 +142,7 @@ export class OrdersService implements OnModuleInit {
   ): Promise<{ token: string; view: OrderView }> {
     if (
       paymentMethod === 'online' &&
-      this.config.get('PAYMENT_PROVIDER', { infer: true }) === 'none'
+      this.config.get('PAYMENT_PROVIDERS', { infer: true }).length === 0
     ) {
       throw new ConflictException('Online payment is not available');
     }

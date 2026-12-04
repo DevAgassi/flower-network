@@ -186,6 +186,13 @@
     "payNow": "Оплатити зараз",
     "paying": "Оплачуємо…",
     "paymentFailed": "Оплата не пройшла, спробуйте ще раз",
+    "payWith": "Оплатити через {provider}",
+    "confirmingPayment": "Підтверджуємо оплату…",
+    "confirmingPaymentSlow": "Оплата ще не підтвердилася. Оновіть сторінку за хвилину.",
+    "paymentProviders": {
+      "liqpay": "LiqPay",
+      "fake": "Тестова оплата"
+    },
     "paymentMethods": {
       "online": "Онлайн карткою",
       "in_store": "В магазині"

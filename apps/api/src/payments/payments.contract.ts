@@ -7,11 +7,39 @@ export const paymentMethodsSchema = z
   .object({
     methods: z.array(z.enum(orderPaymentMethod.enumValues)).meta({
       description:
-        'Payment methods the storefront may offer: `online` only when a payment provider is configured; `in_store` is only for pickup orders',
+        'Payment methods the storefront may offer: `online` only when a payment provider accepts the network currency; `in_store` is only for pickup orders',
+    }),
+    providers: z.array(z.string()).meta({
+      description:
+        'Names of the enabled providers that accept the network currency, the default first (`liqpay`, `fake`); empty when online payment is off. Pass one as `provider` to start a payment',
     }),
   })
   .meta({ id: 'PaymentMethods' });
 export type PaymentMethodsDto = z.infer<typeof paymentMethodsSchema>;
+
+export const startPaymentSchema = z
+  .object({
+    provider: z.string().max(50).optional().meta({
+      description:
+        'Provider to pay with, one of `GET /payments/methods` `providers`; default the first. Ignored when an attempt is already open',
+    }),
+    locale: z.string().max(35).optional().meta({
+      description:
+        'BCP 47 locale of the storefront page (one of LOCALES), for the provider checkout and the return URL; default DEFAULT_LOCALE',
+    }),
+  })
+  .meta({ id: 'StartPayment' });
+export type StartPaymentDto = z.infer<typeof startPaymentSchema>;
+
+export const webhookProviderSchema = z
+  .string()
+  .regex(/^[a-z0-9_-]{1,50}$/)
+  .meta({ description: 'Provider name, as in `GET /payments/methods`' });
+
+export const webhookAckSchema = z
+  .object({ received: z.literal(true) })
+  .meta({ id: 'WebhookAck' });
+export type WebhookAckDto = z.infer<typeof webhookAckSchema>;
 
 export const guestPaymentSchema = z
   .object({
