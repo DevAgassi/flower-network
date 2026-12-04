@@ -89,6 +89,10 @@ Generated codes are the prefix plus 10 characters of `ABCDEFGHJKLMNPQRSTUVWXYZ23
 - Placement re-evaluates under the lock, adds the free-shipping adjustment after the delivery cost is known, and passes the goods total after discounts to the delivery zones. The order total equals the cart total for the same lines and delivery.
 - The adjustment label is the coupon code; the storefront shows it as "Promo code {label}" (cart form, checkout summary with the delivery discount, order page).
 
+## Admin screen
+
+PRI-03 ([#175](https://github.com/DevAgassi/flower-network/issues/175)). Owner and admin manage promotions and codes in the admin app, as described in the [guide](guides/promotions.md). Code: routes [`promotions*`](../../../apps/admin/src/routes/_app/_authed/), components `promotion-*.tsx` in [`components/`](../../../apps/admin/src/components/), helpers in [`promotions/`](../../../apps/admin/src/promotions/), [`server/promotions.functions.ts`](../../../apps/admin/src/server/promotions.functions.ts). It uses only the staff API above.
+
 ## Decisions
 
 - One code per cart and order; promotions do not stack.
@@ -98,7 +102,6 @@ Generated codes are the prefix plus 10 characters of `ABCDEFGHJKLMNPQRSTUVWXYZ23
 
 ## Not yet
 
-- Admin screen for promotions and codes: PRI-03.
 - Automatic promotions without a code, several promotions on one order, buy-X-get-Y and gifts, translated promotion names.
 - Per-customer limits and a "first order" rule: IAM-03 ([#67](https://github.com/DevAgassi/flower-network/issues/67)).
 - Re-evaluating promotions when a placed order changes, refunds of discounted orders: ORD-04, PAY-03.

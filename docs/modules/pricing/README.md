@@ -9,7 +9,9 @@ audience: [developer]
 
 The one place that turns cart or order lines and adjustments into money totals. Sums are computed only here (rule §8.8), so the cart and the order show identical numbers for identical input. The calculator is an internal service; promotions (PRI-02) add tables, a staff API and cart coupon routes.
 
-Roadmap: PRI-01 ([#83](https://github.com/DevAgassi/flower-network/issues/83)); PRI-02 ([#84](https://github.com/DevAgassi/flower-network/issues/84)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §4.5](../../../init.md)
+Staff manage promotions in the admin ([guide](guides/promotions.md), PRI-03).
+
+Roadmap: PRI-01 ([#83](https://github.com/DevAgassi/flower-network/issues/83)); PRI-02 ([#84](https://github.com/DevAgassi/flower-network/issues/84)), PRI-03 ([#175](https://github.com/DevAgassi/flower-network/issues/175)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §4.5](../../../init.md)
 
 ## Pieces
 
@@ -50,7 +52,7 @@ Details: [Price calculator](calculator.md).
 
 ## Not yet
 
-- Admin screen for promotions: PRI-03. Automatic promotions, per-customer limits: [Promotions](promotions.md#not-yet).
+- Automatic promotions, per-customer limits: [Promotions](promotions.md#not-yet).
 - Delivery zones and rates: done in [Fulfillment](../fulfillment/delivery-zones.md) (FUL-02).
 - Storing totals and adjustments (`orders` columns, `order_adjustments`): done in ORD-01 and ORD-06 ([Orders](../orders/orders.md#orderupdater)).
 - Taxes (prices are tax-inclusive), price lists per location or channel, multi-currency.
