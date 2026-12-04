@@ -13,9 +13,11 @@ import { CART_COOKIE, cartCookieOptions } from './cart-cookie';
 import {
   type CartView,
   type CartWriteResult,
+  type CouponWriteResult,
   MAX_LINE_QTY,
   cappedQty,
   cartWriteError,
+  couponRefusal,
   toCartView,
 } from './cart-logic';
 
@@ -28,6 +30,8 @@ export type {
   CartLineView,
   CartView,
   CartWriteResult,
+  CouponRefusal,
+  CouponWriteResult,
 } from './cart-logic';
 export type StoreLocation = ApiSchemas['StorefrontLocation'];
 
@@ -170,6 +174,46 @@ export const removeCartItem = createServerFn({ method: 'POST' })
       return null;
     }
     if (!cart) throw failed('/cart/items/{variantId}', response.status);
+    return view(cart, data.locale);
+  });
+
+/** Applies a promo code; a refusal is a typed result with the reason, nothing is thrown. */
+export const applyCoupon = createServerFn({ method: 'POST' })
+  .validator(localeInput.extend({ code: z.string().trim().min(1).max(64) }))
+  .handler(async ({ data }): Promise<CouponWriteResult> => {
+    privateResponse();
+    const token = getCookie(CART_COOKIE);
+    if (!token) return { ok: false, reason: 'no_cart' };
+    const {
+      data: cart,
+      response,
+      error,
+    } = await api().PUT('/cart/coupon', {
+      params: { header: { [TOKEN_HEADER]: token } },
+      body: { code: data.code },
+    });
+    if (cart) return { ok: true, cart: await view(cart, data.locale) };
+    const reason = couponRefusal(response.status, error);
+    if (!reason) throw failed('/cart/coupon', response.status);
+    if (reason === 'no_cart') dropToken();
+    return { ok: false, reason };
+  });
+
+/** Removes the promo code of the cart (also fine when there is none). */
+export const removeCoupon = createServerFn({ method: 'POST' })
+  .validator(localeInput)
+  .handler(async ({ data }): Promise<CartView | null> => {
+    privateResponse();
+    const token = getCookie(CART_COOKIE);
+    if (!token) return null;
+    const { data: cart, response } = await api().DELETE('/cart/coupon', {
+      params: { header: { [TOKEN_HEADER]: token } },
+    });
+    if (response.status === 404) {
+      dropToken();
+      return null;
+    }
+    if (!cart) throw failed('/cart/coupon', response.status);
     return view(cart, data.locale);
   });
 

@@ -8,7 +8,7 @@ import { orders } from './orders.schema.js';
 
 /**
  * How long an online order holds its stock while waiting for payment
- * (init.md �4.5.7). A constant, not a setting.
+ * (init.md §4.5.7). A constant, not a setting.
  */
 export const ONLINE_PAYMENT_HOLD_MINUTES = 15;
 

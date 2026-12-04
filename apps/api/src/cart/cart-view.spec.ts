@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { calculatePrice } from '../pricing/price-calculation.js';
 import type { Quote } from '../pricing/price-calculator.service.js';
+import type { PromotionCheck } from '../pricing/promotions.service.js';
 import { buildCartView, type CartViewInput } from './cart-view.js';
 
 const expiresAt = new Date('2026-12-30T10:00:00Z');
@@ -37,6 +38,7 @@ function input(overrides: Partial<CartViewInput> = {}): CartViewInput {
     cart: {
       id: 'cart',
       locationId: 'store',
+      couponCodeId: null,
       expiresAt,
       items: [
         { variantId: 'rose', qty: 3 },
@@ -192,5 +194,104 @@ describe('buildCartView', () => {
         cart: { ...base.cart, items: [{ variantId: 'ghost', qty: 1 }] },
       }),
     ).toThrow('No summary of variant ghost');
+  });
+
+  describe('coupon', () => {
+    const lines = [
+      { id: 'rose', qty: 3, unitPrice: 12_000n },
+      { id: 'vase', qty: 1, unitPrice: 50_000n },
+    ];
+    const check = (
+      evaluation: PromotionCheck['evaluation'],
+    ): PromotionCheck => ({
+      promotionId: 'promo',
+      couponCodeId: 'coupon',
+      code: 'SPRING10',
+      evaluation,
+    });
+
+    it('has no coupon and no adjustments without a code', () => {
+      const view = buildCartView(input());
+      expect(view.coupon).toBeNull();
+      expect(view.adjustments).toEqual([]);
+    });
+
+    it('shows an applied coupon with its discounts', () => {
+      const breakdown = calculatePrice({
+        lines: lines.map((l) => ({
+          key: l.id,
+          variantId: l.id,
+          qty: l.qty,
+          unitPrice: l.unitPrice,
+        })),
+        adjustments: [
+          {
+            source: 'promotion',
+            sourceId: 'promo',
+            label: 'SPRING10',
+            target: { kind: 'line', lineKey: 'rose' },
+            amount: -3_600n,
+          },
+          {
+            source: 'promotion',
+            sourceId: 'promo',
+            label: 'SPRING10',
+            target: { kind: 'order' },
+            amount: -8_000n,
+          },
+        ],
+      });
+      const view = buildCartView(
+        input({
+          quote: { ...breakdown, unpriced: [] },
+          promotion: check({
+            applicable: true,
+            adjustments: [],
+            freeShipping: true,
+          }),
+        }),
+      );
+
+      expect(view.coupon).toEqual({
+        code: 'SPRING10',
+        status: 'applied',
+        reason: null,
+        freeShipping: true,
+      });
+      expect(view.promoTotal).toBe(-11_600n);
+      expect(view.total).toBe(74_400n);
+      expect(view.adjustments).toEqual([
+        {
+          label: 'SPRING10',
+          amount: -3_600n,
+          target: 'line',
+          variantId: 'rose',
+        },
+        {
+          label: 'SPRING10',
+          amount: -8_000n,
+          target: 'order',
+          variantId: null,
+        },
+      ]);
+      expect(view.checkoutReady).toBe(true);
+    });
+
+    it('marks a coupon that stopped applying and blocks checkout', () => {
+      const view = buildCartView(
+        input({
+          promotion: check({ applicable: false, reason: 'min_total_not_met' }),
+        }),
+      );
+
+      expect(view.coupon).toEqual({
+        code: 'SPRING10',
+        status: 'not_applicable',
+        reason: 'min_total_not_met',
+        freeShipping: false,
+      });
+      expect(view.issues).toEqual(['coupon_not_applicable']);
+      expect(view.checkoutReady).toBe(false);
+    });
   });
 });

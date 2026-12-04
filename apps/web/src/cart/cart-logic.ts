@@ -17,8 +17,11 @@ export type CartLineView = ApiCartItem & {
 };
 
 /** The cart as the web shows it: money also preformatted, never the token. */
-export type CartView = Omit<ApiCart, 'items'> & {
+export type CartView = Omit<ApiCart, 'items' | 'adjustments'> & {
   items: CartLineView[];
+  adjustments: (ApiCart['adjustments'][number] & { amountText: string })[];
+  /** True when a promotion takes something off the goods (`promoTotal` below zero). */
+  hasDiscount: boolean;
   itemTotalText: string;
   adjustmentTotalText: string;
   promoTotalText: string;
@@ -32,6 +35,43 @@ export type CartErrorCode =
 
 export type CartWriteResult =
   { ok: true; cart: CartView } | { ok: false; error: CartErrorCode };
+
+/** Why a coupon code was refused; `invalid` is a malformed code, `no_cart` a gone cart. */
+export type CouponRefusal =
+  ApiSchemas['PromotionReason'] | 'invalid' | 'no_cart';
+
+export type CouponWriteResult =
+  { ok: true; cart: CartView } | { ok: false; reason: CouponRefusal };
+
+const PROMOTION_REASONS: readonly string[] = [
+  'not_found',
+  'inactive',
+  'not_started',
+  'expired',
+  'usage_limit_reached',
+  'code_usage_limit_reached',
+  'location_not_eligible',
+  'min_total_not_met',
+  'no_eligible_items',
+] satisfies ApiSchemas['PromotionReason'][];
+
+/**
+ * Maps a refused coupon write to a reason: `409 COUPON_NOT_APPLICABLE` carries
+ * it, `404` is a gone cart, `400` a malformed code. Null for anything else.
+ */
+export function couponRefusal(
+  status: number,
+  body: unknown,
+): CouponRefusal | null {
+  if (status === 404) return 'no_cart';
+  if (status === 400) return 'invalid';
+  if (status !== 409 || typeof body !== 'object' || body === null) return null;
+  const { code, reason } = body as { code?: unknown; reason?: unknown };
+  if (code !== 'COUPON_NOT_APPLICABLE') return null;
+  return typeof reason === 'string' && PROMOTION_REASONS.includes(reason)
+    ? (reason as CouponRefusal)
+    : 'invalid';
+}
 
 /** Quantity after adding `add` to `current`, kept within 1–99. */
 export function cappedQty(current: number, add: number): number {
@@ -71,6 +111,11 @@ export function toCartView(
       amountText: maybe(item.amount),
       totalText: maybe(item.total),
     })),
+    adjustments: cart.adjustments.map((a) => ({
+      ...a,
+      amountText: format(a.amount),
+    })),
+    hasDiscount: BigInt(cart.promoTotal) < 0n,
     itemTotalText: format(cart.itemTotal),
     adjustmentTotalText: format(cart.adjustmentTotal),
     promoTotalText: format(cart.promoTotal),

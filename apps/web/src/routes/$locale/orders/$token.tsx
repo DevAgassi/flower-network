@@ -217,7 +217,11 @@ function OrderStatus() {
           <ul className="mt-2">
             {order.adjustments.map((a, i) => (
               <li key={i} className="flex justify-between">
-                <span>{a.label}</span>
+                <span>
+                  {a.sourceType === 'promotion'
+                    ? t('promoLabel', { label: a.label })
+                    : a.label}
+                </span>
                 <span>{a.amountText}</span>
               </li>
             ))}

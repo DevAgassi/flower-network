@@ -30,6 +30,7 @@ Defined in one place, [`permissions.ts`](../../../apps/api/src/identity/permissi
 | `staff:manage`             | ✓     | ✓ (florists and couriers only) | –       | –       |
 | `locations:manage`         | ✓     | ✓                              | –       | –       |
 | `catalog:manage`           | ✓     | ✓                              | –       | –       |
+| `promotions:manage`        | ✓     | ✓                              | –       | –       |
 | `inventory:read`           | ✓     | ✓                              | ✓       | –       |
 | `inventory:costs`          | ✓     | ✓                              | –       | –       |
 | `inventory:write_off`      | ✓     | ✓                              | ✓       | –       |

@@ -221,6 +221,16 @@ export class LocationsService {
     return rows.map((r) => r.id);
   }
 
+  /** The ids among `ids` that are locations (any kind or status). */
+  async existingIds(ids: readonly string[]): Promise<Set<string>> {
+    if (!ids.length) return new Set();
+    const rows = await this.db
+      .select({ id: locations.id })
+      .from(locations)
+      .where(inArray(locations.id, [...ids]));
+    return new Set(rows.map((r) => r.id));
+  }
+
   /** Whether the location is an active store; reads in `db` when given. */
   async isActiveStore(
     id: string,

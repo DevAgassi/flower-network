@@ -5,6 +5,10 @@ import {
   shippingOptionSchema,
 } from '../fulfillment/fulfillment.contract.js';
 import { moneyAmount } from '../openapi/money.contract.js';
+import {
+  COUPON_NOT_APPLICABLE,
+  promotionReasonSchema,
+} from '../pricing/promotions.contract.js';
 import { MAX_CART_QTY } from './cart.schema.js';
 
 /** Header that carries the cart token; never put the token in a URL. */
@@ -45,6 +49,29 @@ export const setCartItemRequestSchema = z
   .meta({ id: 'SetCartItemRequest' });
 export type SetCartItemRequest = z.infer<typeof setCartItemRequestSchema>;
 
+export const setCartCouponRequestSchema = z
+  .object({
+    // Any text: a code that cannot exist is answered like an unknown one
+    // (`409` reason `not_found`), not with a format error.
+    code: z.string().trim().min(1).max(64).meta({
+      description: 'The code as the customer typed it; case does not matter',
+      example: 'SPRING10',
+    }),
+  })
+  .meta({ id: 'SetCartCouponRequest' });
+export type SetCartCouponRequest = z.infer<typeof setCartCouponRequestSchema>;
+
+/** Body of the `409` of `PUT /cart/coupon`. */
+export const couponNotApplicableSchema = z
+  .object({
+    statusCode: z.literal(409),
+    error: z.string(),
+    code: z.literal(COUPON_NOT_APPLICABLE),
+    reason: promotionReasonSchema,
+    message: z.string(),
+  })
+  .meta({ id: 'CouponNotApplicableError' });
+
 export const cartItemIssueSchema = z
   .enum(['not_available', 'unpriced', 'insufficient_stock'])
   .meta({
@@ -54,11 +81,16 @@ export const cartItemIssueSchema = z
   });
 
 export const cartIssueSchema = z
-  .enum(['empty', 'location_required', 'location_unavailable'])
+  .enum([
+    'empty',
+    'location_required',
+    'location_unavailable',
+    'coupon_not_applicable',
+  ])
   .meta({
     id: 'CartIssue',
     description:
-      '`empty`: no lines; `location_required`: no store chosen; `location_unavailable`: the chosen store is no longer active',
+      '`empty`: no lines; `location_required`: no store chosen; `location_unavailable`: the chosen store is no longer active; `coupon_not_applicable`: the coupon code on the cart no longer applies (see `coupon.reason`)',
   });
 
 export const cartItemSchema = z
@@ -82,6 +114,31 @@ export const cartItemSchema = z
   })
   .meta({ id: 'CartItem' });
 
+export const cartCouponSchema = z
+  .object({
+    code: z.string().meta({ description: 'Normalized coupon code' }),
+    status: z.enum(['applied', 'not_applicable']),
+    reason: promotionReasonSchema.nullable().meta({
+      description: 'Why the code does not apply; null when applied',
+    }),
+    freeShipping: z.boolean().meta({
+      description:
+        'The promotion takes the delivery cost; taken off once the delivery is chosen at checkout',
+    }),
+  })
+  .meta({ id: 'CartCoupon' });
+
+export const cartAdjustmentSchema = z
+  .object({
+    label: z.string().meta({ description: 'The coupon code' }),
+    amount: moneyAmount.meta({ description: 'Applied amount, negative' }),
+    target: z.enum(['line', 'order']),
+    variantId: z.uuid().nullable().meta({
+      description: 'The line the discount is on; null for the order',
+    }),
+  })
+  .meta({ id: 'CartAdjustment' });
+
 export const cartSchema = z
   .object({
     locationId: z.uuid().nullable(),
@@ -94,6 +151,10 @@ export const cartSchema = z
     itemTotal: moneyAmount,
     adjustmentTotal: moneyAmount,
     promoTotal: moneyAmount,
+    adjustments: z.array(cartAdjustmentSchema).meta({
+      description: 'Promotion discounts applied to lines and to the order',
+    }),
+    coupon: cartCouponSchema.nullable(),
     shipmentTotal: moneyAmount,
     total: moneyAmount,
     issues: z.array(cartIssueSchema),

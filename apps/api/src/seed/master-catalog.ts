@@ -165,6 +165,8 @@ async function createTaxonomies(
 export interface CatalogResult {
   variants: StockableVariant[];
   kits: number;
+  /** Taxon path (`flowers.roses`) -> taxon id. */
+  taxons: Map<string, string>;
 }
 
 /**
@@ -246,7 +248,7 @@ export async function createCatalog(
       kits++;
     }
   }
-  return { variants: stockable, kits };
+  return { variants: stockable, kits, taxons };
 }
 
 async function createProduct(

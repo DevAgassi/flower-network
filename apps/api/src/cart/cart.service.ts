@@ -26,6 +26,12 @@ import {
   PriceCalculator,
   type Quote,
 } from '../pricing/price-calculator.service.js';
+import type { PromotionReason } from '../pricing/promotion-engine.js';
+import { COUPON_NOT_APPLICABLE } from '../pricing/promotions.contract.js';
+import {
+  type PromotionCheck,
+  Promotions,
+} from '../pricing/promotions.service.js';
 import { buildCartView, type CartStore, type CartView } from './cart-view.js';
 import {
   CART_REPOSITORY,
@@ -44,7 +50,10 @@ export interface CheckoutCart {
   locationId: string;
   /** The visible, priced lines with the prices read in the transaction. */
   lines: PricedLine[];
+  /** Priced with the coupon's line and order discounts, when it applies. */
   quote: Quote;
+  /** The cart's coupon, evaluated under a lock on its promotion; null without one. */
+  promotion: PromotionCheck | null;
 }
 
 export function hashCartToken(token: string): string {
@@ -64,6 +73,7 @@ export class CartService {
     private readonly catalog: CatalogService,
     private readonly availability: AvailabilityService,
     private readonly pricing: PriceCalculator,
+    private readonly promotions: Promotions,
     private readonly locations: LocationsService,
     private readonly deliveryZones: DeliveryZonesService,
     private readonly deliverySlots: DeliverySlotsService,
@@ -118,6 +128,39 @@ export class CartService {
       throw new ConflictException('Choose an active store first');
     }
     return this.deliverySlots.slots(this.db, cart.locationId!);
+  }
+
+  /**
+   * Puts a coupon code on the cart (PRI-02). `409 COUPON_NOT_APPLICABLE` with
+   * the `reason` when the code is unknown or does not apply to the cart now;
+   * nothing is saved then.
+   */
+  async setCoupon(token: string, rawCode: string): Promise<CartView> {
+    const cart = await this.load(token);
+    const code = await this.promotions.findCode(rawCode);
+    if (!code) throw couponNotApplicable('not_found');
+    const { quote } = await this.baseQuote(cart, this.db);
+    const check = await this.promotions.evaluate(this.db, code.id, {
+      locationId: cart.locationId,
+      lines: quote.lines,
+    });
+    if (!check) throw couponNotApplicable('not_found');
+    if (!check.evaluation.applicable) {
+      throw couponNotApplicable(check.evaluation.reason);
+    }
+    if (!(await this.carts.setCoupon(cart.id, code.id, this.nextExpiry()))) {
+      throw cartNotFound();
+    }
+    return this.view(token);
+  }
+
+  /** Takes the coupon code off the cart (also when there is none). */
+  async removeCoupon(token: string): Promise<CartView> {
+    const cart = await this.load(token);
+    if (!(await this.carts.setCoupon(cart.id, null, this.nextExpiry()))) {
+      throw cartNotFound();
+    }
+    return this.view(token);
   }
 
   async setLocation(token: string, locationId: string): Promise<CartView> {
@@ -180,7 +223,7 @@ export class CartService {
   async checkout(token: string, tx: Transaction): Promise<CheckoutCart> {
     const cart = await this.carts.lock(hashCartToken(token), new Date(), tx);
     if (!cart) throw cartNotFound();
-    const { view, quote } = await this.compute(cart, tx);
+    const { view, quote, promotion } = await this.compute(cart, tx, tx);
     if (!view.checkoutReady) {
       const lineIssues = view.items.flatMap((i) =>
         i.issues.map((issue) => `${issue} (${i.variantId})`),
@@ -199,6 +242,7 @@ export class CartService {
         unitPrice,
       })),
       quote,
+      promotion: promotion?.evaluation.applicable ? promotion : null,
     };
   }
 
@@ -223,17 +267,42 @@ export class CartService {
   private async compute(
     cart: StoredCart,
     db: Database | Transaction,
-  ): Promise<{ view: CartView; quote: Quote }> {
+    /** Set at checkout: the coupon's promotion is then locked in this transaction. */
+    checkoutTx?: Transaction,
+  ): Promise<{
+    view: CartView;
+    quote: Quote;
+    promotion: PromotionCheck | null;
+  }> {
     // Sequential on purpose: `db` may be one transaction's connection, which
     // runs one query at a time anyway.
-    const ids = cart.items.map((i) => i.variantId);
-    const visible = await this.catalog.storefrontVisible(ids, db);
-    const summaries = await this.catalog.variantSummaries(ids, db);
+    const { visible, lines, quote: base } = await this.baseQuote(cart, db);
+    const summaries = await this.catalog.variantSummaries(
+      cart.items.map((i) => i.variantId),
+      db,
+    );
     const store = await this.storeOf(cart, db);
-    const lines = cart.items
-      .filter((i) => visible.has(i.variantId))
-      .map((i) => ({ key: i.variantId, variantId: i.variantId, qty: i.qty }));
-    const quote = await this.pricing.quote({ lines }, db);
+    let quote = base;
+    let promotion: PromotionCheck | null = null;
+    if (cart.couponCodeId) {
+      const ctx = { locationId: cart.locationId, lines: base.lines };
+      promotion = checkoutTx
+        ? await this.promotions.evaluateForCheckout(
+            checkoutTx,
+            cart.couponCodeId,
+            ctx,
+          )
+        : await this.promotions.evaluate(db, cart.couponCodeId, ctx);
+      if (promotion?.evaluation.applicable) {
+        quote = {
+          ...this.pricing.calculate(
+            base.lines,
+            promotion.evaluation.adjustments,
+          ),
+          unpriced: base.unpriced,
+        };
+      }
+    }
     let available: Map<string, number> | null = null;
     if (store === 'active') {
       const locationId = cart.locationId!;
@@ -256,8 +325,27 @@ export class CartService {
       store,
       available,
       quote,
+      promotion,
     });
-    return { view, quote };
+    return { view, quote, promotion };
+  }
+
+  /** The visible lines priced as they are, without the coupon. */
+  private async baseQuote(
+    cart: StoredCart,
+    db: Database | Transaction,
+  ): Promise<{
+    visible: Set<string>;
+    lines: { key: string; variantId: string; qty: number }[];
+    quote: Quote;
+  }> {
+    const ids = cart.items.map((i) => i.variantId);
+    const visible = await this.catalog.storefrontVisible(ids, db);
+    const lines = cart.items
+      .filter((i) => visible.has(i.variantId))
+      .map((i) => ({ key: i.variantId, variantId: i.variantId, qty: i.qty }));
+    const quote = await this.pricing.quote({ lines }, db);
+    return { visible, lines, quote };
   }
 
   private async storeOf(
@@ -282,3 +370,12 @@ export class CartService {
 }
 
 const cartNotFound = () => new NotFoundException('Cart not found');
+
+const couponNotApplicable = (reason: PromotionReason) =>
+  new ConflictException({
+    statusCode: 409,
+    error: 'Conflict',
+    code: COUPON_NOT_APPLICABLE,
+    reason,
+    message: `The coupon code cannot be used: ${reason}`,
+  });

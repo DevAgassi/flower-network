@@ -758,6 +758,56 @@ export const INVARIANTS: readonly Invariant[] = [
         ))
     `,
   },
+  {
+    name: 'active_redemption_has_promotion_adjustment',
+    description:
+      'every unreleased promotion redemption belongs to an order with at least one promotion adjustment whose source_id is that promotion (PRI-02)',
+    query: sql`
+      select r.id as redemption_id, r.order_id, r.promotion_id
+      from promotion_redemptions r
+      where r.released_at is null
+        and not exists (
+          select 1 from order_adjustments a
+          where a.order_id = r.order_id
+            and a.source_type = 'promotion'
+            and a.source_id = r.promotion_id
+        )
+    `,
+  },
+  {
+    name: 'promotion_adjustments_have_one_redemption',
+    description:
+      'an order with promotion adjustments has exactly one redemption, for the promotion of those adjustments (PRI-02)',
+    query: sql`
+      select o.order_id, o.promotions, count(r.id) as redemptions
+      from (
+        select order_id, count(distinct source_id) as promotions
+        from order_adjustments
+        where source_type = 'promotion'
+        group by order_id
+      ) o
+      left join promotion_redemptions r
+        on r.order_id = o.order_id
+        and r.promotion_id in (
+          select source_id from order_adjustments
+          where order_id = o.order_id and source_type = 'promotion'
+        )
+      group by o.order_id, o.promotions
+      having o.promotions <> 1 or count(r.id) <> 1
+    `,
+  },
+  {
+    name: 'redemption_released_with_order',
+    description:
+      'a promotion redemption is released exactly when its order is cancelled or its pickup expired (PRI-02)',
+    query: sql`
+      select r.id as redemption_id, r.order_id, o.state, r.released_at
+      from promotion_redemptions r
+      join orders o on o.id = r.order_id
+      where (r.released_at is not null)
+        <> (o.state::text in ('cancelled', 'pickup_expired'))
+    `,
+  },
 ];
 
 export interface InvariantResult {

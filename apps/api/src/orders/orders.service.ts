@@ -40,6 +40,11 @@ import {
   PriceCalculator,
   type Quote,
 } from '../pricing/price-calculator.service.js';
+import { freeShippingAdjustment } from '../pricing/promotion-engine.js';
+import {
+  type PromotionCheck,
+  Promotions,
+} from '../pricing/promotions.service.js';
 import { MoneySourceRegistry } from '../settings/money-source.registry.js';
 import { OnlinePaymentGate } from './online-payment-gate.js';
 import {
@@ -116,6 +121,7 @@ export class OrdersService implements OnModuleInit {
     private readonly deliveryZones: DeliveryZonesService,
     private readonly deliverySlots: DeliverySlotsService,
     private readonly pricing: PriceCalculator,
+    private readonly promotions: Promotions,
     private readonly reservations: StockReservations,
     private readonly onlinePayment: OnlinePaymentGate,
     private readonly stateChanges: StateChanges,
@@ -222,7 +228,11 @@ export class OrdersService implements OnModuleInit {
           };
         }
       }
-      const quote = this.withDelivery(checkout.quote, chosen.cost);
+      const quote = this.withDelivery(
+        checkout.quote,
+        chosen.cost,
+        checkout.promotion,
+      );
 
       const summaries = await this.catalog.variantSummaries(
         quote.lines.map((l) => l.variantId),
@@ -299,8 +309,24 @@ export class OrdersService implements OnModuleInit {
             )
             .returning()
         : [];
+      // A code that gave nothing (free shipping on a pickup, a percent that
+      // rounds to zero) is not a use: a single-use code must not burn on it.
+      const promotion = checkout.promotion;
+      if (
+        promotion &&
+        quote.adjustments.some(
+          (a) =>
+            a.source === 'promotion' && a.sourceId === promotion.promotionId,
+        )
+      ) {
+        await this.promotions.redeem(tx, {
+          promotionId: promotion.promotionId,
+          couponCodeId: promotion.couponCodeId,
+          orderId: order.id,
+        });
+      }
       await this.carts.complete(checkout.cartId, tx);
-      // Paid in the store: nothing to wait for, confirm at once (init.md �4.5.3).
+      // Paid in the store: nothing to wait for, confirm at once (init.md §4.5.3).
       const placed =
         paymentMethod === 'in_store'
           ? await this.transitions.changeState(tx, order.id, 'confirm', null)
@@ -435,10 +461,23 @@ export class OrdersService implements OnModuleInit {
 
   /**
    * The checkout quote with the delivery cost added as a shipping adjustment
-   * on the shipment; unchanged for a free delivery or a pickup.
+   * on the shipment, then the promotion's free shipping (its negative);
+   * unchanged for a free delivery or a pickup.
    */
-  private withDelivery(quote: Quote, cost: bigint): Quote {
+  private withDelivery(
+    quote: Quote,
+    cost: bigint,
+    promotion: PromotionCheck | null,
+  ): Quote {
     if (cost === 0n) return quote;
+    const free = promotion
+      ? freeShippingAdjustment(
+          promotion.evaluation,
+          promotion.promotionId,
+          promotion.code,
+          cost,
+        )
+      : null;
     const breakdown = this.pricing.calculate(quote.lines, [
       ...quote.adjustments.map((a) => ({
         source: a.source,
@@ -454,6 +493,7 @@ export class OrdersService implements OnModuleInit {
         target: { kind: 'shipment' },
         amount: cost,
       },
+      ...(free ? [free] : []),
     ]);
     return { ...breakdown, unpriced: quote.unpriced };
   }

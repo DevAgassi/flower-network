@@ -307,3 +307,17 @@ export function groupSlots(
   }
   return [...groups.values()];
 }
+
+/**
+ * Total with delivery and the free-delivery discount (negative or zero) of a
+ * rate. A promotion with free shipping takes the whole delivery cost, so the
+ * total stays the goods total. Amounts are minor units.
+ */
+export function deliveryTotals(
+  goodsTotal: string,
+  cost: string,
+  freeShipping: boolean,
+): { discount: bigint; total: bigint } {
+  const discount = freeShipping ? -BigInt(cost) : 0n;
+  return { discount, total: BigInt(goodsTotal) + BigInt(cost) + discount };
+}

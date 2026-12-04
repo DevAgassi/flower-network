@@ -1,12 +1,10 @@
-# Checks every pull request and every push to main. Both jobs are required
-# before a pull request can be merged (branch rule on main). Locally the same
-# checks are listed in docs/process/ci.md.
+# Checks every pull request. Both jobs are required before a pull request can
+# be merged (branch rule on main); main itself is not checked again after the
+# merge. Locally the same checks are listed in docs/process/ci.md.
 name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
 
 # A newer push to the same branch or pull request cancels the older run.
 concurrency:

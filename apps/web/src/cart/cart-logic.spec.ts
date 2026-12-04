@@ -1,6 +1,11 @@
 import type { ApiSchemas } from '@flower/api-client';
 import { describe, expect, it } from 'vitest';
-import { cappedQty, cartWriteError, toCartView } from './cart-logic';
+import {
+  cappedQty,
+  cartWriteError,
+  couponRefusal,
+  toCartView,
+} from './cart-logic';
 
 describe('cappedQty', () => {
   it('adds and caps at 99', () => {
@@ -62,6 +67,8 @@ describe('toCartView', () => {
     itemTotal: '200',
     adjustmentTotal: '0',
     promoTotal: '0',
+    adjustments: [],
+    coupon: null,
     shipmentTotal: '0',
     total: '200',
     issues: [],
@@ -77,5 +84,66 @@ describe('toCartView', () => {
       totalText: '#200',
     });
     expect(view.items[1].unitPriceText).toBeNull();
+  });
+});
+
+describe('couponRefusal', () => {
+  it('reads the reason of a 409 COUPON_NOT_APPLICABLE', () => {
+    expect(
+      couponRefusal(409, {
+        code: 'COUPON_NOT_APPLICABLE',
+        reason: 'min_total_not_met',
+      }),
+    ).toBe('min_total_not_met');
+  });
+
+  it('maps a gone cart and a bad code', () => {
+    expect(couponRefusal(404, {})).toBe('no_cart');
+    expect(couponRefusal(400, {})).toBe('invalid');
+  });
+
+  it('falls back to invalid for an unknown reason, null for other errors', () => {
+    expect(
+      couponRefusal(409, { code: 'COUPON_NOT_APPLICABLE', reason: 'new' }),
+    ).toBe('invalid');
+    expect(couponRefusal(409, { code: 'OTHER' })).toBeNull();
+    expect(couponRefusal(500, undefined)).toBeNull();
+  });
+});
+
+describe('toCartView promotions', () => {
+  const money = (a: string) => `#${a}`;
+  it('formats adjustments and flags a discount', () => {
+    const cart = {
+      locationId: null,
+      expiresAt: '2030-01-01T00:00:00.000Z',
+      items: [],
+      itemTotal: '200',
+      adjustmentTotal: '0',
+      promoTotal: '-20',
+      adjustments: [
+        {
+          label: 'SPRING',
+          amount: '-20',
+          target: 'order',
+          variantId: null,
+        },
+      ],
+      coupon: {
+        code: 'SPRING',
+        status: 'applied',
+        reason: null,
+        freeShipping: false,
+      },
+      shipmentTotal: '0',
+      total: '180',
+      issues: [],
+      checkoutReady: true,
+    } satisfies ApiSchemas['Cart'];
+    const view = toCartView(cart, money);
+    expect(view.hasDiscount).toBe(true);
+    expect(view.promoTotalText).toBe('#-20');
+    expect(view.adjustments[0]?.amountText).toBe('#-20');
+    expect(view.coupon?.code).toBe('SPRING');
   });
 });

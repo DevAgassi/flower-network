@@ -563,10 +563,22 @@ function Checkout() {
             <dt>{t('itemTotal')}</dt>
             <dd>{cart.itemTotalText}</dd>
           </div>
+          {cart.coupon?.status === 'applied' && (
+            <div className="flex justify-between">
+              <dt>{t('promo', { code: cart.coupon.code })}</dt>
+              <dd>{cart.hasDiscount ? cart.promoTotalText : '—'}</dd>
+            </div>
+          )}
           <div className="flex justify-between">
             <dt>{t('delivery')}</dt>
             <dd>{selected?.costText ?? '—'}</dd>
           </div>
+          {selected?.freeDeliveryText && cart.coupon && (
+            <div className="flex justify-between">
+              <dt>{t('freeDelivery', { code: cart.coupon.code })}</dt>
+              <dd>{selected.freeDeliveryText}</dd>
+            </div>
+          )}
           <div className="flex justify-between text-lg font-bold">
             <dt>{t('total')}</dt>
             <dd>{selected?.totalWithDeliveryText ?? cart.totalText}</dd>

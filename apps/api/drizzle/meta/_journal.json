@@ -239,6 +239,13 @@
       "when": 1796399875191,
       "tag": "0033_order_locale",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796403036100,
+      "tag": "0034_promotions",
+      "breakpoints": true
     }
   ]
 }

@@ -4,6 +4,7 @@ import {
   PHONE_PATTERN,
   checkoutErrorCode,
   defaultPaymentMethod,
+  deliveryTotals,
   paymentOptions,
   safeRedirectUrl,
   groupSlots,
@@ -267,5 +268,25 @@ describe('pickupByText', () => {
     const text = pickupByText('2026-05-04T15:00:00Z', 'Europe/Kyiv', 'en-GB');
     expect(text).toContain('4 May');
     expect(text.endsWith('18:00')).toBe(true);
+  });
+});
+
+describe('deliveryTotals', () => {
+  it('adds the delivery cost without a free-shipping promotion', () => {
+    expect(deliveryTotals('1000', '150', false)).toEqual({
+      discount: 0n,
+      total: 1150n,
+    });
+  });
+
+  it('cancels the delivery cost with free shipping', () => {
+    expect(deliveryTotals('1000', '150', true)).toEqual({
+      discount: -150n,
+      total: 1000n,
+    });
+  });
+
+  it('has no discount for a free pickup', () => {
+    expect(deliveryTotals('1000', '0', true).discount).toBe(0n);
   });
 });

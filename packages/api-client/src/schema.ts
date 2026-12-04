@@ -1250,6 +1250,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/promotions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Promotions, newest first */
+        get: operations["Promotions_list"];
+        put?: never;
+        /**
+         * Create a promotion
+         * @description Rules (conditions, at most one per type) and actions (what it gives, at least one, at most one per type). Customers reach it through coupon codes; add them with `POST /promotions/{id}/codes`.
+         */
+        post: operations["Promotions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/promotions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A promotion with its rules and actions */
+        get: operations["Promotions_get"];
+        /**
+         * Replace a promotion
+         * @description Fields, rules and actions are replaced as a whole. Deactivate with `active: false`; promotions are never deleted.
+         */
+        put: operations["Promotions_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/promotions/{id}/codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Coupon codes of a promotion, newest first */
+        get: operations["Promotions_listCodes"];
+        put?: never;
+        /**
+         * Add one coupon code or a batch of random ones
+         * @description Either `code` (normalized to upper case) or `batch` `{ count ≤ 1000, prefix?, usageLimit? }`: random codes of the prefix plus 10 characters.
+         */
+        post: operations["Promotions_createCodes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/promotions/{id}/codes/{codeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a coupon code that was never redeemed */
+        delete: operations["Promotions_deleteCode"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cart": {
         parameters: {
             query?: never;
@@ -1326,6 +1406,30 @@ export interface paths {
         put: operations["Cart_setLocation"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cart/coupon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Apply a coupon code
+         * @description Public. The code (case does not matter) must apply to the cart now; otherwise `409` with `code: COUPON_NOT_APPLICABLE` and the `reason`, and nothing is saved. One code per cart: a new one replaces the old.
+         */
+        put: operations["Cart_setCoupon"];
+        post?: never;
+        /**
+         * Remove the coupon code
+         * @description Also succeeds when the cart has no code.
+         */
+        delete: operations["Cart_removeCoupon"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1758,7 +1862,7 @@ export interface components {
          */
         StaffRole: "owner" | "admin" | "florist" | "courier";
         /** @enum {string} */
-        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "orders:fulfil" | "orders:cancel" | "settings:manage";
+        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "orders:fulfil" | "orders:cancel" | "settings:manage" | "promotions:manage";
         ApiError: {
             /** @example 401 */
             statusCode: number;
@@ -3309,6 +3413,184 @@ export interface components {
             note?: string | null;
             items?: components["schemas"]["GoodsReceiptItemInput"][];
         };
+        PromotionPage: {
+            items: components["schemas"]["PromotionSummary"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        PromotionSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            active: boolean;
+            /** Format: date-time */
+            startsAt: string | null;
+            /** Format: date-time */
+            expiresAt: string | null;
+            usageLimit: number | null;
+            /** @description Redemptions not released (cancelled orders free their use) */
+            usageCount: number;
+            codeCount: number;
+        };
+        PromotionInput: {
+            name: string;
+            description?: string | null;
+            active: boolean;
+            /** Format: date-time */
+            startsAt?: string | null;
+            /** Format: date-time */
+            expiresAt?: string | null;
+            /** @description Most uses over all codes; omit for unlimited */
+            usageLimit?: number | null;
+            rules: components["schemas"]["PromotionRuleInput"][];
+            actions: components["schemas"]["PromotionActionInput"][];
+        };
+        /** @description `item_total`: the items sum before discounts is at least `minAmount`; `product` / `taxon`: a line is in the list (a taxon covers its subtree), they also select the lines of `line_discount`; `location`: the cart store is in the list */
+        PromotionRuleInput: components["schemas"]["ItemTotalRuleInput"] | components["schemas"]["ProductRuleInput"] | components["schemas"]["TaxonRuleInput"] | components["schemas"]["LocationRuleInput"];
+        ItemTotalRuleInput: {
+            /** @enum {string} */
+            type: "item_total";
+            /**
+             * @description Positive amount in minor units as a string
+             * @example 1500
+             */
+            minAmount: string;
+        };
+        ProductRuleInput: {
+            /** @enum {string} */
+            type: "product";
+            productIds: string[];
+        };
+        TaxonRuleInput: {
+            /** @enum {string} */
+            type: "taxon";
+            taxonIds: string[];
+        };
+        LocationRuleInput: {
+            /** @enum {string} */
+            type: "location";
+            locationIds: string[];
+        };
+        /** @description `order_discount`: percent of the lines after their discounts, or a fixed amount; `line_discount`: percent of each eligible line, or `amountPerUnit` × quantity; `free_shipping`: the delivery cost, taken at placement */
+        PromotionActionInput: components["schemas"]["OrderDiscountActionInput"] | components["schemas"]["LineDiscountActionInput"] | components["schemas"]["FreeShippingActionInput"];
+        OrderDiscountActionInput: {
+            /** @enum {string} */
+            type: "order_discount";
+            /** @description Whole percent, 1–100; rounds half up to the minor unit */
+            percent?: number;
+            /**
+             * @description Positive amount in minor units as a string
+             * @example 1500
+             */
+            amount?: string;
+        };
+        LineDiscountActionInput: {
+            /** @enum {string} */
+            type: "line_discount";
+            /** @description Whole percent, 1–100; rounds half up to the minor unit */
+            percent?: number;
+            /**
+             * @description Positive amount in minor units as a string
+             * @example 1500
+             */
+            amountPerUnit?: string;
+        };
+        FreeShippingActionInput: {
+            /** @enum {string} */
+            type: "free_shipping";
+        };
+        Promotion: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            active: boolean;
+            /** Format: date-time */
+            startsAt: string | null;
+            /** Format: date-time */
+            expiresAt: string | null;
+            usageLimit: number | null;
+            /** @description Redemptions not released (cancelled orders free their use) */
+            usageCount: number;
+            codeCount: number;
+            description: string | null;
+            rules: components["schemas"]["PromotionRule"][];
+            actions: components["schemas"]["PromotionAction"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PromotionRule: {
+            /** @enum {string} */
+            type: "item_total";
+            minAmount: components["schemas"]["MoneyAmount"];
+        } | {
+            /** @enum {string} */
+            type: "product";
+            productIds: string[];
+        } | {
+            /** @enum {string} */
+            type: "taxon";
+            taxonIds: string[];
+        } | {
+            /** @enum {string} */
+            type: "location";
+            locationIds: string[];
+        };
+        PromotionAction: {
+            /** @enum {string} */
+            type: "order_discount";
+            percent?: number;
+            amount?: components["schemas"]["MoneyAmount"];
+        } | {
+            /** @enum {string} */
+            type: "line_discount";
+            percent?: number;
+            amountPerUnit?: components["schemas"]["MoneyAmount"];
+        } | {
+            /** @enum {string} */
+            type: "free_shipping";
+        };
+        CouponCodePage: {
+            items: components["schemas"]["CouponCode"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        CouponCode: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            usageLimit: number | null;
+            usageCount: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CreateCouponCodesRequest: {
+            /**
+             * @description Coupon code, 3–32 characters A–Z 0–9 _ -; case does not matter, stored upper case
+             * @example SPRING10
+             */
+            code?: string;
+            /** @description Most uses of one code; omit for unlimited */
+            usageLimit?: number;
+            /** @description Random codes; instead of `code`. Each gets the batch `usageLimit` */
+            batch?: {
+                count: number;
+                /** @description Up to 10 characters A–Z 0–9; 10 random ones follow */
+                prefix?: string;
+                /** @description Most uses of one code; omit for unlimited */
+                usageLimit?: number;
+            };
+        };
+        CreatedCouponCodes: {
+            codes: components["schemas"]["CouponCode"][];
+        };
         CreateCartRequest: {
             /**
              * Format: uuid
@@ -3335,6 +3617,9 @@ export interface components {
             itemTotal: components["schemas"]["MoneyAmount"];
             adjustmentTotal: components["schemas"]["MoneyAmount"];
             promoTotal: components["schemas"]["MoneyAmount"];
+            /** @description Promotion discounts applied to lines and to the order */
+            adjustments: components["schemas"]["CartAdjustment"][];
+            coupon: components["schemas"]["CartCoupon"] | null;
             shipmentTotal: components["schemas"]["MoneyAmount"];
             total: components["schemas"]["MoneyAmount"];
             issues: components["schemas"]["CartIssue"][];
@@ -3364,11 +3649,39 @@ export interface components {
          * @enum {string}
          */
         CartItemIssue: "not_available" | "unpriced" | "insufficient_stock";
+        CartAdjustment: {
+            /** @description The coupon code */
+            label: string;
+            /** @description Applied amount, negative */
+            amount: components["schemas"]["MoneyAmount"];
+            /** @enum {string} */
+            target: "line" | "order";
+            /**
+             * Format: uuid
+             * @description The line the discount is on; null for the order
+             */
+            variantId: string | null;
+        };
+        CartCoupon: {
+            /** @description Normalized coupon code */
+            code: string;
+            /** @enum {string} */
+            status: "applied" | "not_applicable";
+            /** @description Why the code does not apply; null when applied */
+            reason: components["schemas"]["PromotionReason"] | null;
+            /** @description The promotion takes the delivery cost; taken off once the delivery is chosen at checkout */
+            freeShipping: boolean;
+        };
         /**
-         * @description `empty`: no lines; `location_required`: no store chosen; `location_unavailable`: the chosen store is no longer active
+         * @description Why a coupon code does not apply: `not_found` (no such code), `inactive`, `not_started`, `expired`, `usage_limit_reached` (the promotion), `code_usage_limit_reached` (this code), `location_not_eligible`, `min_total_not_met`, `no_eligible_items`
          * @enum {string}
          */
-        CartIssue: "empty" | "location_required" | "location_unavailable";
+        PromotionReason: "not_found" | "inactive" | "not_started" | "expired" | "usage_limit_reached" | "code_usage_limit_reached" | "location_not_eligible" | "min_total_not_met" | "no_eligible_items";
+        /**
+         * @description `empty`: no lines; `location_required`: no store chosen; `location_unavailable`: the chosen store is no longer active; `coupon_not_applicable`: the coupon code on the cart no longer applies (see `coupon.reason`)
+         * @enum {string}
+         */
+        CartIssue: "empty" | "location_required" | "location_unavailable" | "coupon_not_applicable";
         CartShippingOptions: {
             options: components["schemas"]["ShippingOption"][];
         };
@@ -3409,6 +3722,22 @@ export interface components {
         SetCartLocationRequest: {
             /** Format: uuid */
             locationId: string;
+        };
+        SetCartCouponRequest: {
+            /**
+             * @description The code as the customer typed it; case does not matter
+             * @example SPRING10
+             */
+            code: string;
+        };
+        CouponNotApplicableError: {
+            /** @enum {number} */
+            statusCode: 409;
+            error: string;
+            /** @enum {string} */
+            code: "COUPON_NOT_APPLICABLE";
+            reason: components["schemas"]["PromotionReason"];
+            message: string;
         };
         SetCartItemRequest: {
             /** @description Quantity of the line, 1–99; replaces the current one */
@@ -8913,6 +9242,408 @@ export interface operations {
             };
         };
     };
+    Promotions_list: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+                /** @description Only active (true) or only deactivated (false) promotions */
+                active?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `promotions:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Promotions_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromotionInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Promotion"];
+                };
+            };
+            /** @description Invalid body or unknown ids */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `promotions:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Promotions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Promotion"];
+                };
+            };
+            /** @description Invalid id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `promotions:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Promotions_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromotionInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Promotion"];
+                };
+            };
+            /** @description Invalid body or unknown ids */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `promotions:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Promotions_listCodes: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouponCodePage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `promotions:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Promotions_createCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCouponCodesRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedCouponCodes"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `promotions:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `COUPON_CODE_TAKEN` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Promotions_deleteCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                codeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `promotions:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The code has been redeemed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     Cart_get: {
         parameters: {
             query?: never;
@@ -9126,6 +9857,97 @@ export interface operations {
                 };
             };
             /** @description Unknown or expired cart, or not an active store */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Cart_setCoupon: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The token `POST /cart` returned */
+                "X-Cart-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCartCouponRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown or expired cart */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The code is unknown or does not apply (`reason`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouponNotApplicableError"];
+                };
+            };
+        };
+    };
+    Cart_removeCoupon: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The token `POST /cart` returned */
+                "X-Cart-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown or expired cart */
             404: {
                 headers: {
                     [name: string]: unknown;

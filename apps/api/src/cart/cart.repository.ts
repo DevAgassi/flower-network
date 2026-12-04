@@ -11,6 +11,8 @@ import { cartItems, carts } from './cart.schema.js';
 export interface StoredCart {
   id: string;
   locationId: string | null;
+  /** The coupon code the customer entered (PRI-02). */
+  couponCodeId: string | null;
   expiresAt: Date;
   items: { variantId: string; qty: number }[];
 }
@@ -46,6 +48,13 @@ export interface CartRepository {
     cartId: string,
     locationId: string,
     expiresAt: Date,
+  ): Promise<boolean>;
+  /** Sets (or clears, with null) the coupon code and the expiry; false when the cart is gone. */
+  setCoupon(
+    cartId: string,
+    couponCodeId: string | null,
+    expiresAt: Date,
+    db?: Database | Transaction,
   ): Promise<boolean>;
   /**
    * Sets the quantity of a line, adding it when missing, and the expiry. A
@@ -87,6 +96,7 @@ export class PgCartRepository implements CartRepository {
     const [row] = await this.db.insert(carts).values(input).returning({
       id: carts.id,
       locationId: carts.locationId,
+      couponCodeId: carts.couponCodeId,
       expiresAt: carts.expiresAt,
     });
     return { ...row!, items: [] };
@@ -116,6 +126,20 @@ export class PgCartRepository implements CartRepository {
     const rows = await this.db
       .update(carts)
       .set({ locationId, expiresAt })
+      .where(liveCart(cartId))
+      .returning({ id: carts.id });
+    return rows.length > 0;
+  }
+
+  async setCoupon(
+    cartId: string,
+    couponCodeId: string | null,
+    expiresAt: Date,
+    db: Database | Transaction = this.db,
+  ): Promise<boolean> {
+    const rows = await db
+      .update(carts)
+      .set({ couponCodeId, expiresAt })
       .where(liveCart(cartId))
       .returning({ id: carts.id });
     return rows.length > 0;
@@ -217,6 +241,7 @@ export class PgCartRepository implements CartRepository {
       .select({
         id: carts.id,
         locationId: carts.locationId,
+        couponCodeId: carts.couponCodeId,
         expiresAt: carts.expiresAt,
       })
       .from(carts)
