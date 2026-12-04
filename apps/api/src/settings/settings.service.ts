@@ -7,7 +7,11 @@ import {
 } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { AppConfigService } from '../config/app-config.module.js';
-import { DATABASE, type Database } from '../database/database.module.js';
+import {
+  DATABASE,
+  type Database,
+  type Transaction,
+} from '../database/database.module.js';
 import { MoneySourceRegistry } from './money-source.registry.js';
 import { type Settings, settings } from './settings.schema.js';
 
@@ -52,9 +56,21 @@ export class SettingsService {
 
   /** The network settings, for other modules and `GET /settings`. */
   async get(): Promise<SettingsView> {
-    const [row] = await this.db.select().from(settings).limit(1);
+    return {
+      ...(await this.read()),
+      currencyLocked: await this.moneySources.hasMoney(),
+    };
+  }
+
+  /**
+   * The settings row alone, without the costly `currencyLocked` check; on
+   * `tx` when given, so a caller inside a transaction needs no second
+   * connection from the pool.
+   */
+  async read(tx?: Transaction): Promise<Settings> {
+    const [row] = await (tx ?? this.db).select().from(settings).limit(1);
     if (!row) throw new Error('The settings row is missing (migration?)');
-    return { ...row, currencyLocked: await this.moneySources.hasMoney() };
+    return row;
   }
 
   async update(

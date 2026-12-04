@@ -9,7 +9,7 @@ audience: [developer]
 
 How the system sends a message to a person. Other modules ask `Notifications.enqueue` inside their own transaction; the message is stored in `notifications` and delivered afterwards from the outbox over a channel that sits behind the `NotificationChannel` interface (ADR-5). Email over SMTP is the first channel; SMS and Viber become further channels.
 
-Roadmap: NTF-01 ([#65](https://github.com/DevAgassi/flower-network/issues/65)) in [ROADMAP.md](../../../ROADMAP.md) · [Journal](journal.md) · [Guide: check email delivery](guides/owner.md) · Spec: [init.md §4.10, ADR-5](../../../init.md)
+Roadmap: NTF-01 ([#65](https://github.com/DevAgassi/flower-network/issues/65)), NTF-02 ([#66](https://github.com/DevAgassi/flower-network/issues/66)) in [ROADMAP.md](../../../ROADMAP.md) · [Journal](journal.md) · [Guide: check email delivery](guides/owner.md) · Spec: [init.md §4.10, ADR-5](../../../init.md)
 
 ## Pieces
 
@@ -54,11 +54,15 @@ flowchart LR
 
 ## Templates
 
-A template is defined in code ([`notification-templates.ts`](../../../apps/api/src/notifications/notification-templates.ts)): an id and a zod schema of its variables. Today there is one, `staff.test`, with `name`. The texts live in ICU catalogs [`messages/en.json`](../../../apps/api/src/notifications/messages/en.json) and [`messages/uk.json`](../../../apps/api/src/notifications/messages/uk.json): `<id>.subject`, `<id>.body` and a shared `layout.footer`. They are formatted with `use-intl/core`.
+A template is defined in code ([`notification-templates.ts`](../../../apps/api/src/notifications/notification-templates.ts)): an id and a zod schema of its variables. Today: `staff.test` (variable `name`) and the six order templates below. The texts live in ICU catalogs [`messages/en.json`](../../../apps/api/src/notifications/messages/en.json) and [`messages/uk.json`](../../../apps/api/src/notifications/messages/uk.json): `<id>.subject`, `<id>.body`, `<id>.action` (templates with an action) and a shared `layout.footer`. They are formatted with `use-intl/core`.
 
 - **Locale fallback:** the requested locale (exact tag, then its language: `uk-UA` becomes `uk`), then the network default locale (settings, then `DEFAULT_LOCALE`), then `en`. A locale whose catalog lacks the template is skipped.
 - **Output:** subject, a plain text part and an HTML part. The HTML uses one layout; every string variable is HTML-escaped there, the text part keeps variables as they are.
 - Variables are validated when enqueued and again when rendered. Unknown templates or wrong variables throw `InvalidNotificationError`: a bug of the caller, never retried.
+
+- **`display(values, locale)`:** an optional function of a template that turns the validated variables into what the text sees: money through `formatMoney`, dates through `Intl` in the network time zone (variable `timeZone`), a delivery window as "start - end time".
+- **`action`:** the name of a URL variable (`orderUrl`). The HTML gets a button to it, labelled by the catalog key `<id>.action`; the text part gets `label: url`. The `href` is escaped. A catalog without `<id>.action` for a template with an action is skipped, like one without a subject.
+- URL variables accept `http` and `https` only.
 
 A new template: add it to `notificationTemplates`, add its keys to both catalogs.
 
@@ -139,12 +143,29 @@ Credentials errors are transient on purpose: wrong credentials after a deploy ar
 
 Body `{ email? }`; the default is the signed-in user's email. It queues template `staff.test` in the user's locale (or `DEFAULT_LOCALE`). `queued` is `false` when notifications are off. The mail goes out through the outbox, so the `202` does not prove delivery: read the mailbox ([guide](guides/owner.md)).
 
-## For NTF-02
+## Order emails
 
-Order and shipment status mails (NTF-02, [#66](https://github.com/DevAgassi/flower-network/issues/66)) are new templates plus calls to `enqueue` in the transaction of each transition. Use one `dedupeKey` per order event (for example `order:<id>:<event>`), so a repeated transition never sends twice. The customer's locale on the order is NTF-02's job.
+NTF-02 ([#66](https://github.com/DevAgassi/flower-network/issues/66)). [`OrderNotifier`](../../../apps/api/src/orders/order-notifier.service.ts) lives in the orders module; `OrderTransitions.changeState` calls it in its own transaction, so the mail exists exactly when the transition does. It sends to `orders.contact_email` (no email, no mail).
+
+| Event                                                                               | Template                 | Notes                                                                              |
+| ----------------------------------------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------- |
+| `confirm`                                                                           | `order.confirmed`        | total, method, store, delivery window                                              |
+| `mark_ready`                                                                        | `order.ready_for_pickup` | store address and phone, pickup deadline                                           |
+| `dispatch`                                                                          | `order.in_delivery`      | delivery window                                                                    |
+| `complete`                                                                          | `order.delivered`        | courier orders only                                                                |
+| `cancel`                                                                            | `order.cancelled`        | reason `unpaid` (system actor, order was `placed`, online, not paid), else `store` |
+| `expire_pickup`                                                                     | `order.pickup_expired`   |                                                                                    |
+| `start_assembly`, `complete` of a pickup order, payment events (`pay`, `fail`, ...) | none                     |                                                                                    |
+
+- **Variables** of each template: [`notification-templates.ts`](../../../apps/api/src/notifications/notification-templates.ts). Every one has `number`, `name` and `orderUrl`.
+- **Dedupe key:** `order:<orderId>:<event>`, so a repeated transition never sends twice.
+- **Locale and link:** `orders.locale`; null becomes the network default locale (settings, then `DEFAULT_LOCALE`), and the store name and address are read in the same locale. `orderUrl` is `STOREFRONT_URL/<locale>/orders/<token>`; `STOREFRONT_URL` is required in production while `email` is enabled ([configuration](../platform/configuration.md)).
+- **Store data:** `LocationsService.storeContact(tx, id, localeTag)` gives the store name, address (translated, per-field fallback) and phone.
+- **Errors:** `InvalidNotificationError` is logged (order number and template, no address) and does not block the transition; any other error propagates.
+
+Tests: [`order-notifications.e2e-spec.ts`](../../../apps/api/test/order-notifications.e2e-spec.ts), [`order-notifier.service.spec.ts`](../../../apps/api/src/orders/order-notifier.service.spec.ts), [`order-templates.spec.ts`](../../../apps/api/src/notifications/order-templates.spec.ts).
 
 ## Not yet
 
-- Order and shipment templates and triggers: NTF-02.
 - SMS and Viber channels.
-- A staff screen for the notification log, and customer opt-out.
+- Staff alerts, a staff screen for the notification log, and customer opt-out.

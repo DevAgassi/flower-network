@@ -16,6 +16,7 @@ const PRODUCTION_S3 = {
   S3_PUBLIC_URL: 'https://media.example.com',
   SMTP_URL: 'smtp://mail.example.com:587',
   MAIL_FROM: 'Shop <no-reply@example.com>',
+  STOREFRONT_URL: 'https://shop.example.com',
 };
 
 describe('parseEnv', () => {
@@ -97,7 +98,7 @@ describe('parseEnv', () => {
       PAYMENT_PROVIDERS: [],
       LIQPAY_SANDBOX: false,
       API_PUBLIC_URL: '',
-      STOREFRONT_URL: '',
+      STOREFRONT_URL: 'https://shop.example.com',
       LOG_LEVEL: 'debug',
       OTEL_EXPORTER_OTLP_ENDPOINT: 'http://otel-collector:4318',
       METRICS_PORT: 9100,
@@ -127,7 +128,12 @@ describe('parseEnv', () => {
       REDIS_URL: DEVELOPMENT_REDIS_URL,
       ...PRODUCTION_S3,
     };
-    const { SMTP_URL: _smtp, MAIL_FROM: _from, ...withoutMail } = production;
+    const {
+      SMTP_URL: _smtp,
+      MAIL_FROM: _from,
+      STOREFRONT_URL: _url,
+      ...withoutMail
+    } = production;
 
     it('defaults to email, with Mailpit as the development server', () => {
       const env = parseEnv({});
@@ -156,6 +162,14 @@ describe('parseEnv', () => {
         parseEnv({ ...withoutMail, NOTIFICATION_CHANNELS: 'email' }),
       ).toThrow(/SMTP_URL/);
       expect(() => parseEnv(production)).not.toThrow();
+    });
+
+    it('requires STOREFRONT_URL in production while email is listed (links in mails)', () => {
+      const { STOREFRONT_URL: _url, ...withoutUrl } = production;
+      expect(() => parseEnv(withoutUrl)).toThrow(/STOREFRONT_URL: is required/);
+      expect(() =>
+        parseEnv({ ...withoutUrl, NOTIFICATION_CHANNELS: 'none' }),
+      ).not.toThrow();
     });
 
     it('does not need them in production when notifications are off', () => {
@@ -227,6 +241,7 @@ describe('parseEnv', () => {
       expect(() =>
         parseEnv({
           ...production,
+          STOREFRONT_URL: undefined,
           PAYMENT_PROVIDERS: 'liqpay',
           LIQPAY_PUBLIC_KEY: 'pub',
           LIQPAY_PRIVATE_KEY: 'priv',

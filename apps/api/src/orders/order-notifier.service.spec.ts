@@ -1,0 +1,180 @@
+import { Logger } from '@nestjs/common';
+import { InvalidNotificationError } from '../notifications/notification-templates.js';
+import type { Transaction } from '../database/database.module.js';
+import type { OrderEvent } from './order-state-machine.js';
+import { OrderNotifier } from './order-notifier.service.js';
+import type { OrderRow } from './orders.schema.js';
+
+const tx = {} as Transaction;
+const ORDER_ID = '0190a5b0-0000-7000-8000-000000000001';
+
+const baseOrder = {
+  id: ORDER_ID,
+  number: 'R123456789',
+  token: 'tok/en+1',
+  locationId: 'loc',
+  contactName: 'Olena',
+  contactEmail: 'olena@example.com',
+  locale: 'uk',
+  state: 'confirmed',
+  paymentMethod: 'in_store',
+  paymentState: 'pending',
+  total: 123456n,
+  pickupExpiresAt: new Date('2026-12-05T15:30:00.000Z'),
+} as unknown as OrderRow;
+
+function setup(method: 'pickup' | 'courier' = 'pickup') {
+  const enqueue = vi.fn().mockResolvedValue('id');
+  const forOrder = vi.fn().mockResolvedValue({
+    shipment: {
+      method,
+      slotStart: method === 'courier' ? new Date('2026-12-05T10:00:00Z') : null,
+      slotEnd: method === 'courier' ? new Date('2026-12-05T12:00:00Z') : null,
+    },
+  });
+  const storeContact = vi
+    .fn()
+    .mockResolvedValue({ name: 'Store', address: 'Street 1', phone: null });
+  const notifier = new OrderNotifier(
+    { enqueue } as never,
+    { forOrder } as never,
+    { storeContact } as never,
+    {
+      read: vi.fn().mockResolvedValue({
+        currency: 'UAH',
+        timeZone: 'Europe/Kyiv',
+        defaultLocale: null,
+      }),
+    } as never,
+    {
+      get: (key: string) =>
+        key === 'STOREFRONT_URL' ? 'https://shop.example.com' : 'en',
+    } as never,
+  );
+  return { notifier, enqueue, forOrder, storeContact };
+}
+
+const run = (
+  notifier: OrderNotifier,
+  event: OrderEvent,
+  order: Partial<OrderRow> = {},
+  previousState: OrderRow['state'] = 'confirmed',
+  actor: string | null = 'user-1',
+) =>
+  notifier.stateChanged(tx, { ...baseOrder, ...order }, event, {
+    previousState,
+    actor,
+  });
+
+describe('OrderNotifier', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('queues nothing without an email', async () => {
+    const { notifier, enqueue } = setup();
+    await run(notifier, 'confirm', { contactEmail: null });
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it('queues nothing for start_assembly and for a pickup complete', async () => {
+    const { notifier, enqueue } = setup('pickup');
+    await run(notifier, 'start_assembly');
+    await run(notifier, 'complete');
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it('sends order.delivered for a courier complete', async () => {
+    const { notifier, enqueue } = setup('courier');
+    await run(notifier, 'complete');
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(enqueue.mock.calls[0]![1].template).toBe('order.delivered');
+  });
+
+  it.each([
+    ['confirm', 'order.confirmed'],
+    ['mark_ready', 'order.ready_for_pickup'],
+    ['dispatch', 'order.in_delivery'],
+    ['cancel', 'order.cancelled'],
+    ['expire_pickup', 'order.pickup_expired'],
+  ] as const)('maps %s to %s', async (event, template) => {
+    const { notifier, enqueue } = setup('courier');
+    await run(notifier, event);
+    const input = enqueue.mock.calls[0]![1];
+    expect(input.template).toBe(template);
+    expect(input.recipient).toBe('olena@example.com');
+    expect(input.locale).toBe('uk');
+    expect(input.orderId).toBe(ORDER_ID);
+    expect(input.dedupeKey).toBe(`order:${ORDER_ID}:${event}`);
+    expect(input.variables.orderUrl).toBe(
+      'https://shop.example.com/uk/orders/tok%2Fen%2B1',
+    );
+  });
+
+  it('falls back to the default locale and passes the amounts raw', async () => {
+    const { notifier, enqueue } = setup();
+    await run(notifier, 'confirm', { locale: null });
+    const input = enqueue.mock.calls[0]![1];
+    expect(input.locale).toBe('en');
+    expect(input.variables).toMatchObject({
+      total: '123456',
+      currency: 'UAH',
+      method: 'pickup',
+      timeZone: 'Europe/Kyiv',
+    });
+    expect(input.variables.slotStart).toBeUndefined();
+  });
+
+  it('passes the delivery window of a courier shipment', async () => {
+    const { notifier, enqueue } = setup('courier');
+    await run(notifier, 'dispatch');
+    expect(enqueue.mock.calls[0]![1].variables).toMatchObject({
+      slotStart: '2026-12-05T10:00:00.000Z',
+      slotEnd: '2026-12-05T12:00:00.000Z',
+    });
+  });
+
+  it('cancel reason is unpaid only for a system cancel of an unpaid online order', async () => {
+    const { notifier, enqueue } = setup();
+    const online = {
+      paymentMethod: 'online',
+      paymentState: 'pending',
+    } as const;
+    await run(notifier, 'cancel', online, 'placed', null);
+    await run(notifier, 'cancel', online, 'placed', 'user-1');
+    await run(notifier, 'cancel', online, 'confirmed', null);
+    await run(
+      notifier,
+      'cancel',
+      { ...online, paymentState: 'paid' },
+      'placed',
+      null,
+    );
+    await run(notifier, 'cancel', {}, 'placed', null);
+    expect(enqueue.mock.calls.map((call) => call[1].variables.reason)).toEqual([
+      'unpaid',
+      'store',
+      'store',
+      'store',
+      'store',
+    ]);
+  });
+
+  it('logs an invalid notification without the address and carries on', async () => {
+    const { notifier, enqueue } = setup();
+    const error = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    enqueue.mockRejectedValue(new InvalidNotificationError('bad variables'));
+    await expect(run(notifier, 'confirm')).resolves.toBeUndefined();
+    expect(error).toHaveBeenCalledTimes(1);
+    const message = String(error.mock.calls[0]![0]);
+    expect(message).toContain('R123456789');
+    expect(message).toContain('order.confirmed');
+    expect(message).not.toContain('olena@example.com');
+  });
+
+  it('rethrows any other error', async () => {
+    const { notifier, enqueue } = setup();
+    enqueue.mockRejectedValue(new Error('connection lost'));
+    await expect(run(notifier, 'confirm')).rejects.toThrow('connection lost');
+  });
+});

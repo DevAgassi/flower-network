@@ -284,6 +284,7 @@ export const placeOrder = createServerFn({ method: 'POST' })
         },
         shipment: data.shipment,
         paymentMethod: data.paymentMethod,
+        locale: data.locale,
       },
     });
     if (placed) {
