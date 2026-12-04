@@ -9,6 +9,11 @@ import { HealthModule } from './health/health.module.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import { LocationsModule } from './locations/locations.module.js';
+import {
+  NOTIFICATION_RETRY_BACKOFF,
+  NOTIFICATIONS_REQUESTED_TOPIC,
+} from './notifications/notification-channel.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { ObservabilityModule } from './observability/observability.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
@@ -27,7 +32,11 @@ import { SettingsModule } from './settings/settings.module.js';
     RedisModule,
     StorageModule,
     ScheduleModule.forRoot(),
-    AppOutboxModule.register(),
+    AppOutboxModule.register({
+      topicBackoff: {
+        [NOTIFICATIONS_REQUESTED_TOPIC]: NOTIFICATION_RETRY_BACKOFF,
+      },
+    }),
     HealthModule,
     IdentityModule,
     LocationsModule,
@@ -38,6 +47,7 @@ import { SettingsModule } from './settings/settings.module.js';
     CartModule,
     OrdersModule,
     PaymentsModule,
+    NotificationsModule,
     SettingsModule,
   ],
   providers: [

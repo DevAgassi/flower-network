@@ -26,7 +26,7 @@ packages/
   typescript-config/      Shared tsconfig presets (@flower/typescript-config)
 infra/                    Config for local infrastructure (Prometheus, Grafana)
 docs/                     Project documentation
-compose.yaml              Local infrastructure: PostgreSQL, pgAdmin, Redis, S3, Prometheus, Grafana
+compose.yaml              Local infrastructure: PostgreSQL, pgAdmin, Redis, S3, Mailpit, Prometheus, Grafana
 roadmap.config.json       Settings for gh roadmap (modules, Project title)
 ```
 
@@ -57,6 +57,7 @@ pnpm dev
 | pgAdmin             | http://localhost:5051                | none, already connected    |
 | Redis 8             | `localhost:6379`                     | —                          |
 | S3 storage (RustFS) | http://localhost:9000, console :9001 | `flower` / `flower-secret` |
+| Mailpit (email)     | http://localhost:8025, SMTP :1025    | —                          |
 | Prometheus          | http://localhost:9090                | —                          |
 | Grafana             | http://localhost:3030                | `admin` / `admin`          |
 | Jaeger (traces)     | http://localhost:16686               | —                          |

@@ -120,6 +120,23 @@ services:
         --policy "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"*\"]},\"Action\":[\"s3:GetObject\"],\"Resource\":[\"arn:aws:s3:::$$S3_BUCKET/media/*\"]}]}"
     restart: 'no'
 
+  # Local mail server: accepts every mail on SMTP and shows it in a web UI
+  # (http://localhost:8025). Nothing leaves the machine. Mail is kept in memory.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    environment:
+      MP_SMTP_BIND_ADDR: 0.0.0.0:1025
+      MP_UI_BIND_ADDR: 0.0.0.0:8025
+    ports:
+      - '127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025'
+      - '127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v3.16.0
     command:
