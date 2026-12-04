@@ -257,7 +257,10 @@ export const orderAdjustments = pgTable(
     /** Id of the promotion, shipping rate… that produced it, if any. */
     sourceId: uuid('source_id'),
     label: varchar('label', { length: 200 }).notNull(),
+    /** The part of `requested_amount` that was applied (clamped for a discount). */
     amount: money('amount'),
+    /** What the source asked for; `OrderUpdater` recomputes `amount` from it. */
+    requestedAmount: money('requested_amount'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -271,6 +274,16 @@ export const orderAdjustments = pgTable(
     check(
       'order_adjustments_promotion_discount',
       sql`${t.sourceType} <> 'promotion' or ${t.amount} <= 0`,
+    ),
+    // A charge is never clamped; a discount is clamped toward zero.
+    check(
+      'order_adjustments_requested_amount',
+      sql`(${t.requestedAmount} >= 0 and ${t.amount} = ${t.requestedAmount}) or (${t.requestedAmount} < 0 and ${t.amount} between ${t.requestedAmount} and 0)`,
+    ),
+    // The calculator's sign rules, so `OrderUpdater` can always recompute.
+    check(
+      'order_adjustments_requested_sign',
+      sql`(${t.sourceType} <> 'promotion' or ${t.requestedAmount} < 0) and (${t.sourceType} <> 'shipping' or ${t.requestedAmount} >= 0) and (${t.sourceType} <> 'manual' or ${t.requestedAmount} <> 0)`,
     ),
   ],
 );

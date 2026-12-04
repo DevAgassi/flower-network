@@ -218,6 +218,13 @@
       "when": 1796392015968,
       "tag": "0030_state_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796394166736,
+      "tag": "0031_order_adjustment_requested_amount",
+      "breakpoints": true
     }
   ]
 }

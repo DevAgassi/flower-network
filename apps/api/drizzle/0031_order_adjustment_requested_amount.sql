@@ -1,0 +1,6 @@
+-- Backfill: before ORD-06 the only adjustments written were shipping charges (promotions arrive with PRI-02, manual ones have no writer yet), and a charge is never clamped, so requested = applied.
+ALTER TABLE "order_adjustments" ADD COLUMN "requested_amount" bigint;--> statement-breakpoint
+UPDATE "order_adjustments" SET "requested_amount" = "amount";--> statement-breakpoint
+ALTER TABLE "order_adjustments" ALTER COLUMN "requested_amount" SET NOT NULL;--> statement-breakpoint
+ALTER TABLE "order_adjustments" ADD CONSTRAINT "order_adjustments_requested_amount" CHECK (("order_adjustments"."requested_amount" >= 0 and "order_adjustments"."amount" = "order_adjustments"."requested_amount") or ("order_adjustments"."requested_amount" < 0 and "order_adjustments"."amount" between "order_adjustments"."requested_amount" and 0));--> statement-breakpoint
+ALTER TABLE "order_adjustments" ADD CONSTRAINT "order_adjustments_requested_sign" CHECK (("order_adjustments"."source_type" <> 'promotion' or "order_adjustments"."requested_amount" < 0) and ("order_adjustments"."source_type" <> 'shipping' or "order_adjustments"."requested_amount" >= 0) and ("order_adjustments"."source_type" <> 'manual' or "order_adjustments"."requested_amount" <> 0));

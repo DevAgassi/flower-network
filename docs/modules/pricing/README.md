@@ -27,14 +27,14 @@ Tests: [`price-calculation.spec.ts`](../../../apps/api/src/pricing/price-calcula
 ```mermaid
 flowchart LR
   cart[cart, CRT-01] -->|quote| pc[PriceCalculator]
-  ord[orders OrderUpdater, ORD-06] -->|quote / calculate| pc
+  ord[orders OrderUpdater, ORD-06] -->|calculatePrice| pc
   pc -->|sellingPrices| cat[CatalogService]
   pc --> calc["calculatePrice (pure)"]
   promo[promotions, PRI-02] -. promotion adjustments .-> cart
   ful[fulfillment, FUL-02] -. shipping adjustment .-> cart
 ```
 
-- The cart (CRT-01) calls `quote` to show a total; orders (`OrderUpdater`, ORD-06) call it to fix one.
+- The cart (CRT-01) calls `quote` to show a total; orders write the first one at placement, and `OrderUpdater` (ORD-06) later recomputes it with `calculatePrice` via `recalculateOrder`, from the snapshot prices.
 - Unit prices come from the catalog. Adjustments are given by the caller: PRI-02 produces `promotion` adjustments, FUL-02 gives the cost of the selected shipping rate as a `shipping` adjustment, staff add `manual` ones later.
 
 ## Rules
@@ -51,7 +51,7 @@ Details: [Price calculator](calculator.md).
 
 - Promotions, rules, coupon codes, percentage discounts and their rounding: PRI-02.
 - Delivery zones and rates: done in [Fulfillment](../fulfillment/delivery-zones.md) (FUL-02).
-- Storing totals and adjustments (`orders` columns, `order_adjustments`): ORD-01, ORD-06.
+- Storing totals and adjustments (`orders` columns, `order_adjustments`): done in ORD-01 and ORD-06 ([Orders](../orders/orders.md#orderupdater)).
 - Taxes (prices are tax-inclusive), price lists per location or channel, multi-currency.
 - Spreading an order-level discount over lines (partial refunds): ORD-04, PAY-03.
 

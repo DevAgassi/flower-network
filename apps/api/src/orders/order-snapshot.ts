@@ -89,6 +89,7 @@ export function buildOrderRows(input: {
         sourceId: a.sourceId,
         label: a.label,
         amount: a.amount,
+        requestedAmount: a.requestedAmount,
       },
     };
   });

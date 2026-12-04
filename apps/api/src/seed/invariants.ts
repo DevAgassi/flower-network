@@ -661,6 +661,23 @@ export const INVARIANTS: readonly Invariant[] = [
     `,
   },
   {
+    name: 'order_totals_match_rows',
+    description:
+      'order totals equal the sums of the order items and adjustments, and an item adjustment_total equals the sum of its own adjustments (ORD-06)',
+    query: sql`
+      select o.id as order_id, null::uuid as order_item_id
+      from orders o
+      where o.item_total <> coalesce((select sum(i.amount) from order_items i where i.order_id = o.id), 0)
+        or o.shipment_total <> coalesce((select sum(a.amount) from order_adjustments a where a.order_id = o.id and a.source_type = 'shipping'), 0)
+        or o.adjustment_total <> coalesce((select sum(a.amount) from order_adjustments a where a.order_id = o.id and a.source_type <> 'shipping'), 0)
+        or o.promo_total <> coalesce((select sum(a.amount) from order_adjustments a where a.order_id = o.id and a.source_type = 'promotion'), 0)
+      union all
+      select i.order_id, i.id
+      from order_items i
+      where i.adjustment_total <> coalesce((select sum(a.amount) from order_adjustments a where a.order_item_id = i.id), 0)
+    `,
+  },
+  {
     name: 'state_changes_match_current',
     description:
       'every order (state, payment_state), payment and shipment has state history and its latest next_state equals the current column (ORD-05)',

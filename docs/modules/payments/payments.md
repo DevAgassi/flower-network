@@ -132,7 +132,7 @@ An attempt can stay `pending` without `redirect_url` when the process died betwe
 
 - if the payment is not `pending`, returns it unchanged: settling twice, or a late or repeated webhook, cannot pay twice or undo a payment;
 - sets `state`, `provider_ref`, `settled_at` and records the change in `state_changes` (event = the outcome, actor `null`; the start insert records `null → pending`), see [State history](../orders/orders.md#state-history);
-- `completed`: `OrderTransitions.recordPayment` adds the amount to the order, applies `pay` once covered and confirms the order ([Orders](../orders/orders.md#ordertransitions));
+- `completed`: `OrderTransitions.recordPayment` (the payment is already stored as completed) has `OrderUpdater` recompute `payment_total`, applies `pay` once covered and confirms the order ([Orders](../orders/orders.md#ordertransitions));
 - `failed`: logs the reason (`warn`) and `OrderTransitions.recordPaymentFailure` marks the order's payment `failed`.
 
 **One exception.** `completed` after `failed` is recorded, with a warning: the money was taken. It happens when the customer retried on LiqPay's page after a declined card, or when an attempt failed as `abandoned` was paid after all. `failed` never overrides `completed`. The order side allows `failed` → `paid`. A possible double charge (the customer also paid a newer attempt) shows as an overpayment; the refund is PAY-03.
@@ -204,17 +204,17 @@ Tag `payments`. Code: [`payments.controller.ts`](../../../apps/api/src/payments/
 
 ## Decisions (PAY-01)
 
-| Decision                                           | Why                                                                                                                                                 |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `in_store` only with pickup                        | a courier order must be paid online; `in_store` + courier → `400`                                                                                   |
-| Automatic confirm                                  | `in_store` at placement (system); `online` when paid; a manual `confirm` of an unpaid online order → `409`                                          |
-| Payment starts after placement, in its own request | the provider is called outside any transaction; placement stays fast and idempotent; a failed payment can be retried until the deadline             |
-| One completion path, `settle`                      | locks the payment row and is idempotent; the webhook calls the same method (`settleIn`)                                                             |
-| The orders module writes the order                 | payments never update `orders`; `OrderTransitions.recordPayment` / `recordPaymentFailure`; ORD-06 later moves `payment_total` into `OrderUpdater`   |
-| The 15-minute hold is a DB deadline swept by cron  | `orders.payment_expires_at` + `PaymentExpiry`, same as `PickupExpiry`: no BullMQ yet, a lost queue cannot strand an expiry; the hold is a constant  |
-| A payment after cancellation is still recorded     | the money was taken: `cancelled` + `paid`, warning logged, refund in PAY-03; the provider session gets `expiresAt` = the deadline to keep this rare |
-| Provider error → payment `failed`, `502`           | the customer can try again                                                                                                                          |
-| No new permission                                  | staff read payments with `orders:read` and location access                                                                                          |
+| Decision                                           | Why                                                                                                                                                                                                                                                |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `in_store` only with pickup                        | a courier order must be paid online; `in_store` + courier → `400`                                                                                                                                                                                  |
+| Automatic confirm                                  | `in_store` at placement (system); `online` when paid; a manual `confirm` of an unpaid online order → `409`                                                                                                                                         |
+| Payment starts after placement, in its own request | the provider is called outside any transaction; placement stays fast and idempotent; a failed payment can be retried until the deadline                                                                                                            |
+| One completion path, `settle`                      | locks the payment row and is idempotent; the webhook calls the same method (`settleIn`)                                                                                                                                                            |
+| The orders module writes the order                 | payments never update `orders`; `OrderTransitions.recordPayment` / `recordPaymentFailure`; `payment_total` is written by `OrderUpdater` (ORD-06), which reads the completed payments through `OrderPaymentTotals`, registered by `PaymentsService` |
+| The 15-minute hold is a DB deadline swept by cron  | `orders.payment_expires_at` + `PaymentExpiry`, same as `PickupExpiry`: no BullMQ yet, a lost queue cannot strand an expiry; the hold is a constant                                                                                                 |
+| A payment after cancellation is still recorded     | the money was taken: `cancelled` + `paid`, warning logged, refund in PAY-03; the provider session gets `expiresAt` = the deadline to keep this rare                                                                                                |
+| Provider error → payment `failed`, `502`           | the customer can try again                                                                                                                                                                                                                         |
+| No new permission                                  | staff read payments with `orders:read` and location access                                                                                                                                                                                         |
 
 ## Decisions (PAY-02)
 

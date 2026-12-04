@@ -17,6 +17,7 @@ import {
   SHIPMENT_EVENT_OF,
 } from './order-state-machine.js';
 import { StateChanges } from '../state-changes/state-changes.service.js';
+import { OrderUpdater } from './order-updater.service.js';
 import { type OrderRow, orderItems, orders } from './orders.schema.js';
 
 /** Who caused a transition: a staff user's id, or `null` for the system. */
@@ -53,6 +54,7 @@ export class OrderTransitions {
     private readonly reservations: StockReservations,
     private readonly locations: LocationsService,
     private readonly stateChanges: StateChanges,
+    private readonly updater: OrderUpdater,
   ) {}
 
   /**
@@ -161,41 +163,41 @@ export class OrderTransitions {
 
   /**
    * Records money received for the order (PAY-01), in the caller's
-   * transaction, under the order's row lock: adds `amount` to
-   * `payment_total`; once it covers `total`, applies `pay`, clears the
-   * payment deadline and confirms an online order still `placed`. A payment
-   * that lands on a cancelled or expired order is still recorded (the money
-   * was taken) and logged: it needs a refund (PAY-03).
-   *
-   * `payment_total` is written here until `OrderUpdater` exists (ORD-06).
+   * transaction, under the order's row lock: the payment must already be
+   * stored as completed. `OrderUpdater` recomputes `payment_total` from the
+   * payments; once it covers `total`, applies `pay`, clears the payment
+   * deadline and confirms an online order still `placed`. A payment that
+   * lands on a cancelled or expired order is still recorded (the money was
+   * taken) and logged: it needs a refund (PAY-03).
    */
   async recordPayment(
     tx: Transaction,
     orderId: string,
-    amount: bigint,
     actor: TransitionActor,
   ): Promise<OrderRow> {
-    if (amount <= 0n) throw new Error(`Payment amount must be positive`);
     const order = await this.lock(tx, orderId);
-    const paymentTotal = order.paymentTotal + amount;
-    const changes: Partial<OrderRow> = { paymentTotal };
-    const covered = paymentTotal >= order.total;
+    const totals = await this.updater.update(tx, orderId);
+    const covered = totals.paymentTotal >= totals.total;
+    const changes: Partial<OrderRow> = {};
     if (covered) {
       const to = nextPaymentState(order.paymentState, 'pay');
       // Already `paid` (an overpayment) keeps its state.
       if (to) changes.paymentState = to;
       changes.paymentExpiresAt = null;
     }
-    if (paymentTotal > order.total) {
+    if (totals.paymentTotal > totals.total) {
       this.logger.warn(
-        `Order ${order.number} overpaid: ${paymentTotal} of ${order.total}`,
+        `Order ${order.number} overpaid: ${totals.paymentTotal} of ${totals.total}`,
       );
     }
-    const [updated] = await tx
-      .update(orders)
-      .set(changes)
-      .where(eq(orders.id, orderId))
-      .returning();
+    let updated = totals;
+    if (Object.keys(changes).length) {
+      [updated] = await tx
+        .update(orders)
+        .set(changes)
+        .where(eq(orders.id, orderId))
+        .returning();
+    }
     if (changes.paymentState) {
       await this.record(
         tx,

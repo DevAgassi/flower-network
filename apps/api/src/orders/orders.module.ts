@@ -8,7 +8,9 @@ import { LocationsModule } from '../locations/locations.module.js';
 import { PricingModule } from '../pricing/pricing.module.js';
 import { StateChangesModule } from '../state-changes/state-changes.module.js';
 import { OnlinePaymentGate } from './online-payment-gate.js';
+import { OrderPaymentTotals } from './order-payment-totals.js';
 import { OrderTransitions } from './order-transitions.service.js';
+import { OrderUpdater } from './order-updater.service.js';
 import { OrdersController } from './orders.controller.js';
 import { OrdersService } from './orders.service.js';
 import { PaymentExpiry } from './payment-expiry.service.js';
@@ -19,7 +21,7 @@ import { PickupExpiry } from './pickup-expiry.service.js';
  * staff reads (ORD-01); state machines and `OrderTransitions` (ORD-02), which
  * also move the order's shipment (FUL-01); the delivery cost of the
  * shipment's zone (FUL-02); stock reservations and the pickup expiry
- * sweep (ORD-03); the payment deadline sweep (PAY-01). Later: `OrderUpdater` (ORD-06).
+ * sweep (ORD-03); the payment deadline sweep (PAY-01). `OrderUpdater` (ORD-06) recomputes the order's amounts.
  */
 @Module({
   imports: [
@@ -37,9 +39,17 @@ import { PickupExpiry } from './pickup-expiry.service.js';
     OrdersService,
     OrderTransitions,
     OnlinePaymentGate,
+    OrderPaymentTotals,
+    OrderUpdater,
     PaymentExpiry,
     PickupExpiry,
   ],
-  exports: [OrdersService, OrderTransitions, OnlinePaymentGate],
+  exports: [
+    OrdersService,
+    OrderTransitions,
+    OnlinePaymentGate,
+    OrderPaymentTotals,
+    OrderUpdater,
+  ],
 })
 export class OrdersModule {}
