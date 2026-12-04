@@ -1507,6 +1507,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orders/{number}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * State changes of an order, oldest first
+         * @description The order, its payments and its shipment: who moved each state machine and when. Not paginated: one order has a bounded number of transitions.
+         */
+        get: operations["Orders_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orders/{number}/transitions": {
         parameters: {
             query?: never;
@@ -3734,6 +3754,40 @@ export interface components {
             /** @description Exact cost of the line; null until the sale is posted or without `inventory:costs` */
             cost: components["schemas"]["MoneyAmount"] | null;
         };
+        OrderHistory: {
+            items: components["schemas"]["StateChange"][];
+        };
+        StateChange: {
+            /** Format: uuid */
+            id: string;
+            entityType: components["schemas"]["StateChangeEntity"];
+            /** Format: uuid */
+            entityId: string;
+            field: components["schemas"]["StateChangeField"];
+            /** @description The machine event; null when the entity was created */
+            event: string | null;
+            /** @description Null when the entity was created in `nextState` */
+            previousState: string | null;
+            nextState: string;
+            /** @description The staff user; null for the system or customer */
+            actor: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /**
+         * @description The entity that changed state
+         * @enum {string}
+         */
+        StateChangeEntity: "order" | "payment" | "shipment";
+        /**
+         * @description Which state machine of the entity moved; `payment_state` only for `order`
+         * @enum {string}
+         */
+        StateChangeField: "state" | "payment_state";
         OrderTransitionRequest: {
             event: components["schemas"]["StaffOrderEvent"];
         };
@@ -9645,6 +9699,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffOrder"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Orders_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderHistory"];
                 };
             };
             400: {

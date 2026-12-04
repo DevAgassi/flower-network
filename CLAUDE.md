@@ -53,6 +53,7 @@ apps/api/src/
   identity/               staff, sessions, roles/permissions, global AuthGuard
   settings/               network settings (currency, country, time zone, language), money-source registry
   i18n/                   content translations: ContentLocales, translation read/write helpers, locale query
+  state-changes/          StateChanges: history of order, payment and shipment transitions (table state_changes)
   storage/                ObjectStorage over S3 (RustFS locally): put, delete, public URLs
   observability/          OpenTelemetry tracing, pino logging, Prometheus metrics (GET /metrics)
   openapi/                OpenAPI builder, /docs (dev only), generator

@@ -26,7 +26,10 @@ import {
   courierRefusalMessage,
   type GeoPoint,
 } from '../fulfillment/shipping-options.js';
+import type { StateChangeRow } from '../state-changes/state-changes.schema.js';
+import { StateChanges } from '../state-changes/state-changes.service.js';
 import type { AuthenticatedUser } from '../identity/authenticated-user.js';
+import { UsersService } from '../identity/users.service.js';
 import { assertLocationAccess } from '../identity/location-scope.js';
 import { StockReservations } from '../inventory/stock-reservations.service.js';
 import { toPage } from '../openapi/pagination.contract.js';
@@ -112,6 +115,8 @@ export class OrdersService implements OnModuleInit {
     private readonly pricing: PriceCalculator,
     private readonly reservations: StockReservations,
     private readonly onlinePayment: OnlinePaymentGate,
+    private readonly stateChanges: StateChanges,
+    private readonly users: UsersService,
   ) {}
 
   onModuleInit(): void {
@@ -320,6 +325,24 @@ export class OrdersService implements OnModuleInit {
   }
 
   /**
+   * The order's state changes (order, payments, shipment), oldest first,
+   * with the names of the staff who caused them; same access as `byNumber`.
+   */
+  async history(
+    user: AuthenticatedUser,
+    number: string,
+  ): Promise<{
+    changes: StateChangeRow[];
+    names: ReadonlyMap<string, string>;
+  }> {
+    const orderId = await this.orderIdForStaff(user, number);
+    const changes = await this.stateChanges.forOrder(this.db, orderId);
+    const ids = [...new Set(changes.map((c) => c.userId).filter(Boolean))];
+    const names = await this.users.namesByIds(ids as string[]);
+    return { changes, names };
+  }
+
+  /**
    * The id of the order with this number for a staff read of something that
    * hangs off the order (its payments); `404`, `403` outside the user's
    * locations.
@@ -434,7 +457,21 @@ export class OrdersService implements OnModuleInit {
         .values({ ...values, number: randomOrderNumber() })
         .onConflictDoNothing({ target: orders.number })
         .returning();
-      if (row) return row;
+      if (row) {
+        for (const field of ['state', 'payment_state'] as const) {
+          await this.stateChanges.record(tx, {
+            orderId: row.id,
+            entityType: 'order',
+            entityId: row.id,
+            field,
+            previousState: null,
+            nextState: field === 'state' ? row.state : row.paymentState,
+            event: null,
+            userId: null,
+          });
+        }
+        return row;
+      }
     }
     throw new Error(`No free order number after ${NUMBER_ATTEMPTS} attempts`);
   }

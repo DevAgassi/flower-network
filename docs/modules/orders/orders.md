@@ -32,12 +32,14 @@ Tag `orders`.
 | `GET`  | `/orders`                      | `orders:read`                  | cursor page of summaries (with `shipmentState`), newest first; `?locationId`, `?state`                                                                                                       |
 | `GET`  | `/orders/{number}`             | `orders:read`                  | staff view: guest view (with `pickupExpiresAt`) + `channel`, `contact`, line `unitCost` / `cost`, `shipment: { method, state, address, cost, latitude, longitude, distanceM }`               |
 | `POST` | `/orders/{number}/transitions` | `orders:fulfil`                | body `{ event }`: `confirm`, `start_assembly`, `mark_ready`, `dispatch`, `complete` → staff view                                                                                             |
+| `GET`  | `/orders/{number}/history`     | `orders:read`                  | [state history](#state-history) of the order, its payments and its shipment, oldest first                                                                                                    |
 | `POST` | `/orders/{number}/cancel`      | `orders:cancel`                | cancel → staff view                                                                                                                                                                          |
 
 - `shipment` is `{ method: 'pickup' }` or `{ method: 'courier', address, latitude, longitude }` (address 1–500 characters, trimmed; the point is where the courier goes); see [Shipments](../fulfillment/shipments.md#placing). The delivery cost is part of `shipmentTotal` and `total`; see [Delivery zones](../fulfillment/delivery-zones.md#delivery-cost-in-the-order).
 - `POST /orders`: `400` bad header or body (including a missing or invalid `shipment`, a missing `paymentMethod`, or `in_store` with a courier shipment); `404` unknown or expired cart with no order from it; `409` the cart is not ready, the message lists the cart and line issues (`location_required`, `insufficient_stock (<variantId>)`, …), or `paymentMethod` is `online` while no payment provider can take it (none enabled or none accepting the network currency; `OnlinePaymentGate`), or the chosen delivery is refused (the store does not deliver, the address is outside the zones, the goods total is below the zone's minimum); nothing is written and the cart is kept.
 - The guest view leaves out the contact because status links get forwarded (to the recipient, in a chat).
 - Transitions and cancel: `403` outside the user's locations, `404` unknown number, `409` the event is not allowed from the current [state](#states) (also the loser of two concurrent calls) or not for the shipment's method (`dispatch` on a pickup order, `mark_ready` on a courier order).
+- `GET /orders/{number}/history` answers like `GET /orders/{number}`: `401` without a session, `403` without `orders:read` or for another store's order, `404` unknown number.
 - Staff reads: a florist sees only their locations (`403` for another location's order or `?locationId`); `unitCost` / `cost` are `null` without `inventory:costs`, and until the sale is posted.
 
 ## Placing an order
@@ -127,7 +129,7 @@ The machine lives with the shipment, in [Fulfillment](../fulfillment/shipments.m
    - `cancel` and `expire_pickup` release the order's reservations;
    - the goods leaving the store post the sale: `complete` of a pickup order and `dispatch` of a courier order consume the reservations (`sale_online`, FIFO) and fill `order_items.cost` and `unit_cost` (the cost divided by `qty`, rounded half up). `complete` of a courier order posts nothing. Short physical stock → `409`, the transition is not applied.
 
-`actor` is the staff user id, `null` for the system. Step 4 is where the history row (ORD-05, `state_changes`) and the outbox event (NTF-02, POS-03) go. No event is published yet: there is no consumer.
+`actor` is the staff user id, `null` for the system. Step 4 also writes the [history](#state-history) rows (ORD-05) in the same transaction; the outbox event (NTF-02, POS-03) goes there too. No event is published yet: there is no consumer.
 
 Payments reach the order only through three more methods (PAY-01), all in the caller's transaction:
 
@@ -136,6 +138,60 @@ Payments reach the order only through three more methods (PAY-01), all in the ca
 - `lockAwaitingPayment(tx, token, now)`: locks the guest's order for starting a payment and returns the outstanding amount (`total - payment_total`) and the deadline. `404` unknown token; `409` the order is paid in the store, its payment is not `pending` or `failed`, it is not `placed`, or the deadline has passed.
 
 **Why lock, then decide in TypeScript**, not one `UPDATE … WHERE state IN (…)`: guards that read other fields (the shipment method, the payment method and state) stay unit-testable. **Why no library** (XState …): seven and four rows, no nesting or timers.
+
+## State history
+
+Every change of `orders.state`, `orders.payment_state`, `payments.state` and `shipments.state` writes one row to `state_changes` (ORD-05, [#85](https://github.com/DevAgassi/flower-network/issues/85), init.md §4.1), in the transaction of the change. A refused transition writes nothing. The code is the small module [`state-changes/`](../../../apps/api/src/state-changes/): its docs live here because `state-changes` is not a roadmap module and the history is read through the order.
+
+| Column                         | Meaning                                                                       |
+| ------------------------------ | ----------------------------------------------------------------------------- |
+| `id`                           | UUIDv7; the timeline sorts by it                                              |
+| `order_id`                     | FK to `orders`, `on delete cascade`: the order the entity belongs to          |
+| `entity_type`                  | enum `state_change_entity`: `order`, `payment`, `shipment` (`return`: ORD-04) |
+| `entity_id`                    | id of the order, payment or shipment (no FK: polymorphic)                     |
+| `field`                        | `state` or `payment_state` (the latter only for `order`)                      |
+| `previous_state`, `next_state` | text; `previous_state` is `null` when the entity was created in `next_state`  |
+| `event`                        | the machine event (`confirm`, `cancel`, `pay`, `ship` …); `null` at creation  |
+| `user_id`                      | FK to `users`: the staff member; `null` = the system or a webhook             |
+| `created_at`                   | `timestamptz`                                                                 |
+
+Index `(order_id, id)`. `StateChanges.record(tx, change)` inserts one row in the caller's transaction; `forOrder(db, orderId)` reads the order's rows by `id`. `StateChangesModule` exports the service; it sits below `orders`, `payments` and `fulfillment`, so all three can write.
+
+### Writers
+
+| Writer                                                        | Rows                                                                                                                                                   |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `OrdersService` placement                                     | `order/state` `null → placed`, `order/payment_state` `null → pending`                                                                                  |
+| `OrderTransitions.changeState`                                | `order/state` with the event and actor (the in-store auto `confirm` and both expiry sweeps too, actor `null`)                                          |
+| `changePaymentState`, `recordPayment`, `recordPaymentFailure` | `order/payment_state` with the caller's actor (`pay` from a settled payment: `null`); `fail` always `null`                                             |
+| `ShipmentsService.create` / `apply`                           | `shipment/state` `null → pending`; then the shipment event (`ready`, `ship`, `deliver`, `cancel`) with the actor passed down from the order transition |
+| `PaymentsService` start / `settleIn`                          | `payment/state` `null → pending`; then the outcome (`completed` or `failed`) as the event, actor `null`                                                |
+
+`ShipmentsService.apply` is written before the order row in one transition, so in one transaction the shipment row comes first. `orders.shipment_state` gets no rows: it summarises the shipment, whose rows are its history.
+
+### Reading
+
+`GET /orders/{number}/history` returns `{ items: [{ id, entityType, entityId, field, event, previousState, nextState, actor: { id, name } | null, createdAt }] }`, oldest first by `id`. It is not paginated: one order has a bounded handful of transitions. Actor names come from `UsersService.namesByIds`, so a florist without `staff:read` still sees who acted.
+
+### Backfill and invariants
+
+Migration `0030_state_changes.sql` writes one creation row per existing order (`state` and `payment_state`), payment and shipment. PostgreSQL 17 has no `uuidv7()`, so a temporary SQL function builds v7-shaped ids from the entity's creation time; they sort before every later row ([journal](journal.md)). The backfill rows have `created_at` = the migration time.
+
+`pnpm db:verify` checks `state_changes_match_current` (every entity has history and its latest `next_state` equals the current column) and `state_changes_chain_continuous` (the first row of each `(entity_type, entity_id, field)` has `previous_state` null, each next row continues the previous one); see [Seed data](../platform/seed-data.md).
+
+### Decisions (ORD-05)
+
+| Decision                                      | Why                                                                                     |
+| --------------------------------------------- | --------------------------------------------------------------------------------------- |
+| One table for all entities, in a small module | init.md §4.1; `fulfillment` cannot import `orders`, so the writer lives below both      |
+| `order_id` on every row                       | the timeline (order, payments, shipment) is one read; `orders` may not query `payments` |
+| `field` column                                | the order has two machines (`state`, `payment_state`)                                   |
+| Creation rows (`previous_state` null)         | the timeline starts at placement; the chain invariant becomes checkable                 |
+| Text states, enum entity type                 | states come from four different enums                                                   |
+| No pagination                                 | bounded per order                                                                       |
+| Backfill instead of tolerant invariants       | no entity without history, the invariants stay strict                                   |
+
+Not done: outbox events on a transition (NTF-02, POS-03), an admin screen for the history (proposed ADM-08), the `return` entity (ORD-04), a reason text, a customer actor (IAM-03).
 
 ## Pickup expiry
 

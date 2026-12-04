@@ -292,6 +292,34 @@ describe('Payments (e2e)', () => {
       .from(payments)
       .where(eq(payments.orderId, (await rowOf(number)).id));
 
+  /** The history of an order as `[previous, next, event, actor]` steps of one machine. */
+  const stepsOf = async (
+    number: string,
+    entityType: string,
+    field: string,
+    entityId?: string,
+  ) => {
+    const items = (
+      await as('owner').get(`/orders/${number}/history`).expect(200)
+    ).body.items as {
+      entityType: string;
+      entityId: string;
+      field: string;
+      previousState: string | null;
+      nextState: string;
+      event: string | null;
+      actor: unknown;
+    }[];
+    return items
+      .filter(
+        (i) =>
+          i.entityType === entityType &&
+          i.field === field &&
+          (entityId === undefined || i.entityId === entityId),
+      )
+      .map((i) => [i.previousState, i.nextState, i.event, i.actor]);
+  };
+
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PAYMENT_PROVIDER_LIST)
@@ -668,6 +696,23 @@ describe('Payments (e2e)', () => {
         paymentState: 'pending',
       });
       expect((await active()).map((r) => r.state)).toEqual(['released']);
+      // The sweep is the system: its history row has no actor.
+      const history = (
+        await as('owner').get(`/orders/${unpaid.number}/history`).expect(200)
+      ).body.items;
+      expect(
+        history.find(
+          (i: { entityType: string; event: string }) =>
+            i.entityType === 'order' && i.event === 'cancel',
+        ),
+      ).toMatchObject({
+        entityType: 'order',
+        field: 'state',
+        previousState: 'placed',
+        nextState: 'cancelled',
+        event: 'cancel',
+        actor: null,
+      });
       expect(await rowOf(paid.number)).toMatchObject({
         state: 'confirmed',
         paymentState: 'paid',
@@ -753,6 +798,25 @@ describe('Payments (e2e)', () => {
         state: 'completed',
         providerRef: String(hook.params.payment_id),
       });
+      const history = (
+        await as('owner').get(`/orders/${number}/history`).expect(200)
+      ).body.items as Record<string, unknown>[];
+      const picked = (entityType: string, field: string) =>
+        history
+          .filter((i) => i.entityType === entityType && i.field === field)
+          .map((i) => [i.previousState, i.nextState, i.event, i.actor]);
+      expect(picked('payment', 'state')).toEqual([
+        [null, 'pending', null, null],
+        ['pending', 'completed', 'completed', null],
+      ]);
+      expect(picked('order', 'payment_state')).toEqual([
+        [null, 'pending', null, null],
+        ['pending', 'paid', 'pay', null],
+      ]);
+      expect(picked('order', 'state')).toEqual([
+        [null, 'placed', null, null],
+        ['placed', 'confirmed', 'confirm', null],
+      ]);
       const events = await eventsOf(paymentId);
       expect(events).toHaveLength(1);
       expect(events[0]).toMatchObject({
@@ -794,6 +858,40 @@ describe('Payments (e2e)', () => {
       ]);
     });
 
+    it('writes the history of a failed attempt and of the retry that pays', async () => {
+      const { token, paymentId, total, number } = await liqpayAttempt();
+      await liqpayWebhook(paymentId, total, {}, 'failure').send().expect(200);
+      expect(await stepsOf(number, 'payment', 'state', paymentId)).toEqual([
+        [null, 'pending', null, null],
+        ['pending', 'failed', 'failed', null],
+      ]);
+      expect(await stepsOf(number, 'order', 'payment_state')).toEqual([
+        [null, 'pending', null, null],
+        ['pending', 'failed', 'fail', null],
+      ]);
+
+      const retry = await payWith(token, { provider: 'test' }).expect(201);
+      expect(retry.body.state).toBe('completed');
+      const retryId = retry.body.id as string;
+      expect(await stepsOf(number, 'payment', 'state', retryId)).toEqual([
+        [null, 'pending', null, null],
+        ['pending', 'completed', 'completed', null],
+      ]);
+      // The failed attempt keeps its own chain.
+      expect(await stepsOf(number, 'payment', 'state', paymentId)).toHaveLength(
+        2,
+      );
+      expect(await stepsOf(number, 'order', 'payment_state')).toEqual([
+        [null, 'pending', null, null],
+        ['pending', 'failed', 'fail', null],
+        ['failed', 'paid', 'pay', null],
+      ]);
+      expect(await stepsOf(number, 'order', 'state')).toEqual([
+        [null, 'placed', null, null],
+        ['placed', 'confirmed', 'confirm', null],
+      ]);
+    });
+
     it('records a success that arrives after a failure of the same attempt', async () => {
       const { token, paymentId, total, number } = await liqpayAttempt();
       await liqpayWebhook(paymentId, total, {}, 'failure').send().expect(200);
@@ -807,6 +905,22 @@ describe('Payments (e2e)', () => {
         paymentState: 'paid',
         paymentTotal: total,
       });
+    });
+
+    it('chains the history of a success that follows a failure of the same payment', async () => {
+      const { paymentId, total, number } = await liqpayAttempt();
+      await liqpayWebhook(paymentId, total, {}, 'failure').send().expect(200);
+      await liqpayWebhook(paymentId, total).send().expect(200);
+      expect(await stepsOf(number, 'payment', 'state', paymentId)).toEqual([
+        [null, 'pending', null, null],
+        ['pending', 'failed', 'failed', null],
+        ['failed', 'completed', 'completed', null],
+      ]);
+      expect(await stepsOf(number, 'order', 'payment_state')).toEqual([
+        [null, 'pending', null, null],
+        ['pending', 'failed', 'fail', null],
+        ['failed', 'paid', 'pay', null],
+      ]);
     });
 
     it('keeps a pending status and an ignored one away from the payment', async () => {

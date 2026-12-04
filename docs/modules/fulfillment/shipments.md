@@ -67,7 +67,7 @@ stateDiagram-v2
 [`shipments.service.ts`](../../../apps/api/src/fulfillment/shipments.service.ts). Every method runs in the caller's transaction.
 
 - `create(tx, { orderId, locationId, method, address, point, recipient, cardMessage, isAnonymous, rates })`: throws on `isAnonymous` without a `recipient`; inserts a `pending` shipment and one rate per available option in `rates`, the chosen method selected. Returns `{ shipment, rates, selectedRate }`.
-- `apply(tx, orderId, event)`: locks the shipment row `FOR UPDATE`, asks the machine and updates the state. Returns `{ applied, shipment }`. A refused event does not throw: the caller explains it.
+- `apply(tx, orderId, event, actor)`: `actor` is the staff user id or `null`; locks the shipment row `FOR UPDATE`, asks the machine and updates the state and records the change (event, actor) in `state_changes`; `create` records `null → pending` ([State history](../orders/orders.md#state-history)). Returns `{ applied, shipment }`. A refused event does not throw: the caller explains it.
 - `forOrder(db, orderId)`: reads the order's shipment and its selected rate: `{ shipment, selectedRate }`.
 
 `FulfillmentModule` exports the service and does not import the orders module; `OrdersModule` imports it.

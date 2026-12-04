@@ -87,7 +87,7 @@
 * **М'яке видалення** (`deleted_at`) для сутностей каталогу та складу (`products`, `product_variants`, `taxons`): видалений товар не ламає старі замовлення й журнал рухів. Рядки `location_stocks` не видаляються взагалі (нульовий рядок нешкідливий), тому `deleted_at` там немає.
 * **Людиночитні номери документів** (`number`), окремі від `id`: замовлення `R…`, відвантаження `H…`, оплати `P…`, повернення `RA…`, приходи товару `GR…`, списання `WO…`, переміщення `TR…`, інвентаризації `SC…`, збірки букетів `AS…` (у БД — identity-колонка, назовні `GR-<n>`, `WO-<n>`, `TR-<n>`, `SC-<n>`, `AS-<n>`; прогалини в нумерації можливі). Внутрішній `id` назовні не показується.
 * **Метадані для інтеграцій:** `public_metadata` та `private_metadata` (`jsonb`) у ключових таблицях (`products`, `product_variants`, `orders`, `shipments`, `payments`, `users`) — дані інтеграцій без нових міграцій.
-* **Історія станів (`state_changes`):** `entity_type` (`order` / `payment` / `shipment` / `return`), `entity_id`, `previous_state`, `next_state`, `user_id`, `created_at`. Кожна зміна стану пишеться сюди в тій самій транзакції.
+* **Історія станів (`state_changes`):** `order_id` (замовлення, до якого належить сутність), `entity_type` (`order` / `payment` / `shipment`; `return` додає ORD-04), `entity_id`, `field` (`state` / `payment_state`), `previous_state` (`null` — сутність щойно створена), `next_state`, `event`, `user_id`, `created_at`. Кожна зміна стану пишеться сюди в тій самій транзакції.
 * **Посилання на документ-джерело** робляться через `source_type` + `source_id` з перевіркою в коді або через окремі nullable-колонки з FK. Polymorphic-зв'язки «на будь-яку таблицю» без перевірки (як `originator` у Spree) заборонені.
 
 ### 4.2. Каталог

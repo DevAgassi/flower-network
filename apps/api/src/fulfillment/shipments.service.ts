@@ -9,6 +9,7 @@ import {
   shipments,
   shippingRates,
 } from './fulfillment.schema.js';
+import { StateChanges } from '../state-changes/state-changes.service.js';
 import type { AvailableShippingOption, GeoPoint } from './shipping-options.js';
 import {
   nextShipmentState,
@@ -61,7 +62,10 @@ export type ShipmentApplyResult =
  */
 @Injectable()
 export class ShipmentsService {
-  constructor(private readonly deliverySlots: DeliverySlotsService) {}
+  constructor(
+    private readonly deliverySlots: DeliverySlotsService,
+    private readonly stateChanges: StateChanges,
+  ) {}
 
   /**
    * Inserts the order's shipment, `pending`, with its rates; the rate of the
@@ -99,6 +103,16 @@ export class ShipmentsService {
         isAnonymous: input.isAnonymous ?? false,
       })
       .returning();
+    await this.stateChanges.record(tx, {
+      orderId: input.orderId,
+      entityType: 'shipment',
+      entityId: shipment!.id,
+      field: 'state',
+      previousState: null,
+      nextState: shipment!.state,
+      event: null,
+      userId: null,
+    });
     const rates = await tx
       .insert(shippingRates)
       .values(
@@ -122,13 +136,15 @@ export class ShipmentsService {
   /**
    * Locks the order's shipment and applies `event`. Refused (wrong state or
    * method) → `{ applied: false }` with the unchanged row, so the caller can
-   * explain it in its own terms. Throws when the order has no shipment: every
+   * explain it in its own terms. `actor` (the staff user, or `null`) goes to
+   * the history row. Throws when the order has no shipment: every
    * order gets one at placement.
    */
   async apply(
     tx: Transaction,
     orderId: string,
     event: ShipmentEvent,
+    actor: string | null,
   ): Promise<ShipmentApplyResult> {
     const [shipment] = await tx
       .select()
@@ -143,6 +159,16 @@ export class ShipmentsService {
       .set({ state: to })
       .where(eq(shipments.id, shipment.id))
       .returning();
+    await this.stateChanges.record(tx, {
+      orderId,
+      entityType: 'shipment',
+      entityId: shipment.id,
+      field: 'state',
+      previousState: shipment.state,
+      nextState: to,
+      event,
+      userId: actor,
+    });
     if (to === 'cancelled' && shipment.deliverySlotId) {
       await this.deliverySlots.release(tx, shipment.deliverySlotId);
     }

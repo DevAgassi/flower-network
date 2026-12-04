@@ -16,6 +16,7 @@ import {
   type PaymentEvent,
   SHIPMENT_EVENT_OF,
 } from './order-state-machine.js';
+import { StateChanges } from '../state-changes/state-changes.service.js';
 import { type OrderRow, orderItems, orders } from './orders.schema.js';
 
 /** Who caused a transition: a staff user's id, or `null` for the system. */
@@ -39,8 +40,9 @@ export interface AwaitingPayment {
  * `dispatch` of a courier order) turn them into the sale and fill the cost of
  * the order items; `mark_ready` sets the pickup deadline. Payments (PAY-01)
  * reach the order only through `recordPayment` / `recordPaymentFailure`. One
- * place to extend: the history row (ORD-05) and the outbox event (NTF-02,
- * POS-03) go next to the update.
+ * place to extend: the outbox event (NTF-02, POS-03) goes next to the update.
+ * Every state change writes its `state_changes` row here (ORD-05), with the
+ * actor and the event.
  */
 @Injectable()
 export class OrderTransitions {
@@ -50,6 +52,7 @@ export class OrderTransitions {
     private readonly shipments: ShipmentsService,
     private readonly reservations: StockReservations,
     private readonly locations: LocationsService,
+    private readonly stateChanges: StateChanges,
   ) {}
 
   /**
@@ -61,7 +64,7 @@ export class OrderTransitions {
     tx: Transaction,
     orderId: string,
     event: OrderEvent,
-    // Recorded by ORD-05 (`state_changes.user_id`).
+    // Written to `state_changes.user_id`; `null` for the system.
     actor: TransitionActor,
   ): Promise<OrderRow> {
     const order = await this.lock(tx, orderId);
@@ -81,7 +84,12 @@ export class OrderTransitions {
     let shipmentState = order.shipmentState;
     let method: 'pickup' | 'courier' | null = null;
     if (shipmentEvent) {
-      const result = await this.shipments.apply(tx, orderId, shipmentEvent);
+      const result = await this.shipments.apply(
+        tx,
+        orderId,
+        shipmentEvent,
+        actor,
+      );
       if (!result.applied) {
         // The order machine allowed it, so the shipment refused the method.
         throw new ConflictException(
@@ -102,6 +110,7 @@ export class OrderTransitions {
       .set(changes)
       .where(eq(orders.id, orderId))
       .returning();
+    await this.record(tx, order, 'state', order.state, to, event, actor);
     if (event === 'cancel' || event === 'expire_pickup') {
       await this.reservations.release(tx, source);
     } else if (
@@ -128,7 +137,7 @@ export class OrderTransitions {
     tx: Transaction,
     orderId: string,
     event: PaymentEvent,
-    _actor: TransitionActor,
+    actor: TransitionActor,
   ): Promise<OrderRow> {
     const order = await this.lock(tx, orderId);
     const to = nextPaymentState(order.paymentState, event);
@@ -138,6 +147,15 @@ export class OrderTransitions {
       .set({ paymentState: to })
       .where(eq(orders.id, orderId))
       .returning();
+    await this.record(
+      tx,
+      order,
+      'payment_state',
+      order.paymentState,
+      to,
+      event,
+      actor,
+    );
     return updated!;
   }
 
@@ -178,6 +196,17 @@ export class OrderTransitions {
       .set(changes)
       .where(eq(orders.id, orderId))
       .returning();
+    if (changes.paymentState) {
+      await this.record(
+        tx,
+        order,
+        'payment_state',
+        order.paymentState,
+        changes.paymentState,
+        'pay',
+        actor,
+      );
+    }
     if (!covered) return updated!;
     if (TERMINAL_STATES.has(order.state)) {
       this.logger.warn(
@@ -252,6 +281,15 @@ export class OrderTransitions {
       .set({ paymentState: to })
       .where(eq(orders.id, orderId))
       .returning();
+    await this.record(
+      tx,
+      order,
+      'payment_state',
+      order.paymentState,
+      to,
+      'fail',
+      null,
+    );
     return updated!;
   }
 
@@ -275,6 +313,27 @@ export class OrderTransitions {
         .set({ cost, unitCost: (2n * cost + qty) / (2n * qty) })
         .where(eq(orderItems.id, item.id));
     }
+  }
+
+  private record(
+    tx: Transaction,
+    order: OrderRow,
+    field: 'state' | 'payment_state',
+    previousState: string,
+    nextState: string,
+    event: string,
+    actor: TransitionActor,
+  ): Promise<void> {
+    return this.stateChanges.record(tx, {
+      orderId: order.id,
+      entityType: 'order',
+      entityId: order.id,
+      field,
+      previousState,
+      nextState,
+      event,
+      userId: actor,
+    });
   }
 
   /** Concurrent transitions of one order serialize here. */

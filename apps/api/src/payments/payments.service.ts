@@ -22,6 +22,7 @@ import {
   OrderTransitions,
 } from '../orders/order-transitions.service.js';
 import { OnlinePaymentGate } from '../orders/online-payment-gate.js';
+import { StateChanges } from '../state-changes/state-changes.service.js';
 import { MoneySourceRegistry } from '../settings/money-source.registry.js';
 import { SettingsService } from '../settings/settings.service.js';
 import {
@@ -85,6 +86,7 @@ export class PaymentsService implements OnModuleInit {
     private readonly moneySources: MoneySourceRegistry,
     private readonly config: AppConfigService,
     private readonly onlinePayment: OnlinePaymentGate,
+    private readonly stateChanges: StateChanges,
     registry: Registry,
   ) {
     this.webhooks = new Counter({
@@ -217,6 +219,16 @@ export class PaymentsService implements OnModuleInit {
           amount: order.outstanding,
         })
         .returning();
+      await this.stateChanges.record(tx, {
+        orderId: order.id,
+        entityType: 'payment',
+        entityId: payment!.id,
+        field: 'state',
+        previousState: null,
+        nextState: payment!.state,
+        event: null,
+        userId: null,
+      });
       return { order, payment: payment!, fresh: true };
     });
   }
@@ -491,6 +503,16 @@ export class PaymentsService implements OnModuleInit {
       })
       .where(eq(payments.id, paymentId))
       .returning();
+    await this.stateChanges.record(tx, {
+      orderId: payment.orderId,
+      entityType: 'payment',
+      entityId: payment.id,
+      field: 'state',
+      previousState: payment.state,
+      nextState: outcome.status,
+      event: outcome.status,
+      userId: null,
+    });
     if (outcome.status === 'completed') {
       await this.transitions.recordPayment(
         tx,
