@@ -180,9 +180,9 @@ flowchart TB
 | E_INV_S4 | Reconciliation | [#21](https://github.com/DevAgassi/flower-network/issues/21) |
 | E_PLT_S4 | Load tests, deploy, setup | [#22](https://github.com/DevAgassi/flower-network/issues/22) |
 | E_ADM_S4 | Docs editing | [#110](https://github.com/DevAgassi/flower-network/issues/110) |
+| E_IAM_S4 | Customer accounts, more | [#179](https://github.com/DevAgassi/flower-network/issues/179) |
+| E_NTF_S4 | SMS & Viber | [#180](https://github.com/DevAgassi/flower-network/issues/180) |
 | E_AI_S4 | Assistant | [#111](https://github.com/DevAgassi/flower-network/issues/111) |
-| E_IAM_S4 | Customer accounts, more | |
-| E_NTF_S4 | SMS & Viber | |
 <!-- epics:end -->
 
 ---
@@ -293,9 +293,9 @@ The `Issue` column is filled in once the issue is created.
 | AI-02 | E_AI_S4 | Storefront AI chat (hidden while AI is off) | AI-01, PLT-15 | todo | [#116](https://github.com/DevAgassi/flower-network/issues/116) |
 | AI-03 | E_AI_S4 | Assistant eval set: choose model and settings by measured quality and cost | AI-02 | todo | [#117](https://github.com/DevAgassi/flower-network/issues/117) |
 | AI-04 | E_AI_S4 | Staff assistant in the admin: answers from `docs/` filtered by the user's role, with links | AI-01, ADM-04 | todo | [#118](https://github.com/DevAgassi/flower-network/issues/118) |
-| IAM-04 | E_IAM_S4 | Captcha on customer sign-in (Cloudflare Turnstile or Google reCAPTCHA) | IAM-03 | todo | |
-| NTF-03 | E_NTF_S4 | SMS / Viber notification channel | NTF-01 | todo | |
-| IAM-05 | E_IAM_S4 | Customer sign-in by phone: one-time link by SMS / Viber | IAM-03, NTF-03 | todo | |
-| IAM-06 | E_IAM_S4 | Saved delivery addresses and recipients in the customer account | IAM-03, FUL-04 | todo | |
-| IAM-07 | E_IAM_S4 | Cart tied to the customer account (across devices) | IAM-03, CRT-01 | todo | |
-| IAM-08 | E_IAM_S4 | Customers screen in the admin: list, search, orders | IAM-03, ADM-01 | todo | |
+| IAM-04 | E_IAM_S4 | Captcha on customer sign-in (Cloudflare Turnstile or Google reCAPTCHA) | IAM-03 | todo | [#181](https://github.com/DevAgassi/flower-network/issues/181) |
+| NTF-03 | E_NTF_S4 | SMS / Viber notification channel | NTF-01 | todo | [#182](https://github.com/DevAgassi/flower-network/issues/182) |
+| IAM-05 | E_IAM_S4 | Customer sign-in by phone: one-time link by SMS / Viber | IAM-03, NTF-03 | todo | [#183](https://github.com/DevAgassi/flower-network/issues/183) |
+| IAM-06 | E_IAM_S4 | Saved delivery addresses and recipients in the customer account | IAM-03, FUL-04 | todo | [#184](https://github.com/DevAgassi/flower-network/issues/184) |
+| IAM-07 | E_IAM_S4 | Cart tied to the customer account (across devices) | IAM-03, CRT-01 | todo | [#185](https://github.com/DevAgassi/flower-network/issues/185) |
+| IAM-08 | E_IAM_S4 | Customers screen in the admin: list, search, orders | IAM-03, ADM-01 | todo | [#186](https://github.com/DevAgassi/flower-network/issues/186) |
