@@ -36,8 +36,8 @@ flowchart LR
   inv[inventory, INV-01] -. variant ids .-> svc
 ```
 
-- Data: `products`, `product_variants`, `taxonomies`, `taxons`, `product_taxons`, `option_types`, `option_values`, `product_option_types`, `variant_option_values`, `variant_components`, `prices`, `product_media`. Only this module reads or writes them; other modules call `CatalogService` (methods are added with their first consumer: `variantSummaries` — SKU and product name by variant id, soft-deleted included — for inventory; `assertStockable` — live, sellable, not `made_to_order` variants only, `400` otherwise — for goods receipts; `sellingPrices` — current selling price by variant id — for pricing).
-- Public reads: `StorefrontCatalogService` and `StorefrontController` serve the read-only `GET /storefront/*` endpoints without a session (STF-01, [Storefront](../storefront/README.md)).
+- Data: `products`, `product_variants`, `taxonomies`, `taxons`, `product_taxons`, `option_types`, `option_values`, `product_option_types`, `variant_option_values`, `variant_components`, `prices`, `product_media`. Only this module reads or writes them; other modules call `CatalogService` (methods are added with their first consumer: `variantSummaries` — SKU and product name by variant id, soft-deleted included — for inventory; `assertStockable` — live, sellable, not `made_to_order` variants only, `400` otherwise — for goods receipts; `sellingPrices` — current selling price by variant id — for pricing; `madeToOrderKitsUsing` — for the availability list).
+- Public reads: `StorefrontCatalogService` (exported) serves the read-only `GET /storefront/*` queries; `StorefrontController` lives in the composition module `apps/api/src/storefront/` (STF-01, STF-02, [Storefront](../storefront/README.md)). `CatalogService.madeToOrderKitsUsing` (ids of `made_to_order` kits using given components) serves inventory's availability list.
 - Events: `catalog.media.deleted` (a photo was deleted; its object is removed from S3 by the handler `catalog-media-object-cleanup`, see [Product photos](media.md#deleting-a-photo)).
 
 ## Guides

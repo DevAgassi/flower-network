@@ -532,6 +532,31 @@ export class CatalogService implements OnModuleInit {
   }
 
   /**
+   * Ids of `made_to_order` kits whose recipe has any of these variants as a
+   * component. Does not filter by liveness: callers apply visibility.
+   */
+  async madeToOrderKitsUsing(
+    componentIds: readonly string[],
+    db: Database | Transaction = this.db,
+  ): Promise<string[]> {
+    if (!componentIds.length) return [];
+    const rows = await db
+      .selectDistinct({ id: productVariants.id })
+      .from(variantComponents)
+      .innerJoin(
+        productVariants,
+        eq(productVariants.id, variantComponents.kitVariantId),
+      )
+      .where(
+        and(
+          inArray(variantComponents.componentVariantId, [...componentIds]),
+          eq(productVariants.kitType, 'made_to_order'),
+        ),
+      );
+    return rows.map((r) => r.id);
+  }
+
+  /**
    * Kit type and recipe (components in recipe order) of the given variants,
    * soft-deleted ones included; two queries. Ids that are not variants are
    * absent from the result. Does not lock: a recipe changed meanwhile is a

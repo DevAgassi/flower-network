@@ -9,7 +9,6 @@ import {
 import { OptionTypeService } from './option-types.service.js';
 import { ProductMediaController } from './product-media.controller.js';
 import { ProductsController } from './products.controller.js';
-import { StorefrontController } from './storefront.controller.js';
 import { StorefrontCatalogService } from './storefront.service.js';
 import {
   TaxonomiesController,
@@ -19,7 +18,7 @@ import { TaxonomyService } from './taxonomy.service.js';
 
 /**
  * Products and variants (CAT-01), taxonomies and taxons (CAT-02), option types (CAT-03),
- * prices (CAT-04), photos (CAT-05), bouquet recipes (CAT-06), the public storefront read API (STF-01). Other modules use `CatalogService`.
+ * prices (CAT-04), photos (CAT-05), bouquet recipes (CAT-06), the public storefront read model (STF-01, `StorefrontCatalogService`; its controller lives in `StorefrontModule`). Other modules use `CatalogService`.
  */
 @Module({
   imports: [I18nModule],
@@ -30,7 +29,6 @@ import { TaxonomyService } from './taxonomy.service.js';
     TaxonsController,
     OptionTypesController,
     OptionValuesController,
-    StorefrontController,
   ],
   providers: [
     CatalogService,
@@ -39,6 +37,6 @@ import { TaxonomyService } from './taxonomy.service.js';
     OptionTypeService,
     StorefrontCatalogService,
   ],
-  exports: [CatalogService],
+  exports: [CatalogService, StorefrontCatalogService],
 })
 export class CatalogModule {}

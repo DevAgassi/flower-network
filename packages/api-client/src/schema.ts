@@ -6789,6 +6789,8 @@ export interface operations {
                 optionValueIds?: string;
                 /** @description Search in product names in the requested locale, 2–100 characters */
                 q?: string;
+                /** @description Only products with a storefront variant available (> 0) in this store; the same variant satisfies `optionValueIds`. 400 when it is not an active store */
+                locationId?: string;
             };
             header?: never;
             path?: never;

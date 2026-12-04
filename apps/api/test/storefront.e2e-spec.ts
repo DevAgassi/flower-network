@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { eq, inArray, like } from 'drizzle-orm';
+import { eq, inArray, like, or } from 'drizzle-orm';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
@@ -18,6 +18,7 @@ import {
   productVariants,
   taxonomies,
   taxons,
+  variantComponents,
   variantOptionValues,
 } from '../src/catalog/catalog.schema.js';
 import { DATABASE, type Database } from '../src/database/database.module.js';
@@ -25,6 +26,9 @@ import { ContentLocales } from '../src/i18n/content-locales.js';
 import { users } from '../src/identity/identity.schema.js';
 import { SessionStore } from '../src/identity/session.store.js';
 import { UsersService } from '../src/identity/users.service.js';
+import { locationStocks } from '../src/inventory/inventory.schema.js';
+import { locations } from '../src/locations/locations.schema.js';
+import { LocationsService } from '../src/locations/locations.service.js';
 
 /** Every slug and SKU made here starts with the run's tag. */
 const TAG = `e2e${randomUUID().slice(0, 8)}`;
@@ -67,6 +71,10 @@ describe('Storefront catalog (e2e)', () => {
   let adminId: string;
   let token: string;
   let counter = 0;
+  let SHOP_A: string;
+  let SHOP_B: string;
+  let WAREHOUSE: string;
+  let ARCHIVED_SHOP: string;
 
   const unique = () => `${TAG}-${++counter}`;
   const server = () => request(app.getHttpServer());
@@ -187,6 +195,26 @@ describe('Storefront catalog (e2e)', () => {
       role: 'admin',
     });
     adminId = user.id;
+
+    const directory = app.get(LocationsService);
+    const place = (suffix: string, kind: 'store' | 'warehouse') =>
+      directory.create({
+        name: `${TAG} ${suffix}`,
+        kind,
+        address: 'Test street 1',
+        latitude: 50.45,
+        longitude: 30.52,
+        hours: [],
+      });
+    [SHOP_A, SHOP_B, WAREHOUSE, ARCHIVED_SHOP] = (
+      await Promise.all([
+        place('A', 'store'),
+        place('B', 'store'),
+        place('warehouse', 'warehouse'),
+        place('archived', 'store'),
+      ])
+    ).map((l) => l.id);
+    await directory.update(ARCHIVED_SHOP, { status: 'archived' });
     token = (await app.get(SessionStore).create(user.id)).token;
   });
 
@@ -211,6 +239,17 @@ describe('Storefront catalog (e2e)', () => {
       ).map((v) => v.id);
       if (variantIds.length) {
         await db
+          .delete(locationStocks)
+          .where(inArray(locationStocks.variantId, variantIds));
+        await db
+          .delete(variantComponents)
+          .where(
+            or(
+              inArray(variantComponents.kitVariantId, variantIds),
+              inArray(variantComponents.componentVariantId, variantIds),
+            ),
+          );
+        await db
           .delete(variantOptionValues)
           .where(inArray(variantOptionValues.variantId, variantIds));
         await db.delete(prices).where(inArray(prices.variantId, variantIds));
@@ -226,6 +265,15 @@ describe('Storefront catalog (e2e)', () => {
         .delete(productVariants)
         .where(inArray(productVariants.productId, ids));
       await db.delete(products).where(inArray(products.id, ids));
+    }
+    const locationIds = [SHOP_A, SHOP_B, WAREHOUSE, ARCHIVED_SHOP].filter(
+      Boolean,
+    );
+    if (locationIds.length) {
+      await db
+        .delete(locationStocks)
+        .where(inArray(locationStocks.locationId, locationIds));
+      await db.delete(locations).where(inArray(locations.id, locationIds));
     }
     await db.delete(taxons).where(like(taxons.slug, `${TAG}%`));
     await db.delete(taxonomies).where(like(taxonomies.slug, `${TAG}%`));
@@ -515,6 +563,156 @@ describe('Storefront catalog (e2e)', () => {
         name: 'Translated type',
         values: [{ id: type.values[0], name: 'Red' }],
       });
+    });
+  });
+
+  describe('store availability filter (locationId)', () => {
+    const setStock = async (
+      variantId: string,
+      locationId: string,
+      physicalQty: number,
+      reservedQty = 0,
+    ) => {
+      await db
+        .insert(locationStocks)
+        .values({ variantId, locationId, physicalQty, reservedQty });
+    };
+
+    /** A priced active product linked to the taxon. */
+    const listed = async (taxonId: string) => {
+      const p = await newProduct({ price: '1000' });
+      await link(p.id, [taxonId]);
+      return p;
+    };
+
+    it('lists a plain variant in stock, not a sold out or fully reserved one, nor stock elsewhere', async () => {
+      const tree = await newTree();
+      const inStock = await listed(tree.child);
+      const soldOut = await listed(tree.child);
+      const reserved = await listed(tree.child);
+      const elsewhere = await listed(tree.child);
+      const partly = await listed(tree.child);
+      await setStock(inStock.masterId, SHOP_A, 3);
+      await setStock(soldOut.masterId, SHOP_A, 0);
+      await setStock(reserved.masterId, SHOP_A, 4, 4);
+      await setStock(elsewhere.masterId, SHOP_B, 9);
+      await setStock(partly.masterId, SHOP_A, 4, 3);
+
+      expect(
+        await slugsIn(`taxonId=${tree.child}&locationId=${SHOP_A}`),
+      ).toEqual([inStock.slug, partly.slug].sort());
+      expect(
+        await slugsIn(`taxonId=${tree.child}&locationId=${SHOP_B}`),
+      ).toEqual([elsewhere.slug]);
+      // Without the filter every visible product is listed.
+      expect(await slugsIn(`taxonId=${tree.child}`)).toHaveLength(5);
+    });
+
+    it('lists a made_to_order kit when the components of the store cover a piece', async () => {
+      const tree = await newTree();
+      const rose = await newProduct({ price: '100' });
+      const wrap = await newProduct({ price: '100' });
+      const kit = await listed(tree.child);
+      const empty = await listed(tree.child);
+      for (const [product, qty] of [
+        [kit, 3],
+        [empty, 3],
+      ] as const) {
+        await admin
+          .put(
+            `/products/${product.id}/variants/${product.masterId}/composition`,
+            {
+              kitType: 'made_to_order',
+              components: [
+                { variantId: rose.masterId, qty },
+                { variantId: wrap.masterId, qty: 1 },
+              ],
+            },
+          )
+          .expect(200);
+      }
+      await setStock(rose.masterId, SHOP_A, 7, 1); // 6 / 3 = 2 pieces
+      await setStock(wrap.masterId, SHOP_A, 2);
+      await setStock(rose.masterId, SHOP_B, 30); // no wrap in B
+      await setStock(kit.masterId, SHOP_B, 99); // own leftover row is ignored
+
+      expect(
+        await slugsIn(`taxonId=${tree.child}&locationId=${SHOP_A}`),
+      ).toEqual([empty.slug, kit.slug].sort());
+      expect(
+        await slugsIn(`taxonId=${tree.child}&locationId=${SHOP_B}`),
+      ).toEqual([]);
+    });
+
+    it('matches the option filter and the stock on the same variant', async () => {
+      const tree = await newTree();
+      const type = await newOptionType(['Red', 'White']);
+      const [red, white] = type.values;
+      const split = await newProduct({ price: '500' });
+      const both = await newProduct({ price: '500' });
+      for (const p of [split, both]) {
+        await link(p.id, [tree.child]);
+        await admin
+          .put(`/products/${p.id}/option-types`, { optionTypeIds: [type.id] })
+          .expect(200);
+      }
+      const splitRed = await addVariant(split.id, [red], '500');
+      const splitWhite = await addVariant(split.id, [white], '500');
+      const bothRed = await addVariant(both.id, [red], '500');
+      // split: red is sold out, only white is in stock
+      await setStock(splitRed, SHOP_A, 0);
+      await setStock(splitWhite, SHOP_A, 5);
+      // both: red is in stock
+      await setStock(bothRed, SHOP_A, 2);
+
+      const base = `taxonId=${tree.child}&locationId=${SHOP_A}`;
+      expect(await slugsIn(`${base}&optionValueIds=${red}`)).toEqual([
+        both.slug,
+      ]);
+      expect(await slugsIn(`${base}&optionValueIds=${white}`)).toEqual([
+        split.slug,
+      ]);
+      expect(await slugsIn(base)).toEqual([both.slug, split.slug].sort());
+    });
+
+    it('gives an empty page for a store with nothing', async () => {
+      const tree = await newTree();
+      await listed(tree.child);
+      const { body } = await get(
+        `/storefront/products?taxonId=${tree.child}&locationId=${SHOP_B}`,
+      ).expect(200);
+      expect(body).toEqual({ items: [], nextCursor: null });
+    });
+
+    it('is 400 for a warehouse, an archived store and an unknown id', async () => {
+      for (const id of [WAREHOUSE, ARCHIVED_SHOP, randomUUID()]) {
+        await get(`/storefront/products?locationId=${id}`).expect(400);
+      }
+      await get('/storefront/products?locationId=nope').expect(400);
+    });
+
+    it('pages with the filter', async () => {
+      const tree = await newTree();
+      const a = await listed(tree.child);
+      const skipped = await listed(tree.child);
+      const c = await listed(tree.child);
+      await setStock(a.masterId, SHOP_A, 1);
+      await setStock(skipped.masterId, SHOP_B, 1);
+      await setStock(c.masterId, SHOP_A, 1);
+
+      const query = `taxonId=${tree.child}&locationId=${SHOP_A}&limit=1`;
+      const first = (await get(`/storefront/products?${query}`).expect(200))
+        .body as Page<Card>;
+      const second = (
+        await get(
+          `/storefront/products?${query}&cursor=${first.nextCursor}`,
+        ).expect(200)
+      ).body as Page<Card>;
+      expect([...first.items, ...second.items].map((i) => i.slug)).toEqual([
+        c.slug,
+        a.slug,
+      ]);
+      expect(second.nextCursor).toBeNull();
     });
   });
 });

@@ -3,6 +3,7 @@ import {
   type AvailabilityRecipe,
   computeAvailability,
   type StockByLocation,
+  selectAvailableVariantIds,
 } from './availability.js';
 
 const L1 = 'loc-1';
@@ -96,5 +97,38 @@ describe('computeAvailability', () => {
     const r = run([PLAIN, KIT]);
     expect([...r.keys()]).toEqual([PLAIN, KIT]);
     expect([...(r.get(KIT)?.keys() ?? [])]).toEqual([L1, L2]);
+  });
+});
+
+describe('selectAvailableVariantIds', () => {
+  const pick = (loc: string, kitIds: string[]) =>
+    selectAvailableVariantIds(
+      loc,
+      stock.get(loc) ?? new Map(),
+      recipes,
+      kitIds,
+    );
+
+  it('lists shelf variants with free pieces and kits the components cover', () => {
+    // PLAIN 3, STOCKED 4, ROSE 9, WRAP 4, KIT 3 (own row ignored in the shelf part)
+    expect(pick(L1, [KIT, EMPTY_KIT]).sort()).toEqual(
+      [PLAIN, STOCKED, ROSE, WRAP, KIT].sort(),
+    );
+  });
+
+  it('skips sold out and over-reserved rows', () => {
+    expect(pick(L2, [])).toEqual([ROSE]);
+  });
+
+  it('ignores a made_to_order kit own shelf row', () => {
+    expect(pick(L1, [])).not.toContain(KIT);
+  });
+
+  it('skips a kit whose components do not cover one piece', () => {
+    expect(pick(L2, [KIT])).toEqual([ROSE]);
+  });
+
+  it('an empty store has nothing', () => {
+    expect(pick('empty', [KIT])).toEqual([]);
   });
 });

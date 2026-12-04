@@ -1,10 +1,12 @@
-import { Controller, Get, HttpStatus, Param, Query } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  HttpStatus,
+  Param,
+  Query,
+} from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { localeApiQuery } from '../i18n/translations.contract.js';
-import { Public } from '../identity/auth.decorators.js';
-import { apiErrorSchema } from '../openapi/errors.contract.js';
-import { toMoney } from '../openapi/money.contract.js';
-import { MAX_PAGE_SIZE } from '../openapi/pagination.contract.js';
 import {
   MAX_FILTER_OPTION_VALUES,
   MAX_SITEMAP_PAGE,
@@ -25,8 +27,15 @@ import {
   storefrontProductsQuerySchema,
   storefrontSlugSchema,
   storefrontTaxonomyListSchema,
-} from './storefront.contract.js';
-import { StorefrontCatalogService } from './storefront.service.js';
+} from '../catalog/storefront.contract.js';
+import { StorefrontCatalogService } from '../catalog/storefront.service.js';
+import { localeApiQuery } from '../i18n/translations.contract.js';
+import { Public } from '../identity/auth.decorators.js';
+import { AvailabilityService } from '../inventory/availability.service.js';
+import { LocationsService } from '../locations/locations.service.js';
+import { apiErrorSchema } from '../openapi/errors.contract.js';
+import { toMoney } from '../openapi/money.contract.js';
+import { MAX_PAGE_SIZE } from '../openapi/pagination.contract.js';
 
 const error = (status: HttpStatus, description?: string) =>
   ({ status, description, standardSchema: apiErrorSchema }) as const;
@@ -46,7 +55,11 @@ const cursorQuery = {
 @ApiTags('storefront')
 @Controller('storefront')
 export class StorefrontController {
-  constructor(private readonly storefront: StorefrontCatalogService) {}
+  constructor(
+    private readonly storefront: StorefrontCatalogService,
+    private readonly availability: AvailabilityService,
+    private readonly locations: LocationsService,
+  ) {}
 
   @Get('taxonomies')
   @Public()
@@ -123,6 +136,14 @@ export class StorefrontController {
     description:
       'Search in product names in the requested locale, 2–100 characters',
   })
+  @ApiQuery({
+    name: 'locationId',
+    required: false,
+    type: String,
+    format: 'uuid',
+    description:
+      'Only products with a storefront variant available (> 0) in this store; the same variant satisfies `optionValueIds`. 400 when it is not an active store',
+  })
   @ApiResponse({
     status: HttpStatus.OK,
     standardSchema: storefrontProductPageSchema,
@@ -132,7 +153,16 @@ export class StorefrontController {
     @Query({ schema: storefrontProductsQuerySchema })
     query: StorefrontProductsQuery,
   ): Promise<StorefrontProductPageDto> {
-    const page = await this.storefront.listProducts(query);
+    let variantIds: string[] | undefined;
+    if (query.locationId) {
+      if (!(await this.locations.isActiveStore(query.locationId))) {
+        throw new BadRequestException('locationId is not an active store');
+      }
+      variantIds = await this.availability.availableVariantIds(
+        query.locationId,
+      );
+    }
+    const page = await this.storefront.listProducts(query, { variantIds });
     return {
       nextCursor: page.nextCursor,
       items: page.items.map((item) => ({

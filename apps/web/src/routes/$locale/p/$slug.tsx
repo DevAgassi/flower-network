@@ -4,9 +4,10 @@ import {
   notFound,
   useNavigate,
 } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useSyncExternalStore, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { getProduct } from '#/catalog/catalog.functions';
+import { getProduct, getVariantStock } from '#/catalog/catalog.functions';
 import {
   categorySplat,
   pickVariant,
@@ -58,6 +59,53 @@ export const Route = createFileRoute('/$locale/p/$slug')({
   component: ProductView,
   notFoundComponent: NotFoundPage,
 });
+
+const subscribeNothing = () => () => {};
+
+/**
+ * Stores with the variant in stock. Read on the client after hydration, so
+ * the product HTML stays cacheable and the stock is fresh.
+ */
+function StoreAvailability({
+  locale,
+  variantId,
+}: {
+  locale: string;
+  variantId: string;
+}) {
+  const t = useTranslations('product');
+  const mounted = useSyncExternalStore(
+    subscribeNothing,
+    () => true,
+    () => false,
+  );
+  const { data, isError } = useQuery({
+    queryKey: ['variant-stock', locale, variantId],
+    queryFn: () => getVariantStock({ data: { locale, variantId } }),
+    enabled: mounted,
+    staleTime: 30_000,
+  });
+  return (
+    <section className="mt-6" aria-label={t('availability.title')}>
+      <h2 className="font-medium">{t('availability.title')}</h2>
+      {isError ? (
+        <p className="text-sm text-neutral-600">{t('availability.failed')}</p>
+      ) : !data ? (
+        <p className="text-sm text-neutral-600">{t('availability.loading')}</p>
+      ) : data.length === 0 ? (
+        <p className="text-sm text-neutral-600">{t('availability.none')}</p>
+      ) : (
+        <ul className="text-sm">
+          {data.map(({ store, availableQty }) => (
+            <li key={store.id}>
+              {store.name}: {t('availability.left', { count: availableQty })}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 function ProductView() {
   const t = useTranslations('product');
@@ -188,6 +236,7 @@ function ProductView() {
             <p className="mt-4 text-sm text-neutral-600">{t('madeToOrder')}</p>
           )}
           <AddToCart locale={locale} variantId={variant?.id} />
+          <StoreAvailability locale={locale} variantId={variant.id} />
           <p className="mt-2 text-xs text-neutral-500">
             {t('sku', { sku: variant.sku })}
           </p>

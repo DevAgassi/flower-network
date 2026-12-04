@@ -58,3 +58,36 @@ export function computeAvailability(
   }
   return result;
 }
+
+/**
+ * Variant ids a location can sell (availability > 0). `stock` holds the
+ * location's rows; `recipes` must cover every shelf candidate and every
+ * `made_to_order` kit in `kitIds`. Shelf variants (`none`, `stocked`) count by
+ * their own row; a kit's own row is ignored; kits come from `kitIds` only.
+ */
+export function selectAvailableVariantIds(
+  locationId: string,
+  stock: ReadonlyMap<string, StockQuantities>,
+  recipes: ReadonlyMap<string, AvailabilityRecipe>,
+  kitIds: readonly string[],
+): string[] {
+  const result: string[] = [];
+  for (const [variantId, row] of stock) {
+    const kitType = recipes.get(variantId)?.kitType;
+    if (!kitType || kitType === 'made_to_order') continue;
+    if (shelfQty(row) > 0) result.push(variantId);
+  }
+  const kits = kitIds.filter(
+    (id) => recipes.get(id)?.kitType === 'made_to_order',
+  );
+  const qty = computeAvailability(
+    kits,
+    [locationId],
+    recipes,
+    new Map([[locationId, stock]]),
+  );
+  for (const id of kits) {
+    if ((qty.get(id)?.get(locationId) ?? 0) > 0) result.push(id);
+  }
+  return result;
+}

@@ -1,12 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { CatalogService } from '../catalog/catalog.service.js';
 import {
   DATABASE,
   type Database,
   type Transaction,
 } from '../database/database.module.js';
-import { computeAvailability, type StockQuantities } from './availability.js';
+import {
+  computeAvailability,
+  type StockQuantities,
+  selectAvailableVariantIds,
+} from './availability.js';
 import { locationStocks } from './inventory.schema.js';
 
 /**
@@ -64,5 +68,41 @@ export class AvailabilityService {
       }
     }
     return computeAvailability(variants, locations, recipes, stock);
+  }
+
+  /**
+   * Every variant the location can sell now (availability > 0, INV-07 rules):
+   * shelf variants with free pieces plus `made_to_order` kits its components
+   * cover. One query on the location's rows plus the kit recipes.
+   */
+  async availableVariantIds(
+    locationId: string,
+    db: Database | Transaction = this.db,
+  ): Promise<string[]> {
+    const rows = await db
+      .select({
+        variantId: locationStocks.variantId,
+        physicalQty: locationStocks.physicalQty,
+        reservedQty: locationStocks.reservedQty,
+      })
+      .from(locationStocks)
+      .where(
+        and(
+          eq(locationStocks.locationId, locationId),
+          sql`${locationStocks.physicalQty} - ${locationStocks.reservedQty} > 0`,
+        ),
+      );
+    const stock = new Map<string, StockQuantities>(
+      rows.map((r) => [r.variantId, r]),
+    );
+    const kitIds = await this.catalog.madeToOrderKitsUsing(
+      [...stock.keys()],
+      db,
+    );
+    const recipes = await this.catalog.kitRecipes(
+      [...stock.keys(), ...kitIds],
+      db,
+    );
+    return selectAvailableVariantIds(locationId, stock, recipes, kitIds);
   }
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Taxonomy } from './catalog.functions';
 import {
   type Variant,
+  activeStoreId,
   categorySplat,
   childTaxons,
   findCategory,
@@ -76,8 +77,24 @@ describe('parseListingSearch', () => {
     expect(parseListingSearch({ q: ['rose'], options: 5 })).toEqual({});
   });
 
+  it('keeps a store lowercase and drops an invalid one', () => {
+    expect(parseListingSearch({ store: A.toUpperCase() })).toEqual({
+      store: A,
+    });
+    expect(parseListingSearch({ store: 'nope' })).toEqual({});
+    expect(parseListingSearch({ store: 5 })).toEqual({});
+  });
+
   it('accepts a query the router parsed as a number', () => {
     expect(parseListingSearch({ q: 123 })).toEqual({ q: '123' });
+  });
+});
+
+describe('activeStoreId', () => {
+  it('keeps a store of the list and drops any other', () => {
+    expect(activeStoreId(A, [{ id: A }, { id: B }])).toBe(A);
+    expect(activeStoreId(A, [{ id: B }])).toBeUndefined();
+    expect(activeStoreId(undefined, [{ id: B }])).toBeUndefined();
   });
 });
 

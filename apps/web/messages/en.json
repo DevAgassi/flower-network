@@ -30,6 +30,8 @@
     "reset": "Reset",
     "paging": "Pages",
     "first": "First page",
+    "store": "Store",
+    "allStores": "All stores",
     "next": "Next page"
   },
   "product": {
@@ -42,6 +44,13 @@
     "increase": "Increase quantity",
     "addToCart": "Add to cart",
     "added": "Added to the cart.",
+    "availability": {
+      "title": "Available in stores",
+      "loading": "Checking stores...",
+      "none": "Not in stock in any store now",
+      "failed": "Could not check the stores",
+      "left": "{count} left"
+    },
     "goToCart": "Go to cart"
   },
   "notFound": {

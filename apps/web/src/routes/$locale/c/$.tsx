@@ -1,7 +1,12 @@
 import { Link, createFileRoute, notFound } from '@tanstack/react-router';
-import { getOptionTypes, listProducts } from '#/catalog/catalog.functions';
+import {
+  getActiveStores,
+  getOptionTypes,
+  listProducts,
+} from '#/catalog/catalog.functions';
 import {
   PAGE_SIZE,
+  activeStoreId,
   categorySplat,
   childTaxons,
   findCategory,
@@ -30,18 +35,23 @@ export const Route = createFileRoute('/$locale/c/$')({
     const category =
       layout && findCategory(layout.taxonomies, params._splat ?? '');
     if (!category) throw notFound();
+    const stores = await getActiveStores({ data: { locale: params.locale } });
+    // A store that is gone (an old link) shows the unfiltered page.
+    const { store: chosen, ...rest } = deps;
+    const store = activeStoreId(chosen, stores);
     const [page, optionTypes] = await Promise.all([
       listProducts({
         data: {
           locale: params.locale,
           limit: PAGE_SIZE,
           taxonId: category.taxon.id,
-          ...deps,
+          ...rest,
+          store,
         },
       }),
       getOptionTypes({ data: { locale: params.locale } }),
     ]);
-    return { ...category, page, optionTypes };
+    return { ...category, page, optionTypes, stores };
   },
   head: ({ matches, match, loaderData }) => {
     const data = localeDataOf(matches);
@@ -52,7 +62,9 @@ export const Route = createFileRoute('/$locale/c/$')({
     return seoHead(siteOf(data), {
       path: `/c/${categorySplat(taxonomy.slug, taxon.path)}`,
       title: `${taxon.name} · ${t('meta.title')}`,
-      noindex: Boolean(search.q || search.options || search.cursor),
+      noindex: Boolean(
+        search.q || search.options || search.cursor || search.store,
+      ),
     });
   },
   component: Category,
@@ -60,7 +72,7 @@ export const Route = createFileRoute('/$locale/c/$')({
 });
 
 function Category() {
-  const { taxonomy, taxon, page, optionTypes } = Route.useLoaderData();
+  const { taxonomy, taxon, page, optionTypes, stores } = Route.useLoaderData();
   const search = Route.useSearch();
   const { locale } = localeRoute.useLoaderData();
   const trail = taxonTrail(taxonomy, taxon.path);
@@ -80,6 +92,7 @@ function Category() {
                   locale,
                   _splat: categorySplat(taxonomy.slug, step.path),
                 }}
+                search={{ store: search.store }}
                 className="hover:underline"
               >
                 {step.name}
@@ -99,6 +112,7 @@ function Category() {
                   locale,
                   _splat: categorySplat(taxonomy.slug, child.path),
                 }}
+                search={{ store: search.store }}
                 className="inline-block rounded-full border px-3 py-1 text-sm hover:bg-neutral-100"
               >
                 {child.name}
@@ -107,7 +121,12 @@ function Category() {
           ))}
         </ul>
       )}
-      <ProductListing page={page} optionTypes={optionTypes} search={search} />
+      <ProductListing
+        page={page}
+        optionTypes={optionTypes}
+        stores={stores}
+        search={search}
+      />
     </>
   );
 }
