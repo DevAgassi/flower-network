@@ -54,7 +54,7 @@ flowchart LR
 
 ## Templates
 
-A template is defined in code ([`notification-templates.ts`](../../../apps/api/src/notifications/notification-templates.ts)): an id and a zod schema of its variables. Today: `staff.test` (variable `name`) and the six order templates below. The texts live in ICU catalogs [`messages/en.json`](../../../apps/api/src/notifications/messages/en.json) and [`messages/uk.json`](../../../apps/api/src/notifications/messages/uk.json): `<id>.subject`, `<id>.body`, `<id>.action` (templates with an action) and a shared `layout.footer`. They are formatted with `use-intl/core`.
+A template is defined in code ([`notification-templates.ts`](../../../apps/api/src/notifications/notification-templates.ts)): an id and a zod schema of its variables. Today: `staff.test` (variable `name`), `customer.sign_in_link` ([Customers](../customers/README.md#sign-in-flow)) and the six order templates below. The texts live in ICU catalogs [`messages/en.json`](../../../apps/api/src/notifications/messages/en.json) and [`messages/uk.json`](../../../apps/api/src/notifications/messages/uk.json): `<id>.subject`, `<id>.body`, `<id>.action` (templates with an action) and a shared `layout.footer`. They are formatted with `use-intl/core`.
 
 - **Locale fallback:** the requested locale (exact tag, then its language: `uk-UA` becomes `uk`), then the network default locale (settings, then `DEFAULT_LOCALE`), then `en`. A locale whose catalog lacks the template is skipped.
 - **Output:** subject, a plain text part and an HTML part. The HTML uses one layout; every string variable is HTML-escaped there, the text part keeps variables as they are.
@@ -164,6 +164,10 @@ NTF-02 ([#66](https://github.com/DevAgassi/flower-network/issues/66)). [`OrderNo
 - **Errors:** `InvalidNotificationError` is logged (order number and template, no address) and does not block the transition; any other error propagates.
 
 Tests: [`order-notifications.e2e-spec.ts`](../../../apps/api/test/order-notifications.e2e-spec.ts), [`order-notifier.service.spec.ts`](../../../apps/api/src/orders/order-notifier.service.spec.ts), [`order-templates.spec.ts`](../../../apps/api/src/notifications/order-templates.spec.ts).
+
+## Sign-in link email
+
+IAM-03. Template `customer.sign_in_link` (en, uk): variables `url` (http/https) and `minutes` (15); the action button (`action: 'url'`, catalog key `customer.sign_in_link.action`) opens the link. [`CustomerAuthService`](../../../apps/api/src/customers/customer-auth.service.ts) enqueues it to the typed email, in the requested locale, else the network default. There is no dedupe key: every request is a new mail. The link stays in the `notifications` row variables until [retention](#retention); its token is dead after 15 minutes and after one use. Test: [`customer-templates.spec.ts`](../../../apps/api/src/notifications/customer-templates.spec.ts).
 
 ## Not yet
 

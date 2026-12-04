@@ -14,6 +14,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { v7 as uuidv7 } from 'uuid';
 import { productVariants } from '../catalog/catalog.schema.js';
+import { customers } from '../customers/customers.schema.js';
 import { shipments } from '../fulfillment/fulfillment.schema.js';
 import { locations } from '../locations/locations.schema.js';
 
@@ -109,6 +110,13 @@ export const orders = pgTable(
     contactPhone: varchar('contact_phone', { length: 32 }).notNull(),
     contactEmail: varchar('contact_email', { length: 254 }),
     /**
+     * The signed-in customer who placed the order (IAM-03); null for a guest
+     * order, and after the customer deleted the account.
+     */
+    customerId: uuid('customer_id').references(() => customers.id, {
+      onDelete: 'set null',
+    }),
+    /**
      * Storefront locale (BCP 47) the order was placed in, for the customer
      * notifications; null = unknown (network default locale).
      */
@@ -164,6 +172,9 @@ export const orders = pgTable(
       .on(t.cartTokenHash)
       .where(sql`${t.cartTokenHash} is not null`),
     index('orders_location_id_idx').on(t.locationId, t.id),
+    index('orders_customer_id_idx').on(t.customerId, t.id),
+    // `GET /orders/mine` also finds guest orders by the verified email.
+    index('orders_contact_email_lower_idx').on(sql`lower(${t.contactEmail})`),
     index('orders_pickup_expiry')
       .on(t.pickupExpiresAt)
       .where(sql`${t.state} = 'ready_for_pickup'`),

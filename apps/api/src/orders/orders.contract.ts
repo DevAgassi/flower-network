@@ -325,6 +325,34 @@ export type OrderSummaryDto = z.infer<typeof orderSummarySchema>;
 export const orderPageSchema = pageSchema(orderSummarySchema, 'OrderPage');
 export type OrderPageDto = z.infer<typeof orderPageSchema>;
 
+export const customerOrderSchema = z
+  .object({
+    number: orderNumberSchema,
+    token: orderTokenSchema.meta({
+      description:
+        'The order token: opens the order status page (`X-Order-Token`)',
+    }),
+    state: orderStateSchema,
+    paymentState: orderPaymentStateSchema,
+    method: shipmentMethodSchema,
+    locationId: z
+      .uuid()
+      .meta({ description: 'The store that fulfils the order' }),
+    total: moneyAmount,
+    placedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'CustomerOrder' });
+export type CustomerOrderDto = z.infer<typeof customerOrderSchema>;
+
+export const customerOrderPageSchema = pageSchema(
+  customerOrderSchema,
+  'CustomerOrderPage',
+);
+export type CustomerOrderPageDto = z.infer<typeof customerOrderPageSchema>;
+
+export const customerOrdersQuerySchema = z.object({ ...paginationQuery });
+export type CustomerOrdersQuery = z.infer<typeof customerOrdersQuerySchema>;
+
 export const listOrdersQuerySchema = z.object({
   ...paginationQuery,
   locationId: z.uuid().optional(),

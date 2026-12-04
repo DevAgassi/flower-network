@@ -4,6 +4,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { CartModule } from './cart/cart.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { AppConfigModule } from './config/app-config.module.js';
+import { CustomersModule } from './customers/customers.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
 import { IdentityModule } from './identity/identity.module.js';
@@ -51,6 +52,7 @@ import { StorefrontModule } from './storefront/storefront.module.js';
     PaymentsModule,
     NotificationsModule,
     SettingsModule,
+    CustomersModule,
   ],
   providers: [
     // Validates every parameter declared with a zod schema, e.g.

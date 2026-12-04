@@ -7,6 +7,8 @@ import {
 } from '@tanstack/react-start/server';
 import { exactLocale } from '@flower/i18n';
 import { z } from 'zod';
+import { CUSTOMER_TOKEN_HEADER } from '#/account/customer-cookie';
+import { readCustomerToken } from '#/account/customer-session.server';
 import { CART_COOKIE } from '#/cart/cart-cookie';
 import { getServerEnv } from '#/env.server';
 import { moneyFormatter } from '#/i18n/money.server';
@@ -285,12 +287,19 @@ export const placeOrder = createServerFn({ method: 'POST' })
       return { ok: false, error: 'cart_not_ready', message: 'No cart' };
     }
     const { contact } = data;
+    const customerToken = readCustomerToken();
     const {
       data: placed,
       response,
       error,
     } = await api().POST('/orders', {
-      params: { header: { [TOKEN_HEADER]: token } },
+      params: {
+        header: {
+          [TOKEN_HEADER]: token,
+          // A signed-in customer's order is linked to the account; an invalid token only makes it a guest order.
+          ...(customerToken ? { [CUSTOMER_TOKEN_HEADER]: customerToken } : {}),
+        },
+      },
       body: {
         contact: {
           name: contact.name,

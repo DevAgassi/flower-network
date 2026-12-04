@@ -246,6 +246,13 @@
       "when": 1796403036100,
       "tag": "0034_promotions",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796417123862,
+      "tag": "0035_customers",
+      "breakpoints": true
     }
   ]
 }

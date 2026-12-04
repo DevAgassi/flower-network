@@ -1,0 +1,122 @@
+---
+title: Customers
+module: customers
+kind: reference
+audience: [developer]
+---
+
+# Customers
+
+The optional storefront account (ADR-3). A customer can still order as a guest with a phone number; an account adds one place to see their orders and a prefilled checkout. Sign-in is passwordless: a one-time link sent by email. A customer is never a staff user (those are `users`, see [Identity](../identity/README.md)).
+
+Roadmap: IAM-03 ([#67](https://github.com/DevAgassi/flower-network/issues/67)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md ADR-3](../../../init.md)
+
+## Pieces
+
+| Piece                                            | Code                                                                                                                                                                               |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Table `customers`                                | [`customers.schema.ts`](../../../apps/api/src/customers/customers.schema.ts)                                                                                                       |
+| Sign-in links (Redis)                            | [`customer-links.ts`](../../../apps/api/src/customers/customer-links.ts)                                                                                                           |
+| Limits (Redis)                                   | [`customer-auth-limiter.ts`](../../../apps/api/src/customers/customer-auth-limiter.ts)                                                                                             |
+| Sessions (Redis)                                 | [`customer-session.store.ts`](../../../apps/api/src/customers/customer-session.store.ts)                                                                                           |
+| Sign-in flow                                     | [`customer-auth.service.ts`](../../../apps/api/src/customers/customer-auth.service.ts)                                                                                             |
+| Guards, `@CustomerAuth()`, `@OptionalCustomer()` | [`customer.guard.ts`](../../../apps/api/src/customers/customer.guard.ts)                                                                                                           |
+| Profile, deletion                                | [`customers.service.ts`](../../../apps/api/src/customers/customers.service.ts)                                                                                                     |
+| Endpoints                                        | [`customer-auth.controller.ts`](../../../apps/api/src/customers/customer-auth.controller.ts), [`customers.controller.ts`](../../../apps/api/src/customers/customers.controller.ts) |
+| Contracts                                        | [`customers.contract.ts`](../../../apps/api/src/customers/customers.contract.ts)                                                                                                   |
+
+Tests: unit specs next to the code, [`customers.e2e-spec.ts`](../../../apps/api/test/customers.e2e-spec.ts) (needs PostgreSQL; Redis is a fake in [`fake-redis.ts`](../../../apps/api/test/fake-redis.ts)).
+
+## Model
+
+Table `customers`: `id` (UUIDv7), `email` (unique, `varchar(254)`, stored lowercased, CHECK `customers_email_lowercase`), `name?` (≤ 200), `phone?` (≤ 32), `locale?` (≤ 35, one of `LOCALES`), `last_login_at?`, `created_at`, `updated_at`.
+
+The email is the login. It is verified by the link, so the first successful sign-in creates the row and later ones reuse it (`INSERT … ON CONFLICT (email) DO UPDATE`, which sets `last_login_at`). Sign-up and sign-in are one flow.
+
+## Sign-in flow
+
+1. `POST /customer-auth/link { email, locale?, returnTo? }` answers `202` whether or not the account exists. The email is lowercased; `locale` must be one of `LOCALES` (else `400`), default: network language (settings, then `DEFAULT_LOCALE`). `returnTo` is optional: a same-site relative path (≤ 2000 characters, one leading `/`, no `//`, no backslash, no control characters), else `400`.
+2. The service counts the request in the [limit](#limits), makes a token, stores it in Redis and, in one database transaction, queues the mail (`Notifications.enqueue`, template `customer.sign_in_link`, variables `url` and `minutes`). The link is `STOREFRONT_URL/<locale>/account/sign-in/confirm#<token>`. The token is stored **before the commit**: a mail is never delivered without a stored link.
+3. The confirm page reads the token from the fragment and, when the visitor presses the button, calls `POST /customer-auth/verify { token }`. On success it creates or finds the customer and a session and answers `201 { token, expiresAt, customer, returnTo? }`. A malformed token (not 43 base64url characters) is `400`; an unknown, used or expired link is `401 Invalid or expired link`.
+
+### Links
+
+- Token: 32 random bytes, base64url. Redis key `customer-link:<sha256(token)>` holds JSON `{ email, returnTo? }` with a TTL of 15 minutes (`LINK_TTL_SECONDS`). Neither the token nor the address is in a key name.
+- Several links of one email can be valid at once: a new request never revokes an earlier one.
+- Verification takes the key with `GETDEL`, so a link works once, even under parallel requests.
+- The token is in the URL **fragment**: browsers never send it to a server, so it stays out of access logs and `Referer`. Mail scanners that open the link do not sign anyone in: the confirm page signs in only when the visitor presses the button (a POST).
+- The link sits in the `notifications` row variables until [retention](../notifications/README.md#retention) (180 days). That is harmless: the token is dead after 15 minutes and after one use. It is never logged.
+
+### Limits
+
+Counted in Redis, a window starts with the first request and lasts 15 minutes. Over the limit the answer is `429`.
+
+| Limit                | Value |
+| -------------------- | ----- |
+| Links sent per email | 3     |
+
+A blocked request counts too. There is no verification limit (a 256-bit token cannot be guessed) and no per-IP limit: shared addresses (CGNAT) would let one visitor block others. Bot protection for the sign-in form (a captcha) is planned as IAM-04. The storefront's server functions still send `X-Forwarded-For` ([`forwarded-for.ts`](../../../apps/web/src/account/forwarded-for.ts)); the API honours it only through the proxies in [`TRUST_PROXY`](../platform/configuration.md#trust_proxy).
+
+The link TTL must be at least the window (a unit test asserts it), see the decision below.
+
+## Sessions
+
+- Token: 32 random bytes, base64url. Redis keeps only its SHA-256 in `customer-session:<sha256>` (hash `customerId`, `createdAt`); `customer-sessions:<customerId>` is the set of a customer's sessions, so deleting the account ends them all.
+- Idle timeout 30 days, extended by every request; absolute lifetime 90 days.
+- A separate Redis namespace from staff sessions ([Sign-in and sessions](../identity/sessions.md)).
+- Transport: header `X-Customer-Token`, never `Authorization`. The staff `AuthGuard` reads only `Authorization`, so a customer token is no staff session and a staff token is no customer token.
+
+## API
+
+Tags `customer-auth` and `customers`. Customer routes are `@Public()` for the staff guard and carry `@CustomerAuth()` (`CustomerGuard`, `401` without a valid token). In `openapi.json` they have no `security` entry but a required `X-Customer-Token` header, and they are in the public list of [`openapi.spec.ts`](../../../apps/api/src/openapi/openapi.spec.ts).
+
+| Method   | Path                    | Access   | What                                                                                            |
+| -------- | ----------------------- | -------- | ----------------------------------------------------------------------------------------------- |
+| `POST`   | `/customer-auth/link`   | public   | send a link → `202`; `400`, `429`                                                               |
+| `POST`   | `/customer-auth/verify` | public   | `201 { token, expiresAt, customer, returnTo? }`; `400` malformed token, `401` any other failure |
+| `POST`   | `/customer-auth/logout` | customer | ends the current session → `204`                                                                |
+| `GET`    | `/customers/me`         | customer | `{ id, email, name, phone, locale }`                                                            |
+| `PATCH`  | `/customers/me`         | customer | `{ name?, phone?, locale? }` → profile; `400`                                                   |
+| `DELETE` | `/customers/me`         | customer | deletes the account → `204`                                                                     |
+| `GET`    | `/orders/mine`          | customer | the customer's orders, cursor page ([Orders](../orders/orders.md#orders-of-a-customer))         |
+
+`PATCH /customers/me`: each field omitted (unchanged) or `null` (clears it); `name` is trimmed, 1–200; `phone` uses the shared phone schema; `locale` must be one of `LOCALES` (else `400`). An empty body returns the profile; unknown keys are ignored.
+
+**Deleting the account** deletes the row and ends all sessions. The orders stay with `customer_id = null`. Signing in again with the same email creates a new account, which sees the old guest orders by email.
+
+## Orders linking
+
+- `POST /orders` accepts an optional `X-Customer-Token` and sets `orders.customer_id`. An invalid, expired or missing token places a guest order, never an error (`OptionalCustomerGuard`). The contact in the body stays required.
+- `GET /orders/mine` returns orders with the customer's id **or** with no customer and the customer's (verified) email as `contact_email`: guest orders placed before the account existed.
+- The orders module reads only its own table; it gets `id` and `email` of the customer from the guard. Details: [Orders](../orders/orders.md).
+
+## Rules for other modules
+
+- Never query `customers`. A foreign key to it is allowed (`orders.customer_id`).
+- A customer route uses `@CustomerAuth()` (required) or `@UseGuards(OptionalCustomerGuard)` with `@Public()` and `@OptionalCustomer()` (a stale token must never break a public route). The customer comes from `@CurrentCustomer()`: `{ id, email }`.
+- Never use `@RequirePermission` on customer routes: customers have no role.
+
+## Decisions
+
+- **Email link, no passwords:** nothing to leak and no reset flow. Phone sign-in needs a verified phone, i.e. an SMS or Viber channel, which does not exist yet (ADR-5: email first).
+- **A link, not a 6-digit code.** The first version used a code. A short code can be guessed, so it needs an attempt cap per email, and a cap that anyone can exhaust lets a stranger lock the owner out. A 256-bit token cannot be guessed, so there is no attempt cap to exhaust. Earlier links stay valid when a new one is requested and live at least as long as the sending window, so whenever the per-email limit is reached, the mailbox already holds a valid link: nobody can lock the owner out.
+- **Redis for links and sessions, nothing in PostgreSQL:** both are short-lived and expire by TTL.
+- **Same answer everywhere:** `202` for any email, one `401` for every failed verification, so the API does not reveal accounts or the reason.
+- **Own header, not `Authorization`:** a customer token can never reach the staff guard.
+- **Email match for old orders is safe** because the email is verified by the link.
+
+## Limits and not done yet
+
+Planned ([ROADMAP](../../../ROADMAP.md), epic E_IAM_S4):
+
+- IAM-04: captcha on the sign-in form.
+- IAM-05: sign-in by phone with a one-time link by SMS or Viber (after NTF-03, the SMS / Viber channel).
+- IAM-06: saved delivery addresses and recipients.
+- IAM-07: a cart tied to the account; until then the cart stays per browser.
+- IAM-08: customers screen in the admin.
+
+Not planned yet: marketing consent and loyalty.
+
+- The [seed](../platform/seed-data.md#what-is-generated) creates customers without orders.
+
+Storefront side: [Account](../storefront/README.md#account).

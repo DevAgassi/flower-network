@@ -7,7 +7,7 @@ audience: [developer]
 
 # Identity
 
-Who is signed in and what they may do. Staff users (owner, admins, florists, couriers), their passwords and sessions, roles and permissions, the locations florists and couriers are bound to, and the guard that protects every API route. Customer accounts come later (IAM-03).
+Who is signed in and what they may do. Staff users (owner, admins, florists, couriers), their passwords and sessions, roles and permissions, the locations florists and couriers are bound to, and the guard that protects every API route. Customer accounts are a separate module: [Customers](../customers/README.md).
 
 Roadmap: IAM-01 ([#31](https://github.com/DevAgassi/flower-network/issues/31)), IAM-02 ([#32](https://github.com/DevAgassi/flower-network/issues/32)), IAM-03 in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §4.8](../../../init.md)
 

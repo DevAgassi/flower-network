@@ -50,6 +50,7 @@ function printSummary(summary: SeedSummary): void {
       `${summary.locations.warehouses} warehouses, ${summary.locations.stores} stores`,
     ],
     ['staff', String(summary.staff)],
+    ['customers', String(summary.customers)],
     ['suppliers', String(summary.suppliers)],
     ['products', String(summary.products)],
     ['variants', String(summary.variants)],

@@ -1591,6 +1591,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orders/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signed-in customer's orders, newest first
+         * @description Cursor page. The orders placed while signed in, and guest orders placed earlier with the customer's (verified) email as the contact. Each carries its token, which opens the status page.
+         */
+        get: operations["Orders_mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orders/{number}": {
         parameters: {
             query?: never;
@@ -1691,6 +1711,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer-auth/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a one-time sign-in link to an email
+         * @description Public. Emails a link valid for 15 minutes and for one use; earlier links stay valid. The answer is the same whether the account exists. At most 3 links per email in 15 minutes.
+         */
+        post: operations["CustomerAuth_requestLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer-auth/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in with the link token; the first sign-in creates the account
+         * @description Public. An unknown, used or expired link answers `401`. The token is 256 random bits, so there is no attempt limit.
+         */
+        post: operations["CustomerAuth_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer-auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End the current customer session */
+        post: operations["CustomerAuth_logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in customer */
+        get: operations["Customers_me"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete the account
+         * @description Ends all sessions of the customer. Their orders stay as guest orders, reachable by their links.
+         */
+        delete: operations["Customers_remove"];
+        options?: never;
+        head?: never;
+        /** Update name, phone or language */
+        patch: operations["Customers_update"];
+        trace?: never;
+    };
+    "/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Network settings
+         * @description Currency, country, time zone and default language of the installation. Public: the storefront needs them before any login.
+         */
+        get: operations["Settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the network settings
+         * @description Partial body. The currency cannot change once any money is recorded (409 with `code: currency_locked`); the other fields can always change. Set `defaultLocale` to `null` to use the app default.
+         */
+        patch: operations["Settings_update"];
+        trace?: never;
+    };
     "/payments/methods": {
         parameters: {
             query?: never;
@@ -1769,30 +1892,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Network settings
-         * @description Currency, country, time zone and default language of the installation. Public: the storefront needs them before any login.
-         */
-        get: operations["Settings_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Change the network settings
-         * @description Partial body. The currency cannot change once any money is recorded (409 with `code: currency_locked`); the other fields can always change. Set `defaultLocale` to `null` to use the app default.
-         */
-        patch: operations["Settings_update"];
         trace?: never;
     };
 }
@@ -3987,6 +4086,31 @@ export interface components {
             /** @description amount + adjustmentTotal */
             total: components["schemas"]["MoneyAmount"];
         };
+        CustomerOrderPage: {
+            items: components["schemas"]["CustomerOrder"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        CustomerOrder: {
+            /** @example R123456789 */
+            number: string;
+            /** @description The order token: opens the order status page (`X-Order-Token`) */
+            token: string;
+            state: components["schemas"]["OrderState"];
+            paymentState: components["schemas"]["OrderPaymentState"];
+            method: components["schemas"]["ShipmentMethod"];
+            /**
+             * Format: uuid
+             * @description The store that fulfils the order
+             */
+            locationId: string;
+            total: components["schemas"]["MoneyAmount"];
+            /** Format: date-time */
+            placedAt: string;
+        };
         OrderPage: {
             items: components["schemas"]["OrderSummary"][];
             /**
@@ -4162,6 +4286,90 @@ export interface components {
             /** @description `true`: the mail is queued and goes out within seconds; `false`: notifications are off (`NOTIFICATION_CHANNELS` is empty), nothing was recorded */
             queued: boolean;
         };
+        CustomerLinkRequest: {
+            /** @example orders@example.com */
+            email: string;
+            /** @description Language of the email; one of the configured locales. Defaults to the network language */
+            locale?: string;
+            /**
+             * @description Where to return after sign-in: a same-site relative path starting with one `/`
+             * @example /uk/checkout
+             */
+            returnTo?: string;
+        };
+        CustomerVerifyRequest: {
+            /** @description The token from the fragment of the emailed link */
+            token: string;
+        };
+        CustomerSession: {
+            /** @description Send it in the `X-Customer-Token` header */
+            token: string;
+            /**
+             * Format: date-time
+             * @description When the session ends if unused (30 days idle, 90 days at most)
+             */
+            expiresAt: string;
+            customer: components["schemas"]["Customer"];
+            /**
+             * @description The `returnTo` given when the link was requested, if any
+             * @example /uk/checkout
+             */
+            returnTo?: string;
+        };
+        /** @description The signed-in customer */
+        Customer: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            name: string | null;
+            phone: string | null;
+            /** @description The chosen language; null when not chosen */
+            locale: string | null;
+        };
+        /** @description Omitted fields stay as they are; `null` clears a field */
+        UpdateCustomerRequest: {
+            name?: string | null;
+            /** @example +380 44 123 45 67 */
+            phone?: string | null;
+            /** @description One of the configured locales (LOCALES), compared case-insensitively */
+            locale?: string | null;
+        };
+        Settings: {
+            /**
+             * @description ISO 4217 code of the network currency
+             * @example GBP
+             */
+            currency: string;
+            /**
+             * @description ISO 3166-1 alpha-2 code
+             * @example GB
+             */
+            country: string;
+            /**
+             * @description IANA time zone of the network: opening hours, dates, day boundaries
+             * @example Europe/London
+             */
+            timeZone: string;
+            /** @description Default UI language; null means the DEFAULT_LOCALE of each app */
+            defaultLocale: string | null;
+            /**
+             * Format: date-time
+             * @description First confirmation of the settings; null until then
+             */
+            configuredAt: string | null;
+            /** @description True once any money is recorded: the currency can no longer change */
+            currencyLocked: boolean;
+        };
+        UpdateSettingsRequest: {
+            /** @example GBP */
+            currency?: string;
+            /** @example GB */
+            country?: string;
+            /** @example Europe/London */
+            timeZone?: string;
+            /** @description One of the API locales (checked on save), or null for the app default */
+            defaultLocale?: string | null;
+        };
         PaymentMethods: {
             /** @description Payment methods the storefront may offer: `online` only when a payment provider accepts the network currency; `in_store` is only for pickup orders */
             methods: ("online" | "in_store")[];
@@ -4220,42 +4428,6 @@ export interface components {
             provider: string;
             /** @description The provider id of the payment; null until it answers */
             providerRef: string | null;
-        };
-        Settings: {
-            /**
-             * @description ISO 4217 code of the network currency
-             * @example GBP
-             */
-            currency: string;
-            /**
-             * @description ISO 3166-1 alpha-2 code
-             * @example GB
-             */
-            country: string;
-            /**
-             * @description IANA time zone of the network: opening hours, dates, day boundaries
-             * @example Europe/London
-             */
-            timeZone: string;
-            /** @description Default UI language; null means the DEFAULT_LOCALE of each app */
-            defaultLocale: string | null;
-            /**
-             * Format: date-time
-             * @description First confirmation of the settings; null until then
-             */
-            configuredAt: string | null;
-            /** @description True once any money is recorded: the currency can no longer change */
-            currencyLocked: boolean;
-        };
-        UpdateSettingsRequest: {
-            /** @example GBP */
-            currency?: string;
-            /** @example GB */
-            country?: string;
-            /** @example Europe/London */
-            timeZone?: string;
-            /** @description One of the API locales (checked on save), or null for the app default */
-            defaultLocale?: string | null;
         };
     };
     responses: never;
@@ -10457,6 +10629,8 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
+                /** @description The customer token: the order is linked to the account. A missing, invalid or ended token places a guest order, never an error */
+                "X-Customer-Token"?: string;
                 /** @description The token `POST /cart` returned; also the idempotency key */
                 "X-Cart-Token": string;
             };
@@ -10534,6 +10708,50 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Orders_mine: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+            };
+            header: {
+                /** @description The `token` of `POST /customer-auth/verify` */
+                "X-Customer-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOrderPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No customer token, or it is invalid or ended */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10829,6 +11047,296 @@ export interface operations {
             };
         };
     };
+    CustomerAuth_requestLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Link queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many links for this email */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    CustomerAuth_verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerVerifyRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerSession"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Invalid or expired link */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    CustomerAuth_logout: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `token` of `POST /customer-auth/verify` */
+                "X-Customer-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session ended */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer token, or it is invalid or ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Customers_me: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `token` of `POST /customer-auth/verify` */
+                "X-Customer-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+            /** @description No customer token, or it is invalid or ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Customers_remove: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `token` of `POST /customer-auth/verify` */
+                "X-Customer-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No customer token, or it is invalid or ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Customers_update: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `token` of `POST /customer-auth/verify` */
+                "X-Customer-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCustomerRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+            /** @description Invalid phone, or a locale outside the configured ones */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No customer token, or it is invalid or ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Settings"];
+                };
+            };
+        };
+    };
+    Settings_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSettingsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Settings"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `settings:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Currency is locked (`code: currency_locked`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     Payments_methods: {
         parameters: {
             query?: never;
@@ -10993,82 +11501,6 @@ export interface operations {
                 };
             };
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    Settings_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Settings"];
-                };
-            };
-        };
-    };
-    Settings_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateSettingsRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Settings"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Requires the `settings:manage` permission */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Currency is locked (`code: currency_locked`) */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

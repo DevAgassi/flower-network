@@ -8,6 +8,13 @@
       "body": "Hello, {name}!\n\nThis is a test message. If you can read it, email delivery of your Flower Network is set up correctly."
     }
   },
+  "customer": {
+    "sign_in_link": {
+      "subject": "Sign in to Flower Network",
+      "body": "Press the button to sign in to your Flower Network account.\n\nThe link works once and for {minutes} minutes. If you did not ask for it, ignore this message.",
+      "action": "Sign in"
+    }
+  },
   "order": {
     "confirmed": {
       "subject": "Order {number} received",

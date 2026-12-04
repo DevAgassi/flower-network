@@ -63,6 +63,7 @@ describe('OpenAPI document', () => {
       'DELETE /cart/items/{variantId}',
       'POST /orders',
       'GET /orders/guest',
+      'GET /orders/mine',
       'POST /orders/guest/payments',
       'GET /payments/methods',
       'POST /payments/webhooks/{provider}',
@@ -75,6 +76,12 @@ describe('OpenAPI document', () => {
       'GET /storefront/products/{slug}',
       'GET /storefront/sitemap',
       'POST /auth/login',
+      'POST /customer-auth/link',
+      'POST /customer-auth/verify',
+      'POST /customer-auth/logout',
+      'GET /customers/me',
+      'PATCH /customers/me',
+      'DELETE /customers/me',
     ];
     const unsecured = Object.entries(document.paths).flatMap(([path, item]) =>
       Object.entries(item)

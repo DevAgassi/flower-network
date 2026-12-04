@@ -7,7 +7,7 @@ audience: [developer]
 
 # Sign-in and sessions
 
-Staff sign in with email and password and get an opaque session token. Every request then sends `Authorization: Bearer <token>`; a global guard turns it into `request.user`. Issue: [#31](https://github.com/DevAgassi/flower-network/issues/31).
+Staff sign in with email and password and get an opaque session token. Every request then sends `Authorization: Bearer <token>`; a global guard turns it into `request.user`. Issue: [#31](https://github.com/DevAgassi/flower-network/issues/31). Storefront customers are not staff: they sign in with an emailed one-time link, have their own sessions and the header `X-Customer-Token` ([Customers](../customers/README.md)).
 
 ## API
 

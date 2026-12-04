@@ -95,6 +95,18 @@ STF-03. Code: [`cart/`](../../../apps/web/src/cart/), [`checkout/`](../../../app
 
 `/{locale}/orders/{token}` shows the guest view of an order (number, state, store, method, slot, lines, totals; while the order is `ready_for_pickup` it shows "Pick up by …" from `pickupExpiresAt`); staff-only data is not part of it. It also shows the payment method and state. While the order awaits its payment (online, `placed`, payment `pending` or `failed`, deadline ahead) it shows the payment deadline and a **Pay now** button that calls `startPayment` (redirect rules as above); after a failed payment it shows a failure message and the button stays for a retry. An unpaid online order is cancelled by the API after the deadline ([Payment expiry](../orders/orders.md#payment-expiry)). The token is in the storefront URL by decision: the guest link is the customer's only handle on the order. The page is `noindex` and its `head` calls `seoHead` without `path`, so there is no canonical, `hreflang` or `og:url` that would repeat the token.
 
+## Account
+
+IAM-03 ([#67](https://github.com/DevAgassi/flower-network/issues/67)). Optional: checkout still works as a guest. API side: [Customers](../customers/README.md). Code: [`account/`](../../../apps/web/src/account/), [`routes/$locale/account/`](../../../apps/web/src/routes/$locale/account/).
+
+- The customer token lives in the httpOnly cookie `flower_customer`: `SameSite=Lax`, `Path=/`, 30 days, `Secure` on https ([`customer-cookie.ts`](../../../apps/web/src/account/customer-cookie.ts)). Only server functions ([`account.functions.ts`](../../../apps/web/src/account/account.functions.ts)) and the server-only helper [`customer-session.server.ts`](../../../apps/web/src/account/customer-session.server.ts) read it and send it as `X-Customer-Token`. A `401` clears it; `signOut` always clears it, even when the API call fails.
+- `/{locale}/account/sign-in`: email, then "check your email" (the link is valid 15 minutes) with "send again". A `redirect` param is accepted only as a same-site relative path (`safeRedirectPath`) and goes to the API as `returnTo`.
+- `/{locale}/account/sign-in/confirm#<token>` (file `sign-in_.confirm.tsx`; the underscore keeps it from nesting in the sign-in page): reads the token from the fragment after mount and removes it from the address bar (`history.replaceState`). It signs in only when the visitor presses the button (mail scanners open links), then goes to the sanitized `returnTo` or the account. An invalid or used link shows a message and a link to request a new one; a visitor who is already signed in goes on to the account. `noindex`.
+- `/{locale}/account`: profile (name, phone, language), the orders with links to `/{locale}/orders/{token}` and "load more", sign out, and delete account with a confirmation.
+- The header link ("Sign in" or "Account") is fetched on the client after hydration (`useCustomerQuery`), so catalog pages stay cacheable, like the cart badge.
+- Checkout prefills the initial form state (name, phone, email) from the profile and places the order with the token, sent by the server function.
+- Account pages are `noindex`; the server functions answer `Cache-Control: private, no-store`. Texts in `en` and `uk`. Functional UI only.
+
 ## SEO
 
 [`seo/seo.ts`](../../../apps/web/src/seo/seo.ts):
@@ -120,7 +132,7 @@ STF-03. Code: [`cart/`](../../../apps/web/src/cart/), [`checkout/`](../../../app
 - No remembered "my store" (cookie or account), no geolocation or nearest store.
 - No availability on listing cards, no facet counts per store, no sorting by availability.
 - "{count} left" has no plural forms in the `en` and `uk` catalogs.
-- No geocoding or address search at checkout, and no saved addresses.
+- No geocoding or address search at checkout, and no saved addresses or recipients (not even for a signed-in customer).
 - Add to cart can lose an increment on two quick clicks (no atomic increment endpoint).
 - The `409` mapping depends on the API's message text: the API returns no error codes, so a reworded message degrades to `unknown`.
 - Sorting other than newest first; a manual order of products in a taxon and its admin screen; a price range filter.

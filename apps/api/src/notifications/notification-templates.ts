@@ -125,6 +125,13 @@ const pickupExpiredVariables = z
   .object({ ...orderCommon, storeName: text })
   .strict();
 
+const signInLinkVariables = z
+  .object({
+    url: httpUrl,
+    minutes: z.number().int().positive(),
+  })
+  .strict();
+
 type Of<S extends z.ZodType> = z.infer<S>;
 
 /** Defined in code, one per id. */
@@ -132,6 +139,11 @@ export const notificationTemplates = {
   'staff.test': {
     id: 'staff.test',
     variables: z.object({ name: z.string().min(1).max(200) }).strict(),
+  },
+  'customer.sign_in_link': {
+    id: 'customer.sign_in_link',
+    variables: signInLinkVariables,
+    action: 'url',
   },
   'order.confirmed': {
     id: 'order.confirmed',

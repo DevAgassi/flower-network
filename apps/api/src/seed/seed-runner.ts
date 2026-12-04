@@ -2,6 +2,7 @@ import type { INestApplicationContext } from '@nestjs/common';
 import { Logger } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import type { Database } from '../database/database.module.js';
+import { customers } from '../customers/customers.schema.js';
 import { generatePassword } from '../identity/password.js';
 import { settings } from '../settings/settings.schema.js';
 import { backdateMasterData, backdateStockRows } from './backdate.js';
@@ -47,6 +48,7 @@ export interface SeedOptions {
 export interface SeedSummary {
   locations: { warehouses: number; stores: number };
   staff: number;
+  customers: number;
   suppliers: number;
   products: number;
   variants: number;
@@ -103,6 +105,7 @@ export async function runSeed(
   logger.log(
     `Master data: ${master.warehouses.length + master.stores.length} locations, ${master.variants.length} stockable variants, ${master.kits} kits`,
   );
+  await createCustomers(db, profile.customers, today);
   await backdateMasterData(
     db,
     localTime(timeZone, addDays(today, -days - 1), 10),
@@ -119,6 +122,30 @@ export async function runSeed(
   await backdateStockRows(db);
   logger.log(`History done: ${documents} documents`);
   return { summary: await summarize(db, Date.now() - started), staffPassword };
+}
+
+/**
+ * Customer accounts that can sign in with a code sent to
+ * `customer.<n>@seed.flower.test` (the address is the seed's own; read the
+ * code from the mail catcher). Some have a profile, some only an email.
+ */
+async function createCustomers(
+  db: Database,
+  count: number,
+  today: Date,
+): Promise<void> {
+  if (count === 0) return;
+  const names = ['Olena', 'Andrii', 'Maryna', 'Taras', 'Iryna'];
+  await db.insert(customers).values(
+    Array.from({ length: count }, (_, i) => ({
+      email: `customer.${i + 1}@${SEED_STAFF_DOMAIN}`,
+      name: i % 3 === 2 ? null : `${names[i % names.length]} Seed`,
+      phone:
+        i % 3 === 2 ? null : `+380 50 000 ${String(i).padStart(2, '0')} 00`,
+      createdAt: today,
+    })),
+  );
+  logger.log(`${count} customers`);
 }
 
 type Counted = Record<string, number>;
@@ -152,6 +179,7 @@ export async function summarize(
       db,
       sql`select count(*) as n from users where email like ${`%@${SEED_STAFF_DOMAIN}`}`,
     ),
+    customers: await countOne(db, sql`select count(*) as n from customers`),
     suppliers: await countOne(db, sql`select count(*) as n from suppliers`),
     products: await countOne(db, sql`select count(*) as n from products`),
     variants: await countOne(

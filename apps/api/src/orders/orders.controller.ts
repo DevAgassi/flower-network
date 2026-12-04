@@ -10,6 +10,7 @@ import {
   Param,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -27,10 +28,21 @@ import {
   RequirePermission,
 } from '../identity/auth.decorators.js';
 import type { AuthenticatedUser } from '../identity/authenticated-user.js';
+import type { AuthenticatedCustomer } from '../customers/authenticated-customer.js';
+import {
+  CurrentCustomer,
+  CustomerAuth,
+  OptionalCustomer,
+  OptionalCustomerGuard,
+} from '../customers/customer.guard.js';
 import { apiErrorSchema } from '../openapi/errors.contract.js';
 import { toMoney } from '../openapi/money.contract.js';
 import { MAX_PAGE_SIZE } from '../openapi/pagination.contract.js';
 import {
+  type CustomerOrderPageDto,
+  customerOrderPageSchema,
+  type CustomerOrdersQuery,
+  customerOrdersQuerySchema,
   type GuestOrderDto,
   guestOrderSchema,
   type ListOrdersQuery,
@@ -85,10 +97,17 @@ export class OrdersController {
 
   @Post()
   @Public()
+  @UseGuards(OptionalCustomerGuard)
   @ApiHeader({
     name: 'X-Cart-Token',
     required: true,
     description: 'The token `POST /cart` returned; also the idempotency key',
+  })
+  @ApiHeader({
+    name: 'X-Customer-Token',
+    required: false,
+    description:
+      'The customer token: the order is linked to the account. A missing, invalid or ended token places a guest order, never an error',
   })
   @ApiOperation({
     summary: 'Place the cart as an order',
@@ -115,6 +134,7 @@ export class OrdersController {
   async place(
     @CartToken() cartToken: string,
     @Body({ schema: placeOrderRequestSchema }) body: PlaceOrderRequest,
+    @OptionalCustomer() customer: AuthenticatedCustomer | undefined,
   ): Promise<PlacedOrderDto> {
     const { token, view } = await this.orders.placeFromCart(
       cartToken,
@@ -129,6 +149,7 @@ export class OrdersController {
         : body.shipment,
       body.paymentMethod,
       body.locale,
+      customer?.id,
     );
     return { token, order: toGuestDto(view) };
   }
@@ -150,6 +171,52 @@ export class OrdersController {
   @ApiResponse(error(HttpStatus.NOT_FOUND))
   async guest(@OrderToken() token: string): Promise<GuestOrderDto> {
     return toGuestDto(await this.orders.byToken(token));
+  }
+
+  // Before `:number`, so `mine` is not read as an order number.
+  @Get('mine')
+  @CustomerAuth()
+  @ApiOperation({
+    summary: "The signed-in customer's orders, newest first",
+    description:
+      "Cursor page. The orders placed while signed in, and guest orders placed earlier with the customer's (verified) email as the contact. Each carries its token, which opens the status page.",
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    standardSchema: customerOrderPageSchema,
+  })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: `Page size, 1–${MAX_PAGE_SIZE} (default 50)`,
+  })
+  @ApiQuery({
+    name: 'cursor',
+    required: false,
+    type: String,
+    format: 'uuid',
+    description: '`nextCursor` of the previous page',
+  })
+  async mine(
+    @CurrentCustomer() customer: AuthenticatedCustomer,
+    @Query({ schema: customerOrdersQuerySchema }) query: CustomerOrdersQuery,
+  ): Promise<CustomerOrderPageDto> {
+    const page = await this.orders.listForCustomer(customer, query);
+    return {
+      items: page.items.map((o) => ({
+        number: o.number,
+        token: o.token,
+        state: o.state,
+        paymentState: o.paymentState,
+        method: o.method,
+        locationId: o.locationId,
+        total: toMoney(o.total),
+        placedAt: o.placedAt.toISOString(),
+      })),
+      nextCursor: page.nextCursor,
+    };
   }
 
   @Get()
