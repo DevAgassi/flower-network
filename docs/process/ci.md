@@ -7,11 +7,11 @@ audience: [developer]
 
 # Continuous integration
 
-Every pull request and every push to `main` runs [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) on GitHub Actions. A pull request can be merged only when both jobs are green (branch rule on `main`). Issue: [#29](https://github.com/DevAgassi/flower-network/issues/29).
+Every pull request runs [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) on GitHub Actions. A pull request can be merged only when both jobs are green (branch rule on `main`). `main` is not checked again after a merge (owner decision, 2026-12-04): pull requests are merged one at a time from branches cut from the latest `main`, so the post-merge run repeated the pull request's run. Issue: [#29](https://github.com/DevAgassi/flower-network/issues/29).
 
 ```mermaid
 flowchart LR
-  pr[Pull request / push to main] --> checks
+  pr[Pull request] --> checks
   pr --> db
   subgraph checks[Job: checks]
     f[format] --> l[lint] --> t[typecheck] --> u[unit tests] --> b[build] --> d[docs] --> r[roadmap]
