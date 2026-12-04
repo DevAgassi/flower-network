@@ -18,6 +18,9 @@ export type ProductCard = ApiSchemas['StorefrontProductCard'] & {
   /** `priceMin` formatted in the page locale and network currency. */
   priceMinText: string;
 };
+export type StoreOption = ApiSchemas['StorefrontLocation'];
+/** A store with the pieces of one variant it can sell now. */
+export type StoreStock = { store: StoreOption; availableQty: number };
 export type ProductPage = { items: ProductCard[]; nextCursor: string | null };
 type ApiProduct = ApiSchemas['StorefrontProduct'];
 export type Product = Omit<ApiProduct, 'variants'> & {
@@ -61,6 +64,7 @@ export const listProducts = createServerFn({ method: 'GET' })
       options: z.string().max(800).optional(),
       q: z.string().max(100).optional(),
       cursor: z.uuid().optional(),
+      store: z.uuid().optional(),
     }),
   )
   .handler(async ({ data }): Promise<ProductPage> => {
@@ -73,6 +77,7 @@ export const listProducts = createServerFn({ method: 'GET' })
           optionValueIds: data.options,
           q: data.q,
           cursor: data.cursor,
+          locationId: data.store,
         },
       },
     });
@@ -110,4 +115,48 @@ export const getProduct = createServerFn({ method: 'GET' })
         priceText: format(v.price),
       })),
     };
+  });
+
+/**
+ * Active stores in the page locale, for the listing's store select. Unlike
+ * the cart's `getStoreLocations` it sets no private headers, so catalog
+ * pages stay cacheable.
+ */
+export const getActiveStores = createServerFn({ method: 'GET' })
+  .validator(localeInput)
+  .handler(async ({ data }): Promise<StoreOption[]> => {
+    const { data: body, response } = await api().GET('/storefront/locations', {
+      params: { query: { locale: data.locale } },
+    });
+    if (!body) throw failed('/storefront/locations', response.status);
+    return body.items;
+  });
+
+/**
+ * Stores that can sell the variant now, with quantities (fresh stock, read by
+ * the client after hydration). Store names come in the page locale.
+ */
+export const getVariantStock = createServerFn({ method: 'GET' })
+  .validator(localeInput.extend({ variantId: z.uuid() }))
+  .handler(async ({ data }): Promise<StoreStock[]> => {
+    const [availability, stores] = await Promise.all([
+      api().GET('/availability', {
+        params: { query: { variantIds: data.variantId } },
+      }),
+      api().GET('/storefront/locations', {
+        params: { query: { locale: data.locale } },
+      }),
+    ]);
+    if (!availability.data) {
+      throw failed('/availability', availability.response.status);
+    }
+    if (!stores.data) {
+      throw failed('/storefront/locations', stores.response.status);
+    }
+    const byStore = new Map(stores.data.items.map((s) => [s.id, s]));
+    const rows = availability.data.items[0]?.locations ?? [];
+    return rows.flatMap((row) => {
+      const store = byStore.get(row.locationId);
+      return store ? [{ store, availableQty: row.availableQty }] : [];
+    });
   });

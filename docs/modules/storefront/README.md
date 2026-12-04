@@ -9,7 +9,7 @@ audience: [developer]
 
 What a customer sees: category and product pages, search, option filters, sitemap, and the cart and checkout. A public read-only catalog API, the store directory of the locations module, and the pages in [`apps/web`](../../apps/web.md).
 
-Roadmap: STF-01 ([#52](https://github.com/DevAgassi/flower-network/issues/52)), STF-03 ([#60](https://github.com/DevAgassi/flower-network/issues/60)), PAY-01 ([#63](https://github.com/DevAgassi/flower-network/issues/63), payment step) in [ROADMAP.md](../../../ROADMAP.md) · Code: `storefront.*` in [`apps/api/src/catalog/`](../../../apps/api/src/catalog/), [`apps/web/src/`](../../../apps/web/src/) (`catalog/`, `cart/`, `checkout/`, `seo/`, `routes/$locale/`)
+Roadmap: STF-01 ([#52](https://github.com/DevAgassi/flower-network/issues/52)), STF-02 ([#53](https://github.com/DevAgassi/flower-network/issues/53)), STF-03 ([#60](https://github.com/DevAgassi/flower-network/issues/60)), PAY-01 ([#63](https://github.com/DevAgassi/flower-network/issues/63), payment step) in [ROADMAP.md](../../../ROADMAP.md) · Code: controller in [`apps/api/src/storefront/`](../../../apps/api/src/storefront/), `storefront.service.ts` and `storefront.contract.ts` in [`apps/api/src/catalog/`](../../../apps/api/src/catalog/), [`apps/web/src/`](../../../apps/web/src/) (`catalog/`, `cart/`, `checkout/`, `seo/`, `routes/$locale/`)
 
 ## Visibility
 
@@ -17,7 +17,7 @@ A **storefront variant** is a live, sellable ([`sellableVariants`](../catalog/pr
 
 ## API
 
-All endpoints are `@Public()` (tag `storefront`). Code: [`storefront.controller.ts`](../../../apps/api/src/catalog/storefront.controller.ts), [`storefront.service.ts`](../../../apps/api/src/catalog/storefront.service.ts), [`storefront.contract.ts`](../../../apps/api/src/catalog/storefront.contract.ts).
+All endpoints are `@Public()` (tag `storefront`). Code: [`storefront.controller.ts`](../../../apps/api/src/storefront/storefront.controller.ts), [`storefront.service.ts`](../../../apps/api/src/catalog/storefront.service.ts), [`storefront.contract.ts`](../../../apps/api/src/catalog/storefront.contract.ts).
 
 `locale` is the [content locale query parameter](../platform/localization.md#the-locale-query-parameter): missing or unsupported means base content, never an error. Names, descriptions and alt texts fall back per field.
 
@@ -36,8 +36,11 @@ All endpoints are `@Public()` (tag `storefront`). Code: [`storefront.controller.
 - `taxonId`: the taxon and its subtree (`ltree <@`, shared helper `inTaxonSubtree`). An unknown id is `400`.
 - `optionValueIds`: comma-separated, 1–20. A product matches when ONE of its storefront variants has, for every option type named, one of the given values: OR inside a type, AND across types. Unknown or deleted ids (or values of a deleted type) are ignored; when every id is, the page is empty rather than unfiltered.
 - `q`: 2–100 characters, case-insensitive match on the name in the requested locale (translated or base). `%` and `_` are literal (`likePattern`, shared with the staff list).
+- `locationId` (STF-02): only products with a storefront variant available (> 0, [rules](../inventory/availability.md#rules)) in that store. The same variant must match `optionValueIds` (a red variant in stock there, not a red one plus another in-stock one). `400` when the id is not an active store (kind `store`, status `active`), like an unknown `taxonId`. `priceMin` and `priceMax` stay over all storefront variants. Combines with the other filters and the cursor by AND.
 
 The product `taxons` list holds `id`, `taxonomyId`, `taxonomySlug`, `path`, `name` of live taxons of live taxonomies. Product `media` items: `id`, `url`, `width`, `height`, `alt`, `variantId`; photos bound to a variant that is not a storefront variant (a hidden master, an unpriced variant) are left out.
+
+`StorefrontController` lives in the composition module [`apps/api/src/storefront/`](../../../apps/api/src/storefront/storefront.module.ts), which imports the catalog, inventory and locations modules (`InventoryModule` imports `CatalogModule`, so catalog cannot call inventory). `StorefrontCatalogService` stays in catalog; its `listProducts` takes an optional allow-list of variant ids (`= ANY($1::uuid[])` inside the variant `EXISTS`; an empty list is an empty page). With `locationId` the controller fills it from `AvailabilityService.availableVariantIds`.
 
 Tests: [`storefront.spec.ts`](../../../apps/api/src/catalog/storefront.spec.ts), [`storefront.e2e-spec.ts`](../../../apps/api/test/storefront.e2e-spec.ts).
 
@@ -50,7 +53,7 @@ Every page lives under `/{locale}/`, where `locale` is exactly a value of `LOCAL
 | `/{locale}`                                    | Home: category chips and the 12 newest products.                                                                           |
 | `/{locale}/products`                           | All products. The header search lands here with `?q=`.                                                                     |
 | `/{locale}/c/{taxonomy}/{taxon path segments}` | A category: breadcrumbs, child chips, products of the subtree. The path is resolved from the taxonomies; unknown is `404`. |
-| `/{locale}/p/{slug}`                           | A product: gallery, option buttons, price, breadcrumbs from the first taxon.                                               |
+| `/{locale}/p/{slug}`                           | A product: gallery, option buttons, price, breadcrumbs from the first taxon, stock in stores.                              |
 | `/{locale}/cart`                               | The cart: lines, quantities, store choice. Private, `noindex`.                                                             |
 | `/{locale}/checkout`                           | Checkout form. Private, `noindex`.                                                                                         |
 | `/{locale}/orders/{token}`                     | Order status for the guest link. Private, `noindex`.                                                                       |
@@ -60,8 +63,11 @@ Every page lives under `/{locale}/`, where `locale` is exactly a value of `LOCAL
 - Option buttons on a product page choose the variant through `?variant=<uuid>` (`pickVariant`).
 - Prices are formatted by the server functions (`priceMinText` on cards, `priceText` on variants), never in components: Node and the browser ship different CLDR data, and text formatted on both sides breaks hydration ([journal](journal.md)).
 - Listing pages have typed search params: `q` (2–100), `options` (comma-separated option value uuids: lowercase, deduplicated, sorted, at most 20), `cursor` (uuid). `parseListingSearch` drops invalid values and never errors. The filter form and the Next / First page links only change the URL; the loader depends on the search. Page size is 24.
+- `store` (STF-02): a lowercase store uuid. The loader reads the active stores (`getActiveStores`, no private headers, so pages stay cacheable) and drops a `store` that is not among them (`activeStoreId`): an old link to an archived store shows the unfiltered page, not an error. The store select of the filter form ("All stores" plus the active stores) sets it; the form, Reset, Next / First and the category chips keep it. A page with `store` is `noindex`.
+- The product page block "Available in stores" lists the active stores that can sell the chosen variant, with "{count} left", or "Not in stock in any store now". It is read on the client after hydration (`getVariantStock` over `GET /availability`, `useQuery`), like the cart badge, so the product HTML stays cacheable and the stock fresh. It follows `?variant=`.
+- The store choice lives only in the URL, not in a cookie: catalog pages do not read cookies.
 
-Code: [`catalog.functions.ts`](../../../apps/web/src/catalog/catalog.functions.ts) (server functions over the API), [`catalog-paths.ts`](../../../apps/web/src/catalog/catalog-paths.ts) (pure helpers: `parseListingSearch`, `normalizeOptions`, `categorySplat`, `findCategory`, `taxonTrail`, `childTaxons`, `pickVariant`).
+Code: [`catalog.functions.ts`](../../../apps/web/src/catalog/catalog.functions.ts) (server functions over the API), [`catalog-paths.ts`](../../../apps/web/src/catalog/catalog-paths.ts) (pure helpers: `parseListingSearch`, `normalizeOptions`, `categorySplat`, `findCategory`, `taxonTrail`, `childTaxons`, `pickVariant`, `activeStoreId`).
 
 ## Cart and checkout
 
@@ -94,21 +100,30 @@ STF-03. Code: [`cart/`](../../../apps/web/src/cart/), [`checkout/`](../../../app
 [`seo/seo.ts`](../../../apps/web/src/seo/seo.ts):
 
 - `seoHead`: title, description (excerpt up to 160 characters), canonical URL without search params, `hreflang` alternates for every locale plus `x-default` (the network default locale), and `og:title`, `og:description`, `og:image`, `og:url`, `og:type`, `og:locale`.
-- Pages with `q`, `options` or `cursor` get `noindex,follow`.
+- Pages with `q`, `options`, `cursor` or `store` get `noindex,follow`.
 - `buildSitemap`: one `<url>` per page per locale with `xhtml:link` alternates and `lastmod` for products. Pages: home, `/products`, every taxon, every visible product.
 - Canonical, `hreflang`, sitemap and `robots.txt` use [`SITE_URL`](../platform/configuration.md#variables).
 - Pages under `/{locale}/` do not read the cookie or `Accept-Language`, so their HTML can be cached by URL; only `/` varies.
+
+## Decisions
+
+- **Availability filter is a pull** (STF-02): the allow-list is one query on the store's `location_stocks` rows plus kit recipes, per request. A projection fed by `inventory.stock_changed` would need every stock writer and every recipe change to emit it and would be eventually consistent.
+- **Composition module, not `forwardRef`**: the controller sits in `storefront/` like the cart composes its modules.
+- **`400` for an unknown store** in the API; the web drops stale ids itself.
 
 ## Limits and not done yet
 
 - The sitemap is not split above 50 000 URLs (the `volume` seed has about 650 products) and is built on every request, without caching.
 - `q` is an `ilike '%…%'` scan over product names, without an index or a rate limit: fine for a few thousand products.
 - `og:locale` is the bare locale (`uk`), not `language_TERRITORY`.
-- Filter by availability: STF-02.
+- The availability allow-list is computed per request from `location_stocks` (pull, no projection). It becomes worth a projection fed by an `inventory.stock_changed` event when one store holds tens of thousands of in-stock variants.
+- No remembered "my store" (cookie or account), no geolocation or nearest store.
+- No availability on listing cards, no facet counts per store, no sorting by availability.
+- "{count} left" has no plural forms in the `en` and `uk` catalogs.
 - No geocoding or address search at checkout, and no saved addresses.
 - Add to cart can lose an increment on two quick clicks (no atomic increment endpoint).
 - The `409` mapping depends on the API's message text: the API returns no error codes, so a reworded message degrades to `unknown`.
-- Sorting other than newest first; a manual order of products in a taxon and its admin screen; a price range filter; facet counts.
+- Sorting other than newest first; a manual order of products in a taxon and its admin screen; a price range filter.
 - Responsive images, a resizer or CDN; `Cache-Control` and CDN setup.
 - Per-locale slugs and redirects from old slugs.
 - Hiding empty categories; taxon images and SEO texts.

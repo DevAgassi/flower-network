@@ -3753,6 +3753,18 @@
               "minLength": 2,
               "maxLength": 100
             }
+          },
+          {
+            "name": "locationId",
+            "required": false,
+            "in": "query",
+            "description": "Only products with a storefront variant available (> 0) in this store; the same variant satisfies `optionValueIds`. 400 when it is not an active store",
+            "schema": {
+              "description": "Only products with a storefront variant available in this active store",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
           }
         ],
         "responses": {

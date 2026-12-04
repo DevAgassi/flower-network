@@ -26,6 +26,14 @@ export const storefrontProductsQuerySchema = z.object({
   q: z.string().trim().min(2).max(100).optional().meta({
     description: 'Search in product names in the requested locale',
   }),
+  locationId: z
+    .uuid()
+    .transform((id) => id.toLowerCase())
+    .optional()
+    .meta({
+      description:
+        'Only products with a storefront variant available in this active store',
+    }),
 });
 export type StorefrontProductsQuery = z.infer<
   typeof storefrontProductsQuerySchema

@@ -194,10 +194,21 @@ export class StorefrontCatalogService {
     private readonly storage: ObjectStorage,
   ) {}
 
-  async listProducts(query: StorefrontProductsQuery): Promise<{
+  /**
+   * `options.variantIds` is an allow-list: a product matches only through one
+   * of its storefront variants in the list (the same variant that satisfies
+   * the option filter). Empty list: empty page.
+   */
+  async listProducts(
+    query: StorefrontProductsQuery,
+    options: { variantIds?: readonly string[] } = {},
+  ): Promise<{
     items: StorefrontProductCard[];
     nextCursor: string | null;
   }> {
+    if (options.variantIds && !options.variantIds.length) {
+      return { items: [], nextCursor: null };
+    }
     const locale = this.contentLocales.resolve(query.locale);
     const name = localizedColumn<string>(
       productTranslations.name,
@@ -223,7 +234,7 @@ export class StorefrontCatalogService {
       )
       .where(
         and(
-          this.visibleProduct(groups),
+          this.visibleProduct(groups, options.variantIds),
           query.cursor ? lt(products.id, query.cursor) : undefined,
           inTaxon,
           query.q ? ilike(name, likePattern(query.q)) : undefined,
@@ -553,7 +564,10 @@ export class StorefrontCatalogService {
    * Condition on `products`: live, active, with a storefront variant that
    * has one value of every option group.
    */
-  private visibleProduct(optionGroups: string[][]): SQL {
+  private visibleProduct(
+    optionGroups: string[][],
+    variantIds?: readonly string[],
+  ): SQL {
     return and(
       isNull(products.deletedAt),
       eq(products.status, 'active'),
@@ -565,6 +579,9 @@ export class StorefrontCatalogService {
             and(
               eq(productVariants.productId, products.id),
               this.storefrontVariant(),
+              variantIds
+                ? sql`${productVariants.id} = ANY(${sql.param([...variantIds])}::uuid[])`
+                : undefined,
               ...optionGroups.map((group) =>
                 exists(
                   this.db

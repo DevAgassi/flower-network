@@ -1,12 +1,21 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslations } from 'use-intl';
-import type { OptionType, ProductPage } from '#/catalog/catalog.functions';
-import { type ListingSearch, normalizeOptions } from '#/catalog/catalog-paths';
+import type {
+  OptionType,
+  ProductPage,
+  StoreOption,
+} from '#/catalog/catalog.functions';
+import {
+  type ListingSearch,
+  activeStoreId,
+  normalizeOptions,
+} from '#/catalog/catalog-paths';
 import { ProductGrid } from './product-card';
 
 interface ProductListingProps {
   page: ProductPage;
   optionTypes: OptionType[];
+  stores: StoreOption[];
   search: ListingSearch;
 }
 
@@ -17,29 +26,33 @@ interface ProductListingProps {
 export function ProductListing({
   page,
   optionTypes,
+  stores,
   search,
 }: ProductListingProps) {
   const t = useTranslations('listing');
   const navigate = useNavigate();
   const selected = new Set(search.options?.split(',') ?? []);
   const filtered = Boolean(search.q || search.options);
+  const store = activeStoreId(search.store, stores);
 
   return (
     <div className="grid gap-8 md:grid-cols-[14rem_1fr]">
       <form
         aria-label={t('filters')}
         // Remount when the URL changes, so the checkboxes follow back/forward.
-        key={`${search.q ?? ''}|${search.options ?? ''}`}
+        key={`${search.q ?? ''}|${search.options ?? ''}|${store ?? ''}`}
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
           const q = String(form.get('q') ?? '').trim();
           const options = normalizeOptions(form.getAll('option').map(String));
+          const chosen = activeStoreId(String(form.get('store') ?? ''), stores);
           void navigate({
             to: '.',
             search: {
               ...(q.length >= 2 ? { q } : {}),
               ...(options.length ? { options: options.join(',') } : {}),
+              ...(chosen ? { store: chosen } : {}),
             },
           });
         }}
@@ -56,6 +69,21 @@ export function ProductListing({
           placeholder={t('search')}
           className="w-full rounded border px-2 py-1"
         />
+        <label className="block">
+          <span className="font-medium">{t('store')}</span>
+          <select
+            name="store"
+            defaultValue={store ?? ''}
+            className="mt-1 w-full rounded border px-2 py-1"
+          >
+            <option value="">{t('allStores')}</option>
+            {stores.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
         {optionTypes
           .filter((type) => type.values.length)
           .map((type) => (
@@ -79,7 +107,7 @@ export function ProductListing({
             {t('apply')}
           </button>
           {filtered && (
-            <Link to="." search={{}} className="px-3 py-1 underline">
+            <Link to="." search={{ store }} className="px-3 py-1 underline">
               {t('reset')}
             </Link>
           )}

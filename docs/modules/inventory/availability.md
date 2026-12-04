@@ -21,7 +21,13 @@ Pure computation in [`availability.ts`](../../../apps/api/src/inventory/availabi
 
 ## AvailabilityService
 
-`available(variantIds, locationIds, db?)` returns `Map<variantId, Map<locationId, qty>>`; every requested pair is present. It runs one query on `location_stocks` (existing indexes, no migration). `db` lets a caller read inside its own transaction. `InventoryModule` exports the service (the cart re-check and order reservations use it).
+`available(variantIds, locationIds, db?)` returns `Map<variantId, Map<locationId, qty>>`; every requested pair is present. It runs one query on `location_stocks` (existing indexes, no migration). `db` lets a caller read inside its own transaction. `InventoryModule` exports the service (the cart re-check, order reservations and the storefront use it).
+
+`availableVariantIds(locationId, db?)` (STF-02) returns every variant of one location with availability > 0, for the storefront's store filter. It reads the location's rows with `physical_qty - reserved_qty > 0` in one query, asks `CatalogService.madeToOrderKitsUsing(componentIds, db?)` for the `made_to_order` kits that use any of those variants as a component (no liveness filter: the caller applies visibility), loads the recipes with `kitRecipes`, and hands all of it to the pure `selectAvailableVariantIds` in [`availability.ts`](../../../apps/api/src/inventory/availability.ts):
+
+- shelf variants (`none`, `stocked`) count by their own row (`shelfQty > 0`);
+- a `made_to_order` kit's own row is ignored; kits come only from the `kitIds` argument and are counted with `computeAvailability` (components cover at least one piece);
+- rows with an unknown variant or no recipe entry are skipped.
 
 ## GET /availability
 
@@ -47,10 +53,11 @@ Response `Availability` `{ items: AvailabilityItem[] }`; an item is `{ variantId
 ## Decisions
 
 - Exact quantities are public: the storefront shows "3 left" and the cart needs the number.
-- No `inventory.stock_changed` event: there is no consumer. The first one (storefront cache invalidation or the STF-02 projection) adds it.
+- No `inventory.stock_changed` event: there is no consumer. STF-02 chose a pull (`availableVariantIds` per request, no projection); the first consumer (storefront cache invalidation, or a projection once one store holds tens of thousands of in-stock variants) adds it.
 - No cache and no rate limiting yet.
 
 ## Not done yet
 
 - Reservations at checkout are done (ORD-03, [Reservations](reservations.md)): they change `reserved_qty`, availability subtracts it.
 - Cache and the stock-changed event, see above.
+- The storefront store filter ([Storefront](../storefront/README.md#api)) uses `availableVariantIds`.

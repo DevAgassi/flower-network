@@ -23,6 +23,7 @@ import { ProcurementModule } from './procurement/procurement.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { SettingsModule } from './settings/settings.module.js';
+import { StorefrontModule } from './storefront/storefront.module.js';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { SettingsModule } from './settings/settings.module.js';
     IdentityModule,
     LocationsModule,
     CatalogModule,
+    StorefrontModule,
     InventoryModule,
     ProcurementModule,
     PricingModule,

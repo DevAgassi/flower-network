@@ -40,7 +40,7 @@ flowchart LR
 - Every adding movement creates a batch (age, unit cost); every removing one consumes batches FIFO: [Stock batches](batches.md).
 - There is no free-form write endpoint: every movement comes from a document. The first is the [goods receipt](../procurement/goods-receipts.md) (adds stock); the first inventory document is the [write-off](write-offs.md) (removes it). A [transfer](transfers.md) does both: it ships stock out of one location, keeps it in transit, and receives it into another with the original batch dates and costs. A [stock count](counts.md) adds or removes the difference between the shelf and the system, and is the only document that may add pieces nobody received. An [assembly](assemblies.md) consumes components and produces bouquets of a stocked kit in one call; the bouquet batch costs what its flowers cost.
 - Availability: what a store can sell now, computed from `location_stocks` on request, including `made_to_order` kits: [Availability](availability.md).
-- Events: none yet. Availability is a pull API with no cache, so nothing consumes a change. The first consumer (storefront cache invalidation or the STF-02 projection) adds `inventory.stock_changed`.
+- Events: none yet. Availability is a pull API with no cache, so nothing consumes a change. The storefront store filter (STF-02) is a pull too (`availableVariantIds`, no projection). The first consumer (storefront cache invalidation, or a projection once one store holds tens of thousands of in-stock variants) adds `inventory.stock_changed`.
 
 ## Planned
 

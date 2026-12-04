@@ -14,6 +14,8 @@ export interface ListingSearch {
   options?: string;
   /** `nextCursor` of the previous page. */
   cursor?: string;
+  /** Id of a store: only products available there (STF-02). */
+  store?: string;
 }
 
 export const MAX_FILTER_OPTIONS = 20;
@@ -51,7 +53,18 @@ export function parseListingSearch(
   if (typeof raw.cursor === 'string' && UUID.test(raw.cursor.toLowerCase())) {
     search.cursor = raw.cursor.toLowerCase();
   }
+  if (typeof raw.store === 'string' && UUID.test(raw.store.toLowerCase())) {
+    search.store = raw.store.toLowerCase();
+  }
   return search;
+}
+
+/** The chosen store when it is among the active stores; a stale id is dropped. */
+export function activeStoreId(
+  store: string | undefined,
+  stores: readonly { id: string }[],
+): string | undefined {
+  return stores.some((s) => s.id === store) ? store : undefined;
 }
 
 /** The splat of a category URL: `category/flowers/roses` for taxon path `flowers.roses`. */

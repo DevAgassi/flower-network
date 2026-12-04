@@ -55,6 +55,7 @@ apps/api/src/
   i18n/                   content translations: ContentLocales, translation read/write helpers, locale query
   state-changes/          StateChanges: history of order, payment and shipment transitions (table state_changes)
   storage/                ObjectStorage over S3 (RustFS locally): put, delete, public URLs
+  storefront/             public storefront read API: composition of catalog + inventory + locations
   observability/          OpenTelemetry tracing, pino logging, Prometheus metrics (GET /metrics)
   openapi/                OpenAPI builder, /docs (dev only), generator
   health/                 GET /health (database, outbox)
