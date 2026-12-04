@@ -21,15 +21,17 @@ How a storefront cart is identified, stored, shown, expired and handed to the or
 
 All public (`@Public()`), tag `cart`. Every write answers with the fresh [cart view](#the-cart-view).
 
-| Method   | Path                      | Body              | What                                                                      |
-| -------- | ------------------------- | ----------------- | ------------------------------------------------------------------------- |
-| `POST`   | `/cart`                   | `{ locationId? }` | create → `201 { token, cart }`; `404` when the store is not active        |
-| `GET`    | `/cart`                   | —                 | the cart view; does not extend the expiry                                 |
-| `PUT`    | `/cart/location`          | `{ locationId }`  | choose the store; `404` when it is not an active store                    |
-| `PUT`    | `/cart/items/{variantId}` | `{ qty }`         | **set** the quantity, adding the line when missing (idempotent)           |
-| `DELETE` | `/cart/items/{variantId}` | —                 | remove the line; `200` also when it was not there                         |
-| `GET`    | `/cart/shipping-rates`    | —                 | [shipping options](#shipping-rate-preview); query `latitude`, `longitude` |
-| `GET`    | `/cart/delivery-slots`    | —                 | [delivery slots](#delivery-slot-preview) of the cart's store              |
+| Method   | Path                      | Body              | What                                                                                                                          |
+| -------- | ------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/cart`                   | `{ locationId? }` | create → `201 { token, cart }`; `404` when the store is not active                                                            |
+| `GET`    | `/cart`                   | —                 | the cart view; does not extend the expiry                                                                                     |
+| `PUT`    | `/cart/location`          | `{ locationId }`  | choose the store; `404` when it is not an active store                                                                        |
+| `PUT`    | `/cart/items/{variantId}` | `{ qty }`         | **set** the quantity, adding the line when missing (idempotent)                                                               |
+| `DELETE` | `/cart/items/{variantId}` | —                 | remove the line; `200` also when it was not there                                                                             |
+| `PUT`    | `/cart/coupon`            | `{ code }`        | apply a [coupon code](../pricing/promotions.md); `409 COUPON_NOT_APPLICABLE { reason }` when it does not apply, nothing saved |
+| `DELETE` | `/cart/coupon`            | —                 | remove the code                                                                                                               |
+| `GET`    | `/cart/shipping-rates`    | —                 | [shipping options](#shipping-rate-preview); query `latitude`, `longitude`                                                     |
+| `GET`    | `/cart/delivery-slots`    | —                 | [delivery slots](#delivery-slot-preview) of the cart's store                                                                  |
 
 Limits: `qty` is an integer 1–99 (`400` otherwise); at most 50 lines (`409` for a new line beyond). `PUT` of an item refuses (`400`) a variant that is not storefront-visible (`CatalogService.storefrontVisible`: live, sellable, of an active product) or has no price. Stock is not checked on a write: the customer may still switch the store.
 
@@ -41,26 +43,28 @@ Limits: `qty` is an integer 1–99 (`400` otherwise); at most 50 lines (`409` fo
 
 Built by the pure `buildCartView` from the stored lines and live reads (in the caller's transaction at checkout):
 
-| Field                                                                  | Source                                                                                       |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `items[].productId`, `productName`, `sku`                              | `CatalogService.variantSummaries` (deleted variants included)                                |
-| `items[].unitPrice`, `amount`, `total`                                 | `PriceCalculator.quote` of the visible lines; `null` for a line out of totals                |
-| `items[].availableQty`                                                 | `AvailabilityService.available` at the cart's store; `null` without an active store          |
-| `itemTotal`, `adjustmentTotal`, `promoTotal`, `shipmentTotal`, `total` | the quote, unchanged (no adjustments yet: promotions PRI-02; delivery is added at placement) |
-| `issues`, `items[].issues`, `checkoutReady`                            | below                                                                                        |
+| Field                                                                  | Source                                                                                                    |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `items[].productId`, `productName`, `sku`                              | `CatalogService.variantSummaries` (deleted variants included)                                             |
+| `items[].unitPrice`, `amount`, `total`                                 | `PriceCalculator.quote` of the visible lines; `null` for a line out of totals                             |
+| `items[].availableQty`                                                 | `AvailabilityService.available` at the cart's store; `null` without an active store                       |
+| `itemTotal`, `adjustmentTotal`, `promoTotal`, `shipmentTotal`, `total` | the quote (promotion discounts included; delivery is added at placement)                                  |
+| `coupon` (`code`, `status`, `reason`, `freeShipping`), `adjustments`   | [Promotions](../pricing/promotions.md#cart-and-checkout): the code on the cart and the discounts it gives |
+| `issues`, `items[].issues`, `checkoutReady`                            | below                                                                                                     |
 
 Lines keep the order they were first added in (UUIDv7 ids).
 
 ### Issues
 
-| Issue                  | Level | When                                                                                  | In the totals |
-| ---------------------- | ----- | ------------------------------------------------------------------------------------- | ------------- |
-| `not_available`        | line  | the variant is no longer storefront-visible (deleted, draft, archived, hidden master) | no            |
-| `unpriced`             | line  | the price was removed                                                                 | no            |
-| `insufficient_stock`   | line  | the store can sell fewer than `qty` (`availableQty < qty`)                            | yes           |
-| `empty`                | cart  | no lines                                                                              | —             |
-| `location_required`    | cart  | no store chosen                                                                       | —             |
-| `location_unavailable` | cart  | the chosen store is archived (or no longer a store)                                   | —             |
+| Issue                   | Level | When                                                                                  | In the totals |
+| ----------------------- | ----- | ------------------------------------------------------------------------------------- | ------------- |
+| `not_available`         | line  | the variant is no longer storefront-visible (deleted, draft, archived, hidden master) | no            |
+| `unpriced`              | line  | the price was removed                                                                 | no            |
+| `insufficient_stock`    | line  | the store can sell fewer than `qty` (`availableQty < qty`)                            | yes           |
+| `empty`                 | cart  | no lines                                                                              | —             |
+| `location_required`     | cart  | no store chosen                                                                       | —             |
+| `location_unavailable`  | cart  | the chosen store is archived (or no longer a store)                                   | —             |
+| `coupon_not_applicable` | cart  | the code on the cart no longer applies (see `coupon.reason`); blocks checkout         | —             |
 
 A line has at most one issue, in that order. `checkoutReady` is true only with no issue at all.
 
@@ -88,7 +92,7 @@ It answers `{ options: ShippingOption[] }`, pickup first, then courier, each wit
 | -------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `create`, `find(hash, now, db?)`                   | `find` returns the cart with its lines, or null when unknown or expired                             |
 | `lock(hash, now, tx)`                              | `find` with `FOR UPDATE` on the cart row, for checkout                                              |
-| `setLocation`, `removeItem`                        | also set the expiry; false when the cart is gone or expired (a write never revives an expired cart) |
+| `setCoupon`, `setLocation`, `removeItem`           | also set the expiry; false when the cart is gone or expired (a write never revives an expired cart) |
 | `setItem(cartId, item, expiresAt, maxLines)`       | one transaction, cart row locked: concurrent writes cannot pass the line limit                      |
 | `delete(cartId, db?)`, `deleteExpired(now, limit)` | the order's completion and the cleanup                                                              |
 
@@ -96,7 +100,7 @@ A Redis implementation could replace it (ADR-9); `lock` and `delete` take the ca
 
 ### Tables
 
-- `carts`: `id` (UUIDv7), `token_hash` (unique), `location_id` → `locations` (nullable), `expires_at` (indexed), `created_at`, `updated_at`.
+- `carts`: `id` (UUIDv7), `token_hash` (unique), `location_id` → `locations` (nullable), `coupon_code_id` → `coupon_codes` (nullable, on delete set null), `expires_at` (indexed), `created_at`, `updated_at`.
 - `cart_items`: `id` (UUIDv7), `cart_id` → `carts` on delete cascade, `variant_id` → `product_variants`, `qty` (`CHECK 1–99`), timestamps; unique `(cart_id, variant_id)`.
 - No price and no money column: nothing to register in `MoneySourceRegistry`. No customer column until IAM-03.
 

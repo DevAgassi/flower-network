@@ -1,5 +1,6 @@
 import { exactLocale } from '@flower/i18n';
 import { createCatalog } from './master-catalog.js';
+import { createPromotions } from './master-promotions.js';
 import { createNetwork } from './master-network.js';
 import type { SeedProfile } from './profiles.js';
 import type { Random } from './random.js';
@@ -36,5 +37,6 @@ export async function createMasterData(
     random.fork('catalog'),
     en,
   );
+  await createPromotions(services, catalog.taxons);
   return { ...network, variants: catalog.variants, kits: catalog.kits };
 }

@@ -16,6 +16,7 @@ import {
   type PaymentEvent,
   SHIPMENT_EVENT_OF,
 } from './order-state-machine.js';
+import { Promotions } from '../pricing/promotions.service.js';
 import { StateChanges } from '../state-changes/state-changes.service.js';
 import { OrderNotifier } from './order-notifier.service.js';
 import { OrderUpdater } from './order-updater.service.js';
@@ -54,6 +55,7 @@ export class OrderTransitions {
   constructor(
     private readonly shipments: ShipmentsService,
     private readonly reservations: StockReservations,
+    private readonly promotions: Promotions,
     private readonly locations: LocationsService,
     private readonly stateChanges: StateChanges,
     private readonly updater: OrderUpdater,
@@ -122,6 +124,7 @@ export class OrderTransitions {
     });
     if (event === 'cancel' || event === 'expire_pickup') {
       await this.reservations.release(tx, source);
+      await this.promotions.release(tx, orderId);
     } else if (
       event === 'dispatch' ||
       (event === 'complete' && method === 'pickup')

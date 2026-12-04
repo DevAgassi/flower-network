@@ -15,6 +15,7 @@ import {
   type CheckoutErrorCode,
   type SlotGroup,
   checkoutErrorCode,
+  deliveryTotals,
   groupSlots,
   pickupByText,
   safeRedirectUrl,
@@ -66,6 +67,8 @@ export type ShippingOptionView = ApiShippingOption & {
   minOrderTotalText: string | null;
   /** Goods total of the cart plus this option's cost; null when unavailable. */
   totalWithDeliveryText: string | null;
+  /** Free-delivery discount (negative); null when none applies. */
+  freeDeliveryText: string | null;
   /** `distanceM` in kilometers, e.g. `12.3 km`; null when unknown. */
   distanceText: string | null;
 };
@@ -112,7 +115,6 @@ export const getShippingOptions = createServerFn({ method: 'GET' })
       throw failed('/cart/shipping-rates', rates.response.status);
     }
     if (!cart.data) throw failed('/cart', cart.response.status);
-    const goods = BigInt(cart.data.total);
     const format = await moneyFormatter(data.locale);
     const km = new Intl.NumberFormat(contentLocale(data.locale), {
       style: 'unit',
@@ -128,13 +130,26 @@ export const getShippingOptions = createServerFn({ method: 'GET' })
           option.minOrderTotal === null ? null : format(option.minOrderTotal),
         distanceText:
           option.distanceM === null ? null : km.format(option.distanceM / 1000),
-        totalWithDeliveryText:
-          option.cost === null
-            ? null
-            : format((goods + BigInt(option.cost)).toString()),
+        ...deliveryTexts(option.cost, cart.data, format),
       })),
     };
   });
+
+function deliveryTexts(
+  cost: string | null,
+  cart: ApiSchemas['Cart'],
+  format: (amount: string) => string,
+): Pick<ShippingOptionView, 'totalWithDeliveryText' | 'freeDeliveryText'> {
+  if (cost === null) {
+    return { totalWithDeliveryText: null, freeDeliveryText: null };
+  }
+  const free = cart.coupon?.status === 'applied' && cart.coupon.freeShipping;
+  const { discount, total } = deliveryTotals(cart.total, cost, free);
+  return {
+    totalWithDeliveryText: format(total.toString()),
+    freeDeliveryText: discount === 0n ? null : format(discount.toString()),
+  };
+}
 
 // -------------------------------------------------------------------- slots
 
@@ -343,7 +358,11 @@ export type GuestOrderView = {
     unitPriceText: string;
     totalText: string;
   }[];
-  adjustments: { label: string; amountText: string }[];
+  adjustments: {
+    label: string;
+    sourceType: ApiGuestOrder['adjustments'][number]['sourceType'];
+    amountText: string;
+  }[];
   itemTotalText: string;
   shipmentTotalText: string;
   totalText: string;
@@ -421,6 +440,7 @@ export const getGuestOrder = createServerFn({ method: 'GET' })
       })),
       adjustments: order.adjustments.map((a) => ({
         label: a.label,
+        sourceType: a.sourceType,
         amountText: format(a.amount),
       })),
       itemTotalText: format(order.itemTotal),

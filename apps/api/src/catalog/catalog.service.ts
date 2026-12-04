@@ -22,6 +22,7 @@ import {
   type SQL,
   sql,
 } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import {
   DATABASE,
   type Database,
@@ -396,6 +397,76 @@ export class CatalogService implements OnModuleInit {
         { ...row, deleted: !!(variantDeletedAt ?? productDeletedAt) },
       ]),
     );
+  }
+
+  /** The ids among `ids` that are live products. */
+  async existingProductIds(
+    ids: readonly string[],
+    db: Database | Transaction = this.db,
+  ): Promise<Set<string>> {
+    if (!ids.length) return new Set();
+    const rows = await db
+      .select({ id: products.id })
+      .from(products)
+      .where(and(inArray(products.id, [...ids]), live));
+    return new Set(rows.map((r) => r.id));
+  }
+
+  /** The ids among `ids` that are live taxons. */
+  async existingTaxonIds(
+    ids: readonly string[],
+    db: Database | Transaction = this.db,
+  ): Promise<Set<string>> {
+    if (!ids.length) return new Set();
+    const rows = await db
+      .select({ id: taxons.id })
+      .from(taxons)
+      .where(and(inArray(taxons.id, [...ids]), isNull(taxons.deletedAt)));
+    return new Set(rows.map((r) => r.id));
+  }
+
+  /**
+   * For each variant, which of the given taxons hold its product, directly
+   * or through a descendant (`ltree <@`, as `inTaxonSubtree`); one query.
+   * Variants without a match are absent from the map.
+   */
+  async variantsInTaxons(
+    variantIds: readonly string[],
+    taxonIds: readonly string[],
+    db: Database | Transaction = this.db,
+  ): Promise<Map<string, Set<string>>> {
+    const result = new Map<string, Set<string>>();
+    if (!variantIds.length || !taxonIds.length) return result;
+    const linked = alias(taxons, 'linked_taxons');
+    const rows = await db
+      .select({ variantId: productVariants.id, taxonId: taxons.id })
+      .from(productVariants)
+      .innerJoin(
+        productTaxons,
+        eq(productTaxons.productId, productVariants.productId),
+      )
+      .innerJoin(linked, eq(linked.id, productTaxons.taxonId))
+      .innerJoin(
+        taxons,
+        and(
+          eq(taxons.taxonomyId, linked.taxonomyId),
+          sql`${linked.path} <@ ${taxons.path}`,
+        ),
+      )
+      .where(
+        and(
+          inArray(productVariants.id, [...variantIds]),
+          inArray(taxons.id, [...taxonIds]),
+          isNull(taxons.deletedAt),
+          isNull(linked.deletedAt),
+        ),
+      );
+    for (const { variantId, taxonId } of rows) {
+      const set = result.get(variantId) ?? new Set<string>();
+      set.add(taxonId);
+      result.set(variantId, set);
+    }
+    return result;
   }
 
   /**

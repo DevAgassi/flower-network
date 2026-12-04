@@ -89,7 +89,7 @@ if (quote.unpriced.length) throw new BadRequestException('Not for sale');
 
 ## Limits
 
-- No rounding: inputs are integers in minor units and nothing is divided here. Percentage discounts and their rounding belong to PRI-02.
+- No rounding: inputs are integers in minor units and nothing is divided here. Percentage discounts and their rounding live in the [promotion engine](promotions.md#actions) (PRI-02), which hands the calculator ready amounts.
 - No I/O in `calculatePrice`: same input, same numbers.
 - A sum above `9223372036854775807` (PostgreSQL `bigint`) throws.
 - No HTTP endpoints: `openapi.json` does not change.

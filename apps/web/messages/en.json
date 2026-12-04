@@ -70,7 +70,8 @@
     "issues": {
       "empty": "The cart is empty.",
       "location_required": "Choose a store to continue.",
-      "location_unavailable": "The chosen store is no longer available, choose another one."
+      "location_unavailable": "The chosen store is no longer available, choose another one.",
+      "coupon_not_applicable": "The promo code no longer applies to this cart. Remove it or change the cart."
     },
     "errors": {
       "line_limit": "The cart cannot hold more than 50 different items.",
@@ -78,6 +79,28 @@
       "location_unavailable": "This store is not available.",
       "invalid": "The request was not accepted.",
       "generic": "Something went wrong. Please try again."
+    },
+    "promo": {
+      "label": "Promo code",
+      "apply": "Apply",
+      "applying": "Applying…",
+      "applied": "Promo code {code}",
+      "discount": "Promo code discount",
+      "remove": "Remove promo code",
+      "freeShipping": "Free delivery with this code",
+      "reasons": {
+        "not_found": "We do not know this code. Check it and try again.",
+        "inactive": "This code is not active.",
+        "not_started": "This code is not valid yet.",
+        "expired": "This code has expired.",
+        "usage_limit_reached": "This offer has reached its limit.",
+        "code_usage_limit_reached": "This code has already been used.",
+        "location_not_eligible": "This code does not work for the chosen store.",
+        "min_total_not_met": "Add more items to use this code.",
+        "no_eligible_items": "Nothing in your cart qualifies for this code.",
+        "invalid": "Enter a valid promo code.",
+        "no_cart": "Add an item to the cart first."
+      }
     }
   },
   "weekday": {
@@ -150,7 +173,9 @@
     "payment": "How do you pay",
     "payOnline": "Pay online by card",
     "payInStore": "Pay in the store when you collect",
-    "deliveryNeedsOnline": "Delivery needs online payment, which is not available right now. Choose pickup or try later."
+    "deliveryNeedsOnline": "Delivery needs online payment, which is not available right now. Choose pickup or try later.",
+    "promo": "Promo code {code}",
+    "freeDelivery": "Free delivery (promo code {code})"
   },
   "order": {
     "title": "Thank you for your order",
@@ -203,6 +228,7 @@
       "failed": "Failed",
       "refunded": "Refunded",
       "partially_refunded": "Partially refunded"
-    }
+    },
+    "promoLabel": "Promo code {label}"
   }
 }

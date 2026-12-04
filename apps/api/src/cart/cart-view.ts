@@ -1,10 +1,16 @@
 import type { Quote } from '../pricing/price-calculator.service.js';
+import type { PromotionReason } from '../pricing/promotion-engine.js';
+import type { PromotionCheck } from '../pricing/promotions.service.js';
 import type { StoredCart } from './cart.repository.js';
 
 /** Why a line cannot be bought as it is. */
 export type CartItemIssue = 'not_available' | 'unpriced' | 'insufficient_stock';
 /** Why the cart as a whole cannot go to checkout. */
-export type CartIssue = 'empty' | 'location_required' | 'location_unavailable';
+export type CartIssue =
+  | 'empty'
+  | 'location_required'
+  | 'location_unavailable'
+  | 'coupon_not_applicable';
 /** The cart's store: not chosen, an active store, or no longer one (archived). */
 export type CartStore = 'none' | 'active' | 'inactive';
 
@@ -23,6 +29,24 @@ export interface CartItemView {
   issues: CartItemIssue[];
 }
 
+/** The coupon code on the cart and whether it applies now (PRI-02). */
+export interface CartCouponView {
+  code: string;
+  status: 'applied' | 'not_applicable';
+  reason: PromotionReason | null;
+  /** The promotion takes the delivery cost (shown once delivery is chosen). */
+  freeShipping: boolean;
+}
+
+/** An applied promotion adjustment on a line or on the order. */
+export interface CartAdjustmentView {
+  label: string;
+  /** Applied amount, negative. */
+  amount: bigint;
+  target: 'line' | 'order';
+  variantId: string | null;
+}
+
 export interface CartView {
   locationId: string | null;
   expiresAt: Date;
@@ -30,6 +54,8 @@ export interface CartView {
   itemTotal: bigint;
   adjustmentTotal: bigint;
   promoTotal: bigint;
+  adjustments: CartAdjustmentView[];
+  coupon: CartCouponView | null;
   shipmentTotal: bigint;
   total: bigint;
   issues: CartIssue[];
@@ -51,6 +77,8 @@ export interface CartViewInput {
   available: ReadonlyMap<string, number> | null;
   /** `PriceCalculator.quote` of the visible lines, keyed by variant id. */
   quote: Quote;
+  /** The cart's coupon evaluated on the lines; null without a coupon. */
+  promotion?: PromotionCheck | null;
 }
 
 /**
@@ -94,6 +122,9 @@ export function buildCartView(input: CartViewInput): CartView {
   if (!items.length) issues.push('empty');
   if (input.store === 'none') issues.push('location_required');
   if (input.store === 'inactive') issues.push('location_unavailable');
+  const promotion = input.promotion ?? null;
+  const coupon = promotion ? couponView(promotion) : null;
+  if (coupon?.status === 'not_applicable') issues.push('coupon_not_applicable');
 
   return {
     locationId: cart.locationId,
@@ -102,9 +133,39 @@ export function buildCartView(input: CartViewInput): CartView {
     itemTotal: quote.itemTotal,
     adjustmentTotal: quote.adjustmentTotal,
     promoTotal: quote.promoTotal,
+    adjustments: quote.adjustments.flatMap((a): CartAdjustmentView[] =>
+      a.source === 'promotion' && a.target.kind !== 'shipment'
+        ? [
+            {
+              label: a.label,
+              amount: a.amount,
+              target: a.target.kind,
+              variantId: a.target.kind === 'line' ? a.target.lineKey : null,
+            },
+          ]
+        : [],
+    ),
+    coupon,
     shipmentTotal: quote.shipmentTotal,
     total: quote.total,
     issues,
     checkoutReady: !issues.length && items.every((i) => !i.issues.length),
   };
+}
+
+function couponView(promotion: PromotionCheck): CartCouponView {
+  const { evaluation } = promotion;
+  return evaluation.applicable
+    ? {
+        code: promotion.code,
+        status: 'applied',
+        reason: null,
+        freeShipping: evaluation.freeShipping,
+      }
+    : {
+        code: promotion.code,
+        status: 'not_applicable',
+        reason: evaluation.reason,
+        freeShipping: false,
+      };
 }

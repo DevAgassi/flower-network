@@ -12,6 +12,7 @@ import {
 import { v7 as uuidv7 } from 'uuid';
 import { productVariants } from '../catalog/catalog.schema.js';
 import { locations } from '../locations/locations.schema.js';
+import { couponCodes } from '../pricing/pricing.schema.js';
 
 /**
  * A storefront cart (CRT-01, ADR-9): its own entity, not an order. The
@@ -29,6 +30,10 @@ export const carts = pgTable(
     tokenHash: varchar('token_hash', { length: 64 }).notNull(),
     /** The store the customer buys from; null until chosen. */
     locationId: uuid('location_id').references(() => locations.id),
+    /** The coupon code the customer entered (PRI-02); null when none. */
+    couponCodeId: uuid('coupon_code_id').references(() => couponCodes.id, {
+      onDelete: 'set null',
+    }),
     /** Moved forward on every change (sliding expiry). */
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true })

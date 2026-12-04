@@ -1,16 +1,18 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import {
   getCart,
+  applyCoupon,
   getStoreLocations,
   removeCartItem,
+  removeCoupon,
   setCartItem,
   setCartLocation,
 } from '#/cart/cart.functions';
 import { MAX_LINE_QTY } from '#/cart/cart-logic';
-import type { CartWriteResult } from '#/cart/cart-logic';
+import type { CartWriteResult, CouponWriteResult } from '#/cart/cart-logic';
 import { useInvalidateCart } from '#/cart/use-cart';
 import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
 import { seoHead } from '#/seo/seo';
@@ -45,6 +47,11 @@ function CartView() {
   const setItem = useServerFn(setCartItem);
   const removeItem = useServerFn(removeCartItem);
   const setLocation = useServerFn(setCartLocation);
+  const applyCode = useServerFn(applyCoupon);
+  const dropCode = useServerFn(removeCoupon);
+  const promoId = useId();
+  const [code, setCode] = useState('');
+  const [couponError, setCouponError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,6 +66,25 @@ function CartView() {
       await Promise.all([router.invalidate(), invalidateBadge()]);
     } catch {
       setError(t('errors.generic'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitCoupon(event: React.FormEvent) {
+    event.preventDefault();
+    if (!code.trim()) return;
+    setBusy(true);
+    setCouponError(null);
+    try {
+      const result: CouponWriteResult = await applyCode({
+        data: { locale, code },
+      });
+      if (result.ok) setCode('');
+      else setCouponError(t(`promo.reasons.${result.reason}`));
+      await Promise.all([router.invalidate(), invalidateBadge()]);
+    } catch {
+      setCouponError(t('errors.generic'));
     } finally {
       setBusy(false);
     }
@@ -217,11 +243,86 @@ function CartView() {
         </ul>
       )}
 
+      <div className="mt-6 max-w-sm">
+        {cart.coupon ? (
+          <div>
+            <div className="flex items-center justify-between gap-4">
+              <p className="font-medium">
+                {t('promo.applied', { code: cart.coupon.code })}
+              </p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void run(() => {
+                    setCouponError(null);
+                    return dropCode({ data: { locale } });
+                  })
+                }
+                className="text-sm underline disabled:opacity-40"
+              >
+                {t('promo.remove')}
+              </button>
+            </div>
+            {cart.coupon.status === 'not_applicable' && cart.coupon.reason && (
+              <p role="alert" className="mt-1 text-sm text-red-700">
+                {t(`promo.reasons.${cart.coupon.reason}`)}
+              </p>
+            )}
+            {cart.coupon.status === 'applied' && cart.coupon.freeShipping && (
+              <p className="mt-1 text-sm text-neutral-600">
+                {t('promo.freeShipping')}
+              </p>
+            )}
+          </div>
+        ) : (
+          <form onSubmit={(e) => void submitCoupon(e)}>
+            <label htmlFor={promoId} className="font-medium">
+              {t('promo.label')}
+            </label>
+            <div className="mt-1 flex gap-2">
+              <input
+                id={promoId}
+                type="text"
+                value={code}
+                maxLength={64}
+                autoComplete="off"
+                disabled={busy}
+                aria-invalid={couponError ? true : undefined}
+                aria-describedby={couponError ? `${promoId}-error` : undefined}
+                onChange={(e) => setCode(e.target.value)}
+                className="min-w-0 flex-1 rounded border px-3 py-1"
+              />
+              <button
+                type="submit"
+                disabled={busy || !code.trim()}
+                className="rounded border px-4 py-1 disabled:opacity-40"
+              >
+                {busy ? t('promo.applying') : t('promo.apply')}
+              </button>
+            </div>
+            <p
+              id={`${promoId}-error`}
+              role="alert"
+              className="mt-1 text-sm text-red-700"
+            >
+              {couponError}
+            </p>
+          </form>
+        )}
+      </div>
+
       <dl className="mt-6 max-w-sm space-y-1">
         <div className="flex justify-between">
           <dt>{t('itemTotal')}</dt>
           <dd>{cart.itemTotalText}</dd>
         </div>
+        {cart.hasDiscount && (
+          <div className="flex justify-between">
+            <dt>{t('promo.discount')}</dt>
+            <dd>{cart.promoTotalText}</dd>
+          </div>
+        )}
         <div className="flex justify-between text-lg font-bold">
           <dt>{t('total')}</dt>
           <dd>{cart.totalText}</dd>

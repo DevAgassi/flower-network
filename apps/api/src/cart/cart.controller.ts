@@ -41,6 +41,9 @@ import {
   createdCartSchema,
   latitudeQuerySchema,
   longitudeQuerySchema,
+  type SetCartCouponRequest,
+  setCartCouponRequestSchema,
+  couponNotApplicableSchema,
   type SetCartItemRequest,
   setCartItemRequestSchema,
   type SetCartLocationRequest,
@@ -205,6 +208,41 @@ export class CartController {
     return toDto(await this.carts.setLocation(token, body.locationId));
   }
 
+  @Put('coupon')
+  @tokenHeader
+  @ApiOperation({
+    summary: 'Apply a coupon code',
+    description:
+      'Public. The code (case does not matter) must apply to the cart now; otherwise `409` with `code: COUPON_NOT_APPLICABLE` and the `reason`, and nothing is saved. One code per cart: a new one replaces the old.',
+  })
+  @ApiResponse({ status: HttpStatus.OK, standardSchema: cartSchema })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(error(HttpStatus.NOT_FOUND, 'Unknown or expired cart'))
+  @ApiResponse({
+    status: HttpStatus.CONFLICT,
+    description: 'The code is unknown or does not apply (`reason`)',
+    standardSchema: couponNotApplicableSchema,
+  })
+  async setCoupon(
+    @CartToken() token: string,
+    @Body({ schema: setCartCouponRequestSchema }) body: SetCartCouponRequest,
+  ): Promise<CartDto> {
+    return toDto(await this.carts.setCoupon(token, body.code));
+  }
+
+  @Delete('coupon')
+  @tokenHeader
+  @ApiOperation({
+    summary: 'Remove the coupon code',
+    description: 'Also succeeds when the cart has no code.',
+  })
+  @ApiResponse({ status: HttpStatus.OK, standardSchema: cartSchema })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(error(HttpStatus.NOT_FOUND, 'Unknown or expired cart'))
+  async removeCoupon(@CartToken() token: string): Promise<CartDto> {
+    return toDto(await this.carts.removeCoupon(token));
+  }
+
   @Put('items/:variantId')
   @tokenHeader
   @ApiOperation({
@@ -263,6 +301,13 @@ function toDto(cart: CartView): CartDto {
     itemTotal: cart.itemTotal.toString(),
     adjustmentTotal: cart.adjustmentTotal.toString(),
     promoTotal: cart.promoTotal.toString(),
+    adjustments: cart.adjustments.map((a) => ({
+      label: a.label,
+      amount: a.amount.toString(),
+      target: a.target,
+      variantId: a.variantId,
+    })),
+    coupon: cart.coupon,
     shipmentTotal: cart.shipmentTotal.toString(),
     total: cart.total.toString(),
     issues: cart.issues,
