@@ -8,6 +8,7 @@ import {
   shipmentMethodSchema,
 } from '../fulfillment/fulfillment.contract.js';
 import type { OrderEvent } from './order-state-machine.js';
+import { stateChangeEntity } from '../state-changes/state-changes.schema.js';
 import {
   adjustmentSource,
   orderChannel,
@@ -348,3 +349,36 @@ export const orderTransitionRequestSchema = z
 export type OrderTransitionRequest = z.infer<
   typeof orderTransitionRequestSchema
 >;
+
+const stateChangeSchema = z
+  .object({
+    id: z.uuid(),
+    entityType: z.enum(stateChangeEntity.enumValues).meta({
+      id: 'StateChangeEntity',
+      description: 'The entity that changed state',
+    }),
+    entityId: z.uuid(),
+    field: z.enum(['state', 'payment_state']).meta({
+      id: 'StateChangeField',
+      description:
+        'Which state machine of the entity moved; `payment_state` only for `order`',
+    }),
+    event: z.string().nullable().meta({
+      description: 'The machine event; null when the entity was created',
+    }),
+    previousState: z.string().nullable().meta({
+      description: 'Null when the entity was created in `nextState`',
+    }),
+    nextState: z.string(),
+    actor: z
+      .object({ id: z.uuid(), name: z.string() })
+      .nullable()
+      .meta({ description: 'The staff user; null for the system or customer' }),
+    createdAt: z.iso.datetime(),
+  })
+  .meta({ id: 'StateChange' });
+
+export const orderHistorySchema = z
+  .object({ items: z.array(stateChangeSchema) })
+  .meta({ id: 'OrderHistory' });
+export type OrderHistoryDto = z.infer<typeof orderHistorySchema>;

@@ -2,9 +2,11 @@ import { Module } from '@nestjs/common';
 import { CartModule } from '../cart/cart.module.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { FulfillmentModule } from '../fulfillment/fulfillment.module.js';
+import { IdentityModule } from '../identity/identity.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { LocationsModule } from '../locations/locations.module.js';
 import { PricingModule } from '../pricing/pricing.module.js';
+import { StateChangesModule } from '../state-changes/state-changes.module.js';
 import { OnlinePaymentGate } from './online-payment-gate.js';
 import { OrderTransitions } from './order-transitions.service.js';
 import { OrdersController } from './orders.controller.js';
@@ -24,9 +26,11 @@ import { PickupExpiry } from './pickup-expiry.service.js';
     CartModule,
     CatalogModule,
     FulfillmentModule,
+    IdentityModule,
     InventoryModule,
     LocationsModule,
     PricingModule,
+    StateChangesModule,
   ],
   controllers: [OrdersController],
   providers: [

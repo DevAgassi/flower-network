@@ -1,5 +1,5 @@
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { DATABASE, type Database } from '../database/database.module.js';
 import {
   type StaffRole,
@@ -54,6 +54,16 @@ export class UsersService {
       .from(users)
       .where(eq(users.email, normalizeEmail(email)));
     return user;
+  }
+
+  /** Display names by user id; unknown ids are absent from the map. */
+  async namesByIds(ids: string[]): Promise<Map<string, string>> {
+    if (!ids.length) return new Map();
+    const rows = await this.db
+      .select({ id: users.id, name: users.name })
+      .from(users)
+      .where(inArray(users.id, ids));
+    return new Map(rows.map((r) => [r.id, r.name]));
   }
 
   async findMember(id: string): Promise<StaffMember | undefined> {

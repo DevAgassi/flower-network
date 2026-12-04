@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AppConfigService } from '../config/app-config.module.js';
 import { OrdersModule } from '../orders/orders.module.js';
+import { StateChangesModule } from '../state-changes/state-changes.module.js';
 import { PaymentEventRetention } from './payment-event-retention.service.js';
 import { PAYMENT_PROVIDER_LIST } from './payment-provider.js';
 import { PaymentReconciliation } from './payment-reconciliation.service.js';
@@ -18,7 +19,7 @@ import { PaymentsService } from './payments.service.js';
  * off. The orders module never imports this one: it reads the config itself.
  */
 @Module({
-  imports: [OrdersModule],
+  imports: [OrdersModule, StateChangesModule],
   controllers: [PaymentsController],
   providers: [
     PaymentsService,

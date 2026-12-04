@@ -131,7 +131,7 @@ An attempt can stay `pending` without `redirect_url` when the process died betwe
 `PaymentsService.settle(paymentId, outcome)` is the **single completion path**; `settleIn(tx, …)` is the same inside a caller's transaction (the webhook uses it). In one transaction it locks the payment row, then:
 
 - if the payment is not `pending`, returns it unchanged: settling twice, or a late or repeated webhook, cannot pay twice or undo a payment;
-- sets `state`, `provider_ref`, `settled_at`;
+- sets `state`, `provider_ref`, `settled_at` and records the change in `state_changes` (event = the outcome, actor `null`; the start insert records `null → pending`), see [State history](../orders/orders.md#state-history);
 - `completed`: `OrderTransitions.recordPayment` adds the amount to the order, applies `pay` once covered and confirms the order ([Orders](../orders/orders.md#ordertransitions));
 - `failed`: logs the reason (`warn`) and `OrderTransitions.recordPaymentFailure` marks the order's payment `failed`.
 

@@ -661,6 +661,50 @@ export const INVARIANTS: readonly Invariant[] = [
     `,
   },
   {
+    name: 'state_changes_match_current',
+    description:
+      'every order (state, payment_state), payment and shipment has state history and its latest next_state equals the current column (ORD-05)',
+    query: sql`
+      with current as (
+        select 'order' as entity_type, id as entity_id, 'state' as field, state::text as state from orders
+        union all
+        select 'order', id, 'payment_state', payment_state::text from orders
+        union all
+        select 'payment', id, 'state', state::text from payments
+        union all
+        select 'shipment', id, 'state', state::text from shipments
+      ),
+      latest as (
+        select distinct on (entity_type, entity_id, field)
+          entity_type::text as entity_type, entity_id, field, next_state
+        from state_changes
+        order by entity_type, entity_id, field, id desc
+      )
+      select c.entity_type, c.entity_id, c.field, c.state as current_state,
+        l.next_state as latest_state
+      from current c
+      left join latest l
+        on l.entity_type = c.entity_type and l.entity_id = c.entity_id and l.field = c.field
+      where l.next_state is distinct from c.state
+    `,
+  },
+  {
+    name: 'state_changes_chain_continuous',
+    description:
+      'the first state change of each entity machine has previous_state null and every next one starts where the prior ended (ORD-05)',
+    query: sql`
+      select entity_type, entity_id, field, id as state_change_id
+      from (
+        select id, entity_type, entity_id, field, previous_state,
+          lag(next_state) over (
+            partition by entity_type, entity_id, field order by id
+          ) as prior_next_state
+        from state_changes
+      ) chain
+      where previous_state is distinct from prior_next_state
+    `,
+  },
+  {
     name: 'online_orders_past_placed_are_paid',
     description:
       'an online order whose state is not placed, cancelled or pickup_expired has payment_state paid (PAY-01)',

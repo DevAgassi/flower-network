@@ -211,6 +211,13 @@
       "when": 1796385873205,
       "tag": "0029_payment_events",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796392015968,
+      "tag": "0030_state_changes",
+      "breakpoints": true
     }
   ]
 }

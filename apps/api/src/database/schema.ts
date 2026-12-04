@@ -14,3 +14,4 @@ export * from '../orders/orders.schema.js';
 export * from '../payments/payments.schema.js';
 export * from '../procurement/procurement.schema.js';
 export * from '../settings/settings.schema.js';
+export * from '../state-changes/state-changes.schema.js';

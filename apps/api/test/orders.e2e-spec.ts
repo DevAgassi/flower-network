@@ -1,8 +1,9 @@
 // Uses the real PostgreSQL and Redis: run `pnpm infra:up` and `pnpm db:migrate`.
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { eq, inArray, like } from 'drizzle-orm';
+import { eq, inArray, like, sql } from 'drizzle-orm';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
@@ -32,6 +33,11 @@ import {
   shipments,
   shippingRates,
 } from '../src/fulfillment/fulfillment.schema.js';
+import { INVARIANTS } from '../src/seed/invariants.js';
+import {
+  type StateChangeRow,
+  stateChanges,
+} from '../src/state-changes/state-changes.schema.js';
 import { payOrder, withPayment } from './payment-helpers.js';
 
 /** Every slug, SKU and location name made here starts with the run's tag. */
@@ -825,6 +831,314 @@ describe('Orders (e2e)', () => {
         200, 409,
       ]);
       expect(await stateOf(number)).toBe('assembling');
+    });
+  });
+
+  describe('state history (ORD-05)', () => {
+    const placedOrder = async (
+      locationId = SHOP,
+      shipment: object = pickup,
+    ) => {
+      const rose = await newVariant();
+      await stock(rose.id, locationId);
+      const { body } = await place(
+        await filledCart(locationId, [{ variantId: rose.id, qty: 1 }]),
+        { contact, shipment },
+      ).expect(201);
+      return body.order.number as string;
+    };
+    const historyOf = async (who: string, number: string) =>
+      (await as(who).get(`/orders/${number}/history`).expect(200)).body
+        .items as {
+        id: string;
+        entityType: string;
+        entityId: string;
+        field: string;
+        event: string | null;
+        previousState: string | null;
+        nextState: string;
+        actor: { id: string; name: string } | null;
+      }[];
+    const rowsOf = async (number: string) => {
+      const [order] = await db
+        .select({ id: orders.id })
+        .from(orders)
+        .where(eq(orders.number, number));
+      return db
+        .select()
+        .from(stateChanges)
+        .where(eq(stateChanges.orderId, order!.id))
+        .orderBy(stateChanges.id);
+    };
+
+    it('writes the creation rows at placement', async () => {
+      const number = await placedOrder();
+      const items = await historyOf('owner', number);
+      const summary = items.map((i) => [
+        i.entityType,
+        i.field,
+        i.previousState,
+        i.nextState,
+        i.event,
+        i.actor,
+      ]);
+      expect(summary).toEqual(
+        expect.arrayContaining([
+          ['order', 'state', null, 'placed', null, null],
+          ['order', 'payment_state', null, 'pending', null, null],
+          ['shipment', 'state', null, 'pending', null, null],
+        ]),
+      );
+      // A pickup paid in the store is confirmed at placement by the system.
+      expect(summary).toContainEqual([
+        'order',
+        'state',
+        'placed',
+        'confirmed',
+        'confirm',
+        null,
+      ]);
+    });
+
+    it('records the staff user and the event of a transition, oldest first', async () => {
+      const number = await placedOrder();
+      await as('florist')
+        .post(`/orders/${number}/transitions`, { event: 'start_assembly' })
+        .expect(200);
+      await as('florist')
+        .post(`/orders/${number}/transitions`, { event: 'mark_ready' })
+        .expect(200);
+      const items = await historyOf('florist', number);
+      const ids = items.map((i) => i.id);
+      expect(ids).toEqual([...ids].sort());
+      const assembly = items.find((i) => i.nextState === 'assembling')!;
+      expect(assembly).toMatchObject({
+        entityType: 'order',
+        previousState: 'confirmed',
+        event: 'start_assembly',
+        actor: { name: 'E2E florist' },
+      });
+      const orderReady = items.find(
+        (i) => i.entityType === 'order' && i.event === 'mark_ready',
+      );
+      expect(orderReady).toMatchObject({
+        previousState: 'assembling',
+        nextState: 'ready_for_pickup',
+        actor: { name: 'E2E florist' },
+      });
+      // The shipment moves with its own event, same actor.
+      expect(
+        items.find((i) => i.entityType === 'shipment' && i.event === 'ready'),
+      ).toMatchObject({
+        previousState: 'pending',
+        nextState: 'ready',
+        actor: { name: 'E2E florist' },
+      });
+    });
+
+    it('writes nothing for a refused transition', async () => {
+      const number = await placedOrder();
+      const before = (await rowsOf(number)).length;
+      await as('florist')
+        .post(`/orders/${number}/transitions`, { event: 'complete' })
+        .expect(409);
+      await as('florist')
+        .post(`/orders/${number}/transitions`, { event: 'dispatch' })
+        .expect(409);
+      expect(await rowsOf(number)).toHaveLength(before);
+    });
+
+    it('records a cancel with the actor and the shipment cancel', async () => {
+      const number = await placedOrder();
+      await as('admin').post(`/orders/${number}/cancel`).expect(200);
+      const items = await historyOf('admin', number);
+      const cancels = items.filter((i) => i.event === 'cancel');
+      expect(cancels.map((i) => i.entityType).sort()).toEqual([
+        'order',
+        'shipment',
+      ]);
+      expect(cancels.every((i) => i.actor?.name === 'E2E admin')).toBe(true);
+    });
+
+    it('limits the history to orders:read and the locations of the user', async () => {
+      const number = await placedOrder(OTHER_SHOP);
+      await http().get(`/orders/${number}/history`).expect(401);
+      await as('courier').get(`/orders/${number}/history`).expect(403);
+      await as('florist').get(`/orders/${number}/history`).expect(403);
+      await as('owner').get(`/orders/${number}/history`).expect(200);
+      await as('owner').get('/orders/R000000000/history').expect(404);
+      await as('owner').get('/orders/bad/history').expect(400);
+    });
+
+    /** Ids of every order, payment and shipment of the orders this file made. */
+    const ourEntityIds = async () => {
+      const orderIds = (
+        await db
+          .select({ id: orders.id })
+          .from(orders)
+          .where(inArray(orders.locationId, [SHOP, OTHER_SHOP]))
+      ).map((o) => o.id);
+      if (!orderIds.length) return new Set<string>();
+      const paymentIds = await db
+        .select({ id: payments.id })
+        .from(payments)
+        .where(inArray(payments.orderId, orderIds));
+      const shipmentIds = await db
+        .select({ id: shipments.id })
+        .from(shipments)
+        .where(inArray(shipments.orderId, orderIds));
+      return new Set([
+        ...orderIds,
+        ...paymentIds.map((p) => p.id),
+        ...shipmentIds.map((s) => s.id),
+      ]);
+    };
+
+    /** Violating `entity_id`s of the ORD-05 invariants, read through `executor`. */
+    const violatingEntities = async (executor: Pick<Database, 'execute'>) => {
+      const found: Record<string, string[]> = {};
+      for (const name of [
+        'state_changes_match_current',
+        'state_changes_chain_continuous',
+      ]) {
+        const invariant = INVARIANTS.find((i) => i.name === name)!;
+        const result = await executor.execute<{ entity_id: string }>(
+          sql`select v.entity_id from (${invariant.query}) v`,
+        );
+        found[name] = result.rows.map((r) => r.entity_id);
+      }
+      return found;
+    };
+
+    /** A paid courier order: order, payment and shipment all moved. */
+    const paidCourierOrder = async () => {
+      const rose = await newVariant();
+      await stock(rose.id, SHOP);
+      const { body } = await place(
+        await filledCart(SHOP, [{ variantId: rose.id, qty: 1 }]),
+        { contact, shipment: courier },
+      ).expect(201);
+      await payOrder(app.getHttpServer(), body.token as string).expect(201);
+      const number = body.order.number as string;
+      await as('florist')
+        .post(`/orders/${number}/transitions`, { event: 'start_assembly' })
+        .expect(200);
+      return number;
+    };
+
+    it('rebuilds one creation row per machine from the current data with the migration backfill', async () => {
+      const number = await paidCourierOrder();
+      const [order] = await db
+        .select()
+        .from(orders)
+        .where(eq(orders.number, number));
+      const [payment] = await db
+        .select()
+        .from(payments)
+        .where(eq(payments.orderId, order!.id));
+      const [shipment] = await db
+        .select()
+        .from(shipments)
+        .where(eq(shipments.orderId, order!.id));
+      // Several rows exist before the rebuild, so the backfill has history to replace.
+      expect((await rowsOf(number)).length).toBeGreaterThan(4);
+
+      const file = await readFile(
+        new URL('../drizzle/0030_state_changes.sql', import.meta.url),
+        'utf8',
+      );
+      const backfill = file
+        .slice(file.indexOf('-- Backfill'))
+        .split('--> statement-breakpoint')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      expect(backfill.length).toBeGreaterThanOrEqual(5);
+
+      class Rollback extends Error {}
+      let rebuilt: StateChangeRow[] = [];
+      let violations: Record<string, string[]> = {};
+      await db
+        .transaction(async (tx) => {
+          await tx.execute(sql`delete from state_changes`);
+          for (const statement of backfill) {
+            await tx.execute(sql.raw(statement));
+          }
+          rebuilt = await tx
+            .select()
+            .from(stateChanges)
+            .where(eq(stateChanges.orderId, order!.id));
+          violations = await violatingEntities(tx);
+          throw new Rollback();
+        })
+        .catch((error: unknown) => {
+          if (!(error instanceof Rollback)) throw error;
+        });
+
+      const expected = [
+        ['order', order!.id, 'state', order!.state, order!.placedAt],
+        [
+          'order',
+          order!.id,
+          'payment_state',
+          order!.paymentState,
+          order!.placedAt,
+        ],
+        ['payment', payment!.id, 'state', payment!.state, payment!.createdAt],
+        [
+          'shipment',
+          shipment!.id,
+          'state',
+          shipment!.state,
+          shipment!.createdAt,
+        ],
+      ] as const;
+      expect(rebuilt).toHaveLength(expected.length);
+      for (const [entityType, entityId, field, state, at] of expected) {
+        const rows = rebuilt.filter(
+          (r) =>
+            r.entityType === entityType &&
+            r.entityId === entityId &&
+            r.field === field,
+        );
+        expect(rows).toHaveLength(1);
+        const row = rows[0]!;
+        expect(row).toMatchObject({
+          previousState: null,
+          nextState: state,
+          event: null,
+          userId: null,
+        });
+        // Version nibble 7, variant bits 10xx, creation time in the first 48 bits.
+        expect(row.id).toMatch(
+          /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+        );
+        // Both the backfill and the driver's Date drop the microseconds.
+        const embedded = parseInt(row.id.replaceAll('-', '').slice(0, 12), 16);
+        expect(embedded).toBe(at.getTime());
+      }
+      // Concurrent files keep writing history, so only this file's entities are judged.
+      const ours = await ourEntityIds();
+      for (const [name, entityIds] of Object.entries(violations)) {
+        expect(
+          entityIds.filter((id) => ours.has(id)),
+          name,
+        ).toEqual([]);
+      }
+      // The rollback left the real history untouched.
+      expect((await rowsOf(number)).length).toBeGreaterThan(4);
+    });
+
+    it('holds the history invariants on the live data of this file', async () => {
+      await paidCourierOrder();
+      await placedOrder();
+      const ours = await ourEntityIds();
+      const violations = await violatingEntities(db);
+      for (const [name, entityIds] of Object.entries(violations)) {
+        expect(
+          entityIds.filter((id) => ours.has(id)),
+          name,
+        ).toEqual([]);
+      }
     });
   });
 });

@@ -36,6 +36,8 @@ import {
   type ListOrdersQuery,
   listOrdersQuerySchema,
   ORDER_TOKEN_HEADER,
+  type OrderHistoryDto,
+  orderHistorySchema,
   orderNumberSchema,
   type OrderPageDto,
   orderPageSchema,
@@ -226,6 +228,41 @@ export class OrdersController {
     @Param('number', { schema: orderNumberSchema }) number: string,
   ): Promise<StaffOrderDto> {
     return toStaffDto(await this.orders.byNumber(user, number), user);
+  }
+
+  @Get(':number/history')
+  @ApiBearerAuth()
+  @RequirePermission('orders:read')
+  @ApiOperation({
+    summary: 'State changes of an order, oldest first',
+    description:
+      'The order, its payments and its shipment: who moved each state machine and when. Not paginated: one order has a bounded number of transitions.',
+  })
+  @ApiResponse({ status: HttpStatus.OK, standardSchema: orderHistorySchema })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(error(HttpStatus.UNAUTHORIZED))
+  @ApiResponse(error(HttpStatus.FORBIDDEN))
+  @ApiResponse(error(HttpStatus.NOT_FOUND))
+  async history(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('number', { schema: orderNumberSchema }) number: string,
+  ): Promise<OrderHistoryDto> {
+    const { changes, names } = await this.orders.history(user, number);
+    return {
+      items: changes.map((c) => ({
+        id: c.id,
+        entityType: c.entityType,
+        entityId: c.entityId,
+        field: c.field,
+        event: c.event,
+        previousState: c.previousState,
+        nextState: c.nextState,
+        actor: c.userId
+          ? { id: c.userId, name: names.get(c.userId) ?? '' }
+          : null,
+        createdAt: c.createdAt.toISOString(),
+      })),
+    };
   }
 
   @Post(':number/transitions')

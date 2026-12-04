@@ -9,6 +9,16 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+## 2026-12-04 · PostgreSQL 17 has no `uuidv7()`, so the history backfill needed its own ids (ORD-05)
+
+**Symptom.** The migration that backfills `state_changes` for existing orders had no way to make ids that sort like the ones the application creates.
+
+**Cause.** Primary keys are UUIDv7 made in the application (`uuid` package). PostgreSQL 17 has no `uuidv7()`; `gen_random_uuid()` is random, so backfilled rows would sort among new ones and the timeline would be out of order.
+
+**Fix.** [`0030_state_changes.sql`](../../../apps/api/drizzle/0030_state_changes.sql) defines a `pg_temp` function that builds a v7-shaped id: the entity's creation time in the first 48 bits, version 7, random bits after. Backfilled ids sort by entity creation time and before every later row. The milliseconds are `floor(extract(epoch …) * 1000)`: a plain `::bigint` cast rounds the microseconds, so the id was 1 ms ahead of the time the driver returns (the e2e check caught it).
+
+**Lesson.** A migration that creates rows with time-ordered ids builds them in SQL from the entity's own time; it must not use `gen_random_uuid()`.
+
 ## 2026-12-03 · Order e2e specs broke when sales began to need batches (ORD-03)
 
 **Symptom.** After ORD-03 the existing order e2e specs failed: `complete` answered 500, and the cleanup failed on a foreign key.

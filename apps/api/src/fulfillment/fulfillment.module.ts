@@ -4,6 +4,7 @@ import { DeliverySlotsController } from './delivery-slots.controller.js';
 import { DeliverySlotsService } from './delivery-slots.service.js';
 import { DeliveryZonesController } from './delivery-zones.controller.js';
 import { DeliveryZonesService } from './delivery-zones.service.js';
+import { StateChangesModule } from '../state-changes/state-changes.module.js';
 import { ShipmentsService } from './shipments.service.js';
 
 /**
@@ -14,7 +15,7 @@ import { ShipmentsService } from './shipments.service.js';
  * or carts itself.
  */
 @Module({
-  imports: [LocationsModule],
+  imports: [LocationsModule, StateChangesModule],
   controllers: [DeliveryZonesController, DeliverySlotsController],
   providers: [ShipmentsService, DeliveryZonesService, DeliverySlotsService],
   exports: [ShipmentsService, DeliveryZonesService, DeliverySlotsService],

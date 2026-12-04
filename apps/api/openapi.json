@@ -8961,6 +8961,89 @@
         "x-required-permission": "orders:read"
       }
     },
+    "/orders/{number}/history": {
+      "get": {
+        "description": "The order, its payments and its shipment: who moved each state machine and when. Not paginated: one order has a bounded number of transitions.",
+        "operationId": "Orders_history",
+        "parameters": [
+          {
+            "name": "number",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^R[0-9]{9}$",
+              "example": "R123456789"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderHistory"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `orders:read` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "State changes of an order, oldest first",
+        "tags": [
+          "orders"
+        ],
+        "x-required-permission": "orders:read"
+      }
+    },
     "/orders/{number}/transitions": {
       "post": {
         "description": "Applies a state machine event and moves the shipment with it; `409` when the event is not allowed from the current state (also for the loser of two concurrent calls) or for the shipment method (`mark_ready` is pickup only, `dispatch` courier only). Returns the updated order.",
@@ -16262,6 +16345,109 @@
           "cost"
         ],
         "additionalProperties": false
+      },
+      "OrderHistory": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StateChange"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "StateChange": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "entityType": {
+            "$ref": "#/components/schemas/StateChangeEntity"
+          },
+          "entityId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "field": {
+            "$ref": "#/components/schemas/StateChangeField"
+          },
+          "event": {
+            "nullable": true,
+            "description": "The machine event; null when the entity was created",
+            "type": "string"
+          },
+          "previousState": {
+            "nullable": true,
+            "description": "Null when the entity was created in `nextState`",
+            "type": "string"
+          },
+          "nextState": {
+            "type": "string"
+          },
+          "actor": {
+            "nullable": true,
+            "description": "The staff user; null for the system or customer",
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "entityType",
+          "entityId",
+          "field",
+          "event",
+          "previousState",
+          "nextState",
+          "actor",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "StateChangeEntity": {
+        "type": "string",
+        "enum": [
+          "order",
+          "payment",
+          "shipment"
+        ],
+        "description": "The entity that changed state"
+      },
+      "StateChangeField": {
+        "type": "string",
+        "enum": [
+          "state",
+          "payment_state"
+        ],
+        "description": "Which state machine of the entity moved; `payment_state` only for `order`"
       },
       "OrderTransitionRequest": {
         "type": "object",
