@@ -42,13 +42,16 @@ flowchart LR
   rec -->|settleFromStatus| svc
   svc -->|lockAwaitingPayment, recordPayment, recordPaymentFailure| tr[OrderTransitions<br/>orders]
   svc --> db[(payments, payment_events)]
-  tr --> odb[(orders)]
+  tr -->|recordPayment| upd[OrderUpdater<br/>orders]
+  upd --> odb[(orders)]
+  tr --> odb
+  svc -. registers reader .-> upd
   cron[PaymentExpiry cron] -->|cancel, system| tr
 ```
 
 ## Rules
 
-- The payments module never writes `orders`: `payment_total`, `payment_state` and the automatic confirm go through `OrderTransitions` ([Orders](../orders/orders.md#ordertransitions)).
+- The payments module never writes `orders`: `payment_state` and the automatic confirm go through `OrderTransitions`, `payment_total` through `OrderUpdater` ([Orders](../orders/orders.md#ordertransitions), [OrderUpdater](../orders/orders.md#orderupdater)). `PaymentsService` registers the reader of completed payments in `OrderPaymentTotals` at start-up, so orders never query `payments`.
 - The provider is never called inside a database transaction.
 - One completion path: `PaymentsService.settle`. The provider's immediate answer, the webhook and reconciliation all end in it (`settleIn` inside a transaction).
 - At most one `pending` payment per order.

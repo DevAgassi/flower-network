@@ -41,7 +41,7 @@ The sources match `order_adjustments.source_type` (init.md §4.5.6).
 | `adjustmentTotal` | `Σ applied non-shipping adjustments` (promotion + manual)             |
 | `total`           | `itemTotal + shipmentTotal + adjustmentTotal` (`≥ 0`)                 |
 
-These are the numbers ORD-06 will store on `orders`. Lines and adjustments come back in input order; each adjustment has the applied `amount` and the `requestedAmount`.
+These are the numbers orders store: placement writes them from `quote`, and `OrderUpdater` (ORD-06) recomputes them with `calculatePrice` (through `recalculateOrder`, snapshot prices and each adjustment's requested amount). Lines and adjustments come back in input order; each adjustment has the applied `amount` and the `requestedAmount`.
 
 ## Clamping
 

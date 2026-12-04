@@ -101,6 +101,7 @@ describe('buildOrderRows', () => {
           sourceId: 'promo-1',
           label: 'Rose -50%',
           amount: -18000n,
+          requestedAmount: -18000n,
         },
       },
       {
@@ -112,6 +113,7 @@ describe('buildOrderRows', () => {
           label: 'Goodwill',
           // Only what was left after the line discount: 45100 - 18000.
           amount: -27100n,
+          requestedAmount: -999999n,
         },
       },
     ]);
@@ -166,6 +168,7 @@ describe('buildOrderRows', () => {
           sourceId: null,
           label: 'Delivery',
           amount: 15000n,
+          requestedAmount: 15000n,
         },
       },
     ]);

@@ -22,6 +22,7 @@ import {
   OrderTransitions,
 } from '../orders/order-transitions.service.js';
 import { OnlinePaymentGate } from '../orders/online-payment-gate.js';
+import { OrderPaymentTotals } from '../orders/order-payment-totals.js';
 import { StateChanges } from '../state-changes/state-changes.service.js';
 import { MoneySourceRegistry } from '../settings/money-source.registry.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -86,6 +87,7 @@ export class PaymentsService implements OnModuleInit {
     private readonly moneySources: MoneySourceRegistry,
     private readonly config: AppConfigService,
     private readonly onlinePayment: OnlinePaymentGate,
+    private readonly paymentTotals: OrderPaymentTotals,
     private readonly stateChanges: StateChanges,
     registry: Registry,
   ) {
@@ -102,6 +104,18 @@ export class PaymentsService implements OnModuleInit {
     this.onlinePayment.register(
       async () => (await this.methods()).providers.length > 0,
     );
+    // `orders.payment_total` is what the order's completed payments add up to.
+    this.paymentTotals.register(async (tx, orderId) => {
+      const [row] = await tx
+        .select({
+          paid: sql<string>`coalesce(sum(${payments.amount}), 0)::text`,
+        })
+        .from(payments)
+        .where(
+          and(eq(payments.orderId, orderId), eq(payments.state, 'completed')),
+        );
+      return BigInt(row!.paid);
+    });
     // Payment amounts are in the network currency: any payment locks it.
     this.moneySources.register('payments', async () => {
       const rows = await this.db
@@ -514,12 +528,7 @@ export class PaymentsService implements OnModuleInit {
       userId: null,
     });
     if (outcome.status === 'completed') {
-      await this.transitions.recordPayment(
-        tx,
-        payment.orderId,
-        payment.amount,
-        null,
-      );
+      await this.transitions.recordPayment(tx, payment.orderId, null);
     } else {
       // The reason comes from the provider, not from the customer.
       this.logger.warn(`Payment ${payment.id} failed: ${outcome.reason}`);
