@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CartModule } from '../cart/cart.module.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
+import { CustomersModule } from '../customers/customers.module.js';
 import { FulfillmentModule } from '../fulfillment/fulfillment.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
@@ -34,6 +35,7 @@ import { PickupExpiry } from './pickup-expiry.service.js';
     InventoryModule,
     LocationsModule,
     NotificationsModule,
+    CustomersModule,
     PricingModule,
     StateChangesModule,
   ],

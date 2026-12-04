@@ -8,7 +8,7 @@ import {
   NotFoundException,
   type OnModuleInit,
 } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { AppConfigService } from '../config/app-config.module.js';
 import { CartService, hashCartToken } from '../cart/cart.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
@@ -35,6 +35,7 @@ import type { AuthenticatedUser } from '../identity/authenticated-user.js';
 import { UsersService } from '../identity/users.service.js';
 import { assertLocationAccess } from '../identity/location-scope.js';
 import { StockReservations } from '../inventory/stock-reservations.service.js';
+import type { ShipmentMethod } from '../fulfillment/fulfillment.schema.js';
 import { toPage } from '../openapi/pagination.contract.js';
 import {
   PriceCalculator,
@@ -155,6 +156,7 @@ export class OrdersService implements OnModuleInit {
     shipment: ShipmentChoice,
     paymentMethod: OrderPaymentMethod,
     localeTag?: string,
+    customerId?: string,
   ): Promise<{ token: string; view: OrderView }> {
     let locale: string | null = null;
     if (localeTag !== undefined) {
@@ -251,6 +253,7 @@ export class OrdersService implements OnModuleInit {
         channel: 'online',
         locationId: checkout.locationId,
         cartTokenHash,
+        customerId: customerId ?? null,
         locale,
         placedAt,
         paymentMethod,
@@ -425,6 +428,50 @@ export class OrdersService implements OnModuleInit {
       );
       return this.view(tx, order);
     });
+  }
+
+  /**
+   * The customer's orders, newest first: the ones placed while signed in
+   * and the guest orders (no customer) with the customer's verified email as
+   * the contact. Never another customer's order.
+   */
+  async listForCustomer(
+    customer: { id: string; email: string },
+    query: { limit: number; cursor?: string },
+  ): Promise<{
+    items: (OrderRow & { method: ShipmentMethod })[];
+    nextCursor: string | null;
+  }> {
+    const rows = await this.db
+      .select()
+      .from(orders)
+      .where(
+        and(
+          or(
+            eq(orders.customerId, customer.id),
+            and(
+              isNull(orders.customerId),
+              sql`lower(${orders.contactEmail}) = ${customer.email.toLowerCase()}`,
+            ),
+          ),
+          query.cursor ? lt(orders.id, query.cursor) : undefined,
+        ),
+      )
+      .orderBy(desc(orders.id))
+      .limit(query.limit + 1);
+    const page = toPage(rows, query.limit);
+    const methods = await this.shipments.methodsForOrders(
+      this.db,
+      page.items.map((o) => o.id),
+    );
+    return {
+      items: page.items.map((o) => {
+        const method = methods.get(o.id);
+        if (!method) throw new Error(`Order ${o.id} has no shipment`);
+        return { ...o, method };
+      }),
+      nextCursor: page.nextCursor,
+    };
   }
 
   /** Newest first, limited to the locations the user works with. */

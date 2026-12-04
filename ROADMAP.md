@@ -132,6 +132,8 @@ flowchart TB
     E_INV_S4["INV · Reconciliation"]
     E_PLT_S4["PLT · Load tests, deploy, setup"]
     E_ADM_S4["ADM · Docs editing"]
+    E_IAM_S4["IAM · Customer accounts, more"]
+    E_NTF_S4["NTF · SMS & Viber"]
     E_AI_S4["AI · Assistant"]
   end
 
@@ -143,7 +145,7 @@ flowchart TB
   classDef blocked fill:#fecaca,stroke:#b91c1c,color:#111827
 
   %% status:start
-  class E_PLT_S1,E_IAM_S1,E_LOC_S2,E_PLT_S2,E_CAT_S2,E_PRC_S2,E_INV_S2,E_ADM_S2,E_STF_S3,E_CRT_S3,E_ORD_S3,E_PAY_S3,E_FUL_S3,E_NTF_S3,E_IAM_S3,E_INV_S3,E_PRI_S3,E_PLT_S3,E_POS_S4,E_FSC_S4,E_ORD_S4,E_PAY_S4,E_ANL_S4,E_INV_S4,E_PLT_S4,E_ADM_S4,E_AI_S4 todo
+  class E_PLT_S1,E_IAM_S1,E_LOC_S2,E_PLT_S2,E_CAT_S2,E_PRC_S2,E_INV_S2,E_ADM_S2,E_STF_S3,E_CRT_S3,E_ORD_S3,E_PAY_S3,E_FUL_S3,E_NTF_S3,E_IAM_S3,E_INV_S3,E_PRI_S3,E_PLT_S3,E_POS_S4,E_FSC_S4,E_ORD_S4,E_PAY_S4,E_ANL_S4,E_INV_S4,E_PLT_S4,E_ADM_S4,E_AI_S4,E_IAM_S4,E_NTF_S4 todo
   %% status:end
 ```
 
@@ -178,6 +180,8 @@ flowchart TB
 | E_INV_S4 | Reconciliation | [#21](https://github.com/DevAgassi/flower-network/issues/21) |
 | E_PLT_S4 | Load tests, deploy, setup | [#22](https://github.com/DevAgassi/flower-network/issues/22) |
 | E_ADM_S4 | Docs editing | [#110](https://github.com/DevAgassi/flower-network/issues/110) |
+| E_IAM_S4 | Customer accounts, more | [#179](https://github.com/DevAgassi/flower-network/issues/179) |
+| E_NTF_S4 | SMS & Viber | [#180](https://github.com/DevAgassi/flower-network/issues/180) |
 | E_AI_S4 | Assistant | [#111](https://github.com/DevAgassi/flower-network/issues/111) |
 <!-- epics:end -->
 
@@ -257,7 +261,7 @@ The `Issue` column is filled in once the issue is created.
 | FUL-04 | E_FUL_S3 | Recipient fields, card message, anonymous delivery | FUL-01 | done | [#59](https://github.com/DevAgassi/flower-network/issues/59) |
 | NTF-01 | E_NTF_S3 | ADR-5: `NotificationChannel` interface, templates | PLT-04 | done | [#65](https://github.com/DevAgassi/flower-network/issues/65) |
 | NTF-02 | E_NTF_S3 | Order & shipment status triggers | NTF-01, ORD-02 | done | [#66](https://github.com/DevAgassi/flower-network/issues/66) |
-| IAM-03 | E_IAM_S3 | ADR-3: guest checkout by phone, optional customer account | IAM-01 | todo | [#67](https://github.com/DevAgassi/flower-network/issues/67) |
+| IAM-03 | E_IAM_S3 | ADR-3: guest checkout by phone, optional customer account | IAM-01 | done | [#67](https://github.com/DevAgassi/flower-network/issues/67) |
 | PLT-16 | E_PLT_S3 | Translatable catalog and location content (ADR-13) | PLT-15, CAT-01, CAT-02, CAT-03, LOC-01 | done | [#113](https://github.com/DevAgassi/flower-network/issues/113) |
 | PLT-19 | E_PLT_S3 | Multi-currency: changeable base currency, secondary currencies | PLT-17, CAT-04, PRC-02 | todo | [#147](https://github.com/DevAgassi/flower-network/issues/147) |
 
@@ -289,3 +293,9 @@ The `Issue` column is filled in once the issue is created.
 | AI-02 | E_AI_S4 | Storefront AI chat (hidden while AI is off) | AI-01, PLT-15 | todo | [#116](https://github.com/DevAgassi/flower-network/issues/116) |
 | AI-03 | E_AI_S4 | Assistant eval set: choose model and settings by measured quality and cost | AI-02 | todo | [#117](https://github.com/DevAgassi/flower-network/issues/117) |
 | AI-04 | E_AI_S4 | Staff assistant in the admin: answers from `docs/` filtered by the user's role, with links | AI-01, ADM-04 | todo | [#118](https://github.com/DevAgassi/flower-network/issues/118) |
+| IAM-04 | E_IAM_S4 | Captcha on customer sign-in (Cloudflare Turnstile or Google reCAPTCHA) | IAM-03 | todo | [#181](https://github.com/DevAgassi/flower-network/issues/181) |
+| NTF-03 | E_NTF_S4 | SMS / Viber notification channel | NTF-01 | todo | [#182](https://github.com/DevAgassi/flower-network/issues/182) |
+| IAM-05 | E_IAM_S4 | Customer sign-in by phone: one-time link by SMS / Viber | IAM-03, NTF-03 | todo | [#183](https://github.com/DevAgassi/flower-network/issues/183) |
+| IAM-06 | E_IAM_S4 | Saved delivery addresses and recipients in the customer account | IAM-03, FUL-04 | todo | [#184](https://github.com/DevAgassi/flower-network/issues/184) |
+| IAM-07 | E_IAM_S4 | Cart tied to the customer account (across devices) | IAM-03, CRT-01 | todo | [#185](https://github.com/DevAgassi/flower-network/issues/185) |
+| IAM-08 | E_IAM_S4 | Customers screen in the admin: list, search, orders | IAM-03, ADM-01 | todo | [#186](https://github.com/DevAgassi/flower-network/issues/186) |

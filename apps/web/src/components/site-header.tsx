@@ -2,6 +2,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslations } from 'use-intl';
 import { categorySplat, childTaxons } from '#/catalog/catalog-paths';
 import { localeRoute } from '#/catalog/locale-data';
+import { useCustomerQuery } from '#/account/use-customer';
 import { useCartQuery } from '#/cart/use-cart';
 import { LanguageSwitcher } from './language-switcher';
 
@@ -11,6 +12,7 @@ export function SiteHeader() {
   const { locale, taxonomies } = localeRoute.useLoaderData();
   const navigate = useNavigate();
   const { data: cart } = useCartQuery(locale);
+  const { data: customer } = useCustomerQuery();
   const lines = cart?.items.length ?? 0;
 
   return (
@@ -60,6 +62,23 @@ export function SiteHeader() {
             </span>
           )}
         </Link>
+        {customer ? (
+          <Link
+            to="/$locale/account"
+            params={{ locale }}
+            className="rounded border px-3 py-1"
+          >
+            {t('account')}
+          </Link>
+        ) : (
+          <Link
+            to="/$locale/account/sign-in"
+            params={{ locale }}
+            className="rounded border px-3 py-1"
+          >
+            {t('signIn')}
+          </Link>
+        )}
         <LanguageSwitcher />
       </div>
       <nav

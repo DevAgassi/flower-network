@@ -1,0 +1,92 @@
+import { exactLocale } from '@flower/i18n';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { eq, sql } from 'drizzle-orm';
+import { AppConfigService } from '../config/app-config.module.js';
+import { DATABASE, type Database } from '../database/database.module.js';
+import { CustomerSessionStore } from './customer-session.store.js';
+import type { UpdateCustomerBody } from './customers.contract.js';
+import { type CustomerRow, customers } from './customers.schema.js';
+
+/** The customers table: sign-in upsert, profile, deletion. */
+@Injectable()
+export class CustomersService {
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    private readonly sessions: CustomerSessionStore,
+    private readonly config: AppConfigService,
+  ) {}
+
+  async find(id: string): Promise<CustomerRow | undefined> {
+    const [row] = await this.db
+      .select()
+      .from(customers)
+      .where(eq(customers.id, id));
+    return row;
+  }
+
+  /**
+   * The customer of a verified email, created on the first sign-in; the
+   * sign-in time is set either way.
+   */
+  async signIn(email: string): Promise<CustomerRow> {
+    const [row] = await this.db
+      .insert(customers)
+      .values({ email, lastLoginAt: new Date() })
+      .onConflictDoUpdate({
+        target: customers.email,
+        set: { lastLoginAt: sql`now()` },
+      })
+      .returning();
+    return row!;
+  }
+
+  /** `400` for a locale outside LOCALES; stored as written there. */
+  async update(id: string, body: UpdateCustomerBody): Promise<CustomerRow> {
+    let locale: string | null | undefined;
+    if (body.locale !== undefined) {
+      locale = null;
+      if (body.locale !== null) {
+        const supported = this.config.get('LOCALES', { infer: true });
+        const exact = exactLocale(body.locale, supported);
+        if (!exact) {
+          throw new BadRequestException(
+            `Unsupported locale; supported: ${supported.join(', ')}`,
+          );
+        }
+        locale = exact;
+      }
+    }
+    const changes = {
+      name: body.name,
+      phone: body.phone,
+      locale,
+    };
+    const hasChanges = Object.values(changes).some((v) => v !== undefined);
+    if (!hasChanges) {
+      const current = await this.find(id);
+      if (!current) throw new NotFoundException('Customer not found');
+      return current;
+    }
+    const [row] = await this.db
+      .update(customers)
+      .set(changes)
+      .where(eq(customers.id, id))
+      .returning();
+    if (!row) throw new NotFoundException('Customer not found');
+    return row;
+  }
+
+  /**
+   * Deletes the account and ends its sessions. The customer's orders stay as
+   * guest orders (`orders.customer_id` is set to null by the foreign key).
+   */
+  async delete(id: string): Promise<void> {
+    await this.db.delete(customers).where(eq(customers.id, id));
+    await this.sessions.revokeAll(id);
+  }
+}

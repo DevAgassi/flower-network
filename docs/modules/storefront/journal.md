@@ -32,3 +32,19 @@ Problems we hit, why they happened and how we solved them. Newest first. Entries
 - **Cause:** `I18nState.messages` is the generic `Messages` type, so use-intl cannot derive keys. React's `useTranslations` gets them from the `AppConfig` augmentation instead.
 - **Fix:** `translatorOf` casts the merged catalog to `EnglishMessages` (catalogs are merged over English, so the keys exist) in [`locale-data.ts`](../../../apps/web/src/catalog/locale-data.ts).
 - **Lesson:** outside React, pass a typed catalog to `createTranslator`.
+
+### Sign-in `redirect` kept the unsanitized value
+
+- **When:** 2026-12-04 · IAM-03 (#67)
+- **Symptom:** after signing in from `/uk/account/sign-in?redirect=//evil.example` the browser landed on `/evil.example` of the storefront, although `validateSearch` drops anything starting with `//`.
+- **Cause:** TanStack Router merges a route's `validateSearch` result over the search of its parents, and the root route has no `validateSearch`, so it carries the raw query. Leaving the key out of the result kept the raw value; `useSearch()` returned it.
+- **Fix:** [`sign-in.tsx`](../../../apps/web/src/routes/$locale/account/sign-in.tsx) always returns the key (`undefined` when unsafe) and checks the value again before `navigate`.
+- **Lesson:** a `validateSearch` that rejects a value must return the key as `undefined`, never omit it. Check redirect targets where they are used, too.
+
+### Sign-in confirm page called every link invalid in development
+
+- **When:** 2026-12-04 · IAM-03 (#67)
+- **Symptom:** in `pnpm dev`, opening a valid sign-in link showed "The link is invalid or has expired" at once.
+- **Cause:** React StrictMode runs effects twice in development. The first run read the token from the fragment and removed the fragment with `history.replaceState`; the second run found no fragment and marked the link invalid.
+- **Fix:** the effect in [`sign-in_.confirm.tsx`](../../../apps/web/src/routes/$locale/account/sign-in_.confirm.tsx) returns early once the token is read.
+- **Lesson:** an effect that consumes something one-shot (a URL fragment, a one-time value) must be idempotent: check whether it already ran.

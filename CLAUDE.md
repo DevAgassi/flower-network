@@ -51,6 +51,7 @@ apps/api/src/
   outbox/                 AppOutboxModule (@nestjs/outbox, schema nest_outbox), inbox retention
   redis/                  RedisModule: REDIS token (ioredis)
   identity/               staff, sessions, roles/permissions, global AuthGuard
+  customers/              storefront accounts: email-link sign-in, customer sessions (X-Customer-Token), profile
   settings/               network settings (currency, country, time zone, language), money-source registry
   i18n/                   content translations: ContentLocales, translation read/write helpers, locale query
   state-changes/          StateChanges: history of order, payment and shipment transitions (table state_changes)

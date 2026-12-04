@@ -99,7 +99,7 @@ An empty value (`FOO=` in `.env`) counts as not set. `apps/admin` reads `API_URL
 
 ### `TRUST_PROXY`
 
-A comma-separated list of `loopback`, `linklocal`, `uniquelocal`, IP addresses, or CIDR subnets with a prefix of at least 1 (`10.0.0.0/8`), or `off`. The default is `loopback` outside production and `off` in production, where the admin server and reverse proxy must be listed explicitly. Rejected at startup, because they make a header any client can forge trusted: hop counts (`1`), `true`/`false`, `/0` subnets and IPv6 zone ids (`fe80::1%eth0`). Why it exists: [Sign-in and sessions](../identity/sessions.md#login-limits).
+A comma-separated list of `loopback`, `linklocal`, `uniquelocal`, IP addresses, or CIDR subnets with a prefix of at least 1 (`10.0.0.0/8`), or `off`. The default is `loopback` outside production and `off` in production, where the admin server, the storefront server (it forwards the visitor's address, [customers](../customers/README.md#limits)) and the reverse proxy must be listed explicitly. Rejected at startup, because they make a header any client can forge trusted: hop counts (`1`), `true`/`false`, `/0` subnets and IPv6 zone ids (`fe80::1%eth0`). Why it exists: [Sign-in and sessions](../identity/sessions.md#login-limits).
 
 ## How it works
 

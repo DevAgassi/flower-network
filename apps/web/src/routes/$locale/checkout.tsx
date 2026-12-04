@@ -8,6 +8,7 @@ import {
 import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
+import { getCustomer } from '#/account/account.functions';
 import { getCart, getStoreLocations } from '#/cart/cart.functions';
 import { useInvalidateCart } from '#/cart/use-cart';
 import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
@@ -42,13 +43,16 @@ export const Route = createFileRoute('/$locale/checkout')({
     const data = { locale };
     const cart = await getCart({ data });
     if (!cart || !cart.checkoutReady) throw toCart();
-    const [stores, options, slots, map, payments] = await Promise.all([
-      getStoreLocations({ data }),
-      getShippingOptions({ data }),
-      getDeliverySlots({ data }),
-      getMapConfig(),
-      getPaymentMethods(),
-    ]);
+    const [stores, options, slots, map, payments, customer] = await Promise.all(
+      [
+        getStoreLocations({ data }),
+        getShippingOptions({ data }),
+        getDeliverySlots({ data }),
+        getMapConfig(),
+        getPaymentMethods(),
+        getCustomer(),
+      ],
+    );
     const store = stores.find((s) => s.id === cart.locationId);
     if (!store || options.status !== 'ok' || slots.status !== 'ok') {
       throw toCart();
@@ -60,6 +64,7 @@ export const Route = createFileRoute('/$locale/checkout')({
       groups: slots.groups,
       map,
       payments,
+      customer,
     };
   },
   head: ({ matches }) => {
@@ -89,9 +94,10 @@ function Checkout() {
   const place = useServerFn(placeOrder);
   const pay = useServerFn(startPayment);
 
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
+  // A signed-in customer's profile prefills the empty contact fields; all stay editable.
+  const [name, setName] = useState(initial.customer?.name ?? '');
+  const [phone, setPhone] = useState(initial.customer?.phone ?? '');
+  const [email, setEmail] = useState(initial.customer?.email ?? '');
   const [method, setMethod] = useState<'pickup' | 'courier'>('pickup');
   const [address, setAddress] = useState('');
   const [point, setPoint] = useState<MapPoint | null>(null);

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { Database, Transaction } from '../database/database.module.js';
 import { DeliverySlotsService } from './delivery-slots.service.js';
 import {
@@ -173,6 +173,19 @@ export class ShipmentsService {
       await this.deliverySlots.release(tx, shipment.deliverySlotId);
     }
     return { applied: true, shipment: updated! };
+  }
+
+  /** The shipment method of each order, for lists; orders without one are absent. */
+  async methodsForOrders(
+    db: Database | Transaction,
+    orderIds: readonly string[],
+  ): Promise<Map<string, ShipmentMethod>> {
+    if (!orderIds.length) return new Map();
+    const rows = await db
+      .select({ orderId: shipments.orderId, method: shipments.method })
+      .from(shipments)
+      .where(inArray(shipments.orderId, [...orderIds]));
+    return new Map(rows.map((r) => [r.orderId, r.method]));
   }
 
   /**

@@ -17,9 +17,12 @@ import { Route as LocaleIndexRouteImport } from './routes/$locale/index'
 import { Route as LocaleCartRouteImport } from './routes/$locale/cart'
 import { Route as LocaleCheckoutRouteImport } from './routes/$locale/checkout'
 import { Route as LocaleProductsRouteImport } from './routes/$locale/products'
+import { Route as LocaleAccountIndexRouteImport } from './routes/$locale/account/index'
+import { Route as LocaleAccountSignInRouteImport } from './routes/$locale/account/sign-in'
 import { Route as LocaleCSplatRouteImport } from './routes/$locale/c/$'
 import { Route as LocaleOrdersTokenRouteImport } from './routes/$locale/orders/$token'
 import { Route as LocalePSlugRouteImport } from './routes/$locale/p/$slug'
+import { Route as LocaleAccountSignInConfirmRouteImport } from './routes/$locale/account/sign-in_.confirm'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -61,6 +64,16 @@ const LocaleProductsRoute = LocaleProductsRouteImport.update({
   path: '/products',
   getParentRoute: () => LocaleRouteRoute,
 } as any)
+const LocaleAccountIndexRoute = LocaleAccountIndexRouteImport.update({
+  id: '/account/',
+  path: '/account/',
+  getParentRoute: () => LocaleRouteRoute,
+} as any)
+const LocaleAccountSignInRoute = LocaleAccountSignInRouteImport.update({
+  id: '/account/sign-in',
+  path: '/account/sign-in',
+  getParentRoute: () => LocaleRouteRoute,
+} as any)
 const LocaleCSplatRoute = LocaleCSplatRouteImport.update({
   id: '/c/$',
   path: '/c/$',
@@ -76,6 +89,12 @@ const LocalePSlugRoute = LocalePSlugRouteImport.update({
   path: '/p/$slug',
   getParentRoute: () => LocaleRouteRoute,
 } as any)
+const LocaleAccountSignInConfirmRoute =
+  LocaleAccountSignInConfirmRouteImport.update({
+    id: '/account/sign-in_/confirm',
+    path: '/account/sign-in/confirm',
+    getParentRoute: () => LocaleRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -86,9 +105,12 @@ export interface FileRoutesByFullPath {
   '/$locale/checkout': typeof LocaleCheckoutRoute
   '/$locale/products': typeof LocaleProductsRoute
   '/$locale/': typeof LocaleIndexRoute
+  '/$locale/account/sign-in': typeof LocaleAccountSignInRoute
   '/$locale/c/$': typeof LocaleCSplatRoute
   '/$locale/orders/$token': typeof LocaleOrdersTokenRoute
   '/$locale/p/$slug': typeof LocalePSlugRoute
+  '/$locale/account/': typeof LocaleAccountIndexRoute
+  '/$locale/account/sign-in/confirm': typeof LocaleAccountSignInConfirmRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -98,9 +120,12 @@ export interface FileRoutesByTo {
   '/$locale/checkout': typeof LocaleCheckoutRoute
   '/$locale/products': typeof LocaleProductsRoute
   '/$locale': typeof LocaleIndexRoute
+  '/$locale/account/sign-in': typeof LocaleAccountSignInRoute
   '/$locale/c/$': typeof LocaleCSplatRoute
   '/$locale/orders/$token': typeof LocaleOrdersTokenRoute
   '/$locale/p/$slug': typeof LocalePSlugRoute
+  '/$locale/account': typeof LocaleAccountIndexRoute
+  '/$locale/account/sign-in/confirm': typeof LocaleAccountSignInConfirmRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -112,9 +137,12 @@ export interface FileRoutesById {
   '/$locale/checkout': typeof LocaleCheckoutRoute
   '/$locale/products': typeof LocaleProductsRoute
   '/$locale/': typeof LocaleIndexRoute
+  '/$locale/account/sign-in': typeof LocaleAccountSignInRoute
   '/$locale/c/$': typeof LocaleCSplatRoute
   '/$locale/orders/$token': typeof LocaleOrdersTokenRoute
   '/$locale/p/$slug': typeof LocalePSlugRoute
+  '/$locale/account/': typeof LocaleAccountIndexRoute
+  '/$locale/account/sign-in_/confirm': typeof LocaleAccountSignInConfirmRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -127,9 +155,12 @@ export interface FileRouteTypes {
     | '/$locale/checkout'
     | '/$locale/products'
     | '/$locale/'
+    | '/$locale/account/sign-in'
     | '/$locale/c/$'
     | '/$locale/orders/$token'
     | '/$locale/p/$slug'
+    | '/$locale/account/'
+    | '/$locale/account/sign-in/confirm'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -139,9 +170,12 @@ export interface FileRouteTypes {
     | '/$locale/checkout'
     | '/$locale/products'
     | '/$locale'
+    | '/$locale/account/sign-in'
     | '/$locale/c/$'
     | '/$locale/orders/$token'
     | '/$locale/p/$slug'
+    | '/$locale/account'
+    | '/$locale/account/sign-in/confirm'
   id:
     | '__root__'
     | '/'
@@ -152,9 +186,12 @@ export interface FileRouteTypes {
     | '/$locale/checkout'
     | '/$locale/products'
     | '/$locale/'
+    | '/$locale/account/sign-in'
     | '/$locale/c/$'
     | '/$locale/orders/$token'
     | '/$locale/p/$slug'
+    | '/$locale/account/'
+    | '/$locale/account/sign-in_/confirm'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -222,6 +259,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LocaleProductsRouteImport
       parentRoute: typeof LocaleRouteRoute
     }
+    '/$locale/account/': {
+      id: '/$locale/account/'
+      path: '/account'
+      fullPath: '/$locale/account/'
+      preLoaderRoute: typeof LocaleAccountIndexRouteImport
+      parentRoute: typeof LocaleRouteRoute
+    }
+    '/$locale/account/sign-in': {
+      id: '/$locale/account/sign-in'
+      path: '/account/sign-in'
+      fullPath: '/$locale/account/sign-in'
+      preLoaderRoute: typeof LocaleAccountSignInRouteImport
+      parentRoute: typeof LocaleRouteRoute
+    }
     '/$locale/c/$': {
       id: '/$locale/c/$'
       path: '/c/$'
@@ -243,6 +294,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LocalePSlugRouteImport
       parentRoute: typeof LocaleRouteRoute
     }
+    '/$locale/account/sign-in_/confirm': {
+      id: '/$locale/account/sign-in_/confirm'
+      path: '/account/sign-in/confirm'
+      fullPath: '/$locale/account/sign-in/confirm'
+      preLoaderRoute: typeof LocaleAccountSignInConfirmRouteImport
+      parentRoute: typeof LocaleRouteRoute
+    }
   }
 }
 
@@ -251,9 +309,12 @@ interface LocaleRouteRouteChildren {
   LocaleCheckoutRoute: typeof LocaleCheckoutRoute
   LocaleProductsRoute: typeof LocaleProductsRoute
   LocaleIndexRoute: typeof LocaleIndexRoute
+  LocaleAccountSignInRoute: typeof LocaleAccountSignInRoute
   LocaleCSplatRoute: typeof LocaleCSplatRoute
   LocaleOrdersTokenRoute: typeof LocaleOrdersTokenRoute
   LocalePSlugRoute: typeof LocalePSlugRoute
+  LocaleAccountIndexRoute: typeof LocaleAccountIndexRoute
+  LocaleAccountSignInConfirmRoute: typeof LocaleAccountSignInConfirmRoute
 }
 
 const LocaleRouteRouteChildren: LocaleRouteRouteChildren = {
@@ -261,9 +322,12 @@ const LocaleRouteRouteChildren: LocaleRouteRouteChildren = {
   LocaleCheckoutRoute: LocaleCheckoutRoute,
   LocaleProductsRoute: LocaleProductsRoute,
   LocaleIndexRoute: LocaleIndexRoute,
+  LocaleAccountSignInRoute: LocaleAccountSignInRoute,
   LocaleCSplatRoute: LocaleCSplatRoute,
   LocaleOrdersTokenRoute: LocaleOrdersTokenRoute,
   LocalePSlugRoute: LocalePSlugRoute,
+  LocaleAccountIndexRoute: LocaleAccountIndexRoute,
+  LocaleAccountSignInConfirmRoute: LocaleAccountSignInConfirmRoute,
 }
 
 const LocaleRouteRouteWithChildren = LocaleRouteRoute._addFileChildren(

@@ -1,0 +1,87 @@
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+} from '@nestjs/common';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import type { Request } from 'express';
+import { Public } from '../identity/auth.decorators.js';
+import { apiErrorSchema } from '../openapi/errors.contract.js';
+import { CustomerAuthService } from './customer-auth.service.js';
+import { CustomerAuth } from './customer.guard.js';
+import {
+  customerSessionSchema,
+  type CustomerSessionDto,
+  type RequestLinkBody,
+  requestLinkSchema,
+  type VerifyLinkBody,
+  verifyLinkSchema,
+} from './customers.contract.js';
+import { toCustomerDto } from './customers.controller.js';
+
+const error = (status: HttpStatus, description?: string) =>
+  ({ status, description, standardSchema: apiErrorSchema }) as const;
+
+/** Passwordless sign-in of storefront customers (IAM-03). */
+@ApiTags('customer-auth')
+@Controller('customer-auth')
+export class CustomerAuthController {
+  constructor(private readonly auth: CustomerAuthService) {}
+
+  @Post('link')
+  @Public()
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary: 'Send a one-time sign-in link to an email',
+    description:
+      'Public. Emails a link valid for 15 minutes and for one use; earlier links stay valid. The answer is the same whether the account exists. At most 3 links per email in 15 minutes.',
+  })
+  @ApiResponse({ status: HttpStatus.ACCEPTED, description: 'Link queued' })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(
+    error(HttpStatus.TOO_MANY_REQUESTS, 'Too many links for this email'),
+  )
+  async requestLink(
+    @Body({ schema: requestLinkSchema }) body: RequestLinkBody,
+  ): Promise<void> {
+    await this.auth.requestLink(body.email, body.locale, body.returnTo);
+  }
+
+  @Post('verify')
+  @Public()
+  @ApiOperation({
+    summary:
+      'Sign in with the link token; the first sign-in creates the account',
+    description:
+      'Public. An unknown, used or expired link answers `401`. The token is 256 random bits, so there is no attempt limit.',
+  })
+  @ApiResponse({
+    status: HttpStatus.CREATED,
+    standardSchema: customerSessionSchema,
+  })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(error(HttpStatus.UNAUTHORIZED, 'Invalid or expired link'))
+  async verify(
+    @Body({ schema: verifyLinkSchema }) body: VerifyLinkBody,
+  ): Promise<CustomerSessionDto> {
+    const result = await this.auth.verify(body.token);
+    return {
+      token: result.token,
+      expiresAt: result.expiresAt.toISOString(),
+      customer: toCustomerDto(result.customer),
+      ...(result.returnTo ? { returnTo: result.returnTo } : {}),
+    };
+  }
+
+  @Post('logout')
+  @CustomerAuth()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'End the current customer session' })
+  @ApiResponse({ status: HttpStatus.NO_CONTENT, description: 'Session ended' })
+  async logout(@Req() request: Request): Promise<void> {
+    if (request.customerToken) await this.auth.logout(request.customerToken);
+  }
+}

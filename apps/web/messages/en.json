@@ -13,7 +13,9 @@
     "search": "Search",
     "searchPlaceholder": "Search flowers and bouquets",
     "cart": "Cart",
-    "cartLabel": "Cart, {count, plural, one {# item} other {# items}}"
+    "cartLabel": "Cart, {count, plural, one {# item} other {# items}}",
+    "account": "Account",
+    "signIn": "Sign in"
   },
   "home": {
     "title": "Flowers and bouquets",
@@ -239,5 +241,51 @@
       "partially_refunded": "Partially refunded"
     },
     "promoLabel": "Promo code {label}"
+  },
+  "account": {
+    "title": "Account",
+    "signedInAs": "Signed in as {email}",
+    "profile": "Profile",
+    "name": "Name",
+    "phone": "Phone",
+    "language": "Language",
+    "languageNone": "Not chosen",
+    "save": "Save",
+    "saved": "Saved",
+    "saveInvalid": "Check the entered data",
+    "saveFailed": "Could not save, try again",
+    "orders": "Your orders",
+    "noOrders": "You have no orders yet",
+    "orderNumber": "Order {number}",
+    "loadMore": "Load more",
+    "signOut": "Sign out",
+    "delete": "Delete account",
+    "deleteConfirm": "Delete the account? Your orders stay reachable by their links.",
+    "deleteYes": "Yes, delete",
+    "deleteCancel": "Cancel",
+    "signIn": {
+      "title": "Sign in",
+      "emailHint": "Enter your email and we will send you a sign-in link. No password needed.",
+      "email": "Email",
+      "sendLink": "Send link",
+      "sentTitle": "Check your email",
+      "sentHint": "We sent a sign-in link to {email}. It is valid for 15 minutes and works once.",
+      "sendAgain": "Send again",
+      "changeEmail": "Change email",
+      "errors": {
+        "too_many_requests": "Too many links requested, try again later",
+        "link_invalid": "The link is invalid or has expired",
+        "invalid": "Check the entered data",
+        "unknown": "Something went wrong, try again"
+      },
+      "confirm": {
+        "title": "Sign in",
+        "hint": "Press the button to finish signing in.",
+        "button": "Sign in",
+        "invalidTitle": "The link is invalid or has expired",
+        "invalidHint": "Request a new sign-in link.",
+        "requestNew": "Request a new link"
+      }
+    }
   }
 }
