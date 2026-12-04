@@ -6,6 +6,9 @@ import en from './messages/en.json' with { type: 'json' };
 import uk from './messages/uk.json' with { type: 'json' };
 import {
   InvalidNotificationError,
+  isTemplateId,
+  notificationTemplates,
+  type NotificationTemplate,
   parseVariables,
 } from './notification-templates.js';
 
@@ -79,8 +82,22 @@ export function localeCandidates(
   return [...new Set([...list, BASE_LOCALE])];
 }
 
+/** The call-to-action button of a message: a label and a link. */
+interface Action {
+  label: string;
+  url: string;
+}
+
 /** The shared HTML frame around the paragraphs of a message. */
-function layout(subject: string, paragraphs: string[], footer: string): string {
+function layout(
+  subject: string,
+  paragraphs: string[],
+  footer: string,
+  action?: Action,
+): string {
+  const button = action
+    ? `<p style="margin:24px 0"><a href="${escapeHtml(action.url)}" style="display:inline-block;padding:12px 24px;background:#b0306a;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold">${escapeHtml(action.label)}</a></p>`
+    : '';
   const body = paragraphs
     .map(
       (p) =>
@@ -95,6 +112,7 @@ function layout(subject: string, paragraphs: string[], footer: string): string {
     '<div style="max-width:560px;margin:0 auto;background:#fff;border-radius:8px;padding:32px">',
     `<h1 style="margin:0 0 24px;font-size:20px">${escapeHtml(subject)}</h1>`,
     body,
+    button,
     `<p style="margin:24px 0 0;font-size:12px;color:#777">${escapeHtml(footer)}</p>`,
     '</div></body></html>',
   ].join('');
@@ -103,8 +121,10 @@ function layout(subject: string, paragraphs: string[], footer: string): string {
 /**
  * Renders a template into subject, plain text and HTML. Pure: `candidates`
  * are the locales to try in order; the first whose catalog has the template
- * wins. Variables are validated; in the HTML every string variable is
- * escaped, the text part keeps them as they are.
+ * wins. Variables are validated; the template's `display` turns them into
+ * what the message sees (formatted in the catalog's locale). In the HTML
+ * every string value is escaped, the text part keeps them as they are. A
+ * template with an `action` gets a button (HTML) or `label: url` (text).
  */
 export function renderNotification(
   template: string,
@@ -112,10 +132,15 @@ export function renderNotification(
   candidates: readonly string[],
   catalogs: Readonly<Record<string, Catalog>> = NOTIFICATION_CATALOGS,
 ): RenderedMessage {
-  const values = parseVariables(template, variables);
+  const raw = parseVariables(template, variables);
+  const definition: NotificationTemplate | undefined = isTemplateId(template)
+    ? notificationTemplates[template]
+    : undefined;
+  const actionName = definition?.action;
   for (const locale of candidates) {
     const messages = catalogs[locale];
     if (!messages) continue;
+    const values = definition?.display?.(raw, locale) ?? raw;
     const t = createTranslator({
       locale,
       messages,
@@ -131,6 +156,13 @@ export function renderNotification(
         t as unknown as (key: string, values: Record<string, unknown>) => string
       )(key, v);
     if (!has(`${template}.subject`) || !has(`${template}.body`)) continue;
+    if (actionName && !has(`${template}.action`)) continue;
+    const action: Action | undefined = actionName
+      ? {
+          label: format(`${template}.action`, {}),
+          url: String(raw[actionName]),
+        }
+      : undefined;
     // A header must be one line: a variable cannot inject another header.
     const subject = format(`${template}.subject`, values).replace(
       /[\r\n]+/g,
@@ -139,10 +171,13 @@ export function renderNotification(
     const text = format(`${template}.body`, values);
     const htmlBody = format(`${template}.body`, escapeValues(values));
     const footer = has('layout.footer') ? format('layout.footer', {}) : '';
+    const textWithAction = action
+      ? `${text}\n\n${action.label}: ${action.url}`
+      : text;
     return {
       subject,
-      text: footer ? `${text}\n\n--\n${footer}` : text,
-      html: layout(subject, htmlBody.split(/\n{2,}/), footer),
+      text: footer ? `${textWithAction}\n\n--\n${footer}` : textWithAction,
+      html: layout(subject, htmlBody.split(/\n{2,}/), footer, action),
     };
   }
   throw new InvalidNotificationError(

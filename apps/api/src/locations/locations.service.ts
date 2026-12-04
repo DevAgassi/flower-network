@@ -170,6 +170,39 @@ export class LocationsService {
   }
 
   /**
+   * Name, address and phone of a location in the requested locale (per-field
+   * fallback), read on the caller's transaction (order notifications).
+   * `404` for an unknown id.
+   */
+  async storeContact(
+    tx: Transaction,
+    id: string,
+    localeTag?: string | null,
+  ): Promise<{ name: string; address: string; phone: string | null }> {
+    const locale = this.contentLocales.resolve(localeTag ?? undefined);
+    const [row] = await tx
+      .select({
+        name: localizedColumn<string>(
+          locationTranslations.name,
+          locations.name,
+        ),
+        address: localizedColumn<string>(
+          locationTranslations.address,
+          locations.address,
+        ),
+        phone: locations.phone,
+      })
+      .from(locations)
+      .leftJoin(
+        locationTranslations,
+        translationJoin(LOCATION_TRANSLATIONS, locations.id, locale),
+      )
+      .where(eq(locations.id, id));
+    if (!row) throw new NotFoundException('Location not found');
+    return row;
+  }
+
+  /**
    * Ids of the active stores (`kind = store`, `status = active`), or only
    * `onlyId` when given; `404` when that one is not an active store.
    */

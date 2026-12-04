@@ -287,7 +287,7 @@ export const envSchema = z
     }
     if (env.NODE_ENV !== 'production') return;
     if ((env.NOTIFICATION_CHANNELS ?? ['email']).includes('email')) {
-      for (const key of ['SMTP_URL', 'MAIL_FROM'] as const) {
+      for (const key of ['SMTP_URL', 'MAIL_FROM', 'STOREFRONT_URL'] as const) {
         if (!env[key]) {
           ctx.addIssue({
             code: 'custom',

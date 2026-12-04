@@ -40,11 +40,12 @@ const TAG = `e2e${randomUUID().slice(0, 8)}`;
 class CapturingChannel implements NotificationChannel {
   readonly name = 'email';
   readonly sent: OutgoingMessage[] = [];
-  calls = 0;
+  /** Recipient of every send attempt, failed ones included. */
+  readonly attempts: string[] = [];
   readonly failures = new Map<string, unknown[]>();
 
   send(message: OutgoingMessage): Promise<void> {
-    this.calls += 1;
+    this.attempts.push(message.to);
     const queue = this.failures.get(message.to);
     if (queue?.length) return Promise.reject(queue.shift());
     this.sent.push(message);
@@ -53,6 +54,14 @@ class CapturingChannel implements NotificationChannel {
 
   to(recipient: string): OutgoingMessage[] {
     return this.sent.filter((m) => m.to === recipient);
+  }
+
+  /**
+   * Send attempts to one recipient. Counted per recipient: the relay also
+   * delivers what specs running in parallel queued (order emails).
+   */
+  callsTo(recipient: string): number {
+    return this.attempts.filter((to) => to === recipient).length;
   }
 }
 
@@ -344,15 +353,15 @@ describe('Notifications (e2e)', () => {
         const to = recipient();
         const row = await pendingRow(to);
         channel.failures.set(to, [error()]);
-        const before = channel.calls;
+        const before = channel.callsTo(to);
         await handle(row.id);
         const [failed] = await rowsOf(to);
         expect(failed).toMatchObject({ status: 'failed', attempts: 1 });
         expect(failed!.lastError).toBeTruthy();
-        expect(channel.calls - before).toBe(1);
+        expect(channel.callsTo(to) - before).toBe(1);
         // A repeated message for a settled row does nothing.
         await handle(row.id);
-        expect(channel.calls - before).toBe(1);
+        expect(channel.callsTo(to) - before).toBe(1);
       },
     );
 
@@ -389,21 +398,19 @@ describe('Notifications (e2e)', () => {
       const to = recipient();
       await enqueue(to);
       await db.delete(notifications).where(eq(notifications.recipient, to));
-      const before = channel.calls;
       // Deliver the queued message the way the relay does.
       const relay = app.get(OutboxRelay);
       for (let i = 0; i < 5; i++) {
         await relay.runOnce();
         await new Promise((r) => setTimeout(r, 250));
       }
-      expect(channel.calls).toBe(before);
-      expect(channel.to(to)).toHaveLength(0);
+      expect(channel.callsTo(to)).toBe(0);
     });
 
     it('retries later when another delivery holds the row lock', async () => {
       const to = recipient();
       const row = await pendingRow(to);
-      const before = channel.calls;
+      const before = channel.callsTo(to);
       let error: unknown;
       await db.transaction(async (tx) => {
         await tx
@@ -415,7 +422,7 @@ describe('Notifications (e2e)', () => {
       });
       // Not completed: the outbox redelivers, so a failing holder cannot strand the row.
       expect(error).toBeInstanceOf(Error);
-      expect(channel.calls).toBe(before);
+      expect(channel.callsTo(to)).toBe(before);
       const [after] = await rowsOf(to);
       expect(after!.status).toBe('pending');
       expect(after!.attempts).toBe(0);
@@ -425,9 +432,9 @@ describe('Notifications (e2e)', () => {
       const to = recipient();
       const row = await pendingRow(to);
       await handle(row.id);
-      const calls = channel.calls;
+      const calls = channel.callsTo(to);
       await handle(row.id);
-      expect(channel.calls).toBe(calls);
+      expect(channel.callsTo(to)).toBe(calls);
     });
   });
 

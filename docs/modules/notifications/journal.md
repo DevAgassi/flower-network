@@ -9,6 +9,16 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+## 2026-12-04 · A notifications e2e test failed only next to the order-email spec (NTF-02)
+
+**Symptom.** `completes without sending when the row is deleted before the relay runs` passed alone but failed when run together with `order-notifications.e2e-spec.ts`: the channel's send count grew by about ten.
+
+**Cause.** The test runs `OutboxRelay.runOnce()`, and the relay delivers every pending message in the shared dev database, including the order emails the other spec had just queued. The test compared the channel's global send count.
+
+**Fix.** The capturing channel counts send attempts per recipient (`callsTo`), and every assertion checks only the recipient its test created.
+
+**Lesson.** In e2e on a shared database, assert only on data the test created. A global counter breaks as soon as another spec produces the same kind of work.
+
 ## 2026-12-04 · A slow SMTP server could strand a notification as `pending` (NTF-01)
 
 **Symptom.** Found in review, not in production: a mail that takes longer than the relay's 10 s publish timeout could stay `pending` forever without being sent or failed.

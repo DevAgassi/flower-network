@@ -17,6 +17,7 @@ import {
   SHIPMENT_EVENT_OF,
 } from './order-state-machine.js';
 import { StateChanges } from '../state-changes/state-changes.service.js';
+import { OrderNotifier } from './order-notifier.service.js';
 import { OrderUpdater } from './order-updater.service.js';
 import { type OrderRow, orderItems, orders } from './orders.schema.js';
 
@@ -40,8 +41,9 @@ export interface AwaitingPayment {
  * reservations; the goods leaving the store (`complete` of a pickup order,
  * `dispatch` of a courier order) turn them into the sale and fill the cost of
  * the order items; `mark_ready` sets the pickup deadline. Payments (PAY-01)
- * reach the order only through `recordPayment` / `recordPaymentFailure`. One
- * place to extend: the outbox event (NTF-02, POS-03) goes next to the update.
+ * reach the order only through `recordPayment` / `recordPaymentFailure`. The
+ * customer's email (NTF-02) is queued by `OrderNotifier` right after the
+ * `state_changes` row; the outbox event of POS-03 goes there too.
  * Every state change writes its `state_changes` row here (ORD-05), with the
  * actor and the event.
  */
@@ -55,6 +57,7 @@ export class OrderTransitions {
     private readonly locations: LocationsService,
     private readonly stateChanges: StateChanges,
     private readonly updater: OrderUpdater,
+    private readonly notifier: OrderNotifier,
   ) {}
 
   /**
@@ -113,6 +116,10 @@ export class OrderTransitions {
       .where(eq(orders.id, orderId))
       .returning();
     await this.record(tx, order, 'state', order.state, to, event, actor);
+    await this.notifier.stateChanged(tx, updated!, event, {
+      previousState: order.state,
+      actor,
+    });
     if (event === 'cancel' || event === 'expire_pickup') {
       await this.reservations.release(tx, source);
     } else if (

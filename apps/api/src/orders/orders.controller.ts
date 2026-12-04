@@ -128,6 +128,7 @@ export class OrdersController {
           }
         : body.shipment,
       body.paymentMethod,
+      body.locale,
     );
     return { token, order: toGuestDto(view) };
   }
@@ -392,6 +393,7 @@ function toGuestDto(view: OrderView): GuestOrderDto {
     paymentMethod: order.paymentMethod,
     paymentExpiresAt: order.paymentExpiresAt?.toISOString() ?? null,
     shipmentState: order.shipmentState,
+    locale: order.locale,
     shipment: shipmentDto(view),
     locationId: order.locationId,
     placedAt: order.placedAt.toISOString(),

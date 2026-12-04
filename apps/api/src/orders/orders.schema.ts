@@ -108,6 +108,11 @@ export const orders = pgTable(
     contactName: varchar('contact_name', { length: 200 }).notNull(),
     contactPhone: varchar('contact_phone', { length: 32 }).notNull(),
     contactEmail: varchar('contact_email', { length: 254 }),
+    /**
+     * Storefront locale (BCP 47) the order was placed in, for the customer
+     * notifications; null = unknown (network default locale).
+     */
+    locale: varchar('locale', { length: 35 }),
     /** `Σ unit_price × qty` of the lines. */
     itemTotal: money('item_total'),
     /** `Σ` applied non-shipping adjustments (promotion + manual). */

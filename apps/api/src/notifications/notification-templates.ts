@@ -1,3 +1,4 @@
+import { formatMoney } from '@flower/i18n';
 import { z } from 'zod';
 
 /** A message: an id, the schema of its variables, texts in `messages/<locale>.json` under the id. */
@@ -5,13 +6,183 @@ export interface NotificationTemplate {
   /** Dotted id; the catalog holds `<id>.subject` and `<id>.body`. */
   readonly id: string;
   readonly variables: z.ZodType<Record<string, unknown>>;
+  /**
+   * Turns the validated raw variables into what the message sees: formatted
+   * money and dates in the locale of the catalog being used. Pure. Without
+   * it the message sees the raw variables.
+   */
+  display?(
+    values: Record<string, unknown>,
+    locale: string,
+  ): Record<string, unknown>;
+  /**
+   * Name of a URL variable. The HTML gets a button to it, the text part
+   * `label: url`; the label is the catalog key `<id>.action` (required then).
+   */
+  readonly action?: string;
 }
 
-/** Defined in code, one per id. Order templates join with NTF-02. */
+const orderNumber = z.string().min(1).max(10);
+const contactName = z.string().min(1).max(200);
+const httpUrl = z.url({ protocol: /^https?$/ });
+const isoDate = z.iso.datetime({ offset: true });
+const minorUnits = z.string().regex(/^-?\d+$/);
+const currency = z.string().regex(/^[A-Z]{3}$/);
+const text = z.string().min(1).max(500);
+
+/** An IANA time zone name that `Intl` knows. */
+const timeZone = z.string().refine((zone) => {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}, 'must be an IANA time zone');
+
+/** Variables of every order message. */
+const orderCommon = {
+  number: orderNumber,
+  name: contactName,
+  orderUrl: httpUrl,
+};
+
+/** A delivery window: both ends or none. */
+const slot = {
+  slotStart: isoDate.optional(),
+  slotEnd: isoDate.optional(),
+};
+const slotTogether = (v: { slotStart?: string; slotEnd?: string }): boolean =>
+  (v.slotStart === undefined) === (v.slotEnd === undefined);
+const SLOT_MESSAGE = 'slotStart and slotEnd go together';
+
+function dateTime(iso: string, locale: string, zone: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: zone,
+  }).format(new Date(iso));
+}
+
+function timeOnly(iso: string, locale: string, zone: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    timeStyle: 'short',
+    timeZone: zone,
+  }).format(new Date(iso));
+}
+
+/** `hasSlot` and `window` display values of an optional delivery window. */
+function slotDisplay(
+  v: { slotStart?: string; slotEnd?: string; timeZone: string },
+  locale: string,
+): { hasSlot: 'yes' | 'no'; window: string } {
+  if (v.slotStart === undefined || v.slotEnd === undefined) {
+    return { hasSlot: 'no', window: '' };
+  }
+  return {
+    hasSlot: 'yes',
+    window: `${dateTime(v.slotStart, locale, v.timeZone)} - ${timeOnly(v.slotEnd, locale, v.timeZone)}`,
+  };
+}
+
+const confirmedVariables = z
+  .object({
+    ...orderCommon,
+    total: minorUnits,
+    currency,
+    method: z.enum(['pickup', 'courier']),
+    storeName: text,
+    storeAddress: text,
+    ...slot,
+    timeZone,
+  })
+  .strict()
+  .refine(slotTogether, SLOT_MESSAGE);
+
+const readyVariables = z
+  .object({
+    ...orderCommon,
+    storeName: text,
+    storeAddress: text,
+    storePhone: z.string().max(32).nullable(),
+    pickupUntil: isoDate,
+    timeZone,
+  })
+  .strict();
+
+const inDeliveryVariables = z
+  .object({ ...orderCommon, ...slot, timeZone })
+  .strict()
+  .refine(slotTogether, SLOT_MESSAGE);
+
+const deliveredVariables = z.object(orderCommon).strict();
+
+const cancelledVariables = z
+  .object({ ...orderCommon, reason: z.enum(['unpaid', 'store']) })
+  .strict();
+
+const pickupExpiredVariables = z
+  .object({ ...orderCommon, storeName: text })
+  .strict();
+
+type Of<S extends z.ZodType> = z.infer<S>;
+
+/** Defined in code, one per id. */
 export const notificationTemplates = {
   'staff.test': {
     id: 'staff.test',
     variables: z.object({ name: z.string().min(1).max(200) }).strict(),
+  },
+  'order.confirmed': {
+    id: 'order.confirmed',
+    variables: confirmedVariables,
+    action: 'orderUrl',
+    display: (values, locale) => {
+      const v = values as Of<typeof confirmedVariables>;
+      return {
+        ...v,
+        total: formatMoney(v.total, v.currency, locale),
+        ...slotDisplay(v, locale),
+      };
+    },
+  },
+  'order.ready_for_pickup': {
+    id: 'order.ready_for_pickup',
+    variables: readyVariables,
+    action: 'orderUrl',
+    display: (values, locale) => {
+      const v = values as Of<typeof readyVariables>;
+      return {
+        ...v,
+        storePhone: v.storePhone ?? '',
+        hasPhone: v.storePhone ? 'yes' : 'no',
+        pickupUntil: dateTime(v.pickupUntil, locale, v.timeZone),
+      };
+    },
+  },
+  'order.in_delivery': {
+    id: 'order.in_delivery',
+    variables: inDeliveryVariables,
+    action: 'orderUrl',
+    display: (values, locale) => {
+      const v = values as Of<typeof inDeliveryVariables>;
+      return { ...v, ...slotDisplay(v, locale) };
+    },
+  },
+  'order.delivered': {
+    id: 'order.delivered',
+    variables: deliveredVariables,
+    action: 'orderUrl',
+  },
+  'order.cancelled': {
+    id: 'order.cancelled',
+    variables: cancelledVariables,
+    action: 'orderUrl',
+  },
+  'order.pickup_expired': {
+    id: 'order.pickup_expired',
+    variables: pickupExpiredVariables,
+    action: 'orderUrl',
   },
 } as const satisfies Record<string, NotificationTemplate>;
 

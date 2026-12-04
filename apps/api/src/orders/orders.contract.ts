@@ -109,6 +109,10 @@ export const placeOrderRequestSchema = z
       email: emailSchema.optional(),
     }),
     shipment: shipmentChoiceSchema,
+    locale: z.string().max(35).optional().meta({
+      description:
+        'BCP 47 locale of the storefront page (one of LOCALES), for the customer notifications; default: the network default',
+    }),
     paymentMethod: orderPaymentMethodSchema.meta({
       description:
         'How the customer pays; `in_store` only with a pickup (a courier order must be paid online). An `in_store` order is confirmed at once; an `online` one waits for its payment for 15 minutes',
@@ -227,6 +231,9 @@ const orderFields = {
       'Deadline of an online order for its payment: unpaid, it is cancelled after it. Null for `in_store` orders and once the order is paid',
   }),
   shipmentState: orderShipmentStateSchema,
+  locale: z.string().nullable().meta({
+    description: 'Storefront locale the order was placed in; null when unknown',
+  }),
   locationId: z
     .uuid()
     .meta({ description: 'The store that fulfils the order' }),

@@ -9240,6 +9240,78 @@
         "x-required-permission": "orders:cancel"
       }
     },
+    "/notifications/test": {
+      "post": {
+        "description": "Queues the `staff.test` message to `email` (default: the signed-in user) in the user's language, to check the SMTP settings after a deploy. Answers `202` at once; the mail goes out through the outbox, so read the result in the mailbox (locally: Mailpit, http://localhost:8025).",
+        "operationId": "Notifications_sendTest",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendTestEmail"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestEmailResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `settings:manage` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send a test email",
+        "tags": [
+          "notifications"
+        ],
+        "x-required-permission": "settings:manage"
+      }
+    },
     "/payments/methods": {
       "get": {
         "description": "Public. `online` is listed only when an enabled provider accepts the network currency; `providers` names them, the default first. `in_store` is only for pickup orders; a courier order must be paid online.",
@@ -9486,78 +9558,6 @@
           "payments"
         ],
         "x-required-permission": "orders:read"
-      }
-    },
-    "/notifications/test": {
-      "post": {
-        "description": "Queues the `staff.test` message to `email` (default: the signed-in user) in the user's language, to check the SMTP settings after a deploy. Answers `202` at once; the mail goes out through the outbox, so read the result in the mailbox (locally: Mailpit, http://localhost:8025).",
-        "operationId": "Notifications_sendTest",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SendTestEmail"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TestEmailResult"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Requires the `settings:manage` permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Send a test email",
-        "tags": [
-          "notifications"
-        ],
-        "x-required-permission": "settings:manage"
       }
     },
     "/settings": {
@@ -15575,6 +15575,11 @@
           "shipment": {
             "$ref": "#/components/schemas/ShipmentChoice"
           },
+          "locale": {
+            "description": "BCP 47 locale of the storefront page (one of LOCALES), for the customer notifications; default: the network default",
+            "type": "string",
+            "maxLength": 35
+          },
           "paymentMethod": {
             "description": "How the customer pays; `in_store` only with a pickup (a courier order must be paid online). An `in_store` order is confirmed at once; an `online` one waits for its payment for 15 minutes",
             "allOf": [
@@ -15749,6 +15754,11 @@
           "shipmentState": {
             "$ref": "#/components/schemas/OrderShipmentState"
           },
+          "locale": {
+            "nullable": true,
+            "description": "Storefront locale the order was placed in; null when unknown",
+            "type": "string"
+          },
           "locationId": {
             "type": "string",
             "format": "uuid",
@@ -15808,6 +15818,7 @@
           "paymentMethod",
           "paymentExpiresAt",
           "shipmentState",
+          "locale",
           "locationId",
           "placedAt",
           "pickupExpiresAt",
@@ -16127,6 +16138,11 @@
           "shipmentState": {
             "$ref": "#/components/schemas/OrderShipmentState"
           },
+          "locale": {
+            "nullable": true,
+            "description": "Storefront locale the order was placed in; null when unknown",
+            "type": "string"
+          },
           "locationId": {
             "type": "string",
             "format": "uuid",
@@ -16192,6 +16208,7 @@
           "paymentMethod",
           "paymentExpiresAt",
           "shipmentState",
+          "locale",
           "locationId",
           "placedAt",
           "pickupExpiresAt",
@@ -16543,6 +16560,31 @@
         ],
         "description": "confirm: placed → confirmed; start_assembly: confirmed → assembling; mark_ready (pickup only): assembling → ready_for_pickup; dispatch (courier only): assembling → in_delivery; complete: ready_for_pickup / in_delivery → completed"
       },
+      "SendTestEmail": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "description": "Address to send to; default the email of the signed-in user",
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          }
+        }
+      },
+      "TestEmailResult": {
+        "type": "object",
+        "properties": {
+          "queued": {
+            "type": "boolean",
+            "description": "`true`: the mail is queued and goes out within seconds; `false`: notifications are off (`NOTIFICATION_CHANNELS` is empty), nothing was recorded"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "additionalProperties": false
+      },
       "PaymentMethods": {
         "type": "object",
         "properties": {
@@ -16732,31 +16774,6 @@
           "settledAt",
           "provider",
           "providerRef"
-        ],
-        "additionalProperties": false
-      },
-      "SendTestEmail": {
-        "type": "object",
-        "properties": {
-          "email": {
-            "description": "Address to send to; default the email of the signed-in user",
-            "type": "string",
-            "maxLength": 254,
-            "format": "email",
-            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-          }
-        }
-      },
-      "TestEmailResult": {
-        "type": "object",
-        "properties": {
-          "queued": {
-            "type": "boolean",
-            "description": "`true`: the mail is queued and goes out within seconds; `false`: notifications are off (`NOTIFICATION_CHANNELS` is empty), nothing was recorded"
-          }
-        },
-        "required": [
-          "queued"
         ],
         "additionalProperties": false
       },

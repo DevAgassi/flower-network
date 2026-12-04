@@ -232,6 +232,13 @@
       "when": 1796395739727,
       "tag": "0032_ntf01_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796399875191,
+      "tag": "0033_order_locale",
+      "breakpoints": true
     }
   ]
 }

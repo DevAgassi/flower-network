@@ -1,5 +1,7 @@
 import { randomBytes, randomInt } from 'node:crypto';
+import { exactLocale } from '@flower/i18n';
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
@@ -7,6 +9,7 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
+import { AppConfigService } from '../config/app-config.module.js';
 import { CartService, hashCartToken } from '../cart/cart.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import {
@@ -117,6 +120,7 @@ export class OrdersService implements OnModuleInit {
     private readonly onlinePayment: OnlinePaymentGate,
     private readonly stateChanges: StateChanges,
     private readonly users: UsersService,
+    private readonly config: AppConfigService,
   ) {}
 
   onModuleInit(): void {
@@ -144,7 +148,17 @@ export class OrdersService implements OnModuleInit {
     contact: OrderContact,
     shipment: ShipmentChoice,
     paymentMethod: OrderPaymentMethod,
+    localeTag?: string,
   ): Promise<{ token: string; view: OrderView }> {
+    let locale: string | null = null;
+    if (localeTag !== undefined) {
+      const exact = exactLocale(
+        localeTag,
+        this.config.get('LOCALES', { infer: true }),
+      );
+      if (!exact) throw new BadRequestException('Unsupported locale');
+      locale = exact;
+    }
     if (paymentMethod === 'online' && !(await this.onlinePayment.available())) {
       throw new ConflictException('Online payment is not available');
     }
@@ -227,6 +241,7 @@ export class OrdersService implements OnModuleInit {
         channel: 'online',
         locationId: checkout.locationId,
         cartTokenHash,
+        locale,
         placedAt,
         paymentMethod,
         paymentExpiresAt:

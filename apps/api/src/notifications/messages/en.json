@@ -7,5 +7,37 @@
       "subject": "Test email from Flower Network",
       "body": "Hello, {name}!\n\nThis is a test message. If you can read it, email delivery of your Flower Network is set up correctly."
     }
+  },
+  "order": {
+    "confirmed": {
+      "subject": "Order {number} received",
+      "body": "Hello, {name}!\n\nThank you for your order {number} for {total}.\n\n{method, select, pickup {You will collect it at {storeName}, {storeAddress}. We will write to you when it is ready.} other {We will deliver it to your address.{hasSlot, select, yes { Expected delivery: {window}.} other {}}}}",
+      "action": "View order"
+    },
+    "ready_for_pickup": {
+      "subject": "Order {number} is ready for pickup",
+      "body": "Hello, {name}!\n\nYour order {number} is ready. Please collect it at {storeName}, {storeAddress} until {pickupUntil}.{hasPhone, select, yes { Phone of the store: {storePhone}.} other {}}",
+      "action": "View order"
+    },
+    "in_delivery": {
+      "subject": "Order {number} is on its way",
+      "body": "Hello, {name}!\n\nYour order {number} has been handed to the courier.{hasSlot, select, yes { Expected delivery: {window}.} other {}}",
+      "action": "Track order"
+    },
+    "delivered": {
+      "subject": "Order {number} has been delivered",
+      "body": "Hello, {name}!\n\nYour order {number} has been delivered. We hope it brings joy. Thank you for choosing us!",
+      "action": "View order"
+    },
+    "cancelled": {
+      "subject": "Order {number} has been cancelled",
+      "body": "Hello, {name}!\n\n{reason, select, unpaid {Your order {number} was cancelled because we did not receive the online payment in time.} other {Your order {number} was cancelled by the store.}}\n\nIf you have any questions, please contact the store.",
+      "action": "View order"
+    },
+    "pickup_expired": {
+      "subject": "Order {number} was not collected",
+      "body": "Hello, {name}!\n\nYour order {number} was not collected from {storeName} in time, so it has been cancelled.",
+      "action": "View order"
+    }
   }
 }

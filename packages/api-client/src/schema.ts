@@ -1567,6 +1567,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test email
+         * @description Queues the `staff.test` message to `email` (default: the signed-in user) in the user's language, to check the SMTP settings after a deploy. Answers `202` at once; the mail goes out through the outbox, so read the result in the mailbox (locally: Mailpit, http://localhost:8025).
+         */
+        post: operations["Notifications_sendTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/payments/methods": {
         parameters: {
             query?: never;
@@ -1641,26 +1661,6 @@ export interface paths {
         get: operations["Payments_list"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/notifications/test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Send a test email
-         * @description Queues the `staff.test` message to `email` (default: the signed-in user) in the user's language, to check the SMTP settings after a deploy. Answers `202` at once; the mail goes out through the outbox, so read the result in the mailbox (locally: Mailpit, http://localhost:8025).
-         */
-        post: operations["Notifications_sendTest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3503,6 +3503,8 @@ export interface components {
                 email?: string;
             };
             shipment: components["schemas"]["ShipmentChoice"];
+            /** @description BCP 47 locale of the storefront page (one of LOCALES), for the customer notifications; default: the network default */
+            locale?: string;
             /** @description How the customer pays; `in_store` only with a pickup (a courier order must be paid online). An `in_store` order is confirmed at once; an `online` one waits for its payment for 15 minutes */
             paymentMethod: components["schemas"]["OrderPaymentMethod"];
         };
@@ -3564,6 +3566,8 @@ export interface components {
              */
             paymentExpiresAt: string | null;
             shipmentState: components["schemas"]["OrderShipmentState"];
+            /** @description Storefront locale the order was placed in; null when unknown */
+            locale: string | null;
             /**
              * Format: uuid
              * @description The store that fulfils the order
@@ -3690,6 +3694,8 @@ export interface components {
              */
             paymentExpiresAt: string | null;
             shipmentState: components["schemas"]["OrderShipmentState"];
+            /** @description Storefront locale the order was placed in; null when unknown */
+            locale: string | null;
             /**
              * Format: uuid
              * @description The store that fulfils the order
@@ -3816,6 +3822,17 @@ export interface components {
          * @enum {string}
          */
         StaffOrderEvent: "confirm" | "start_assembly" | "mark_ready" | "dispatch" | "complete";
+        SendTestEmail: {
+            /**
+             * Format: email
+             * @description Address to send to; default the email of the signed-in user
+             */
+            email?: string;
+        };
+        TestEmailResult: {
+            /** @description `true`: the mail is queued and goes out within seconds; `false`: notifications are off (`NOTIFICATION_CHANNELS` is empty), nothing was recorded */
+            queued: boolean;
+        };
         PaymentMethods: {
             /** @description Payment methods the storefront may offer: `online` only when a payment provider accepts the network currency; `in_store` is only for pickup orders */
             methods: ("online" | "in_store")[];
@@ -3874,17 +3891,6 @@ export interface components {
             provider: string;
             /** @description The provider id of the payment; null until it answers */
             providerRef: string | null;
-        };
-        SendTestEmail: {
-            /**
-             * Format: email
-             * @description Address to send to; default the email of the signed-in user
-             */
-            email?: string;
-        };
-        TestEmailResult: {
-            /** @description `true`: the mail is queued and goes out within seconds; `false`: notifications are off (`NOTIFICATION_CHANNELS` is empty), nothing was recorded */
-            queued: boolean;
         };
         Settings: {
             /**
@@ -9951,6 +9957,54 @@ export interface operations {
             };
         };
     };
+    Notifications_sendTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendTestEmail"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestEmailResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `settings:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     Payments_methods: {
         parameters: {
             query?: never;
@@ -10115,54 +10169,6 @@ export interface operations {
                 };
             };
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    Notifications_sendTest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SendTestEmail"];
-            };
-        };
-        responses: {
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TestEmailResult"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Requires the `settings:manage` permission */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };

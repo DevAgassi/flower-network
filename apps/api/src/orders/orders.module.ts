@@ -5,9 +5,11 @@ import { FulfillmentModule } from '../fulfillment/fulfillment.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { LocationsModule } from '../locations/locations.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import { PricingModule } from '../pricing/pricing.module.js';
 import { StateChangesModule } from '../state-changes/state-changes.module.js';
 import { OnlinePaymentGate } from './online-payment-gate.js';
+import { OrderNotifier } from './order-notifier.service.js';
 import { OrderPaymentTotals } from './order-payment-totals.js';
 import { OrderTransitions } from './order-transitions.service.js';
 import { OrderUpdater } from './order-updater.service.js';
@@ -31,6 +33,7 @@ import { PickupExpiry } from './pickup-expiry.service.js';
     IdentityModule,
     InventoryModule,
     LocationsModule,
+    NotificationsModule,
     PricingModule,
     StateChangesModule,
   ],
@@ -38,6 +41,7 @@ import { PickupExpiry } from './pickup-expiry.service.js';
   providers: [
     OrdersService,
     OrderTransitions,
+    OrderNotifier,
     OnlinePaymentGate,
     OrderPaymentTotals,
     OrderUpdater,
