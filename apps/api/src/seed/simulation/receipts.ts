@@ -7,9 +7,9 @@ import { planReceipt, type ReceiptLine } from './plan.js';
 
 const HOUR_MS = 3_600_000;
 const FLOWER_GROUPS: StockGroup[] = ['flowers', 'greenery'];
-const DURABLE_GROUPS: StockGroup[] = ['packaging', 'gifts', 'plants'];
+export const DURABLE_GROUPS: StockGroup[] = ['packaging', 'gifts', 'plants'];
 /** Packaging, gifts and plants are delivered every two weeks. */
-const DURABLE_PERIOD_DAYS = 14;
+export const DURABLE_PERIOD_DAYS = 14;
 /** Only the last days keep drafts and cancelled receipts, as a real week would. */
 const LOOSE_ENDS_DAYS = 3;
 

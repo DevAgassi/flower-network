@@ -11,9 +11,6 @@ import type { DayInfo, SimContext } from './context.js';
 import { readLocationStock } from './state.js';
 
 const SECOND_MS = 1000;
-const ASSEMBLY_CHANCE_PER_STORE = 0.8;
-const MAX_KITS_PER_DOCUMENT = 3;
-const MAX_BOUQUETS_PER_KIT = 4;
 
 export interface StockedKit {
   id: string;
@@ -64,11 +61,39 @@ export function affordableBouquets(
 }
 
 /**
- * Assemblies at 15:00 network local time (after the day's receipts and transfers, which arrive by 14:00):
- * most stores put 1-3 stocked kits together, 1-4 bouquets each, as far as
- * the shelf holds the components (planned from the stock in the database,
- * shared components counted once). Florists assemble; one document per
- * store per day. The bouquets stay on the shelf: nothing sells them.
+ * Make-to-stock plan: for each kit in the given (stable) order whose shelf
+ * stock is below its target, `target - shelf` bouquets as far as the
+ * components allow. A working copy of the stock is lowered by each planned
+ * kit, so shared components are counted once.
+ */
+export function planAssembly(
+  kits: readonly StockedKit[],
+  kitTargets: ReadonlyMap<string, number>,
+  stock: ReadonlyMap<string, number>,
+): { variantId: string; qty: number }[] {
+  const left = new Map(stock);
+  const items: { variantId: string; qty: number }[] = [];
+  for (const kit of kits) {
+    const missing = (kitTargets.get(kit.id) ?? 0) - (left.get(kit.id) ?? 0);
+    if (missing <= 0) continue;
+    const qty = affordableBouquets(kit, left, missing);
+    if (!qty) continue;
+    for (const c of kit.components) {
+      left.set(c.variantId, (left.get(c.variantId) ?? 0) - c.qty * qty);
+    }
+    items.push({ variantId: kit.id, qty });
+  }
+  return items;
+}
+
+/**
+ * Assemblies at 15:00 network local time (after the day's receipts and
+ * transfers, which arrive by 14:00): every store tops each stocked kit up to
+ * its target (`ctx.kitTargets`; a store assembles only the kits it has a target for), as far as the shelf holds the components
+ * (planned from the stock in the database). Florists assemble; one document
+ * per store per day, only when there is something to assemble. The bouquets
+ * stay on the shelf for the counter to sell; unsold ones wilt with their
+ * shortest-lived component.
  */
 export async function runAssemblies(
   ctx: SimContext,
@@ -76,30 +101,16 @@ export async function runAssemblies(
   kits: readonly StockedKit[],
 ): Promise<void> {
   if (!kits.length) return;
-  const random = ctx.random.fork(`day${day.index}:assemblies`);
   const { db, master, services } = ctx;
   const at = localTime(ctx.timeZone, day.date, 15);
   let sequence = 0;
   for (const store of master.stores) {
-    if (!random.chance(ASSEMBLY_CHANCE_PER_STORE)) continue;
     const stock = new Map(await readLocationStock(db, store.id));
-    const items: { variantId: string; qty: number }[] = [];
-    const wantedKits = random.int(1, MAX_KITS_PER_DOCUMENT);
-    // A random start in the stable list, so kits take turns.
-    const start = random.int(0, kits.length - 1);
-    for (let i = 0; i < kits.length && items.length < wantedKits; i++) {
-      const kit = kits[(start + i) % kits.length];
-      const qty = affordableBouquets(
-        kit,
-        stock,
-        random.int(1, MAX_BOUQUETS_PER_KIT),
-      );
-      if (!qty) continue;
-      for (const c of kit.components) {
-        stock.set(c.variantId, (stock.get(c.variantId) ?? 0) - c.qty * qty);
-      }
-      items.push({ variantId: kit.id, qty });
-    }
+    const items = planAssembly(
+      kits,
+      ctx.kitTargets.get(store.id) ?? new Map(),
+      stock,
+    );
     if (!items.length) continue;
     const actor = store.florists[day.index % store.florists.length];
     const created = await services.assemblies.create(

@@ -30,8 +30,12 @@ export interface SimContext {
   timeZone: string;
   random: Random;
   variantById: Map<string, StockableVariant>;
+  /** Shelf life in days of a variant or stocked kit (null: never wilts). */
+  shelfLifeOf: (variantId: string) => number | null | undefined;
   /** Store -> variant -> level the store keeps. */
   storeTargets: Map<string, Map<string, number>>;
+  /** Store -> stocked kit -> bouquets the store keeps assembled. */
+  kitTargets: Map<string, Map<string, number>>;
   /** Warehouse -> variant -> level it keeps (the served stores' levels x 1.5). */
   warehouseTargets: Map<string, Map<string, number>>;
   pendingCloses: PendingClose[];
