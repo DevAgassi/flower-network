@@ -6,7 +6,8 @@ import { configDefaults, defineConfig } from 'vitest/config';
  * notifications spec replaces the email channel with a capturing one, so a
  * message claimed by another spec's app is sent through the real channel and
  * never reaches the capture (the row turns `sent`, the capture stays empty).
- * These files run in a second group, after every other spec has finished.
+ * These files run after every other spec has finished, each in a group of
+ * its own: two of them in one group would run in parallel and race each other.
  */
 const ALONE = ['test/notifications.e2e-spec.ts', 'test/pos-orders.e2e-spec.ts'];
 
@@ -25,14 +26,14 @@ export default defineConfig({
           sequence: { groupOrder: 0 },
         },
       },
-      {
-        extends: true,
+      ...ALONE.map((file, index) => ({
+        extends: true as const,
         test: {
-          name: 'e2e-alone',
-          include: ALONE,
-          sequence: { groupOrder: 1 },
+          name: `e2e-alone-${index + 1}`,
+          include: [file],
+          sequence: { groupOrder: index + 1 },
         },
-      },
+      })),
     ],
   },
 });

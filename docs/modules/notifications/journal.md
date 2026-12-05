@@ -9,6 +9,16 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+## 2026-12-05 · The test mail timed out in CI once a second spec ran "alone" (POS-04)
+
+**Symptom.** In CI, `POST /notifications/test > renders in English for an English user` failed with `The outbox did not deliver in time`: the notification row never turned `sent` within 10 s.
+
+**Cause.** POS-03 added `pos-orders.e2e-spec.ts` to the `ALONE` list of [`vitest.config.e2e.ts`](../../../apps/api/vitest.config.e2e.ts). Both files went into the one `e2e-alone` project, and vitest runs the files of a project in parallel, so the two apps and their outbox relays were alive at the same time. The pos-orders relay claimed the test mail and sent it through the real email channel, which has no SMTP server in CI. The row stayed `pending` for a retry.
+
+**Fix.** Every file in `ALONE` now gets a project of its own (`e2e-alone-1`, `e2e-alone-2`, …) with its own `sequence.groupOrder`, so they run one after another.
+
+**Lesson.** A "run alone" group of more than one file is no longer alone. Isolation by `groupOrder` takes one group per file.
+
 ## 2026-12-04 · The test mail was missing from the capture in the full e2e run (PRI-02)
 
 **Symptom.** `POST /notifications/test > sends the test mail…` failed now and then in the full `test:e2e` run with `expected undefined to be defined`, and always passed alone. The notification row was `sent`, but the capturing channel held no message for the recipient.
