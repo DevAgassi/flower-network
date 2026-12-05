@@ -108,6 +108,33 @@ export interface ReadyPickup {
   isAnonymous: boolean;
 }
 
+export type PosQueueState = 'confirmed' | 'assembling' | 'in_delivery';
+
+/** A row of the order queue of a store (POS-03). */
+export interface PosQueueOrder {
+  id: string;
+  number: string;
+  state: PosQueueState;
+  shipmentMethod: ShipmentMethod;
+  slotStart: Date | null;
+  slotEnd: Date | null;
+  paymentMethod: OrderPaymentMethod;
+  paymentState: OrderRow['paymentState'];
+  contactName: string | null;
+  recipientName: string | null;
+  isAnonymous: boolean;
+  /** Number of order lines. */
+  itemCount: number;
+  placedAt: Date;
+}
+
+/** Fulfilment states the counter queue shows. */
+export const POS_QUEUE_STATES = [
+  'confirmed',
+  'assembling',
+  'in_delivery',
+] as const;
+
 /** How the customer chose to receive the order. */
 export type ShipmentChoice = {
   /** Who receives the order when it is not the contact (FUL-04). */
@@ -596,6 +623,67 @@ export class OrdersService implements OnModuleInit {
         recipientPhone: recipients.get(r.id)?.recipientPhone ?? null,
         isAnonymous: recipients.get(r.id)?.isAnonymous ?? false,
       })),
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  /**
+   * The online orders of a store that need work at the counter (POS-03), in
+   * `states` (default all of `POS_QUEUE_STATES`), oldest first (keyset on the
+   * order id), with the shipment method, slot and recipient.
+   */
+  async posQueue(
+    db: Database | Transaction,
+    query: {
+      locationId: string;
+      states?: readonly PosQueueState[];
+      limit: number;
+      cursor?: string;
+    },
+  ): Promise<{ items: PosQueueOrder[]; nextCursor: string | null }> {
+    const rows = await db
+      .select({
+        id: orders.id,
+        number: orders.number,
+        state: sql<PosQueueState>`${orders.state}`,
+        paymentMethod: orders.paymentMethod,
+        paymentState: orders.paymentState,
+        contactName: orders.contactName,
+        placedAt: orders.placedAt,
+        itemCount: sql<number>`(select count(*)::int from ${orderItems} where ${orderItems.orderId} = "orders"."id")`,
+      })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.channel, 'online'),
+          eq(orders.locationId, query.locationId),
+          inArray(orders.state, [...(query.states ?? POS_QUEUE_STATES)]),
+          query.cursor ? gt(orders.id, query.cursor) : undefined,
+        ),
+      )
+      .orderBy(asc(orders.id))
+      .limit(query.limit + 1);
+    const page = toPage(rows, query.limit);
+    const shipments = await this.shipments.queueDataForOrders(
+      db,
+      page.items.map((r) => r.id),
+    );
+    return {
+      items: page.items.flatMap((r) => {
+        const s = shipments.get(r.id);
+        // Every order has its shipment from placement; skip a broken one.
+        if (!s) return [];
+        return [
+          {
+            ...r,
+            shipmentMethod: s.method,
+            slotStart: s.slotStart,
+            slotEnd: s.slotEnd,
+            recipientName: s.recipientName,
+            isAnonymous: s.isAnonymous,
+          },
+        ];
+      }),
       nextCursor: page.nextCursor,
     };
   }

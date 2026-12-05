@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const POS_TABS = ['sale', 'pickups'] as const;
+export const POS_TABS = ['sale', 'pickups', 'orders'] as const;
 export type PosTab = (typeof POS_TABS)[number];
 
 /**

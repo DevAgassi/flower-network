@@ -1373,7 +1373,65 @@
       "label": "Counter sections",
       "sale": "Sale",
       "pickups": "Pickups",
+      "orders": "Orders",
+      "withCount": "{label} ({count})",
       "saleNeedsShift": "Open a shift to sell at the counter."
+    },
+    "orders": {
+      "title": "Online orders",
+      "loadFailed": "Could not load the orders.",
+      "empty": "No online orders to work on.",
+      "groupEmpty": "None.",
+      "groups": {
+        "new": "New",
+        "assembling": "Assembling",
+        "withCourier": "With courier"
+      },
+      "pickup": "Pickup",
+      "courier": "Courier",
+      "anonymous": "Anonymous",
+      "items": "{count, plural, one {# line} other {# lines}}",
+      "placed": "Placed {time}",
+      "slotOverdue": "Overdue",
+      "working": "Working...",
+      "states": {
+        "placed": "Awaiting payment",
+        "confirmed": "New",
+        "assembling": "Assembling",
+        "ready_for_pickup": "Ready for pickup",
+        "in_delivery": "With courier",
+        "completed": "Completed",
+        "cancelled": "Cancelled",
+        "pickup_expired": "Pickup expired"
+      },
+      "actions": {
+        "startAssembly": "Start assembly",
+        "readyForPickup": "Ready for pickup",
+        "handToCourier": "Hand to courier",
+        "delivered": "Delivered"
+      },
+      "card": {
+        "title": "Order",
+        "choose": "Select an order from the list.",
+        "loadFailed": "Could not load the order.",
+        "number": "Order {number}",
+        "status": "Status: {state}",
+        "address": "Address: {address}",
+        "buyer": "Buyer: {name}, {phone}",
+        "recipient": "Recipient: {name}, {phone}",
+        "message": "Card message",
+        "lines": "Order lines",
+        "noAction": "Nothing to do here: the order has left the queue."
+      },
+      "errors": {
+        "stale": "Someone else moved this order first. It was reloaded: check its status.",
+        "failed": "The step was not done. The order was reloaded; check it before trying again."
+      },
+      "feed": {
+        "live": "Live",
+        "reconnecting": "Reconnecting...",
+        "newOrder": "New order {number}"
+      }
     },
     "pickups": {
       "title": "Ready pickup orders",

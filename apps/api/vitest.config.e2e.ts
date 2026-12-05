@@ -8,7 +8,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
  * never reaches the capture (the row turns `sent`, the capture stays empty).
  * These files run in a second group, after every other spec has finished.
  */
-const ALONE = ['test/notifications.e2e-spec.ts'];
+const ALONE = ['test/notifications.e2e-spec.ts', 'test/pos-orders.e2e-spec.ts'];
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },

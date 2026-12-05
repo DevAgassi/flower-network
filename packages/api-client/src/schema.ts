@@ -1954,6 +1954,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pos/locations/{locationId}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Online orders to work on at a store
+         * @description Cursor page, oldest first: online orders of this store that are `confirmed`, `assembling` or `in_delivery`, with the shipment method, the delivery slot (courier) and the recipient. `itemCount` is the number of order lines. Counter sales and unpaid `placed` orders are not listed. The steps themselves are `POST /orders/{number}/transitions`.
+         */
+        get: operations["Pos_orderQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/locations/{locationId}/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live feed of order changes of a store
+         * @description Server-sent events (`text/event-stream`): `ready` once on connect (refetch the queue: events may have been missed), `order` for every state change of an online order of this store (data: `PosFeedEvent`), `ping` every 25 s. An event is a hint to refetch `GET /pos/locations/{locationId}/orders`, never the data itself. The server ends the stream after 15 minutes; reconnect (the session is checked again).
+         */
+        get: operations["Pos_orderFeed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pos/pickups/{number}/handover": {
         parameters: {
             query?: never;
@@ -4739,6 +4779,43 @@ export interface components {
             itemCount: number;
             /** Format: date-time */
             pickupExpiresAt: string | null;
+            /** Format: date-time */
+            placedAt: string;
+        };
+        /**
+         * @description Order states the counter queue shows: `confirmed` (new), `assembling`, `in_delivery` (with the courier)
+         * @enum {string}
+         */
+        PosQueueState: "confirmed" | "assembling" | "in_delivery";
+        PosQueuePage: {
+            items: components["schemas"]["PosQueueOrder"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        PosQueueOrder: {
+            /** @example R123456789 */
+            number: string;
+            state: components["schemas"]["PosQueueState"];
+            shipmentMethod: components["schemas"]["ShipmentMethod"];
+            /**
+             * Format: date-time
+             * @description Courier delivery window start; null without a slot
+             */
+            slotStart: string | null;
+            /** Format: date-time */
+            slotEnd: string | null;
+            paymentMethod: components["schemas"]["OrderPaymentMethod"];
+            paymentState: components["schemas"]["OrderPaymentState"];
+            contactName: string | null;
+            /** @description Who receives the order; null without a recipient */
+            recipientName: string | null;
+            /** @description The recipient is not told who sent the order */
+            isAnonymous: boolean;
+            /** @description Number of order lines (not pieces) */
+            itemCount: number;
             /** Format: date-time */
             placedAt: string;
         };
@@ -12130,6 +12207,124 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description No access to the store
+             *
+             *     Requires the `pos:sell` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not an active store */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Pos_orderQueue: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+                /** @description Only orders in this state; omit for all three */
+                state?: "confirmed" | "assembling" | "in_delivery";
+            };
+            header?: never;
+            path: {
+                locationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosQueuePage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description No access to the store
+             *
+             *     Requires the `pos:sell` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not an active store */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Pos_orderFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                locationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An open `text/event-stream` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
                 };
             };
             401: {

@@ -32,6 +32,7 @@ src/
     _app/_authed/suppliers.tsx, suppliers/index.tsx, new.tsx, $id.tsx       suppliers (layout: procurement:read; new: procurement:manage)
     _app/_authed/goods-receipts.tsx, goods-receipts/index.tsx, new.tsx, $id.tsx   goods receipts (layout: procurement:read; new: procurement:manage)
     _app/_authed/docs.tsx, docs/index.tsx, docs/$.tsx                       documentation: list and search, one document (every signed-in user)
+    api.pos.feed.ts         server route GET /api/pos/feed?store=: pipes the API order feed (SSE) to the browser, see pos/order-feed.md
     _app/_authed/$.tsx      splat: unknown URL inside the layout -> "page not found"
     routeTree.gen.ts        generated; do not edit
   server/                   server only; imported from server functions, never from components

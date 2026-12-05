@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit in the POS module and how we solved them. Newest first; format: [docs/README.md](../../README.md#journal-entries).
 
+### SSE streams kept the API from shutting down
+
+- **When:** 2026-12-05 · POS-03 (#70)
+- **Symptom:** review found that `app.close()` would wait on open feed streams for up to 15 minutes, the stream lifetime.
+- **Cause:** Nest closes the HTTP server after `beforeApplicationShutdown`, and open SSE responses keep `server.close()` pending.
+- **Fix:** [`PosFeed`](../../../apps/api/src/pos/pos-feed.service.ts) completes all streams in `beforeApplicationShutdown`, before the HTTP server closes.
+- **Lesson:** any long-lived response must be ended in a shutdown hook that runs before the HTTP server closes.
+
 ### Item count was 0
 
 - **When:** 2026-12-05 · POS-05 (#72)

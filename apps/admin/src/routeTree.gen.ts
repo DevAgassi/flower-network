@@ -30,6 +30,7 @@ import { Route as AppAuthedStockTransfersRouteImport } from './routes/_app/_auth
 import { Route as AppAuthedSuppliersRouteImport } from './routes/_app/_authed/suppliers'
 import { Route as AppAuthedTaxonomiesRouteImport } from './routes/_app/_authed/taxonomies'
 import { Route as AppAuthedWriteOffsRouteImport } from './routes/_app/_authed/write-offs'
+import { Route as ApiPosFeedRouteImport } from './routes/api.pos.feed'
 import { Route as AppAuthedAssembliesIndexRouteImport } from './routes/_app/_authed/assemblies/index'
 import { Route as AppAuthedAssembliesIdRouteImport } from './routes/_app/_authed/assemblies/$id'
 import { Route as AppAuthedAssembliesNewRouteImport } from './routes/_app/_authed/assemblies/new'
@@ -172,6 +173,11 @@ const AppAuthedWriteOffsRoute = AppAuthedWriteOffsRouteImport.update({
   id: '/write-offs',
   path: '/write-offs',
   getParentRoute: () => AppAuthedRoute,
+} as any)
+const ApiPosFeedRoute = ApiPosFeedRouteImport.update({
+  id: '/api/pos/feed',
+  path: '/api/pos/feed',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AppAuthedAssembliesIndexRoute =
   AppAuthedAssembliesIndexRouteImport.update({
@@ -399,6 +405,7 @@ export interface FileRoutesByFullPath {
   '/suppliers': typeof AppAuthedSuppliersRouteWithChildren
   '/taxonomies': typeof AppAuthedTaxonomiesRouteWithChildren
   '/write-offs': typeof AppAuthedWriteOffsRouteWithChildren
+  '/api/pos/feed': typeof ApiPosFeedRoute
   '/assemblies/$id': typeof AppAuthedAssembliesIdRoute
   '/assemblies/new': typeof AppAuthedAssembliesNewRoute
   '/docs/$': typeof AppAuthedDocsSplatRoute
@@ -445,6 +452,7 @@ export interface FileRoutesByTo {
   '/$': typeof AppAuthedSplatRoute
   '/option-types': typeof AppAuthedOptionTypesRoute
   '/settings': typeof AppAuthedSettingsRoute
+  '/api/pos/feed': typeof ApiPosFeedRoute
   '/assemblies/$id': typeof AppAuthedAssembliesIdRoute
   '/assemblies/new': typeof AppAuthedAssembliesNewRoute
   '/docs/$': typeof AppAuthedDocsSplatRoute
@@ -506,6 +514,7 @@ export interface FileRoutesById {
   '/_app/_authed/suppliers': typeof AppAuthedSuppliersRouteWithChildren
   '/_app/_authed/taxonomies': typeof AppAuthedTaxonomiesRouteWithChildren
   '/_app/_authed/write-offs': typeof AppAuthedWriteOffsRouteWithChildren
+  '/api/pos/feed': typeof ApiPosFeedRoute
   '/_app/_authed/': typeof AppAuthedIndexRoute
   '/_app/_authed/assemblies/$id': typeof AppAuthedAssembliesIdRoute
   '/_app/_authed/assemblies/new': typeof AppAuthedAssembliesNewRoute
@@ -569,6 +578,7 @@ export interface FileRouteTypes {
     | '/suppliers'
     | '/taxonomies'
     | '/write-offs'
+    | '/api/pos/feed'
     | '/assemblies/$id'
     | '/assemblies/new'
     | '/docs/$'
@@ -615,6 +625,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/option-types'
     | '/settings'
+    | '/api/pos/feed'
     | '/assemblies/$id'
     | '/assemblies/new'
     | '/docs/$'
@@ -675,6 +686,7 @@ export interface FileRouteTypes {
     | '/_app/_authed/suppliers'
     | '/_app/_authed/taxonomies'
     | '/_app/_authed/write-offs'
+    | '/api/pos/feed'
     | '/_app/_authed/'
     | '/_app/_authed/assemblies/$id'
     | '/_app/_authed/assemblies/new'
@@ -719,6 +731,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
+  ApiPosFeedRoute: typeof ApiPosFeedRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -869,6 +882,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/write-offs'
       preLoaderRoute: typeof AppAuthedWriteOffsRouteImport
       parentRoute: typeof AppAuthedRoute
+    }
+    '/api/pos/feed': {
+      id: '/api/pos/feed'
+      path: '/api/pos/feed'
+      fullPath: '/api/pos/feed'
+      preLoaderRoute: typeof ApiPosFeedRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_app/_authed/assemblies/': {
       id: '/_app/_authed/assemblies/'
@@ -1429,6 +1449,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
+  ApiPosFeedRoute: ApiPosFeedRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

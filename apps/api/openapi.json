@@ -11144,6 +11144,201 @@
         "x-required-permission": "pos:sell"
       }
     },
+    "/pos/locations/{locationId}/orders": {
+      "get": {
+        "description": "Cursor page, oldest first: online orders of this store that are `confirmed`, `assembling` or `in_delivery`, with the shipment method, the delivery slot (courier) and the recipient. `itemCount` is the number of order lines. Counter sales and unpaid `placed` orders are not listed. The steps themselves are `POST /orders/{number}/transitions`.",
+        "operationId": "Pos_orderQueue",
+        "parameters": [
+          {
+            "name": "locationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size, 1–200 (default 50)",
+            "schema": {
+              "default": 50,
+              "description": "Page size, 1–200",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`nextCursor` of the previous page",
+            "schema": {
+              "description": "`nextCursor` of the previous page; omit for the first page",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "state",
+            "required": false,
+            "in": "query",
+            "description": "Only orders in this state; omit for all three",
+            "schema": {
+              "enum": [
+                "confirmed",
+                "assembling",
+                "in_delivery"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosQueuePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the store\n\nRequires the `pos:sell` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not an active store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Online orders to work on at a store",
+        "tags": [
+          "pos"
+        ],
+        "x-required-permission": "pos:sell"
+      }
+    },
+    "/pos/locations/{locationId}/feed": {
+      "get": {
+        "description": "Server-sent events (`text/event-stream`): `ready` once on connect (refetch the queue: events may have been missed), `order` for every state change of an online order of this store (data: `PosFeedEvent`), `ping` every 25 s. An event is a hint to refetch `GET /pos/locations/{locationId}/orders`, never the data itself. The server ends the stream after 15 minutes; reconnect (the session is checked again).",
+        "operationId": "Pos_orderFeed",
+        "parameters": [
+          {
+            "name": "locationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "An open `text/event-stream`",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the store\n\nRequires the `pos:sell` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not an active store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Live feed of order changes of a store",
+        "tags": [
+          "pos"
+        ],
+        "x-required-permission": "pos:sell"
+      }
+    },
     "/pos/pickups/{number}/handover": {
       "post": {
         "description": "One transaction: an unpaid order is paid at the counter (`payment`: the whole outstanding amount, cash or card, written to the open shift of the store), then the order is `completed` (shipment delivered, stock sold with its cost). An order paid online is handed over without `payment` and without an open shift. Two handovers of one order: the second is `pickup_not_ready`, money is never taken twice.",
@@ -20577,6 +20772,112 @@
           "outstanding",
           "itemCount",
           "pickupExpiresAt",
+          "placedAt"
+        ],
+        "additionalProperties": false
+      },
+      "PosQueueState": {
+        "type": "string",
+        "enum": [
+          "confirmed",
+          "assembling",
+          "in_delivery"
+        ],
+        "description": "Order states the counter queue shows: `confirmed` (new), `assembling`, `in_delivery` (with the courier)"
+      },
+      "PosQueuePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PosQueueOrder"
+            }
+          },
+          "nextCursor": {
+            "nullable": true,
+            "description": "Pass as `cursor` to get the next page; null on the last",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "PosQueueOrder": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "pattern": "^R[0-9]{9}$",
+            "example": "R123456789"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PosQueueState"
+          },
+          "shipmentMethod": {
+            "$ref": "#/components/schemas/ShipmentMethod"
+          },
+          "slotStart": {
+            "nullable": true,
+            "description": "Courier delivery window start; null without a slot",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "slotEnd": {
+            "nullable": true,
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "paymentMethod": {
+            "$ref": "#/components/schemas/OrderPaymentMethod"
+          },
+          "paymentState": {
+            "$ref": "#/components/schemas/OrderPaymentState"
+          },
+          "contactName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "recipientName": {
+            "nullable": true,
+            "description": "Who receives the order; null without a recipient",
+            "type": "string"
+          },
+          "isAnonymous": {
+            "type": "boolean",
+            "description": "The recipient is not told who sent the order"
+          },
+          "itemCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Number of order lines (not pieces)"
+          },
+          "placedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "number",
+          "state",
+          "shipmentMethod",
+          "slotStart",
+          "slotEnd",
+          "paymentMethod",
+          "paymentState",
+          "contactName",
+          "recipientName",
+          "isAnonymous",
+          "itemCount",
           "placedAt"
         ],
         "additionalProperties": false

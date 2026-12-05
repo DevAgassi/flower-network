@@ -10,7 +10,10 @@ import {
   Param,
   Post,
   Query,
+  Sse,
+  type MessageEvent,
 } from '@nestjs/common';
+import type { Observable } from 'rxjs';
 import {
   ApiBearerAuth,
   ApiHeader,
@@ -55,6 +58,10 @@ import {
   posHandoverRequestSchema,
   posHandoverSchema,
   posLocationIdSchema,
+  type PosQueuePageDto,
+  type PosQueueQuery,
+  posQueuePageSchema,
+  posQueueQuerySchema,
   type PosPickupPageDto,
   type PosPickupsQuery,
   pickupNumberSchema,
@@ -75,6 +82,8 @@ import {
   type OperationView,
   type ShiftView,
 } from './cash-shifts.service.js';
+import { PosFeed } from './pos-feed.service.js';
+import { PosQueue } from './pos-queue.service.js';
 import { PosHandovers } from './pos-handovers.service.js';
 import { PosSales } from './pos-sales.service.js';
 
@@ -175,6 +184,8 @@ export class PosController {
     private readonly sales: PosSales,
     private readonly handovers: PosHandovers,
     private readonly shifts: CashShifts,
+    private readonly queue: PosQueue,
+    private readonly feed: PosFeed,
   ) {}
 
   @Post('sales')
@@ -302,6 +313,69 @@ export class PosController {
       })),
       nextCursor: page.nextCursor,
     };
+  }
+
+  @Get('locations/:locationId/orders')
+  @ApiBearerAuth()
+  @RequirePermission('pos:sell')
+  @ApiOperation({
+    summary: 'Online orders to work on at a store',
+    description:
+      'Cursor page, oldest first: online orders of this store that are `confirmed`, `assembling` or `in_delivery`, with the shipment method, the delivery slot (courier) and the recipient. `itemCount` is the number of order lines. Counter sales and unpaid `placed` orders are not listed. The steps themselves are `POST /orders/{number}/transitions`.',
+  })
+  @ApiResponse({ status: HttpStatus.OK, standardSchema: posQueuePageSchema })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(error(HttpStatus.UNAUTHORIZED))
+  @ApiResponse(error(HttpStatus.FORBIDDEN, 'No access to the store'))
+  @ApiResponse(error(HttpStatus.NOT_FOUND, 'Not an active store'))
+  // Swagger does not expand a query object schema into parameters.
+  @ApiQuery({
+    name: 'state',
+    required: false,
+    enum: ['confirmed', 'assembling', 'in_delivery'],
+    description: 'Only orders in this state; omit for all three',
+  })
+  @ApiQuery(CURSOR_QUERY[0])
+  @ApiQuery(CURSOR_QUERY[1])
+  async orderQueue(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('locationId', { schema: posLocationIdSchema }) locationId: string,
+    @Query({ schema: posQueueQuerySchema }) query: PosQueueQuery,
+  ): Promise<PosQueuePageDto> {
+    const page = await this.queue.list(user, locationId, query);
+    return {
+      items: page.items.map(({ id: _id, ...o }) => ({
+        ...o,
+        slotStart: o.slotStart?.toISOString() ?? null,
+        slotEnd: o.slotEnd?.toISOString() ?? null,
+        placedAt: o.placedAt.toISOString(),
+      })),
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  @Sse('locations/:locationId/feed')
+  @ApiBearerAuth()
+  @RequirePermission('pos:sell')
+  @ApiOperation({
+    summary: 'Live feed of order changes of a store',
+    description:
+      'Server-sent events (`text/event-stream`): `ready` once on connect (refetch the queue: events may have been missed), `order` for every state change of an online order of this store (data: `PosFeedEvent`), `ping` every 25 s. An event is a hint to refetch `GET /pos/locations/{locationId}/orders`, never the data itself. The server ends the stream after 15 minutes; reconnect (the session is checked again).',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'An open `text/event-stream`',
+    content: { 'text/event-stream': { schema: { type: 'string' } } },
+  })
+  @ApiResponse(error(HttpStatus.UNAUTHORIZED))
+  @ApiResponse(error(HttpStatus.FORBIDDEN, 'No access to the store'))
+  @ApiResponse(error(HttpStatus.NOT_FOUND, 'Not an active store'))
+  async orderFeed(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('locationId', { schema: posLocationIdSchema }) locationId: string,
+  ): Promise<Observable<MessageEvent>> {
+    await this.queue.assertStore(user, locationId);
+    return this.feed.open(locationId);
   }
 
   @Post('pickups/:number/handover')
