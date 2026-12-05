@@ -1,8 +1,15 @@
 import { z } from 'zod';
 
-/** Search of `/pos`: the store being sold at; an unknown or malformed value is dropped. */
+export const POS_TABS = ['sale', 'pickups'] as const;
+export type PosTab = (typeof POS_TABS)[number];
+
+/**
+ * Search of `/pos`: the store being sold at and the tab of its desk; an unknown
+ * or malformed value is dropped (the tab then defaults to the sale).
+ */
 export const posSearchSchema = z.object({
   store: z.uuid().optional().catch(undefined),
+  tab: z.enum(POS_TABS).optional().catch(undefined),
 });
 
 /**

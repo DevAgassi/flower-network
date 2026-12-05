@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import type { Database, Transaction } from '../database/database.module.js';
 import { DeliverySlotsService } from './delivery-slots.service.js';
 import {
@@ -186,6 +186,64 @@ export class ShipmentsService {
       .from(shipments)
       .where(inArray(shipments.orderId, [...orderIds]));
     return new Map(rows.map((r) => [r.orderId, r.method]));
+  }
+
+  /** Recipient data of each order's shipment (POS-05); orders without one are absent. */
+  async recipientsForOrders(
+    db: Database | Transaction,
+    orderIds: readonly string[],
+  ): Promise<
+    Map<
+      string,
+      {
+        recipientName: string | null;
+        recipientPhone: string | null;
+        isAnonymous: boolean;
+      }
+    >
+  > {
+    if (!orderIds.length) return new Map();
+    const rows = await db
+      .select({
+        orderId: shipments.orderId,
+        recipientName: shipments.recipientName,
+        recipientPhone: shipments.recipientPhone,
+        isAnonymous: shipments.isAnonymous,
+      })
+      .from(shipments)
+      .where(inArray(shipments.orderId, [...orderIds]));
+    return new Map(rows.map((r) => [r.orderId, r]));
+  }
+
+  /**
+   * Ids of the orders whose pickup shipment at the store has a recipient
+   * matching the search (POS-05): `namePattern` is an `ilike` pattern for the
+   * name, `phoneDigits` (when given) is contained in the digits of the phone.
+   */
+  async pickupOrderIdsByRecipient(
+    db: Database | Transaction,
+    input: {
+      locationId: string;
+      namePattern: string;
+      phoneDigits?: string;
+    },
+  ): Promise<string[]> {
+    const rows = await db
+      .select({ orderId: shipments.orderId })
+      .from(shipments)
+      .where(
+        and(
+          eq(shipments.locationId, input.locationId),
+          eq(shipments.method, 'pickup'),
+          or(
+            sql`${shipments.recipientName} ilike ${input.namePattern}`,
+            input.phoneDigits
+              ? sql`regexp_replace(${shipments.recipientPhone}, '\\D', '', 'g') like ${`%${input.phoneDigits}%`}`
+              : undefined,
+          ),
+        ),
+      );
+    return rows.map((r) => r.orderId);
   }
 
   /**

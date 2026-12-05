@@ -303,7 +303,14 @@ describe('Order notifications (e2e)', () => {
   });
 
   it('walks a pickup: no mail for start_assembly and complete, one for mark_ready', async () => {
-    const { order } = await placed({ contact, shipment: pickup, locale: 'en' });
+    // Paid online: only a paid order can be completed (POS-05).
+    const { token, order } = await placed({
+      contact,
+      shipment: pickup,
+      locale: 'en',
+      paymentMethod: 'online',
+    });
+    await payOrder(app.getHttpServer(), token).expect(201);
     await send(order.number, 'start_assembly').expect(200);
     expect(await templatesOf(order.number)).toEqual(['order.confirmed']);
     await send(order.number, 'mark_ready').expect(200);

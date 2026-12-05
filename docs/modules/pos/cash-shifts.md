@@ -7,7 +7,7 @@ audience: [developer]
 
 # Cash shifts
 
-A cash shift is the working period of one store's cash drawer. It starts with the counted opening cash, collects every counter payment and every manual cash movement, and ends with the counted closing cash. The difference between the expected and the counted cash is the result the owner looks at. Overview: [POS module](README.md). Sales that fill a shift: [Quick sale](quick-sale.md).
+A cash shift is the working period of one store's cash drawer. It starts with the counted opening cash, collects every counter payment and every manual cash movement, and ends with the counted closing cash. The difference between the expected and the counted cash is the result the owner looks at. Overview: [POS module](README.md). Payments that fill a shift: [Quick sale](quick-sale.md), [Pickup handover](pickup-handover.md).
 
 ## Flow
 
@@ -57,7 +57,7 @@ Every counter payment becomes a `payment` operation in the transaction of the sa
 
 [`CashShifts`](../../../apps/api/src/pos/cash-shifts.service.ts):
 
-- A sale takes the open shift row `FOR SHARE` (`lockOpenShift`), so sales run in parallel.
+- A sale, or a handover that takes money, takes the open shift row `FOR SHARE` (`lockOpenShift`), so they run in parallel.
 - Close and cash in / out take it `FOR UPDATE`. Close waits for sales in flight; a sale that waited for a close re-reads the row, finds no open shift and gets `409 shift_not_open`.
 - Lock order in a sale: idempotency key, shift, stock rows. Close and cash operations lock only the shift, so there is no deadlock.
 - A waiting `FOR UPDATE` does not stop new `FOR SHARE` locks while other sales still hold theirs, so under a steady stream of overlapping sales a close can wait. At counter volumes (a sale holds the lock for milliseconds) this does not happen in practice; the e2e test `refuses a sale that waited for a close` covers the order of events.
@@ -95,7 +95,7 @@ Tag `pos`, permission `pos:shifts`, `401` without a session. Money fields are st
 | `GET`  | `/pos/shifts/{shiftId}`             | `CashShift`; `403`, `404`                                                                                                                                                                          |
 | `GET`  | `/pos/shifts/{shiftId}/operations`  | query `limit?`, `cursor?` → cursor page of `CashOperation`, newest first; `403`, `404`                                                                                                             |
 
-`POST /pos/sales` ([Quick sale](quick-sale.md#api)) gains `409 shift_not_open`.
+`POST /pos/sales` ([Quick sale](quick-sale.md#api)) and a handover that takes payment (`POST /pos/pickups/{number}/handover`, [Pickup handover](pickup-handover.md#api)) gain `409 shift_not_open`. A handover of an order paid online needs no shift.
 
 `CashShift`: `id`, `locationId`, `state` (`open` or `closed`), `openedAt`, `openedBy { id, name }`, `openingCash`, `closedAt`, `closedBy`, `countedCash`, `closeNote` (null while open) and `summary { cashPayments { count, amount }, cardPayments { count, amount }, cashIn, cashOut, expectedCash, difference }`. `difference` is null while open; `expectedCash` is live while open and the stored value once closed.
 
@@ -116,7 +116,7 @@ A dev database with POS sales made before POS-02 fails the first one: reseed it.
 
 - **One drawer per store.** The simplest model that matches a small shop; the partial unique index enforces it.
 - **A counter sale needs an open shift,** for cash and for card, so no payment is outside a shift.
-- **pos owns the cash ledger.** `cash_operations` copies each counter payment, so totals need no query on `payments`. POS-05 (pay on pickup) and counter refunds (PAY-03) will add operations the same way.
+- **pos owns the cash ledger.** `cash_operations` copies each counter payment, so totals need no query on `payments`. A [pickup handover](pickup-handover.md) paid at the counter adds its `payment` operation the same way (POS-05); counter refunds (PAY-03) will too.
 - **The difference is derived,** the expected cash is stored at close: the report of a closed shift never changes.
 - **Same permission for open, close and cash movements,** so a florist can run the drawer alone.
 
@@ -124,5 +124,5 @@ A dev database with POS sales made before POS-02 fails the first one: reseed it.
 
 - Fiscal shift on a software cash register (PRRO), X/Z fiscal reports: FSC-01 ([#73](https://github.com/DevAgassi/flower-network/issues/73)) will hook into open and close.
 - Blind close (hiding the expected cash until the count).
-- Several drawers per store, cash refunds (PAY-03), pay on pickup (POS-05, adds payment operations), a printed shift report.
+- Several drawers per store, cash refunds (PAY-03), a printed shift report.
 - Auto-closing forgotten shifts.

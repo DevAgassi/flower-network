@@ -1662,7 +1662,7 @@ export interface paths {
         put?: never;
         /**
          * Move the order to its next fulfilment state
-         * @description Applies a state machine event and moves the shipment with it; `409` when the event is not allowed from the current state (also for the loser of two concurrent calls) or for the shipment method (`mark_ready` is pickup only, `dispatch` courier only). Returns the updated order.
+         * @description Applies a state machine event and moves the shipment with it; `409` when the event is not allowed from the current state (also for the loser of two concurrent calls) or for the shipment method (`mark_ready` is pickup only, `dispatch` courier only), and `409` with code `payment_required` for `complete` of an order that is not paid (an in-store pickup is paid and handed over at the counter: `POST /pos/pickups/{number}/handover`). Returns the updated order.
          */
         post: operations["Orders_transition"];
         delete?: never;
@@ -1928,6 +1928,46 @@ export interface paths {
         get: operations["Pos_products"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/locations/{locationId}/pickups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ready pickup orders of a store
+         * @description Cursor page, oldest first: orders `ready_for_pickup` at this store, with the buyer, the recipient, the amount still owed (`outstanding`, 0 when paid online) and the pickup deadline. `itemCount` is the number of order lines. `q` matches the order number (prefix), the contact or recipient name (contains) and, with at least 3 digits, the digits of the contact or recipient phone.
+         */
+        get: operations["Pos_pickups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/pickups/{number}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand over a ready pickup order
+         * @description One transaction: an unpaid order is paid at the counter (`payment`: the whole outstanding amount, cash or card, written to the open shift of the store), then the order is `completed` (shipment delivered, stock sold with its cost). An order paid online is handed over without `payment` and without an open shift. Two handovers of one order: the second is `pickup_not_ready`, money is never taken twice.
+         */
+        post: operations["Pos_handOver"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4670,6 +4710,53 @@ export interface components {
             kitType: components["schemas"]["KitType"];
             /** @description Pieces this store can sell now; a `made_to_order` bouquet: how many its components make */
             availableQty: number;
+        };
+        PosPickupPage: {
+            items: components["schemas"]["PosPickup"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        PosPickup: {
+            /** @example R123456789 */
+            number: string;
+            contactName: string | null;
+            contactPhone: string | null;
+            /** @description Who receives the order; null without a recipient */
+            recipientName: string | null;
+            recipientPhone: string | null;
+            /** @description The recipient is not told who sent the order */
+            isAnonymous: boolean;
+            /** @description `in_store`: paid at the counter on handover; `online`: paid before */
+            paymentMethod: components["schemas"]["OrderPaymentMethod"];
+            paymentState: components["schemas"]["OrderPaymentState"];
+            total: components["schemas"]["MoneyAmount"];
+            /** @description Still owed, `total - paymentTotal`; `0` for an order paid online */
+            outstanding: components["schemas"]["MoneyAmount"];
+            /** @description Number of order lines (not pieces) */
+            itemCount: number;
+            /** Format: date-time */
+            pickupExpiresAt: string | null;
+            /** Format: date-time */
+            placedAt: string;
+        };
+        PosHandoverRequest: {
+            /** @description Required for an unpaid order (the whole outstanding amount), forbidden for an order paid online */
+            payment?: {
+                method: components["schemas"]["PosPaymentMethod"];
+                /**
+                 * @description The outstanding amount the cashier showed, minor units; a different outstanding amount is refused (`pos_total_changed`)
+                 * @example 12500
+                 */
+                amount: string;
+            };
+        };
+        PosHandover: {
+            order: components["schemas"]["StaffOrder"];
+            /** @description The counter payment taken; null when it was paid online */
+            payment: components["schemas"]["StaffPayment"] | null;
         };
         CurrentShift: {
             current: components["schemas"]["CashShift"] | null;
@@ -11287,7 +11374,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description Event not allowed from the current state or for the shipment method */
+            /** @description Event not allowed from the current state or for the shipment method, or `complete` of an unpaid order (`payment_required`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -12002,6 +12089,144 @@ export interface operations {
             };
             /** @description Not an active store */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Pos_pickups: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+                /** @description Order number prefix, name, or phone digits (3+); case-insensitive; omit to list everything */
+                q?: string;
+            };
+            header?: never;
+            path: {
+                locationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosPickupPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description No access to the store
+             *
+             *     Requires the `pos:sell` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not an active store */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Pos_handOver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PosHandoverRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosHandover"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description No access to the store
+             *
+             *     Requires the `pos:sell` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such order */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `pickup_not_ready` (the order is not `ready_for_pickup`, also a repeat), `payment_required` (unpaid, no `payment` in the body), `order_already_paid` (paid, `payment` in the body), `pos_total_changed` (with the outstanding `total`, nothing written), `shift_not_open` (a payment needs the open shift of the store), `insufficient_stock` (the ledger body) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

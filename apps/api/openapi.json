@@ -9915,7 +9915,7 @@
     },
     "/orders/{number}/transitions": {
       "post": {
-        "description": "Applies a state machine event and moves the shipment with it; `409` when the event is not allowed from the current state (also for the loser of two concurrent calls) or for the shipment method (`mark_ready` is pickup only, `dispatch` courier only). Returns the updated order.",
+        "description": "Applies a state machine event and moves the shipment with it; `409` when the event is not allowed from the current state (also for the loser of two concurrent calls) or for the shipment method (`mark_ready` is pickup only, `dispatch` courier only), and `409` with code `payment_required` for `complete` of an order that is not paid (an in-store pickup is paid and handed over at the counter: `POST /pos/pickups/{number}/handover`). Returns the updated order.",
         "operationId": "Orders_transition",
         "parameters": [
           {
@@ -9991,7 +9991,7 @@
             }
           },
           "409": {
-            "description": "Event not allowed from the current state or for the shipment method",
+            "description": "Event not allowed from the current state or for the shipment method, or `complete` of an unpaid order (`payment_required`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -11018,6 +11018,229 @@
           }
         ],
         "summary": "Products the counter of a store can sell",
+        "tags": [
+          "pos"
+        ],
+        "x-required-permission": "pos:sell"
+      }
+    },
+    "/pos/locations/{locationId}/pickups": {
+      "get": {
+        "description": "Cursor page, oldest first: orders `ready_for_pickup` at this store, with the buyer, the recipient, the amount still owed (`outstanding`, 0 when paid online) and the pickup deadline. `itemCount` is the number of order lines. `q` matches the order number (prefix), the contact or recipient name (contains) and, with at least 3 digits, the digits of the contact or recipient phone.",
+        "operationId": "Pos_pickups",
+        "parameters": [
+          {
+            "name": "locationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size, 1–200 (default 50)",
+            "schema": {
+              "default": 50,
+              "description": "Page size, 1–200",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`nextCursor` of the previous page",
+            "schema": {
+              "description": "`nextCursor` of the previous page; omit for the first page",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Order number prefix, name, or phone digits (3+); case-insensitive; omit to list everything",
+            "schema": {
+              "description": "Matches the order number (prefix), the contact or recipient name (contains) and, with at least 3 digits, the digits of the contact or recipient phone (contains); case-insensitive; omit to list everything",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosPickupPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the store\n\nRequires the `pos:sell` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not an active store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ready pickup orders of a store",
+        "tags": [
+          "pos"
+        ],
+        "x-required-permission": "pos:sell"
+      }
+    },
+    "/pos/pickups/{number}/handover": {
+      "post": {
+        "description": "One transaction: an unpaid order is paid at the counter (`payment`: the whole outstanding amount, cash or card, written to the open shift of the store), then the order is `completed` (shipment delivered, stock sold with its cost). An order paid online is handed over without `payment` and without an open shift. Two handovers of one order: the second is `pickup_not_ready`, money is never taken twice.",
+        "operationId": "Pos_handOver",
+        "parameters": [
+          {
+            "name": "number",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^R[0-9]{9}$",
+              "example": "R123456789"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PosHandoverRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosHandover"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the store\n\nRequires the `pos:sell` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`pickup_not_ready` (the order is not `ready_for_pickup`, also a repeat), `payment_required` (unpaid, no `payment` in the body), `order_already_paid` (paid, `payment` in the body), `pos_total_changed` (with the outstanding `total`, nothing written), `shift_not_open` (a payment needs the open shift of the store), `insufficient_stock` (the ledger body)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Hand over a ready pickup order",
         "tags": [
           "pos"
         ],
@@ -20246,6 +20469,161 @@
           "unitPrice",
           "kitType",
           "availableQty"
+        ],
+        "additionalProperties": false
+      },
+      "PosPickupPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PosPickup"
+            }
+          },
+          "nextCursor": {
+            "nullable": true,
+            "description": "Pass as `cursor` to get the next page; null on the last",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "PosPickup": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "pattern": "^R[0-9]{9}$",
+            "example": "R123456789"
+          },
+          "contactName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "contactPhone": {
+            "nullable": true,
+            "type": "string"
+          },
+          "recipientName": {
+            "nullable": true,
+            "description": "Who receives the order; null without a recipient",
+            "type": "string"
+          },
+          "recipientPhone": {
+            "nullable": true,
+            "type": "string"
+          },
+          "isAnonymous": {
+            "type": "boolean",
+            "description": "The recipient is not told who sent the order"
+          },
+          "paymentMethod": {
+            "description": "`in_store`: paid at the counter on handover; `online`: paid before",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderPaymentMethod"
+              }
+            ]
+          },
+          "paymentState": {
+            "$ref": "#/components/schemas/OrderPaymentState"
+          },
+          "total": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
+          "outstanding": {
+            "description": "Still owed, `total - paymentTotal`; `0` for an order paid online",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "itemCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Number of order lines (not pieces)"
+          },
+          "pickupExpiresAt": {
+            "nullable": true,
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "placedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "number",
+          "contactName",
+          "contactPhone",
+          "recipientName",
+          "recipientPhone",
+          "isAnonymous",
+          "paymentMethod",
+          "paymentState",
+          "total",
+          "outstanding",
+          "itemCount",
+          "pickupExpiresAt",
+          "placedAt"
+        ],
+        "additionalProperties": false
+      },
+      "PosHandoverRequest": {
+        "type": "object",
+        "properties": {
+          "payment": {
+            "description": "Required for an unpaid order (the whole outstanding amount), forbidden for an order paid online",
+            "type": "object",
+            "properties": {
+              "method": {
+                "$ref": "#/components/schemas/PosPaymentMethod"
+              },
+              "amount": {
+                "description": "The outstanding amount the cashier showed, minor units; a different outstanding amount is refused (`pos_total_changed`)",
+                "example": "12500",
+                "type": "string",
+                "pattern": "^\\d{1,11}$"
+              }
+            },
+            "required": [
+              "method",
+              "amount"
+            ]
+          }
+        }
+      },
+      "PosHandover": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/StaffOrder"
+          },
+          "payment": {
+            "nullable": true,
+            "description": "The counter payment taken; null when it was paid online",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StaffPayment"
+              }
+            ]
+          }
+        },
+        "required": [
+          "order",
+          "payment"
         ],
         "additionalProperties": false
       },

@@ -825,6 +825,29 @@ export const INVARIANTS: readonly Invariant[] = [
     `,
   },
   {
+    name: 'completed_orders_are_paid',
+    description:
+      'a completed order has payment_state = paid and payment_total >= total: the goods leave only for a paid order (POS-05)',
+    query: sql`
+      select id, number, payment_state, payment_total, total
+      from orders
+      where state = 'completed'
+        and (payment_state <> 'paid' or payment_total < total)
+    `,
+  },
+  {
+    name: 'counter_payments_on_in_store_orders',
+    description:
+      'a pos_cash / pos_card payment belongs to an order with payment_method = in_store: a counter sale or an in-store pickup (POS-05)',
+    query: sql`
+      select p.id as payment_id, p.order_id, o.payment_method
+      from payments p
+      join orders o on o.id = p.order_id
+      where p.method in ('pos_cash', 'pos_card')
+        and o.payment_method <> 'in_store'
+    `,
+  },
+  {
     name: 'cash_operations_inside_shift',
     description:
       'a cash operation lies inside its shift: opened_at <= created_at <= closed_at (now while the shift is open) (POS-02)',

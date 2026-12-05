@@ -274,7 +274,7 @@ The `Issue` column is filled in once the issue is created.
 | POS-02 | E_POS_S4 | Cash shifts and cash operations | POS-01 | done | [#69](https://github.com/DevAgassi/flower-network/issues/69) |
 | POS-03 | E_POS_S4 | Real-time online order feed (WebSocket / SSE) and assembling workflow | ORD-02, PLT-04 | todo | [#70](https://github.com/DevAgassi/flower-network/issues/70) |
 | POS-04 | E_POS_S4 | Custom bouquet at POS (components consumed from stock) | POS-01, INV-06 | todo | [#71](https://github.com/DevAgassi/flower-network/issues/71) |
-| POS-05 | E_POS_S4 | Pickup handover with pay-on-pickup | POS-01, ORD-03 | todo | [#72](https://github.com/DevAgassi/flower-network/issues/72) |
+| POS-05 | E_POS_S4 | Pickup handover with pay-on-pickup | POS-01, ORD-03 | done | [#72](https://github.com/DevAgassi/flower-network/issues/72) |
 | FSC-01 | E_FSC_S4 | `FiscalProvider` interface + stub implementation | PAY-01 | todo | [#73](https://github.com/DevAgassi/flower-network/issues/73) |
 | ORD-04 | E_ORD_S4 | Returns: authorizations, return items, reasons; restock or write-off | ORD-02, INV-03 | todo | [#74](https://github.com/DevAgassi/flower-network/issues/74) |
 | PAY-03 | E_PAY_S4 | Refunds | PAY-02, ORD-04 | todo | [#75](https://github.com/DevAgassi/flower-network/issues/75) |
@@ -291,6 +291,7 @@ The `Issue` column is filled in once the issue is created.
 | PLT-18 | E_PLT_S4 | First-run setup wizard: network settings, first owner, optional demo data | PLT-17, PLT-10 | todo | [#144](https://github.com/DevAgassi/flower-network/issues/144) |
 | PLT-19 | E_PLT_S4 | Base currency change in a maintenance window | PLT-17, ORD-06, PAY-02 | todo | [#147](https://github.com/DevAgassi/flower-network/issues/147) |
 | PLT-20 | E_PLT_S4 | Seed: stock targets from simulated demand | PLT-08, POS-01 | done | [#190](https://github.com/DevAgassi/flower-network/issues/190) |
+| PLT-21 | E_PLT_S4 | Seed: online orders through checkout | PLT-20, POS-05 | todo | [#196](https://github.com/DevAgassi/flower-network/issues/196) |
 | ADM-05 | E_ADM_S4 | Edit documentation in the admin: saving a page opens a GitHub pull request with the change | ADM-04 | todo | [#114](https://github.com/DevAgassi/flower-network/issues/114) |
 | AI-01 | E_AI_S4 | AI foundation: provider settings, assistant tools, MCP server | STF-01, INV-07, CAT-04 | todo | [#115](https://github.com/DevAgassi/flower-network/issues/115) |
 | AI-02 | E_AI_S4 | Storefront AI chat (hidden while AI is off) | AI-01, PLT-15 | todo | [#116](https://github.com/DevAgassi/flower-network/issues/116) |
