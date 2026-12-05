@@ -43,9 +43,71 @@ describe('planSale', () => {
         expect(l.qty).toBeLessThanOrEqual(
           Math.min(15, before.get(l.variantId)!),
         );
-        expect(stock.get(l.variantId)).toBe(before.get(l.variantId)! - l.qty);
+        const inBouquets = sale.bouquets
+          .flatMap((b) => b.components)
+          .filter((c) => c.variantId === l.variantId)
+          .reduce((sum, c) => sum + c.qty, 0);
+        expect(stock.get(l.variantId)).toBe(
+          before.get(l.variantId)! - l.qty - inBouquets,
+        );
       }
     }
+  });
+
+  it('plans custom bouquets from flowers and packaging within the stock', () => {
+    const bouquetSellable = {
+      prices: new Map<string, bigint>([
+        ['rose', 100n],
+        ['tulip', 80n],
+        ['box', 50n],
+      ]),
+      kitIds: new Set<string>(),
+    };
+    const group = (id: string) => (id === 'box' ? 'packaging' : 'flowers');
+    let withBouquet = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const stock = new Map([
+        ['rose', 40],
+        ['tulip', 40],
+        ['box', 10],
+      ]);
+      const before = new Map(stock);
+      const sale = planSale(
+        stock,
+        bouquetSellable,
+        () => 1,
+        group,
+        new Random(seed),
+      )!;
+      const used = new Map<string, number>();
+      for (const l of sale.lines) used.set(l.variantId, l.qty);
+      for (const b of sale.bouquets) {
+        withBouquet++;
+        expect(b.qty).toBe(1);
+        const ids = b.components.map((c) => c.variantId);
+        expect(new Set(ids).size).toBe(ids.length);
+        const flowers = b.components.filter(
+          (c) => group(c.variantId) === 'flowers',
+        );
+        expect(flowers.length).toBeGreaterThanOrEqual(1);
+        expect(flowers.length).toBeLessThanOrEqual(3);
+        for (const c of flowers) {
+          expect(c.qty).toBeGreaterThanOrEqual(3);
+          expect(c.qty).toBeLessThanOrEqual(11);
+        }
+        const box = b.components.filter((c) => c.variantId === 'box');
+        expect(box.every((c) => c.qty === 1)).toBe(true);
+        for (const c of b.components) {
+          used.set(c.variantId, (used.get(c.variantId) ?? 0) + c.qty);
+        }
+      }
+      for (const [id, qty] of used) {
+        expect(stock.get(id)).toBe(before.get(id)! - qty);
+      }
+    }
+    // About 1 in 8, so some but far from all.
+    expect(withBouquet).toBeGreaterThan(10);
+    expect(withBouquet).toBeLessThan(120);
   });
 
   it('plans nothing when no sellable variant is on the shelf', () => {

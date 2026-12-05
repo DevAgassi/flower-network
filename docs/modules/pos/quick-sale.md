@@ -17,7 +17,7 @@ sequenceDiagram
   participant API as POST /pos/sales
   participant DB as PostgreSQL
 
-  UI->>API: Idempotency-Key, locationId, lines, paymentMethod, expectedTotal
+  UI->>API: Idempotency-Key, locationId, lines, bouquets, paymentMethod, expectedTotal
   API->>DB: BEGIN; advisory lock on the key; sale with this key? return it
   API->>DB: store active? shift row FOR SHARE (none: 409 shift_not_open)
   API->>DB: order (channel pos, placed) + items + pickup shipment, reserve stock (FOR UPDATE)
@@ -48,7 +48,7 @@ What the storefront sells: variants that `CatalogService.storefrontVisible` acce
 ## Rules
 
 - **Location:** an active store, not a warehouse, that the user may access. Not an active store: `404`; no access: `403`.
-- **Lines:** 1 to 100, `qty` 1 to 1000, no variant twice (`400`).
+- **Lines:** `lines` is optional (default `[]`), up to 100, `qty` 1 to 1000, no variant twice (`400`). `bouquets` (default `[]`) are custom bouquets, see [Custom bouquet](#custom-bouquet). The ticket needs at least one line or bouquet, and lines + bouquets are at most 100 (`400`).
 - **Permission:** `pos:sell` (owner, admin, florist; not courier), see [roles](../identity/roles.md).
 - **Open shift:** the store must have one, for cash and for card. An idempotent repeat of a sale is returned before the shift check, also after the shift closed.
 - **Payment:** `pos_cash` or `pos_card`, always the whole total. No split payment. The change of a cash sale is shown on the screen only and is not stored.
@@ -60,18 +60,50 @@ What the storefront sells: variants that `CatalogService.storefrontVisible` acce
 
 Tag `pos`, both routes need `pos:sell` (shift routes: [Cash shifts](cash-shifts.md#api)) (`401` without a session).
 
-| Method | Path                                   | What                                                                                                                                                                                                           |
-| ------ | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST` | `/pos/sales`                           | header `Idempotency-Key`; body `{ locationId, lines: [{ variantId, qty }], paymentMethod, expectedTotal }` → `201` the staff order view (channel `pos`) plus `payment`; `400`, `403`, `404`, `409` (see below) |
-| `GET`  | `/pos/locations/{locationId}/products` | query `q?`, `limit?`, `cursor?` → cursor page of `{ variantId, productName, label, sku, unitPrice, kitType, availableQty }`; `400`, `403`, `404` (not an active store)                                         |
+| Method | Path                                   | What                                                                                                                                                                                                                                                                          |
+| ------ | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST` | `/pos/sales`                           | header `Idempotency-Key`; body `{ locationId, lines?: [{ variantId, qty }], bouquets?: [{ name, qty, components: [{ variantId, qty }] }], paymentMethod, expectedTotal }` → `201` the staff order view (channel `pos`) plus `payment`; `400`, `403`, `404`, `409` (see below) |
+| `GET`  | `/pos/locations/{locationId}/products` | query `q?`, `kitType?` (`none` \| `stocked` \| `made_to_order`), `limit?`, `cursor?` → cursor page of `{ variantId, productName, label, sku, unitPrice, kitType, availableQty }`; `400`, `403`, `404` (not an active store)                                                   |
 
-`409` of `POST /pos/sales`: `insufficient_stock` (the ledger body), items not for sale, `pos_total_changed` (with `total`), the key was used at another store, `shift_not_open` (the store has no open shift, or it closed while the sale waited).
+`409` of `POST /pos/sales`: `insufficient_stock` (the ledger body), items or bouquet components not for sale (a kit, hidden or unpriced), `pos_total_changed` (with `total`), the key was used at another store, `shift_not_open` (the store has no open shift, or it closed while the sale waited).
 
 `GET /orders` and `GET /orders/{number}` list and show POS sales (`channel: 'pos'`).
 
 ### Product search
 
-`PosSales.products` uses `CatalogService.counterVariants`: the variants above, newest first (keyset on the variant id, `paginationQuery`, `toPage`). `q` (1 to 100 characters) matches the product name or the SKU, case-insensitive; omitted lists everything. A master variant is listed only while the product has no other live variant. `label` holds the option values in the order of the product's option types. `availableQty` is what the store can sell now, from `AvailabilityService` (a `made_to_order` bouquet: how many its components make); `0` is listed, not hidden.
+`PosSales.products` uses `CatalogService.counterVariants`: the variants above, newest first (keyset on the variant id, `paginationQuery`, `toPage`). `q` (1 to 100 characters) matches the product name or the SKU, case-insensitive; omitted lists everything. A master variant is listed only while the product has no other live variant. `kitType` keeps only variants of that kit type (the bouquet builder asks for `none`). `label` holds the option values in the order of the product's option types. `availableQty` is what the store can sell now, from `AvailabilityService` (a `made_to_order` bouquet: how many its components make); `0` is listed, not hidden.
+
+## Custom bouquet
+
+The florist builds a bouquet from what is in the store and sells it as one line (POS-04, [#71](https://github.com/DevAgassi/flower-network/issues/71)). The request carries it in `bouquets` next to `lines`; the rest of the flow is unchanged.
+
+```mermaid
+sequenceDiagram
+  participant UI as /pos (admin)
+  participant API as POST /pos/sales
+  participant DB as PostgreSQL
+
+  UI->>API: lines + bouquets [{ name, qty, components }], expectedTotal
+  API->>DB: order items: one per line, one per bouquet (kind custom_bouquet)
+  API->>DB: order_item_components: snapshot of each component
+  API->>DB: reserve: a bouquet line holds its own components (qty x component qty)
+  API->>DB: sell: sale_pos movements of the components (FIFO), cost on the bouquet line
+  API-->>UI: 201 the sale, bouquet line with its components
+```
+
+- **Request:** `bouquets` is optional, 0 to 20 ([`pos.contract.ts`](../../../apps/api/src/pos/pos.contract.ts)). Each bouquet: `name` (1 to 100 characters, trimmed), `qty` (1 to 100) and `components` (1 to 50 of `{ variantId, qty }`, `qty` 1 to 1000 pieces per bouquet, no variant twice). A variant may be in `lines` and in a bouquet: the demand is summed.
+- **What can be a component:** what the counter sells (see [What is sellable](#what-is-sellable)) and `kit_type = 'none'`: no kit inside a bouquet, as in [Bouquet composition](../catalog/composition.md). Any other variant is `409` and the message names it.
+- **Price:** the `unit_price` of the bouquet line is the sum of `component price x qty`, each price from the same `PriceCalculator` as the rest of the ticket; the line `amount` is `unit_price x qty`. No florist fee, no manual price. `expectedTotal` still protects the customer: a changed component price gives `409 pos_total_changed`.
+- **Stock:** `StockReservations.reserve` accepts a line with its own `components` instead of a variant ([Reservations](../inventory/reservations.md)). `planReservation` expands it (`line qty x component qty`), sums the demand of a variant over plain lines and bouquets, and the rows are locked once. A shortage is the usual `409 insufficient_stock` naming the component variants. `sell` consumes the reservations: `sale_pos` movements of the components (source: the order), FIFO batches, and `unit_cost` / `cost` of the bouquet line from the consumed batches.
+- **Data:** the line is an `order_items` row of kind `custom_bouquet` without variant and SKU; its components are rows of `order_item_components` ([Orders](../orders/orders.md#line-kinds-and-components)). The staff order view returns `kind` and `components` for every line.
+- **Admin:** the "Custom bouquet" button of `/pos` opens the builder ([guide](guides/quick-sale.md#sell-a-custom-bouquet), [`bouquet-builder.tsx`](../../../apps/admin/src/components/pos/bouquet-builder.tsx), logic in [`bouquet.ts`](../../../apps/admin/src/pos/bouquet.ts)). The ticket checks availability per variant over plain lines and bouquet components together.
+- **Only at the counter:** online orders and the cart never have bouquet lines.
+
+### Decisions (POS-04)
+
+- **A kind of order line and a components table**, not a hidden catalog variant "Custom bouquet": a fake catalog product would leak into the catalog, search, prices and analytics, and still need a per-order components table. A line without a variant is explicit (`kind`) and enforced by a CHECK.
+- **Price from the components, no florist fee:** the price can be explained from the receipt and needs no new permission. A fee or a rounded price is a manual adjustment, planned with discounts at the counter (proposed POS-06).
+- **Components are sold, not assembled:** `sale_pos` movements of the components, as for a `made_to_order` kit. No `assembly_consume` / `assembly_produce` and no [assemblies](../inventory/assemblies.md) document: the bouquet never sits in stock.
 
 ## Invariants
 
@@ -80,7 +112,10 @@ Checked by `pnpm db:verify` ([`invariants.ts`](../../../apps/api/src/seed/invari
 - a `pos` order is `completed`, `paid`, has `payment_total = total`, a `pos` payment of method `pos_cash` or `pos_card`, its sale key and no contact;
 - a `sale_pos` movement comes from a `pos` order and a `sale_online` one from an `online` order;
 - an `online` order has the name and phone of its buyer;
-- every `pos_cash` / `pos_card` payment has one `payment` operation in a shift of the store (`pos_payments_have_cash_operation`, [Cash shifts](cash-shifts.md#invariants)).
+- every `pos_cash` / `pos_card` payment has one `payment` operation in a shift of the store (`pos_payments_have_cash_operation`, [Cash shifts](cash-shifts.md#invariants));
+- `custom_bouquet_lines_match_components`: a `custom_bouquet` line has at least one component and `unit_price` equal to the sum of component `unit_price x qty`; a `variant` line has none;
+- `custom_bouquets_only_at_pos`: `custom_bouquet` lines belong to `pos` orders only;
+- `custom_bouquet_movements_match_components`: a sold bouquet line consumed, per variant, its components x line qty, and the `sale_pos` movements of its order equal the consumed reservations of the order, per variant.
 
 The database enforces the first and the last: CHECK `orders_pos_sale_key` (`channel = 'pos'` exactly when the key is set), CHECK `orders_contact`, unique index `orders_pos_sale_key_unique`.
 
@@ -90,3 +125,4 @@ The database enforces the first and the last: CHECK `orders_pos_sale_key` (`chan
 - **No contact needed:** a walk-in customer is anonymous, so `contact_name` and `contact_phone` are nullable for channel `pos` only.
 - **`sell` is a system event of the order machine,** not a staff one (not in `STAFF_ORDER_EVENTS`): only the POS creates such orders.
 - **Same catalog as the storefront:** one rule for what is sold.
+- **Custom bouquets:** see [Decisions (POS-04)](#decisions-pos-04).

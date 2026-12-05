@@ -10945,6 +10945,20 @@
             }
           },
           {
+            "name": "kitType",
+            "required": false,
+            "in": "query",
+            "description": "Only variants of this kit type; the bouquet builder asks for `none`",
+            "schema": {
+              "enum": [
+                "none",
+                "stocked",
+                "made_to_order"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "name": "q",
             "required": false,
             "in": "query",
@@ -19320,18 +19334,29 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "variant",
+              "custom_bouquet"
+            ],
+            "description": "`variant`: a catalog variant; `custom_bouquet`: a bouquet built at the counter (POS-04)"
+          },
           "variantId": {
+            "nullable": true,
+            "description": "Null for a `custom_bouquet` line",
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
           "productName": {
             "type": "string",
-            "description": "Snapshot at placement; never follows the catalog"
+            "description": "Snapshot at placement; never follows the catalog. The bouquet name for a `custom_bouquet` line"
           },
           "sku": {
-            "type": "string",
-            "description": "Snapshot at placement"
+            "nullable": true,
+            "description": "Snapshot at placement; null for a `custom_bouquet` line",
+            "type": "string"
           },
           "qty": {
             "type": "integer",
@@ -19369,10 +19394,18 @@
                 "$ref": "#/components/schemas/MoneyAmount"
               }
             ]
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItemComponent"
+            },
+            "description": "What a `custom_bouquet` line is made of; empty for a `variant` line"
           }
         },
         "required": [
           "id",
+          "kind",
           "variantId",
           "productName",
           "sku",
@@ -19380,7 +19413,48 @@
           "unitPrice",
           "amount",
           "adjustmentTotal",
-          "total"
+          "total",
+          "components"
+        ],
+        "additionalProperties": false
+      },
+      "OrderItemComponent": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "productName": {
+            "type": "string",
+            "description": "Snapshot at the sale"
+          },
+          "sku": {
+            "type": "string",
+            "description": "Snapshot at the sale"
+          },
+          "qty": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Pieces per one bouquet of the line"
+          },
+          "unitPrice": {
+            "description": "Price per piece at the sale",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          }
+        },
+        "required": [
+          "variantId",
+          "productName",
+          "sku",
+          "qty",
+          "unitPrice"
         ],
         "additionalProperties": false
       },
@@ -19784,18 +19858,29 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "variant",
+              "custom_bouquet"
+            ],
+            "description": "`variant`: a catalog variant; `custom_bouquet`: a bouquet built at the counter (POS-04)"
+          },
           "variantId": {
+            "nullable": true,
+            "description": "Null for a `custom_bouquet` line",
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
           "productName": {
             "type": "string",
-            "description": "Snapshot at placement; never follows the catalog"
+            "description": "Snapshot at placement; never follows the catalog. The bouquet name for a `custom_bouquet` line"
           },
           "sku": {
-            "type": "string",
-            "description": "Snapshot at placement"
+            "nullable": true,
+            "description": "Snapshot at placement; null for a `custom_bouquet` line",
+            "type": "string"
           },
           "qty": {
             "type": "integer",
@@ -19834,6 +19919,13 @@
               }
             ]
           },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItemComponent"
+            },
+            "description": "What a `custom_bouquet` line is made of; empty for a `variant` line"
+          },
           "unitCost": {
             "nullable": true,
             "description": "Cost per piece; null until the sale is posted or without `inventory:costs`",
@@ -19855,6 +19947,7 @@
         },
         "required": [
           "id",
+          "kind",
           "variantId",
           "productName",
           "sku",
@@ -19863,6 +19956,7 @@
           "amount",
           "adjustmentTotal",
           "total",
+          "components",
           "unitCost",
           "cost"
         ],
@@ -20419,7 +20513,8 @@
             "description": "The store the sale is made at; an active store, not a warehouse"
           },
           "lines": {
-            "minItems": 1,
+            "default": [],
+            "description": "Catalog lines of the ticket; no variant twice. The ticket needs at least one line or bouquet",
             "maxItems": 100,
             "type": "array",
             "items": {
@@ -20440,8 +20535,16 @@
                 "variantId",
                 "qty"
               ]
-            },
-            "description": "The ticket; no variant twice"
+            }
+          },
+          "bouquets": {
+            "default": [],
+            "description": "Custom bouquets built at the counter (POS-04); lines + bouquets are at most 100. A variant may be in a line and in a bouquet",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PosBouquet"
+            }
           },
           "paymentMethod": {
             "$ref": "#/components/schemas/PosPaymentMethod"
@@ -20455,9 +20558,55 @@
         },
         "required": [
           "locationId",
-          "lines",
           "paymentMethod",
           "expectedTotal"
+        ]
+      },
+      "PosBouquet": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The name on the receipt, given by the florist"
+          },
+          "qty": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "components": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "variantId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "qty": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000,
+                  "description": "Pieces per one bouquet"
+                }
+              },
+              "required": [
+                "variantId",
+                "qty"
+              ]
+            },
+            "description": "What the bouquet is made of; no variant twice; only variants that are not kits"
+          }
+        },
+        "required": [
+          "name",
+          "qty",
+          "components"
         ]
       },
       "PosPaymentMethod": {

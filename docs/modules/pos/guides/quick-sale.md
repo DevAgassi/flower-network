@@ -21,8 +21,22 @@ Open **POS** in the menu. Use it when a customer takes goods from the shelf and 
 2. Press **Enter** to look up what you typed. This is what a barcode scanner does after it types the SKU. If exactly this SKU is found, or only one product matches, it goes on the ticket at once and the field is cleared.
 3. Or click a product in the list to add one piece. Click again to add more. A product that is **Out of stock** cannot be added, and you cannot add more than is available.
 4. In the **Ticket**, press **+** or **−** to change the pieces, or **×** to remove a line. The **Total** is shown under the lines.
-5. If a line has more pieces than the store has, a red message names the product and its available pieces. Reduce the quantity before you sell.
+5. If a line has more pieces than the store has, a red message names the product and its available pieces. Reduce the quantity before you sell. This also counts the components of bouquets on the ticket.
 6. Press **Show more** under the list when there are more products.
+
+## Sell a custom bouquet
+
+Use this when you build a bouquet for the customer from what is in the store.
+
+1. Press **Custom bouquet** above the ticket. The bouquet builder opens next to the ticket.
+2. In **Bouquet name**, keep "Custom bouquet" or type your own name. It is printed on the receipt.
+3. Type in **Add flowers and materials** and click a product to add it to the bouquet. The list shows only plain items: a ready bouquet or a kit cannot be a part of a bouquet.
+4. Under **Components**, press **+** or **−** to change the pieces of each component per bouquet, or **×** to remove it. The line shows **Not enough stock: available** a number when the store has less than you took. The count includes the rest of the ticket, so the same flower in a plain line is not counted twice.
+5. The **Bouquet price** is shown as you build: it is the sum of the prices of the components. Under **Number of bouquets** set how many identical bouquets you make.
+6. Press **Add to ticket**. The bouquet is one line of the ticket with its components listed under it. Press **Cancel** to close the builder without adding it.
+7. To change a bouquet, press **Edit** on its line, change it and press **Save changes**. To remove it, press **×** on its line.
+
+The ticket may have plain products and bouquets together. The bouquet price has no fee and cannot be edited by hand. The sale takes the components off the stock; the **Sale completed** panel lists the bouquet with its components.
 
 ## Take the payment
 
@@ -37,7 +51,7 @@ The **Sale completed** panel shows the order number, the lines, the total, how i
 ## When something goes wrong
 
 - **The price changed:** a message shows the new total next to the one on the ticket. Nothing is sold yet. Tell the customer, then press **Sell for** the new total. If the customer declines, change or clear the ticket.
-- **Not enough stock:** a message lists the products and the pieces that are available now. The ticket is updated to those numbers. Reduce the quantity or remove the line, then press **Complete sale** again.
+- **Not enough stock:** a message lists the products and the pieces that are available now. For a bouquet it names the components that are short. The ticket is updated to those numbers. Reduce the quantity or remove the line, then press **Complete sale** again.
 - **The sale could not be completed (connection lost):** the ticket is kept. Check the connection and press **Complete sale** again. Pressing it twice never sells twice: the same ticket makes one sale.
 - **A product is missing from the list:** the counter sells only what the online shop sells and what has a price. Ask an administrator to check the product and its price.
 - **The store has no open shift:** the sale is refused, with the message "The store has no open shift. Reload the page." or "The sale was not made: the store has no open shift". The ticket is kept. Open a shift as described in [Cash shifts](cash-shifts.md#open-a-shift), then press **Complete sale** again.

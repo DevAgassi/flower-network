@@ -23,6 +23,8 @@ export const searchPosProducts = createServerFn({ method: 'GET' })
     z.object({
       locationId: idSchema,
       q: z.string().trim().min(1).max(100).optional(),
+      /** The bouquet builder lists only components: `none`. */
+      kitType: z.enum(['none', 'stocked', 'made_to_order']).optional(),
       cursor: idSchema.optional(),
       limit: z.number().int().min(1).max(200).optional(),
     }),
@@ -56,25 +58,52 @@ export type SaleResult =
 export const completePosSale = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
   .validator(
-    z.object({
-      idempotencyKey: idSchema,
-      locationId: idSchema,
-      lines: z
-        .array(
-          z.object({
-            variantId: idSchema,
-            qty: z.number().int().min(1).max(1000),
-          }),
-        )
-        .min(1)
-        .max(100)
-        .refine(
-          (lines) =>
-            new Set(lines.map((l) => l.variantId)).size === lines.length,
-        ),
-      paymentMethod: z.enum(['pos_cash', 'pos_card']),
-      expectedTotal: z.string().regex(/^\d{1,11}$/),
-    }),
+    z
+      .object({
+        idempotencyKey: idSchema,
+        locationId: idSchema,
+        lines: z
+          .array(
+            z.object({
+              variantId: idSchema,
+              qty: z.number().int().min(1).max(1000),
+            }),
+          )
+          .max(100)
+          .refine(
+            (lines) =>
+              new Set(lines.map((l) => l.variantId)).size === lines.length,
+          ),
+        bouquets: z
+          .array(
+            z
+              .object({
+                name: z.string().trim().min(1).max(100),
+                qty: z.number().int().min(1).max(100),
+                components: z
+                  .array(
+                    z.object({
+                      variantId: idSchema,
+                      qty: z.number().int().min(1).max(1000),
+                    }),
+                  )
+                  .min(1)
+                  .max(50),
+              })
+              .refine(
+                (b) =>
+                  new Set(b.components.map((c) => c.variantId)).size ===
+                  b.components.length,
+              ),
+          )
+          .max(20),
+        paymentMethod: z.enum(['pos_cash', 'pos_card']),
+        expectedTotal: z.string().regex(/^\d{1,11}$/),
+      })
+      .refine((data) => {
+        const count = data.lines.length + data.bouquets.length;
+        return count >= 1 && count <= 100;
+      }),
   )
   .handler(
     async ({

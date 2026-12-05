@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import type { BouquetDraft } from './bouquet';
 import {
   type PosProductLike,
   type TicketLine,
+  addBouquet,
   addToTicket,
   changeDue,
   changeQty,
+  demandByVariant,
   overAvailable,
   removeLine,
+  replaceBouquet,
+  saleBody,
   setAvailability,
+  shortVariantIds,
   ticketTotal,
 } from './ticket';
 
@@ -71,7 +77,7 @@ describe('changeQty and removeLine', () => {
 
   it('removes a line', () => {
     const lines = addToTicket(addToTicket([], rose), ribbon);
-    expect(removeLine(lines, 'v1').map((l) => l.variantId)).toEqual(['v2']);
+    expect(removeLine(lines, 'v1').map((l) => l.id)).toEqual(['v2']);
   });
 });
 
@@ -104,6 +110,139 @@ describe('availability', () => {
     expect(overAvailable(lines).map((l) => l.variantId)).toEqual(['v1']);
     lines = changeQty(lines, 'v1', -1);
     expect(overAvailable(lines)).toEqual([]);
+  });
+});
+
+const draft = (overrides: Partial<BouquetDraft> = {}): BouquetDraft => ({
+  name: ' Wedding ',
+  qty: 2,
+  components: [
+    {
+      variantId: 'v1',
+      productName: 'Rose',
+      label: [],
+      sku: 'ROSE-60',
+      unitPrice: 1000n,
+      qty: 7,
+      availableQty: 20,
+    },
+    {
+      variantId: 'v3',
+      productName: 'Green',
+      label: [],
+      sku: 'GRN',
+      unitPrice: 500n,
+      qty: 2,
+      availableQty: 10,
+    },
+  ],
+  ...overrides,
+});
+
+describe('bouquet lines', () => {
+  it('adds a bouquet as one line keyed by its own id and prices it from the components', () => {
+    const plain = addToTicket([], rose);
+    const lines = addBouquet(plain, 'b1', draft());
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toMatchObject({
+      kind: 'bouquet',
+      id: 'b1',
+      name: 'Wedding',
+    });
+    // 1 plain rose + 2 bouquets of (7 x 1000 + 2 x 500)
+    expect(ticketTotal(lines)).toBe(12550n + 16000n);
+  });
+
+  it('keeps adding the same product to its own line next to a bouquet', () => {
+    let lines = addBouquet([], 'b1', draft());
+    lines = addToTicket(lines, rose);
+    lines = addToTicket(lines, rose);
+    expect(lines.filter((l) => l.kind === 'variant')).toHaveLength(1);
+    expect(lines.find((l) => l.id === 'v1')).toMatchObject({ qty: 2 });
+  });
+
+  it('refuses a draft that is not ready, the 21st bouquet and the 101st line', () => {
+    expect(addBouquet([], 'b', draft({ name: '  ' }))).toEqual([]);
+    expect(addBouquet([], 'b', draft({ components: [] }))).toEqual([]);
+    let lines: readonly TicketLine[] = [];
+    for (let i = 0; i < 20; i++) lines = addBouquet(lines, `b${i}`, draft());
+    expect(addBouquet(lines, 'extra', draft())).toBe(lines);
+    let full: readonly TicketLine[] = [];
+    for (let i = 0; i < 100; i++) {
+      full = addToTicket(full, { ...rose, variantId: `x${i}` });
+    }
+    expect(addBouquet(full, 'extra', draft())).toBe(full);
+  });
+
+  it('changes the qty of a bouquet line between 1 and 100, and removes it by id', () => {
+    let lines = addBouquet([], 'b1', draft({ qty: 1 }));
+    expect(changeQty(lines, 'b1', -1)[0]).toMatchObject({ qty: 1 });
+    expect(changeQty(lines, 'b1', 500)[0]).toMatchObject({ qty: 100 });
+    lines = removeLine(lines, 'b1');
+    expect(lines).toEqual([]);
+  });
+
+  it('replaces an edited bouquet in place', () => {
+    const lines = addBouquet(addToTicket([], rose), 'b1', draft());
+    const edited = replaceBouquet(lines, 'b1', draft({ name: 'Mini', qty: 1 }));
+    expect(edited.map((l) => l.id)).toEqual(['v1', 'b1']);
+    expect(edited[1]).toMatchObject({ name: 'Mini', qty: 1 });
+    expect(replaceBouquet(lines, 'b1', draft({ name: '' }))).toBe(lines);
+  });
+
+  it('builds the sale body with trimmed names and no variant ids on bouquets', () => {
+    const lines = addBouquet(addToTicket([], rose), 'b1', draft());
+    expect(saleBody(lines)).toEqual({
+      lines: [{ variantId: 'v1', qty: 1 }],
+      bouquets: [
+        {
+          name: 'Wedding',
+          qty: 2,
+          components: [
+            { variantId: 'v1', qty: 7 },
+            { variantId: 'v3', qty: 2 },
+          ],
+        },
+      ],
+    });
+  });
+});
+
+describe('demand over lines and bouquet components', () => {
+  it('sums a variant over a plain line and every bouquet', () => {
+    // rose: 1 in a line + 7 x 2 in bouquets
+    const lines = addBouquet(addToTicket([], rose), 'b1', draft());
+    expect(demandByVariant(lines).get('v1')).toBe(15);
+    expect(demandByVariant(lines).get('v3')).toBe(4);
+  });
+
+  it('flags a variant over its availability, naming the requested pieces', () => {
+    let lines = addBouquet([], 'b1', draft());
+    lines = addToTicket(lines, { ...rose, availableQty: 20 });
+    lines = changeQty(lines, 'v1', 5);
+    // 14 in bouquets + 6 in the line = 20: still fine
+    expect(overAvailable(lines)).toEqual([]);
+    lines = setAvailability(lines, new Map([['v1', 10]]));
+    const over = overAvailable(lines);
+    expect(over).toHaveLength(1);
+    expect(over[0]).toMatchObject({
+      variantId: 'v1',
+      availableQty: 10,
+      requested: 20,
+    });
+  });
+
+  it('applies a stock conflict to bouquet components and names the short ones', () => {
+    let lines = addBouquet([], 'b1', draft());
+    lines = setAvailability(lines, new Map([['v3', 1]]));
+    const bouquet = lines[0];
+    expect(
+      bouquet?.kind === 'bouquet' && bouquet.components[1]?.availableQty,
+    ).toBe(1);
+    expect(overAvailable(lines).map((o) => o.variantId)).toEqual(['v3']);
+    expect(
+      shortVariantIds(lines, [{ variantId: 'v3' }, { variantId: 'zz' }, {}]),
+    ).toEqual(new Set(['v3']));
   });
 });
 

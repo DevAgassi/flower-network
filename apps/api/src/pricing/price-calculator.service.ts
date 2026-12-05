@@ -20,7 +20,9 @@ export interface QuoteInput {
   adjustments?: readonly AdjustmentInput[];
 }
 
-export interface Quote extends PriceBreakdown {
+export interface Quote<
+  V extends string | null = string,
+> extends PriceBreakdown<V> {
   /** Keys of lines whose variant has no selling price (or is deleted): left out of every total. */
   unpriced: string[];
 }
@@ -60,10 +62,10 @@ export class PriceCalculator {
   }
 
   /** Totals of lines whose prices the caller already holds (e.g. an order's snapshot). */
-  calculate(
-    lines: readonly PricedLine[],
+  calculate<V extends string | null = string>(
+    lines: readonly PricedLine<V>[],
     adjustments: readonly AdjustmentInput[] = [],
-  ): PriceBreakdown {
+  ): PriceBreakdown<V> {
     return calculatePrice({ lines, adjustments });
   }
 }

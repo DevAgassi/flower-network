@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { useFormatMoney } from '@flower/i18n/react';
 import { useTranslations } from 'use-intl';
+import { BouquetBuilder } from '#/components/pos/bouquet-builder';
 import { OrderQueue } from '#/components/pos/order-queue';
 import { PickupDesk } from '#/components/pos/pickup-desk';
 import { ShiftBar } from '#/components/shifts/shift-bar';
@@ -42,16 +43,25 @@ import {
 } from '#/pos/search';
 import { usePosCounts } from '#/pos/use-pos-counts';
 import { PICKUPS_COUNT_KEY, usePosFeed } from '#/pos/use-pos-feed';
+import { bouquetUnitPrice } from '#/pos/bouquet';
 import {
+  type BouquetLine,
   type Change,
   type TicketLine,
+  MAX_TICKET_LINES,
+  addBouquet,
   addToTicket,
   changeDue,
   changeQty,
+  demandByVariant,
   lineTotal,
+  namedVariants,
   overAvailable,
   removeLine,
+  replaceBouquet,
+  saleBody,
   setAvailability,
+  shortVariantIds,
   ticketTotal,
 } from '#/pos/ticket';
 import type { ApiError, Shortage } from '#/server/failure';
@@ -391,6 +401,10 @@ function Counter({
   // The new total after `pos_total_changed`, waiting for the cashier's confirmation (minor units).
   const [confirmTotal, setConfirmTotal] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
+  // The bouquet builder: closed, a new bouquet, or an edit of a ticket line.
+  const [builder, setBuilder] = useState<
+    { mode: 'new' } | { mode: 'edit'; id: string } | null
+  >(null);
 
   // The query text follows the input after a short pause; Enter does not wait.
   useEffect(() => {
@@ -412,7 +426,11 @@ function Counter({
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   const found = products.data?.pages.flatMap((page) => page.items) ?? [];
-  const inTicket = new Map(lines.map((line) => [line.variantId, line.qty]));
+  const inTicket = new Map(
+    lines.flatMap((line) =>
+      line.kind === 'variant' ? [[line.variantId, line.qty] as const] : [],
+    ),
+  );
 
   // After a lost answer the sale may exist with exactly this ticket: until a
   // retry gets an answer, the ticket and the method stay as they were sent, so
@@ -444,6 +462,18 @@ function Counter({
   function add(product: PosProduct) {
     edit((current) => addToTicket(current, product));
   }
+
+  const editing =
+    builder?.mode === 'edit'
+      ? lines.find(
+          (line): line is BouquetLine =>
+            line.kind === 'bouquet' && line.id === builder.id,
+        )
+      : undefined;
+  const shortIds = shortVariantIds(
+    lines,
+    error && error !== 'failed' ? error.shortages : [],
+  );
 
   function chooseMethod(next: PosPaymentMethod) {
     if (locked) return;
@@ -502,7 +532,7 @@ function Counter({
         data: {
           idempotencyKey,
           locationId: storeId,
-          lines: lines.map(({ variantId, qty }) => ({ variantId, qty })),
+          ...saleBody(lines),
           paymentMethod: method,
           expectedTotal: expected.toString(),
         },
@@ -555,6 +585,7 @@ function Counter({
 
   function newSale() {
     setLines([]);
+    setBuilder(null);
     setReceived('');
     setReceipt(null);
     setError(null);
@@ -576,7 +607,41 @@ function Counter({
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <section aria-labelledby="pos-search" className="flex flex-col gap-3">
+      {builder && (
+        <BouquetBuilder
+          // A fresh builder for every opened bouquet.
+          key={builder.mode === 'edit' ? builder.id : 'new'}
+          storeId={storeId}
+          initial={
+            editing
+              ? {
+                  name: editing.name,
+                  qty: editing.qty,
+                  components: editing.components,
+                }
+              : null
+          }
+          defaultName={t('bouquet.defaultName')}
+          shortVariantIds={shortIds}
+          otherDemand={demandByVariant(
+            lines.filter((line) => line !== editing),
+          )}
+          onSave={(draft) => {
+            edit((current) =>
+              builder.mode === 'edit'
+                ? replaceBouquet(current, builder.id, draft)
+                : addBouquet(current, crypto.randomUUID(), draft),
+            );
+            setBuilder(null);
+          }}
+          onCancel={() => setBuilder(null)}
+        />
+      )}
+      <section
+        aria-labelledby="pos-search"
+        className="flex flex-col gap-3"
+        hidden={builder !== null}
+      >
         <form onSubmit={(event) => void onSearchSubmit(event)}>
           <Label id="pos-search" htmlFor="pos-search-input">
             {t('searchLabel')}
@@ -653,6 +718,16 @@ function Counter({
         <h2 id="pos-ticket" className="text-lg font-medium">
           {t('ticket')}
         </h2>
+        <Button
+          variant="outline"
+          className="self-start"
+          disabled={
+            locked || builder !== null || lines.length >= MAX_TICKET_LINES
+          }
+          onClick={() => setBuilder({ mode: 'new' })}
+        >
+          {t('bouquet.open')}
+        </Button>
         {lines.length === 0 ? (
           <p className="text-muted-foreground">{t('ticketEmpty')}</p>
         ) : (
@@ -667,9 +742,86 @@ function Counter({
             </TableHeader>
             <TableBody>
               {lines.map((line) => {
+                if (line.kind === 'bouquet') {
+                  return (
+                    <TableRow key={line.id} data-testid="pos-bouquet-line">
+                      <TableCell>
+                        <div className="font-medium">{line.name}</div>
+                        <div className="text-muted-foreground text-sm">
+                          {t('bouquet.unit', {
+                            price: money(bouquetUnitPrice(line.components)),
+                          })}
+                        </div>
+                        <ul className="text-muted-foreground text-sm">
+                          {line.components.map((component) => (
+                            <li key={component.variantId}>
+                              {productTitle(
+                                component.productName,
+                                component.label,
+                              )}{' '}
+                              ({component.sku}) × {component.qty}
+                            </li>
+                          ))}
+                        </ul>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={t('bouquet.edit', { name: line.name })}
+                          disabled={locked || builder !== null}
+                          onClick={() =>
+                            setBuilder({ mode: 'edit', id: line.id })
+                          }
+                        >
+                          {t('bouquet.editButton')}
+                        </Button>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            aria-label={t('decrease', { name: line.name })}
+                            disabled={locked || line.qty <= 1}
+                            onClick={() =>
+                              edit((current) => changeQty(current, line.id, -1))
+                            }
+                          >
+                            −
+                          </Button>
+                          <span className="w-8 text-center">{line.qty}</span>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            aria-label={t('increase', { name: line.name })}
+                            disabled={locked || line.qty >= 100}
+                            onClick={() =>
+                              edit((current) => changeQty(current, line.id, 1))
+                            }
+                          >
+                            +
+                          </Button>
+                        </div>
+                      </TableCell>
+                      <TableCell>{money(lineTotal(line))}</TableCell>
+                      <TableCell>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={t('remove', { name: line.name })}
+                          disabled={locked}
+                          onClick={() =>
+                            edit((current) => removeLine(current, line.id))
+                          }
+                        >
+                          ×
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                }
                 const name = productTitle(line.productName, line.label);
                 return (
-                  <TableRow key={line.variantId}>
+                  <TableRow key={line.id}>
                     <TableCell>
                       <div className="font-medium">{name}</div>
                       <div className="text-muted-foreground text-sm">
@@ -684,9 +836,7 @@ function Counter({
                           aria-label={t('decrease', { name })}
                           disabled={locked || line.qty <= 1}
                           onClick={() =>
-                            edit((current) =>
-                              changeQty(current, line.variantId, -1),
-                            )
+                            edit((current) => changeQty(current, line.id, -1))
                           }
                         >
                           −
@@ -701,9 +851,7 @@ function Counter({
                             line.qty >= Math.min(line.availableQty, 1000)
                           }
                           onClick={() =>
-                            edit((current) =>
-                              changeQty(current, line.variantId, 1),
-                            )
+                            edit((current) => changeQty(current, line.id, 1))
                           }
                         >
                           +
@@ -718,7 +866,7 @@ function Counter({
                         aria-label={t('remove', { name })}
                         disabled={locked}
                         onClick={() =>
-                          edit((current) => removeLine(current, line.variantId))
+                          edit((current) => removeLine(current, line.id))
                         }
                       >
                         ×
@@ -730,13 +878,13 @@ function Counter({
             </TableBody>
           </Table>
         )}
-        {tooMany.map((line) => (
-          <Alert key={line.variantId} variant="destructive" role="alert">
+        {tooMany.map((over) => (
+          <Alert key={over.variantId} variant="destructive" role="alert">
             <AlertDescription>
               {t('overAvailable', {
-                name: line.productName,
-                sku: line.sku,
-                available: line.availableQty,
+                name: over.productName,
+                sku: over.sku,
+                available: over.availableQty,
               })}
             </AlertDescription>
           </Alert>
@@ -785,7 +933,7 @@ function Counter({
           <DocumentError
             error={error.error}
             shortages={error.shortages}
-            lines={[...lines]}
+            lines={namedVariants(lines)}
             rejectedMessage={errors('invalid')}
           />
         )}
@@ -879,8 +1027,24 @@ function ReceiptPanel({
       <ul className="flex flex-col gap-1">
         {sale.items.map((item) => (
           <li key={item.id} className="flex justify-between gap-4">
-            <span>
-              {item.productName} ({item.sku}) × {item.qty}
+            <span className="flex flex-col">
+              <span>
+                {item.productName}
+                {item.sku ? ` (${item.sku})` : ''} × {item.qty}
+              </span>
+              {item.components.length > 0 && (
+                <ul
+                  className="text-muted-foreground pl-4 text-sm"
+                  data-testid="pos-receipt-components"
+                >
+                  {item.components.map((component) => (
+                    <li key={component.variantId}>
+                      {component.productName} ({component.sku}) ×{' '}
+                      {component.qty}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </span>
             <span>{money(item.total)}</span>
           </li>

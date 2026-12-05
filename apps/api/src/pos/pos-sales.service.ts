@@ -13,7 +13,11 @@ import { AvailabilityService } from '../inventory/availability.service.js';
 import { LocationsService } from '../locations/locations.service.js';
 import { toPage } from '../openapi/pagination.contract.js';
 import { OrderTransitions } from '../orders/order-transitions.service.js';
-import { type OrderView, OrdersService } from '../orders/orders.service.js';
+import {
+  type OrderView,
+  OrdersService,
+  type PosBouquetInput,
+} from '../orders/orders.service.js';
 import type { PaymentRow } from '../payments/payments.schema.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import { CashShifts } from './cash-shifts.service.js';
@@ -22,6 +26,8 @@ import { CashShifts } from './cash-shifts.service.js';
 export interface PosSaleInput {
   locationId: string;
   lines: readonly { variantId: string; qty: number }[];
+  /** Custom bouquets built at the counter (POS-04). */
+  bouquets: readonly PosBouquetInput[];
   paymentMethod: 'pos_cash' | 'pos_card';
   expectedTotal: bigint;
 }
@@ -111,6 +117,7 @@ export class PosSales {
       const created = await this.orders.createPosSale(tx, {
         locationId: body.locationId,
         lines: body.lines,
+        bouquets: body.bouquets,
         key,
       });
       if (created.order.total !== body.expectedTotal) {
@@ -150,7 +157,12 @@ export class PosSales {
   async products(
     user: AuthenticatedUser,
     locationId: string,
-    query: { q?: string; limit: number; cursor?: string },
+    query: {
+      q?: string;
+      kitType?: PosProduct['kitType'];
+      limit: number;
+      cursor?: string;
+    },
   ): Promise<{ items: PosProduct[]; nextCursor: string | null }> {
     assertLocationAccess(user, locationId);
     if (!(await this.locations.isActiveStore(locationId))) {

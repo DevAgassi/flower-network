@@ -12,6 +12,7 @@ import { stateChangeEntity } from '../state-changes/state-changes.schema.js';
 import {
   adjustmentSource,
   orderChannel,
+  orderItemKind,
   orderPaymentMethod,
   orderPaymentState,
   orderShipmentState,
@@ -136,14 +137,37 @@ export const placeOrderRequestSchema = z
   .meta({ id: 'PlaceOrderRequest' });
 export type PlaceOrderRequest = z.infer<typeof placeOrderRequestSchema>;
 
+export const orderItemComponentSchema = z
+  .object({
+    variantId: z.uuid(),
+    productName: z.string().meta({ description: 'Snapshot at the sale' }),
+    sku: z.string().meta({ description: 'Snapshot at the sale' }),
+    qty: z.number().int().min(1).meta({
+      description: 'Pieces per one bouquet of the line',
+    }),
+    unitPrice: moneyAmount.meta({
+      description: 'Price per piece at the sale',
+    }),
+  })
+  .meta({ id: 'OrderItemComponent' });
+
 export const orderItemSchema = z
   .object({
     id: z.uuid(),
-    variantId: z.uuid(),
-    productName: z.string().meta({
-      description: 'Snapshot at placement; never follows the catalog',
+    kind: z.enum(orderItemKind.enumValues).meta({
+      description:
+        '`variant`: a catalog variant; `custom_bouquet`: a bouquet built at the counter (POS-04)',
     }),
-    sku: z.string().meta({ description: 'Snapshot at placement' }),
+    variantId: z.uuid().nullable().meta({
+      description: 'Null for a `custom_bouquet` line',
+    }),
+    productName: z.string().meta({
+      description:
+        'Snapshot at placement; never follows the catalog. The bouquet name for a `custom_bouquet` line',
+    }),
+    sku: z.string().nullable().meta({
+      description: 'Snapshot at placement; null for a `custom_bouquet` line',
+    }),
     qty: z.number().int().min(1),
     unitPrice: moneyAmount.meta({
       description: 'Price per piece at placement',
@@ -153,6 +177,10 @@ export const orderItemSchema = z
       description: 'Applied adjustments on this line',
     }),
     total: moneyAmount.meta({ description: 'amount + adjustmentTotal' }),
+    components: z.array(orderItemComponentSchema).meta({
+      description:
+        'What a `custom_bouquet` line is made of; empty for a `variant` line',
+    }),
   })
   .meta({ id: 'OrderItem' });
 

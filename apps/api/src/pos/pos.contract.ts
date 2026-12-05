@@ -17,16 +17,56 @@ export const IDEMPOTENCY_KEY_HEADER = 'idempotency-key';
 export const idempotencyKeySchema = z.uuid();
 export const posLocationIdSchema = z.uuid();
 
-/** Tickets: 1–100 lines (POS-01). */
+/** Tickets: at most 100 lines and bouquets together (POS-01, POS-04). */
 export const MAX_POS_LINES = 100;
 /** Pieces of one line. */
 export const MAX_POS_QTY = 1000;
+/** Custom bouquets of one ticket (POS-04). */
+export const MAX_POS_BOUQUETS = 20;
+/** Bouquets of one bouquet line. */
+export const MAX_BOUQUET_QTY = 100;
+/** Length of the bouquet name. */
+export const MAX_BOUQUET_NAME = 100;
+/** Components of one bouquet. */
+export const MAX_BOUQUET_COMPONENTS = 50;
+/** Pieces of one component per bouquet. */
+export const MAX_COMPONENT_QTY = 1000;
 
 export const posPaymentMethodSchema = z.enum(['pos_cash', 'pos_card']).meta({
   id: 'PosPaymentMethod',
   description:
     "`pos_cash`: cash at the counter; `pos_card`: the shop's bank terminal",
 });
+
+export const posBouquetSchema = z
+  .object({
+    name: z.string().trim().min(1).max(MAX_BOUQUET_NAME).meta({
+      description: 'The name on the receipt, given by the florist',
+    }),
+    qty: z.number().int().min(1).max(MAX_BOUQUET_QTY),
+    components: z
+      .array(
+        z.object({
+          variantId: z.uuid(),
+          qty: z.number().int().min(1).max(MAX_COMPONENT_QTY).meta({
+            description: 'Pieces per one bouquet',
+          }),
+        }),
+      )
+      .min(1)
+      .max(MAX_BOUQUET_COMPONENTS)
+      .meta({
+        description:
+          'What the bouquet is made of; no variant twice; only variants that are not kits',
+      }),
+  })
+  .refine(
+    (b) =>
+      new Set(b.components.map((c) => c.variantId)).size ===
+      b.components.length,
+    { path: ['components'], message: 'A variant may appear only once' },
+  )
+  .meta({ id: 'PosBouquet' });
 
 export const posSaleRequestSchema = z
   .object({
@@ -41,9 +81,16 @@ export const posSaleRequestSchema = z
           qty: z.number().int().min(1).max(MAX_POS_QTY),
         }),
       )
-      .min(1)
       .max(MAX_POS_LINES)
-      .meta({ description: 'The ticket; no variant twice' }),
+      .default([])
+      .meta({
+        description:
+          'Catalog lines of the ticket; no variant twice. The ticket needs at least one line or bouquet',
+      }),
+    bouquets: z.array(posBouquetSchema).max(MAX_POS_BOUQUETS).default([]).meta({
+      description:
+        'Custom bouquets built at the counter (POS-04); lines + bouquets are at most 100. A variant may be in a line and in a bouquet',
+    }),
     paymentMethod: posPaymentMethodSchema,
     expectedTotal: moneyInput.meta({
       description:
@@ -57,6 +104,14 @@ export const posSaleRequestSchema = z
       message: 'A variant may appear only once',
     },
   )
+  .refine((v) => v.lines.length + v.bouquets.length >= 1, {
+    path: ['lines'],
+    message: 'The ticket needs at least one line or bouquet',
+  })
+  .refine((v) => v.lines.length + v.bouquets.length <= MAX_POS_LINES, {
+    path: ['lines'],
+    message: `Lines and bouquets together: at most ${MAX_POS_LINES}`,
+  })
   .meta({ id: 'PosSaleRequest' });
 export type PosSaleRequest = z.infer<typeof posSaleRequestSchema>;
 
@@ -71,6 +126,10 @@ export type PosSaleDto = z.infer<typeof posSaleSchema>;
 
 export const posProductsQuerySchema = z.object({
   ...paginationQuery,
+  kitType: kitTypeSchema.optional().meta({
+    description:
+      'Only variants of this kit type; the bouquet builder asks for `none`',
+  }),
   q: z.string().trim().min(1).max(100).optional().meta({
     description:
       'Matches the product name or the SKU, case-insensitive; omit to list everything',

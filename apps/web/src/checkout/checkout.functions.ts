@@ -442,7 +442,8 @@ export const getGuestOrder = createServerFn({ method: 'GET' })
       items: order.items.map((item) => ({
         id: item.id,
         productName: item.productName,
-        sku: item.sku,
+        // Online orders have catalog lines only; a bouquet has no SKU.
+        sku: item.sku ?? '',
         qty: item.qty,
         unitPriceText: format(item.unitPrice),
         totalText: format(item.total),

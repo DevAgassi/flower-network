@@ -4304,12 +4304,20 @@ export interface components {
         OrderItem: {
             /** Format: uuid */
             id: string;
-            /** Format: uuid */
-            variantId: string;
-            /** @description Snapshot at placement; never follows the catalog */
+            /**
+             * @description `variant`: a catalog variant; `custom_bouquet`: a bouquet built at the counter (POS-04)
+             * @enum {string}
+             */
+            kind: "variant" | "custom_bouquet";
+            /**
+             * Format: uuid
+             * @description Null for a `custom_bouquet` line
+             */
+            variantId: string | null;
+            /** @description Snapshot at placement; never follows the catalog. The bouquet name for a `custom_bouquet` line */
             productName: string;
-            /** @description Snapshot at placement */
-            sku: string;
+            /** @description Snapshot at placement; null for a `custom_bouquet` line */
+            sku: string | null;
             qty: number;
             /** @description Price per piece at placement */
             unitPrice: components["schemas"]["MoneyAmount"];
@@ -4319,6 +4327,20 @@ export interface components {
             adjustmentTotal: components["schemas"]["MoneyAmount"];
             /** @description amount + adjustmentTotal */
             total: components["schemas"]["MoneyAmount"];
+            /** @description What a `custom_bouquet` line is made of; empty for a `variant` line */
+            components: components["schemas"]["OrderItemComponent"][];
+        };
+        OrderItemComponent: {
+            /** Format: uuid */
+            variantId: string;
+            /** @description Snapshot at the sale */
+            productName: string;
+            /** @description Snapshot at the sale */
+            sku: string;
+            /** @description Pieces per one bouquet of the line */
+            qty: number;
+            /** @description Price per piece at the sale */
+            unitPrice: components["schemas"]["MoneyAmount"];
         };
         CustomerOrderPage: {
             items: components["schemas"]["CustomerOrder"][];
@@ -4449,12 +4471,20 @@ export interface components {
         StaffOrderItem: {
             /** Format: uuid */
             id: string;
-            /** Format: uuid */
-            variantId: string;
-            /** @description Snapshot at placement; never follows the catalog */
+            /**
+             * @description `variant`: a catalog variant; `custom_bouquet`: a bouquet built at the counter (POS-04)
+             * @enum {string}
+             */
+            kind: "variant" | "custom_bouquet";
+            /**
+             * Format: uuid
+             * @description Null for a `custom_bouquet` line
+             */
+            variantId: string | null;
+            /** @description Snapshot at placement; never follows the catalog. The bouquet name for a `custom_bouquet` line */
             productName: string;
-            /** @description Snapshot at placement */
-            sku: string;
+            /** @description Snapshot at placement; null for a `custom_bouquet` line */
+            sku: string | null;
             qty: number;
             /** @description Price per piece at placement */
             unitPrice: components["schemas"]["MoneyAmount"];
@@ -4464,6 +4494,8 @@ export interface components {
             adjustmentTotal: components["schemas"]["MoneyAmount"];
             /** @description amount + adjustmentTotal */
             total: components["schemas"]["MoneyAmount"];
+            /** @description What a `custom_bouquet` line is made of; empty for a `variant` line */
+            components: components["schemas"]["OrderItemComponent"][];
             /** @description Cost per piece; null until the sale is posted or without `inventory:costs` */
             unitCost: components["schemas"]["MoneyAmount"] | null;
             /** @description Exact cost of the line; null until the sale is posted or without `inventory:costs` */
@@ -4671,18 +4703,38 @@ export interface components {
              * @description The store the sale is made at; an active store, not a warehouse
              */
             locationId: string;
-            /** @description The ticket; no variant twice */
+            /**
+             * @description Catalog lines of the ticket; no variant twice. The ticket needs at least one line or bouquet
+             * @default []
+             */
             lines: {
                 /** Format: uuid */
                 variantId: string;
                 qty: number;
             }[];
+            /**
+             * @description Custom bouquets built at the counter (POS-04); lines + bouquets are at most 100. A variant may be in a line and in a bouquet
+             * @default []
+             */
+            bouquets: components["schemas"]["PosBouquet"][];
             paymentMethod: components["schemas"]["PosPaymentMethod"];
             /**
              * @description The total the cashier showed the customer, minor units; the sale is refused (`pos_total_changed`) when the computed total differs
              * @example 12500
              */
             expectedTotal: string;
+        };
+        PosBouquet: {
+            /** @description The name on the receipt, given by the florist */
+            name: string;
+            qty: number;
+            /** @description What the bouquet is made of; no variant twice; only variants that are not kits */
+            components: {
+                /** Format: uuid */
+                variantId: string;
+                /** @description Pieces per one bouquet */
+                qty: number;
+            }[];
         };
         /**
          * @description `pos_cash`: cash at the counter; `pos_card`: the shop's bank terminal
@@ -12116,6 +12168,8 @@ export interface operations {
                 limit?: number;
                 /** @description `nextCursor` of the previous page */
                 cursor?: string;
+                /** @description Only variants of this kit type; the bouquet builder asks for `none` */
+                kitType?: "none" | "stocked" | "made_to_order";
                 /** @description Matches the product name or the SKU, case-insensitive; omit to list everything */
                 q?: string;
             };

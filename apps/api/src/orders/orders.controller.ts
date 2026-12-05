@@ -436,6 +436,7 @@ export function toStaffDto(
 function toItemDto(i: OrderView['items'][number]) {
   return {
     id: i.id,
+    kind: i.kind,
     variantId: i.variantId,
     productName: i.productName,
     sku: i.sku,
@@ -444,6 +445,13 @@ function toItemDto(i: OrderView['items'][number]) {
     amount: toMoney(i.amount),
     adjustmentTotal: toMoney(i.adjustmentTotal),
     total: toMoney(i.total),
+    components: i.components.map((c) => ({
+      variantId: c.variantId,
+      productName: c.productName,
+      sku: c.sku,
+      qty: c.qty,
+      unitPrice: toMoney(c.unitPrice),
+    })),
   };
 }
 

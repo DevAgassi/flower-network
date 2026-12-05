@@ -543,8 +543,13 @@ describe('POS order queue and feed (e2e)', () => {
       expect(b.events[0]!.type).toBe('ready');
 
       const order = await onlineOrder(STORE_A, { payOnline: true });
-      await until(() => a.events.some((e) => e.type === 'order'));
-      const event = a.events.find((e) => e.type === 'order')!;
+      // Earlier tests' events of store A may still arrive: watch this order's.
+      const ofOrder = () =>
+        a.events.filter(
+          (e) => e.type === 'order' && e.data.includes(order.number),
+        );
+      await until(() => ofOrder().length > 0);
+      const event = ofOrder()[0]!;
       expect(JSON.parse(event.data)).toMatchObject({
         number: order.number,
         event: 'confirm',
@@ -559,9 +564,7 @@ describe('POS order queue and feed (e2e)', () => {
       expect(b.events.filter((e) => e.data.includes(order.number))).toEqual([]);
 
       await step('florist', order.number, 'start_assembly').expect(200);
-      await until(
-        () => a.events.filter((e) => e.type === 'order').length === 2,
-      );
+      await until(() => ofOrder().length === 2);
       a.abort.abort();
       b.abort.abort();
       await Promise.all([a.done, b.done]);

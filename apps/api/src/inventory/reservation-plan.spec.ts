@@ -60,6 +60,37 @@ describe('planReservation', () => {
     expect(demand.get(`${L}/${tulip}`)?.requested).toBe(6);
   });
 
+  it('expands explicit bouquet components without a recipe lookup', () => {
+    const { reservations, demand } = planReservation(
+      L,
+      [
+        {
+          lineId: 'b1',
+          qty: 3,
+          components: [
+            { variantId: rose, qty: 7 },
+            { variantId: tulip, qty: 2 },
+          ],
+        },
+        { lineId: 'l2', variantId: rose, qty: 1 },
+      ],
+      recipes,
+    );
+    expect(reservations).toEqual([
+      { lineId: 'b1', variantId: rose, qty: 21 },
+      { lineId: 'b1', variantId: tulip, qty: 6 },
+      { lineId: 'l2', variantId: rose, qty: 1 },
+    ]);
+    expect(demand.get(`${L}/${rose}`)?.requested).toBe(22);
+    expect(demand.get(`${L}/${tulip}`)?.requested).toBe(6);
+  });
+
+  it('throws for a bouquet line without components', () => {
+    expect(() =>
+      planReservation(L, [{ lineId: 'b', qty: 1, components: [] }], recipes),
+    ).toThrow();
+  });
+
   it('throws for a variant without a recipe and a kit without components', () => {
     expect(() =>
       planReservation(L, [{ lineId: 'l', variantId: 'x', qty: 1 }], recipes),
