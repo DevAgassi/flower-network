@@ -87,6 +87,15 @@ export class OrderTransitions {
         'Cannot confirm an order that awaits its online payment',
       );
     }
+    if (
+      event === 'sell' &&
+      (order.channel !== 'pos' || order.paymentState !== 'paid')
+    ) {
+      // POS-01: only a counter sale that is already paid.
+      throw new ConflictException(
+        'Only a paid counter sale can be sold at the counter',
+      );
+    }
     const shipmentEvent = SHIPMENT_EVENT_OF[event];
     let shipmentState = order.shipmentState;
     let method: 'pickup' | 'courier' | null = null;
@@ -125,6 +134,14 @@ export class OrderTransitions {
     if (event === 'cancel' || event === 'expire_pickup') {
       await this.reservations.release(tx, source);
       await this.promotions.release(tx, orderId);
+    } else if (event === 'sell') {
+      const costs = await this.reservations.consume(
+        tx,
+        source,
+        actor,
+        'sale_pos',
+      );
+      await this.setCosts(tx, orderId, costs);
     } else if (
       event === 'dispatch' ||
       (event === 'complete' && method === 'pickup')

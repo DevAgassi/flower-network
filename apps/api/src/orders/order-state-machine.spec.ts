@@ -27,7 +27,7 @@ import {
 const ORDER_ALLOWED: Partial<
   Record<OrderState, Partial<Record<OrderEvent, OrderState>>>
 > = {
-  placed: { confirm: 'confirmed', cancel: 'cancelled' },
+  placed: { confirm: 'confirmed', cancel: 'cancelled', sell: 'completed' },
   confirmed: { start_assembly: 'assembling', cancel: 'cancelled' },
   assembling: {
     mark_ready: 'ready_for_pickup',
@@ -122,6 +122,11 @@ describe('order events moving the shipment', () => {
     const nextShipment = shipmentEvent
       ? nextShipmentState(shipment, method, shipmentEvent)
       : shipment;
+    if (event === 'sell' && method === 'courier') {
+      // A counter sale is a pickup: the shipment refuses `hand_over` for a courier.
+      expect(nextShipment).toBeNull();
+      return;
+    }
     const expected = SHIPMENT_STATE_OF[method][nextOrder];
     // Refused by the shipment ⇔ the order state is impossible for the method.
     expect(nextShipment).toBe(expected);
@@ -134,6 +139,17 @@ describe('order events moving the shipment', () => {
     expect(after('pickup', 'dispatch')).toBeNull();
     expect(after('courier', 'dispatch')).toBe('shipped');
     expect(after('courier', 'mark_ready')).toBeNull();
+  });
+
+  it('guards sell by the method: a counter sale hands the pickup over', () => {
+    expect(nextShipmentState('pending', 'pickup', SHIPMENT_EVENT_OF.sell)).toBe(
+      'delivered',
+    );
+    expect(
+      nextShipmentState('pending', 'courier', SHIPMENT_EVENT_OF.sell),
+    ).toBeNull();
+    expect(nextOrderState('placed', 'sell')).toBe('completed');
+    expect(nextOrderState('confirmed', 'sell')).toBeNull();
   });
 
   it('keeps the order-level shipment states equal to the shipment states', () => {

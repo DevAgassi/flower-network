@@ -16,7 +16,8 @@ export type Machine<S extends string, E extends string> = Readonly<
  * Fulfilment state of an order (init.md §4.5.3). `completed`, `cancelled` and
  * `pickup_expired` are terminal. An order with the courier is not cancelled:
  * a failed delivery is a return (ORD-04). `expire_pickup` is the system's
- * (ORD-03 worker), never a staff action.
+ * (ORD-03 worker), never a staff action; `sell` is the POS sale's (POS-01),
+ * only for the `pos` channel (guarded by `OrderTransitions`).
  */
 export const ORDER_STATE_MACHINE = {
   confirm: { from: ['placed'], to: 'confirmed' },
@@ -29,6 +30,8 @@ export const ORDER_STATE_MACHINE = {
     to: 'cancelled',
   },
   expire_pickup: { from: ['ready_for_pickup'], to: 'pickup_expired' },
+  // A counter sale (POS-01): paid at once, the goods leave with the customer.
+  sell: { from: ['placed'], to: 'completed' },
 } as const satisfies Machine<OrderState, string>;
 
 export type OrderEvent = keyof typeof ORDER_STATE_MACHINE;
@@ -48,6 +51,7 @@ export const SHIPMENT_EVENT_OF = {
   complete: 'deliver',
   cancel: 'cancel',
   expire_pickup: 'cancel',
+  sell: 'hand_over',
 } as const satisfies Readonly<Record<OrderEvent, ShipmentEvent | null>>;
 
 /**

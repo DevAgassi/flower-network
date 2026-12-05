@@ -75,6 +75,12 @@ describe('OrderNotifier', () => {
     expect(enqueue).not.toHaveBeenCalled();
   });
 
+  it('queues nothing for the counter sale event, even with an email', async () => {
+    const { notifier, enqueue } = setup('pickup');
+    await run(notifier, 'sell', { contactName: null });
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
   it('queues nothing for start_assembly and for a pickup complete', async () => {
     const { notifier, enqueue } = setup('pickup');
     await run(notifier, 'start_assembly');

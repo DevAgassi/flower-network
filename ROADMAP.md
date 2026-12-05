@@ -269,7 +269,7 @@ The `Issue` column is filled in once the issue is created.
 
 | ID | Epic | Feature | Depends on | Status | Issue |
 |---|---|---|---|---|---|
-| POS-01 | E_POS_S4 | POS quick sale (orders channel `pos`) | ORD-02, IAM-02 | todo | [#68](https://github.com/DevAgassi/flower-network/issues/68) |
+| POS-01 | E_POS_S4 | POS quick sale (orders channel `pos`) | ORD-02, IAM-02 | done | [#68](https://github.com/DevAgassi/flower-network/issues/68) |
 | POS-02 | E_POS_S4 | Cash shifts and cash operations | POS-01 | todo | [#69](https://github.com/DevAgassi/flower-network/issues/69) |
 | POS-03 | E_POS_S4 | Real-time online order feed (WebSocket / SSE) and assembling workflow | ORD-02, PLT-04 | todo | [#70](https://github.com/DevAgassi/flower-network/issues/70) |
 | POS-04 | E_POS_S4 | Custom bouquet at POS (components consumed from stock) | POS-01, INV-06 | todo | [#71](https://github.com/DevAgassi/flower-network/issues/71) |

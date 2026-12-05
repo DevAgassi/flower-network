@@ -10801,6 +10801,228 @@
         ],
         "x-required-permission": "orders:read"
       }
+    },
+    "/pos/sales": {
+      "post": {
+        "description": "One transaction: an order of channel `pos` with its lines, stock consumed (FIFO cost), a pickup shipment at the store, the counter payment for the whole total, the order `completed` and `paid`. Sells what the storefront sells (storefront-visible variants with a price). `expectedTotal` is what the customer was shown; a different computed total is `409` with code `pos_total_changed` and the new `total`, nothing written. The store must be an active store the user may access.",
+        "operationId": "Pos_sell",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A UUID per ticket, kept across retries of that ticket. A repeat returns the first sale (same body) whatever its body says",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PosSaleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosSale"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the store\n\nRequires the `pos:sell` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not an active store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`insufficient_stock` (the ledger body), items not for sale (the message names the variants), `pos_total_changed` (with `total`), or the key was used at another store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sell at the counter",
+        "tags": [
+          "pos"
+        ],
+        "x-required-permission": "pos:sell"
+      }
+    },
+    "/pos/locations/{locationId}/products": {
+      "get": {
+        "description": "Cursor page, newest variants first: storefront-visible variants with a selling price, with the pieces this store can sell now (`availableQty`, 0 is listed). `q` matches the product name or the SKU.",
+        "operationId": "Pos_products",
+        "parameters": [
+          {
+            "name": "locationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size, 1–200 (default 50)",
+            "schema": {
+              "default": 50,
+              "description": "Page size, 1–200",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`nextCursor` of the previous page",
+            "schema": {
+              "description": "`nextCursor` of the previous page; omit for the first page",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Matches the product name or the SKU, case-insensitive; omit to list everything",
+            "schema": {
+              "description": "Matches the product name or the SKU, case-insensitive; omit to list everything",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosProductPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the store\n\nRequires the `pos:sell` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not an active store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Products the counter of a store can sell",
+        "tags": [
+          "pos"
+        ],
+        "x-required-permission": "pos:sell"
+      }
     }
   },
   "info": {
@@ -11003,6 +11225,7 @@
           "orders:read",
           "orders:fulfil",
           "orders:cancel",
+          "pos:sell",
           "settings:manage",
           "promotions:manage"
         ]
@@ -11037,6 +11260,10 @@
           "code": {
             "description": "Machine-readable reason, set by some conflicts",
             "example": "currency_locked",
+            "type": "string"
+          },
+          "total": {
+            "description": "The computed total in minor units, set by the pos_total_changed conflict",
             "type": "string"
           },
           "items": {
@@ -18149,6 +18376,8 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
           "contactName": {
+            "nullable": true,
+            "description": "Name of the buyer; null for a counter sale (channel `pos`)",
             "type": "string"
           },
           "total": {
@@ -18258,7 +18487,13 @@
             "$ref": "#/components/schemas/OrderChannel"
           },
           "contact": {
-            "$ref": "#/components/schemas/OrderContact"
+            "nullable": true,
+            "description": "The buyer; null for a counter sale (channel `pos`): a walk-in customer is anonymous",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderContact"
+              }
+            ]
           },
           "shipment": {
             "$ref": "#/components/schemas/StaffShipment"
@@ -19042,6 +19277,264 @@
           "settledAt",
           "provider",
           "providerRef"
+        ],
+        "additionalProperties": false
+      },
+      "PosSaleRequest": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The store the sale is made at; an active store, not a warehouse"
+          },
+          "lines": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "variantId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "qty": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000
+                }
+              },
+              "required": [
+                "variantId",
+                "qty"
+              ]
+            },
+            "description": "The ticket; no variant twice"
+          },
+          "paymentMethod": {
+            "$ref": "#/components/schemas/PosPaymentMethod"
+          },
+          "expectedTotal": {
+            "description": "The total the cashier showed the customer, minor units; the sale is refused (`pos_total_changed`) when the computed total differs",
+            "example": "12500",
+            "type": "string",
+            "pattern": "^\\d{1,11}$"
+          }
+        },
+        "required": [
+          "locationId",
+          "lines",
+          "paymentMethod",
+          "expectedTotal"
+        ]
+      },
+      "PosPaymentMethod": {
+        "type": "string",
+        "enum": [
+          "pos_cash",
+          "pos_card"
+        ],
+        "description": "`pos_cash`: cash at the counter; `pos_card`: the shop's bank terminal"
+      },
+      "PosSale": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "pattern": "^R[0-9]{9}$",
+            "example": "R123456789"
+          },
+          "state": {
+            "$ref": "#/components/schemas/OrderState"
+          },
+          "paymentState": {
+            "$ref": "#/components/schemas/OrderPaymentState"
+          },
+          "paymentMethod": {
+            "$ref": "#/components/schemas/OrderPaymentMethod"
+          },
+          "paymentExpiresAt": {
+            "nullable": true,
+            "description": "Deadline of an online order for its payment: unpaid, it is cancelled after it. Null for `in_store` orders and once the order is paid",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "shipmentState": {
+            "$ref": "#/components/schemas/OrderShipmentState"
+          },
+          "locale": {
+            "nullable": true,
+            "description": "Storefront locale the order was placed in; null when unknown",
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The store that fulfils the order"
+          },
+          "placedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "pickupExpiresAt": {
+            "nullable": true,
+            "description": "Deadline set when a pickup order becomes ready: it expires if nobody collects it by then. Kept after the order leaves ready_for_pickup; null for courier orders and before mark_ready",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "adjustments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderAdjustment"
+            }
+          },
+          "itemTotal": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
+          "adjustmentTotal": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
+          "promoTotal": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
+          "shipmentTotal": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
+          "total": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
+          "paymentTotal": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/OrderChannel"
+          },
+          "contact": {
+            "nullable": true,
+            "description": "The buyer; null for a counter sale (channel `pos`): a walk-in customer is anonymous",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderContact"
+              }
+            ]
+          },
+          "shipment": {
+            "$ref": "#/components/schemas/StaffShipment"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffOrderItem"
+            }
+          },
+          "payment": {
+            "$ref": "#/components/schemas/StaffPayment"
+          }
+        },
+        "required": [
+          "number",
+          "state",
+          "paymentState",
+          "paymentMethod",
+          "paymentExpiresAt",
+          "shipmentState",
+          "locale",
+          "locationId",
+          "placedAt",
+          "pickupExpiresAt",
+          "adjustments",
+          "itemTotal",
+          "adjustmentTotal",
+          "promoTotal",
+          "shipmentTotal",
+          "total",
+          "paymentTotal",
+          "channel",
+          "contact",
+          "shipment",
+          "items",
+          "payment"
+        ],
+        "additionalProperties": false,
+        "description": "The sale as the staff order view (channel `pos`, `completed` / `paid`, `contact` null) plus the counter payment"
+      },
+      "PosProductPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PosProduct"
+            }
+          },
+          "nextCursor": {
+            "nullable": true,
+            "description": "Pass as `cursor` to get the next page; null on the last",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "PosProduct": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "label": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Option values of the variant in the order of the product's option types (\"60 cm\"); empty for a product without options"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "description": "Selling price of one piece",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "kitType": {
+            "$ref": "#/components/schemas/KitType"
+          },
+          "availableQty": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Pieces this store can sell now; a `made_to_order` bouquet: how many its components make"
+          }
+        },
+        "required": [
+          "variantId",
+          "productName",
+          "label",
+          "sku",
+          "unitPrice",
+          "kitType",
+          "availableQty"
         ],
         "additionalProperties": false
       }

@@ -390,18 +390,24 @@ export class OrdersController {
 }
 
 /** Guest view + channel, contact and costs (only with `inventory:costs`). */
-function toStaffDto(view: OrderView, user: AuthenticatedUser): StaffOrderDto {
+export function toStaffDto(
+  view: OrderView,
+  user: AuthenticatedUser,
+): StaffOrderDto {
   const showCosts = user.permissions.includes('inventory:costs');
   const cost = (v: bigint | null) =>
     showCosts && v !== null ? toMoney(v) : null;
   return {
     ...toGuestDto(view),
     channel: view.order.channel,
-    contact: {
-      name: view.order.contactName,
-      phone: view.order.contactPhone,
-      email: view.order.contactEmail,
-    },
+    contact:
+      view.order.contactName !== null && view.order.contactPhone !== null
+        ? {
+            name: view.order.contactName,
+            phone: view.order.contactPhone,
+            email: view.order.contactEmail,
+          }
+        : null,
     shipment: {
       ...shipmentDto(view),
       address: view.shipment.deliveryAddress,

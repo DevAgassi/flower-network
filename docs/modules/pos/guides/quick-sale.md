@@ -1,0 +1,42 @@
+---
+title: Sell at the counter
+module: pos
+kind: guide
+audience: [owner, admin, florist]
+---
+
+# Sell at the counter
+
+Open **POS** in the menu. Use it when a customer takes goods from the shelf and pays at once. The sale takes the goods off the stock of your store and counts in its revenue. You need the permission to sell; couriers do not have it.
+
+## Choose the store
+
+1. At the top, find **Store**. If you work in one store, its name is shown and chosen for you.
+2. If you can sell in several stores, pick one from the list. Only stores are listed, not warehouses.
+3. The store stays in the address of the page. Changing the store clears the ticket.
+
+## Build the ticket
+
+1. Type a name or an article number (SKU) in **Search by name or SKU**. The list shows the name, the SKU, the price and **Available** pieces. Nothing typed lists all products.
+2. Press **Enter** to look up what you typed. This is what a barcode scanner does after it types the SKU. If exactly this SKU is found, or only one product matches, it goes on the ticket at once and the field is cleared.
+3. Or click a product in the list to add one piece. Click again to add more. A product that is **Out of stock** cannot be added, and you cannot add more than is available.
+4. In the **Ticket**, press **+** or **−** to change the pieces, or **×** to remove a line. The **Total** is shown under the lines.
+5. If a line has more pieces than the store has, a red message names the product and its available pieces. Reduce the quantity before you sell.
+6. Press **Show more** under the list when there are more products.
+
+## Take the payment
+
+1. Under **Payment** choose **Cash** or **Card**. Card means the shop's bank terminal: take the payment on the terminal first.
+2. For cash you may enter the amount in **Received from the customer**, for example `200` or `125.50`. The screen shows the **Change**, or **Short by** an amount when it is not enough. This is only a help: it is not saved.
+3. Press **Complete sale**.
+
+## After the sale
+
+The **Sale completed** panel shows the order number, the lines, the total, how it was paid and the change for cash. Give the customer the goods and the change. Press **New sale** for the next customer.
+
+## When something goes wrong
+
+- **The price changed:** a message shows the new total next to the one on the ticket. Nothing is sold yet. Tell the customer, then press **Sell for** the new total. If the customer declines, change or clear the ticket.
+- **Not enough stock:** a message lists the products and the pieces that are available now. The ticket is updated to those numbers. Reduce the quantity or remove the line, then press **Complete sale** again.
+- **The sale could not be completed (connection lost):** the ticket is kept. Check the connection and press **Complete sale** again. Pressing it twice never sells twice: the same ticket makes one sale.
+- **A product is missing from the list:** the counter sells only what the online shop sells and what has a price. Ask an administrator to check the product and its price.

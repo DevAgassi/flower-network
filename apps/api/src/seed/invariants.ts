@@ -759,6 +759,55 @@ export const INVARIANTS: readonly Invariant[] = [
     `,
   },
   {
+    name: 'pos_orders_are_completed_sales',
+    description:
+      'a pos order is completed and paid in full by a pos payment, has its sale key and no contact (POS-01)',
+    query: sql`
+      select o.id as order_id, o.state, o.payment_state, o.payment_total, o.total
+      from orders o
+      where o.channel = 'pos' and (
+        o.state <> 'completed' or o.payment_state <> 'paid'
+        or o.payment_total <> o.total or o.pos_sale_key is null
+        or o.contact_name is not null or o.contact_phone is not null
+        or o.contact_email is not null
+        or not exists (
+          select 1 from payments p
+          where p.order_id = o.id and p.provider = 'pos'
+            and p.method in ('pos_cash', 'pos_card') and p.state = 'completed')
+        or exists (
+          select 1 from payments p
+          where p.order_id = o.id
+            and (p.provider <> 'pos' or p.method not in ('pos_cash', 'pos_card')))
+      )
+    `,
+  },
+  {
+    name: 'sale_movements_match_order_channel',
+    description:
+      'a sale_pos movement comes from a pos order and a sale_online one from an online order (POS-01)',
+    query: sql`
+      select m.id as movement_id, m.type, m.source_id
+      from stock_movements m
+      where m.type::text in ('sale_pos', 'sale_online')
+        and not exists (
+          select 1 from orders o
+          where o.id = m.source_id and m.source_type::text = 'order'
+            and o.channel::text = case m.type::text
+              when 'sale_pos' then 'pos' else 'online' end)
+    `,
+  },
+  {
+    name: 'online_orders_have_contact',
+    description:
+      'an online order has the name and phone of its buyer (POS-01 made them nullable for pos orders)',
+    query: sql`
+      select id as order_id
+      from orders
+      where channel = 'online'
+        and (contact_name is null or contact_phone is null)
+    `,
+  },
+  {
     name: 'active_redemption_has_promotion_adjustment',
     description:
       'every unreleased promotion redemption belongs to an order with at least one promotion adjustment whose source_id is that promotion (PRI-02)',

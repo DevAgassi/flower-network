@@ -1894,6 +1894,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pos/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sell at the counter
+         * @description One transaction: an order of channel `pos` with its lines, stock consumed (FIFO cost), a pickup shipment at the store, the counter payment for the whole total, the order `completed` and `paid`. Sells what the storefront sells (storefront-visible variants with a price). `expectedTotal` is what the customer was shown; a different computed total is `409` with code `pos_total_changed` and the new `total`, nothing written. The store must be an active store the user may access.
+         */
+        post: operations["Pos_sell"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/locations/{locationId}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Products the counter of a store can sell
+         * @description Cursor page, newest variants first: storefront-visible variants with a selling price, with the pieces this store can sell now (`availableQty`, 0 is listed). `q` matches the product name or the SKU.
+         */
+        get: operations["Pos_products"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1961,7 +2001,7 @@ export interface components {
          */
         StaffRole: "owner" | "admin" | "florist" | "courier";
         /** @enum {string} */
-        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "orders:fulfil" | "orders:cancel" | "settings:manage" | "promotions:manage";
+        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "orders:fulfil" | "orders:cancel" | "pos:sell" | "settings:manage" | "promotions:manage";
         ApiError: {
             /** @example 401 */
             statusCode: number;
@@ -1974,6 +2014,8 @@ export interface components {
              * @example currency_locked
              */
             code?: string;
+            /** @description The computed total in minor units, set by the pos_total_changed conflict */
+            total?: string;
             /** @description Lines that are short, set by insufficient_stock and insufficient_batch_stock conflicts */
             items?: {
                 /** Format: uuid */
@@ -4128,7 +4170,8 @@ export interface components {
             shipmentState: components["schemas"]["OrderShipmentState"];
             /** Format: uuid */
             locationId: string;
-            contactName: string;
+            /** @description Name of the buyer; null for a counter sale (channel `pos`) */
+            contactName: string | null;
             total: components["schemas"]["MoneyAmount"];
             /** Format: date-time */
             placedAt: string;
@@ -4169,7 +4212,8 @@ export interface components {
             total: components["schemas"]["MoneyAmount"];
             paymentTotal: components["schemas"]["MoneyAmount"];
             channel: components["schemas"]["OrderChannel"];
-            contact: components["schemas"]["OrderContact"];
+            /** @description The buyer; null for a counter sale (channel `pos`): a walk-in customer is anonymous */
+            contact: components["schemas"]["OrderContact"] | null;
             shipment: components["schemas"]["StaffShipment"];
             items: components["schemas"]["StaffOrderItem"][];
         };
@@ -4428,6 +4472,92 @@ export interface components {
             provider: string;
             /** @description The provider id of the payment; null until it answers */
             providerRef: string | null;
+        };
+        PosSaleRequest: {
+            /**
+             * Format: uuid
+             * @description The store the sale is made at; an active store, not a warehouse
+             */
+            locationId: string;
+            /** @description The ticket; no variant twice */
+            lines: {
+                /** Format: uuid */
+                variantId: string;
+                qty: number;
+            }[];
+            paymentMethod: components["schemas"]["PosPaymentMethod"];
+            /**
+             * @description The total the cashier showed the customer, minor units; the sale is refused (`pos_total_changed`) when the computed total differs
+             * @example 12500
+             */
+            expectedTotal: string;
+        };
+        /**
+         * @description `pos_cash`: cash at the counter; `pos_card`: the shop's bank terminal
+         * @enum {string}
+         */
+        PosPaymentMethod: "pos_cash" | "pos_card";
+        /** @description The sale as the staff order view (channel `pos`, `completed` / `paid`, `contact` null) plus the counter payment */
+        PosSale: {
+            /** @example R123456789 */
+            number: string;
+            state: components["schemas"]["OrderState"];
+            paymentState: components["schemas"]["OrderPaymentState"];
+            paymentMethod: components["schemas"]["OrderPaymentMethod"];
+            /**
+             * Format: date-time
+             * @description Deadline of an online order for its payment: unpaid, it is cancelled after it. Null for `in_store` orders and once the order is paid
+             */
+            paymentExpiresAt: string | null;
+            shipmentState: components["schemas"]["OrderShipmentState"];
+            /** @description Storefront locale the order was placed in; null when unknown */
+            locale: string | null;
+            /**
+             * Format: uuid
+             * @description The store that fulfils the order
+             */
+            locationId: string;
+            /** Format: date-time */
+            placedAt: string;
+            /**
+             * Format: date-time
+             * @description Deadline set when a pickup order becomes ready: it expires if nobody collects it by then. Kept after the order leaves ready_for_pickup; null for courier orders and before mark_ready
+             */
+            pickupExpiresAt: string | null;
+            adjustments: components["schemas"]["OrderAdjustment"][];
+            itemTotal: components["schemas"]["MoneyAmount"];
+            adjustmentTotal: components["schemas"]["MoneyAmount"];
+            promoTotal: components["schemas"]["MoneyAmount"];
+            shipmentTotal: components["schemas"]["MoneyAmount"];
+            total: components["schemas"]["MoneyAmount"];
+            paymentTotal: components["schemas"]["MoneyAmount"];
+            channel: components["schemas"]["OrderChannel"];
+            /** @description The buyer; null for a counter sale (channel `pos`): a walk-in customer is anonymous */
+            contact: components["schemas"]["OrderContact"] | null;
+            shipment: components["schemas"]["StaffShipment"];
+            items: components["schemas"]["StaffOrderItem"][];
+            payment: components["schemas"]["StaffPayment"];
+        };
+        PosProductPage: {
+            items: components["schemas"]["PosProduct"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        PosProduct: {
+            /** Format: uuid */
+            variantId: string;
+            productName: string;
+            /** @description Option values of the variant in the order of the product's option types ("60 cm"); empty for a product without options */
+            label: string[];
+            sku: string;
+            /** @description Selling price of one piece */
+            unitPrice: components["schemas"]["MoneyAmount"];
+            kitType: components["schemas"]["KitType"];
+            /** @description Pieces this store can sell now; a `made_to_order` bouquet: how many its components make */
+            availableQty: number;
         };
     };
     responses: never;
@@ -11500,6 +11630,145 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Pos_sell: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID per ticket, kept across retries of that ticket. A repeat returns the first sale (same body) whatever its body says */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PosSaleRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosSale"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description No access to the store
+             *
+             *     Requires the `pos:sell` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not an active store */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `insufficient_stock` (the ledger body), items not for sale (the message names the variants), `pos_total_changed` (with `total`), or the key was used at another store */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Pos_products: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+                /** @description Matches the product name or the SKU, case-insensitive; omit to list everything */
+                q?: string;
+            };
+            header?: never;
+            path: {
+                locationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosProductPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description No access to the store
+             *
+             *     Requires the `pos:sell` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not an active store */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -106,6 +106,7 @@ describe('Staff authentication (e2e)', () => {
         'inventory:transfer',
         'orders:read',
         'orders:fulfil',
+        'pos:sell',
       ],
       locations: [],
       locale: null,

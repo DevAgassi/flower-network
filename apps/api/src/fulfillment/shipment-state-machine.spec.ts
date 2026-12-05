@@ -16,7 +16,7 @@ const ALLOWED: Record<
   Partial<Record<ShipmentState, Partial<Record<ShipmentEvent, ShipmentState>>>>
 > = {
   pickup: {
-    pending: { ready: 'ready', cancel: 'cancelled' },
+    pending: { ready: 'ready', hand_over: 'delivered', cancel: 'cancelled' },
     ready: { deliver: 'delivered', cancel: 'cancelled' },
   },
   courier: {

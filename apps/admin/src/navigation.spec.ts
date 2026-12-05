@@ -61,6 +61,14 @@ describe('visibleNavItems', () => {
     );
   });
 
+  it('shows POS with pos:sell', () => {
+    expect(visibleNavItems(['pos:sell']).map((item) => item.to)).toEqual([
+      '/',
+      '/pos',
+      '/docs',
+    ]);
+  });
+
   it('shows Promotions with promotions:manage', () => {
     expect(
       visibleNavItems(['promotions:manage']).map((item) => item.to),
@@ -91,9 +99,10 @@ describe('visibleNavItems', () => {
     ).toEqual(['/', '/goods-receipts', '/suppliers', '/docs']);
   });
 
-  it('keeps the order Home, Products, Categories, Options, Locations, Stock, Transfers, Counts, Write-offs, Assembly, Goods receipts, Suppliers, Staff, Documentation', () => {
+  it('keeps the order Home, POS, Products, Categories, Options, Locations, Stock, Transfers, Counts, Write-offs, Assembly, Goods receipts, Suppliers, Staff, Documentation', () => {
     expect(
       visibleNavItems([
+        'pos:sell',
         'staff:read',
         'catalog:manage',
         'locations:manage',
@@ -102,6 +111,7 @@ describe('visibleNavItems', () => {
       ]).map((item) => item.to),
     ).toEqual([
       '/',
+      '/pos',
       '/products',
       '/taxonomies',
       '/option-types',

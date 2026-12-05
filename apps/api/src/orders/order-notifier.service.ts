@@ -46,7 +46,8 @@ export class OrderNotifier {
   ): Promise<void> {
     // No email: nothing to send (SMS and Viber are later channels).
     if (!order.contactEmail) return;
-    if (event === 'start_assembly') return;
+    // A counter sale has no customer to write to.
+    if (event === 'start_assembly' || event === 'sell') return;
     let template: string | undefined;
     try {
       const prepared = await this.prepare(tx, order, event, context);
@@ -88,7 +89,7 @@ export class OrderNotifier {
     const { timeZone, currency } = settings;
     const common = {
       number: order.number,
-      name: order.contactName,
+      name: order.contactName ?? '',
       orderUrl: `${this.config.get('STOREFRONT_URL', { infer: true })}/${locale}/orders/${encodeURIComponent(order.token)}`,
     };
     const result = (template: string, extra: Record<string, unknown> = {}) => ({
