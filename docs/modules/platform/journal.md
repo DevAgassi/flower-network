@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### The demo seed wilted 87% of what it received
+
+- **When:** 2026-12-05 · PLT-20 (#190)
+- **Symptom:** in `demo` the warehouse received about 521,000 pieces in 90 days and about 455,000 wilted; counter sales moved about 12,000.
+- **Cause:** stock targets ignored demand: 10-40 pieces of every perishable variant, 200-300 variants per store, against about 7 tickets a store a day. The first demand-based targets still wilted 56%, then 47%, 45% and 36%, each time for a different reason: (1) random bouquet assembly (1-3 kits on 80% of days, 1-4 bouquets each) made component demand lumpy, so components waited for their kit and wilted; (2) the model counted the mean bunch (4.7 stems) while a shelf level of 1-3 caps the line; (3) holding components for all 18 bouquet types per store; (4) packaging is delivered every 14 days but the warehouse held only 1.5 times the stores' levels, so ribbons ran out and blocked almost every bouquet, and the flowers waiting for them wilted.
+- **Fix:** bouquets are assembled to a per-type target every day; each store keeps as many bouquet types as it sells in about two days; demand caps the line by the level (fixed point); slow perishables that would not sell within their shelf life are not carried; durable warehouse levels add 14 days of demand. Result: 10% wilts ([Stock targets](seed-data.md#stock-targets)).
+- **Lesson:** a stock-out of one component stops every recipe that uses it, so measure where waste happens (per variant bucket, per location, per component) before tuning the level formula; the cheapest items (ribbons) were the bottleneck.
+
 ### `localizedColumn` typed as nullable inside `select`
 
 - **When:** 2026-11-30 · STF-01 (#52)

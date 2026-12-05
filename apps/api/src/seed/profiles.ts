@@ -48,7 +48,7 @@ export const PROFILES: Record<ProfileName, SeedProfile> = {
     suppliers: 6,
     customers: 10,
     maxLinesPerDocument: 60,
-    storeAssortment: { min: 200, max: 300 },
+    storeAssortment: { min: 80, max: 120 },
     salesPerStoreDay: { min: 5, max: 9 },
   },
   volume: {

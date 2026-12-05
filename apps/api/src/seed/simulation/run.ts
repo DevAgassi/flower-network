@@ -13,7 +13,7 @@ import { receiptGroups, runReceipts } from './receipts.js';
 import { readStocks } from './state.js';
 import { buildTargets } from './targets.js';
 import { closePendingTransfers, runTransfers } from './transfers.js';
-import { runWriteOffs } from './write-offs.js';
+import { kitShelfLifeLookup, runWriteOffs } from './write-offs.js';
 
 const PROGRESS_EVERY_DAYS = 10;
 const logger = new Logger('Seed');
@@ -40,7 +40,23 @@ export async function simulateHistory(
   random: Random,
   options: SimulationOptions,
 ): Promise<number> {
-  const targets = buildTargets(master, profile, random.fork('targets'));
+  const stockedKits = await readStockedKits(db);
+  const sellable = await readSellable(
+    services,
+    db,
+    master.variants.map((v) => v.id),
+    stockedKits.map((k) => k.id),
+  );
+  // Only kits the counter sells are assembled: others would only wilt.
+  const kits = stockedKits.filter((k) => sellable.kitIds.has(k.id));
+  const targets = buildTargets(
+    master,
+    profile,
+    random.fork('targets'),
+    sellable,
+    kits,
+  );
+  const variantById = new Map(master.variants.map((v) => [v.id, v]));
   const ctx: SimContext = {
     services,
     db,
@@ -48,7 +64,8 @@ export async function simulateHistory(
     profile,
     timeZone: options.timeZone,
     random,
-    variantById: new Map(master.variants.map((v) => [v.id, v])),
+    variantById,
+    shelfLifeOf: kitShelfLifeLookup(variantById, stockedKits),
     ...targets,
     pendingCloses: [],
     documents: 0,
@@ -57,13 +74,6 @@ export async function simulateHistory(
     ...master.warehouses.map((w) => w.id),
     ...master.stores.map((s) => s.id),
   ];
-  const stockedKits = await readStockedKits(db);
-  const sellable = await readSellable(
-    services,
-    db,
-    master.variants.map((v) => v.id),
-    stockedKits.map((k) => k.id),
-  );
   const today = utcDay(options.today);
   const started = Date.now();
 
@@ -82,7 +92,7 @@ export async function simulateHistory(
       stocks = await readStocks(db, locationIds);
     }
     await runTransfers(ctx, day, stocks);
-    await runAssemblies(ctx, day, stockedKits);
+    await runAssemblies(ctx, day, kits);
     await runSales(ctx, day, sellable);
     await runWriteOffs(ctx, day);
     await runCounts(ctx, day);

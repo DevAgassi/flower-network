@@ -4,6 +4,7 @@ import { prices } from '../../catalog/catalog.schema.js';
 import type { Database } from '../../database/database.module.js';
 import { posSaleRequestSchema } from '../../pos/pos.contract.js';
 import { backdateSale } from '../backdate.js';
+import type { StockGroup } from '../network-data.js';
 import type { Random } from '../random.js';
 import type { SeedServices } from '../services.js';
 import { localTime, spread } from './clock.js';
@@ -11,9 +12,8 @@ import type { DayInfo, SimContext } from './context.js';
 import { readLocationStock } from './state.js';
 
 const MINUTE_MS = 60_000;
-const MAX_LINES = 3;
-const MAX_QTY = 3;
-const KIT_CHANCE_PER_LINE = 0.15;
+export const MAX_LINES = 3;
+export const KIT_CHANCE_PER_LINE = 0.15;
 const CASH_SHARE = 0.6;
 /**
  * Sales run after the day's assemblies (15:00 plus a few seconds) and before
@@ -23,6 +23,77 @@ const CASH_SHARE = 0.6;
  */
 const SALES_FROM = { hour: 15, minute: 30 };
 const SALES_WINDOW_MS = 4 * 60 * MINUTE_MS;
+
+/** Quantity table: [pieces, weight] pairs. */
+type QuantityTable = readonly (readonly [number, number])[];
+
+const UNIFORM_1_2: QuantityTable = [
+  [1, 1],
+  [2, 1],
+];
+
+/**
+ * Pieces per sale line by group: flowers go by the stem in bunches (small
+ * bunches are the most common), greenery 1-3, packaging, gifts and plants
+ * 1-2, a stocked kit (bouquet) 1 with 80 % and 2 with 20 %.
+ */
+export const QUANTITY_TABLES: Readonly<
+  Record<StockGroup | 'kit', QuantityTable>
+> = {
+  flowers: [
+    [1, 30],
+    [3, 20],
+    [5, 20],
+    [7, 12],
+    [9, 8],
+    [11, 6],
+    [15, 4],
+  ],
+  greenery: [
+    [1, 1],
+    [2, 1],
+    [3, 1],
+  ],
+  packaging: UNIFORM_1_2,
+  gifts: UNIFORM_1_2,
+  plants: UNIFORM_1_2,
+  kit: [
+    [1, 80],
+    [2, 20],
+  ],
+};
+
+/** Expected pieces per line for a group, from `QUANTITY_TABLES`. */
+export function meanQuantity(group: StockGroup | 'kit'): number {
+  const table = QUANTITY_TABLES[group];
+  const total = table.reduce((sum, [, w]) => sum + w, 0);
+  return table.reduce((sum, [qty, w]) => sum + qty * w, 0) / total;
+}
+
+/**
+ * Expected pieces per line when the shelf holds at most `cap`: E[min(Q, cap)]
+ * over the group table.
+ */
+export function meanQuantityCapped(
+  group: StockGroup | 'kit',
+  cap: number,
+): number {
+  const table = QUANTITY_TABLES[group];
+  const total = table.reduce((sum, [, w]) => sum + w, 0);
+  return (
+    table.reduce((sum, [qty, w]) => sum + Math.min(qty, cap) * w, 0) / total
+  );
+}
+
+/** Draws the pieces of one line for a group, capped by what the shelf holds. */
+export function drawQuantity(
+  group: StockGroup | 'kit',
+  onShelf: number,
+  random: Random,
+): number {
+  const drawn = random.weighted(QUANTITY_TABLES[group], ([, w]) => w)[0];
+  return Math.min(drawn, onShelf);
+}
 
 /** What the counter may sell: storefront-visible variants with a price. */
 export interface Sellable {
@@ -67,16 +138,18 @@ export interface PlannedSale {
 }
 
 /**
- * One ticket: 1-3 distinct variants from the shelf, mostly plain flowers
- * (weighted by popularity), now and then a stocked kit; quantity 1-3 within
- * what the stock holds. The stock map is lowered by the planned lines, so
- * several tickets of one day never plan more than the shelf holds. `null`
+ * One ticket: 1-3 distinct variants from the shelf, mostly plain variants
+ * (weighted by popularity), now and then a stocked kit; quantity by group
+ * (`QUANTITY_TABLES`) within what the stock holds. The stock map is lowered
+ * by the planned lines, so several tickets of one day never plan more than
+ * the shelf holds. `null`
  * when nothing sellable is on the shelf.
  */
 export function planSale(
   stock: Map<string, number>,
   sellable: Pick<Sellable, 'kitIds'> & { prices: ReadonlyMap<string, unknown> },
   popularityOf: (variantId: string) => number,
+  groupOf: (variantId: string) => StockGroup,
   random: Random,
 ): PlannedSale | null {
   const onShelf = [...stock]
@@ -95,7 +168,11 @@ export function planSale(
       ? random.pick(pool)
       : random.weighted(pool, popularityOf);
     pool.splice(pool.indexOf(variantId), 1);
-    const qty = random.int(1, Math.min(MAX_QTY, stock.get(variantId) ?? 0));
+    const qty = drawQuantity(
+      useKit ? 'kit' : groupOf(variantId),
+      stock.get(variantId) ?? 0,
+      random,
+    );
     stock.set(variantId, (stock.get(variantId) ?? 0) - qty);
     lines.push({ variantId, qty });
   }
@@ -134,6 +211,7 @@ export async function runSales(
         stock,
         sellable,
         (id) => ctx.variantById.get(id)?.popularity ?? 1,
+        (id) => ctx.variantById.get(id)?.group ?? 'flowers',
         random,
       );
       if (!sale) break;

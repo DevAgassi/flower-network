@@ -3,6 +3,8 @@ import { createWriteOffRequestSchema } from '../../inventory/write-offs.contract
 import { backdateStep } from '../backdate.js';
 import { localTime } from './clock.js';
 import { chunk, type DayInfo, type SimContext } from './context.js';
+import type { StockableVariant } from '../seed-types.js';
+import type { StockedKit } from './assemblies.js';
 import { planWilting } from './plan.js';
 import { readLocationStock, readOpenBatches } from './state.js';
 
@@ -15,6 +17,25 @@ interface WriteOffLine {
   qty: number;
   reason: 'wilted' | 'damaged';
   batchId?: string;
+}
+
+/**
+ * Shelf life per variant, plus per stocked kit: the shortest shelf life among
+ * its perishable components (null when it has none).
+ */
+export function kitShelfLifeLookup(
+  variantById: ReadonlyMap<string, Pick<StockableVariant, 'shelfLifeDays'>>,
+  kits: readonly StockedKit[],
+): (variantId: string) => number | null {
+  const lives = new Map<string, number | null>();
+  for (const [id, v] of variantById) lives.set(id, v.shelfLifeDays);
+  for (const kit of kits) {
+    const days = kit.components
+      .map((c) => variantById.get(c.variantId)?.shelfLifeDays)
+      .filter((n): n is number => typeof n === 'number');
+    lives.set(kit.id, days.length ? Math.min(...days) : null);
+  }
+  return (variantId) => lives.get(variantId) ?? null;
 }
 
 /**
@@ -31,6 +52,8 @@ export async function runWriteOffs(
   const random = ctx.random.fork(`day${day.index}:write-offs`);
   const { db, master, services } = ctx;
   const at = localTime(ctx.timeZone, day.date, 20);
+  // A stocked kit lives as long as its shortest component, so the shortest
+  // life among the variants bounds the kits too.
   const shelfLives = [...ctx.variantById.values()]
     .map((v) => v.shelfLifeDays)
     .filter((n): n is number => n !== null);
@@ -58,13 +81,7 @@ export async function runWriteOffs(
         location.id,
         new Date(at.getTime() - shortestShelfLife * DAY_MS),
       );
-      lines.push(
-        ...planWilting(
-          batches,
-          (variantId) => ctx.variantById.get(variantId)?.shelfLifeDays,
-          at,
-        ),
-      );
+      lines.push(...planWilting(batches, ctx.shelfLifeOf, at));
     }
     if (location.store && random.chance(DAMAGED_CHANCE_PER_STORE)) {
       const stock = await readLocationStock(db, location.id);
