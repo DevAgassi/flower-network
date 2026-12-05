@@ -134,15 +134,75 @@ export async function readSellable(
   };
 }
 
+/** A custom bouquet of a planned sale (POS-04). */
+export interface PlannedBouquet {
+  name: string;
+  qty: number;
+  components: { variantId: string; qty: number }[];
+}
+
 export interface PlannedSale {
   lines: { variantId: string; qty: number }[];
+  bouquets: PlannedBouquet[];
+}
+
+/** About 1 sale in 8 carries one custom bouquet (POS-04). */
+export const BOUQUET_CHANCE = 1 / 8;
+export const BOUQUET_FLOWERS = { min: 1, max: 3 };
+export const BOUQUET_STEMS = { min: 3, max: 11 };
+const BOUQUET_NAMES = [
+  'Авторський букет',
+  'Букет на замовлення',
+  'Букет з сезонних квітів',
+  'Букет-комплімент',
+];
+
+/**
+ * A custom bouquet from what is on the shelf: 1-3 flower variants of 3-11
+ * stems each and, when one is in stock, one packaging item. The stock map is
+ * lowered by the components. `null` when no flower variant has 3 stems left.
+ */
+function planBouquet(
+  stock: Map<string, number>,
+  plain: string[],
+  groupOf: (variantId: string) => StockGroup,
+  popularityOf: (variantId: string) => number,
+  random: Random,
+): PlannedBouquet | null {
+  const flowers = plain.filter(
+    (id) =>
+      groupOf(id) === 'flowers' && (stock.get(id) ?? 0) >= BOUQUET_STEMS.min,
+  );
+  if (!flowers.length) return null;
+  const components: PlannedBouquet['components'] = [];
+  const wanted = random.int(BOUQUET_FLOWERS.min, BOUQUET_FLOWERS.max);
+  while (components.length < wanted && flowers.length) {
+    const variantId = random.weighted(flowers, popularityOf);
+    flowers.splice(flowers.indexOf(variantId), 1);
+    const qty = Math.min(
+      random.int(BOUQUET_STEMS.min, BOUQUET_STEMS.max),
+      stock.get(variantId) ?? 0,
+    );
+    components.push({ variantId, qty });
+  }
+  const packaging = plain.filter(
+    (id) => groupOf(id) === 'packaging' && (stock.get(id) ?? 0) >= 1,
+  );
+  if (packaging.length) {
+    components.push({ variantId: random.pick(packaging), qty: 1 });
+  }
+  for (const c of components) {
+    stock.set(c.variantId, (stock.get(c.variantId) ?? 0) - c.qty);
+  }
+  return { name: random.pick(BOUQUET_NAMES), qty: 1, components };
 }
 
 /**
  * One ticket: 1-3 distinct variants from the shelf, mostly plain variants
  * (weighted by popularity), now and then a stocked kit; quantity by group
- * (`QUANTITY_TABLES`) within what the stock holds. The stock map is lowered
- * by the planned lines, so several tickets of one day never plan more than
+ * (`QUANTITY_TABLES`) within what the stock holds. About 1 ticket in 8 also
+ * gets a custom bouquet (`planBouquet`). The stock map is lowered
+ * by the planned lines and bouquet, so several tickets of one day never plan more than
  * the shelf holds. `null`
  * when nothing sellable is on the shelf.
  */
@@ -177,7 +237,21 @@ export function planSale(
     stock.set(variantId, (stock.get(variantId) ?? 0) - qty);
     lines.push({ variantId, qty });
   }
-  return lines.length ? { lines } : null;
+  const bouquets: PlannedBouquet[] = [];
+  if (random.chance(BOUQUET_CHANCE)) {
+    const bouquet = planBouquet(
+      stock,
+      // Components are plain variants, never kits; lines took theirs already.
+      [...stock.keys()]
+        .filter((id) => sellable.prices.has(id) && !sellable.kitIds.has(id))
+        .sort(),
+      groupOf,
+      popularityOf,
+      random,
+    );
+    if (bouquet) bouquets.push(bouquet);
+  }
+  return lines.length || bouquets.length ? { lines, bouquets } : null;
 }
 
 /**
@@ -219,13 +293,26 @@ export async function runSales(
         random,
       );
       if (!sale) break;
-      const total = sale.lines.reduce(
-        (sum, l) => sum + sellable.prices.get(l.variantId)! * BigInt(l.qty),
-        0n,
-      );
+      const price = (variantId: string) => sellable.prices.get(variantId)!;
+      const total =
+        sale.lines.reduce(
+          (sum, l) => sum + price(l.variantId) * BigInt(l.qty),
+          0n,
+        ) +
+        sale.bouquets.reduce(
+          (sum, b) =>
+            sum +
+            BigInt(b.qty) *
+              b.components.reduce(
+                (inner, c) => inner + price(c.variantId) * BigInt(c.qty),
+                0n,
+              ),
+          0n,
+        );
       const body = posSaleRequestSchema.parse({
         locationId: store.id,
         lines: sale.lines,
+        bouquets: sale.bouquets,
         paymentMethod: random.chance(CASH_SHARE) ? 'pos_cash' : 'pos_card',
         expectedTotal: total.toString(),
       });

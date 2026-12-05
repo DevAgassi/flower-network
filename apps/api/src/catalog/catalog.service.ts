@@ -547,11 +547,14 @@ export class CatalogService implements OnModuleInit {
   /**
    * What the counter sells (POS-01): the variants `storefrontVisible` accepts
    * that also have a selling price, newest first (keyset on the variant id).
-   * `q` matches the product name or the SKU, case-insensitive. Returns
+   * `q` matches the product name or the SKU, case-insensitive; `kitType`
+   * keeps one kit type only. Returns
    * `limit + 1` rows at most, for `toPage`.
    */
   async counterVariants(query: {
     q?: string;
+    /** Only variants of this kit type (the bouquet builder lists `none`). */
+    kitType?: KitType;
     limit: number;
     cursor?: string;
   }): Promise<CounterVariant[]> {
@@ -574,6 +577,9 @@ export class CatalogService implements OnModuleInit {
           live,
           eq(products.status, 'active'),
           masterSoldAlone(this.db),
+          query.kitType
+            ? eq(productVariants.kitType, query.kitType)
+            : undefined,
           search
             ? or(
                 ilike(products.name, search),

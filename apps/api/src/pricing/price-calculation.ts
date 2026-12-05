@@ -16,10 +16,11 @@ export type AdjustmentTarget =
   { kind: 'line'; lineKey: string } | { kind: 'order' } | { kind: 'shipment' };
 
 /** A line with its unit price already resolved. */
-export interface PricedLine {
+export interface PricedLine<V extends string | null = string> {
   /** Caller's id of the line (cart item id, order item id); unique in one input. */
   key: string;
-  variantId: string;
+  /** `null` only for a custom bouquet line (POS-04), which has no variant. */
+  variantId: V;
   /** Positive integer. */
   qty: number;
   /** Selling price of one piece, `> 0`. */
@@ -40,12 +41,14 @@ export interface AdjustmentInput {
   amount: bigint;
 }
 
-export interface PriceInput {
-  lines: readonly PricedLine[];
+export interface PriceInput<V extends string | null = string> {
+  lines: readonly PricedLine<V>[];
   adjustments: readonly AdjustmentInput[];
 }
 
-export interface LineBreakdown extends PricedLine {
+export interface LineBreakdown<
+  V extends string | null = string,
+> extends PricedLine<V> {
   /** `unitPrice × qty`. */
   amount: bigint;
   /** Applied adjustments targeting this line. */
@@ -60,9 +63,9 @@ export interface AppliedAdjustment extends AdjustmentInput {
   requestedAmount: bigint;
 }
 
-export interface PriceBreakdown {
+export interface PriceBreakdown<V extends string | null = string> {
   /** In input order. */
-  lines: LineBreakdown[];
+  lines: LineBreakdown<V>[];
   /** In input order; `amount` is the applied amount (possibly 0). */
   adjustments: AppliedAdjustment[];
   /** `Σ line amount`. */
@@ -88,7 +91,9 @@ export interface PriceBreakdown {
  *
  * @throws Error on impossible input (a caller bug, not a user error).
  */
-export function calculatePrice(input: PriceInput): PriceBreakdown {
+export function calculatePrice<V extends string | null = string>(
+  input: PriceInput<V>,
+): PriceBreakdown<V> {
   const lineIndex = validateLines(input.lines);
   validateAdjustments(input.adjustments, lineIndex);
 
@@ -125,7 +130,7 @@ export function calculatePrice(input: PriceInput): PriceBreakdown {
 
   let itemTotal = 0n;
   let linesAfter = 0n;
-  const lines = input.lines.map((line): LineBreakdown => {
+  const lines = input.lines.map((line): LineBreakdown<V> => {
     const amount = line.unitPrice * BigInt(line.qty);
     assertBigint(amount, `line ${line.key}`);
     const total = apply(amount, byLine.get(line.key) ?? [], `line ${line.key}`);
@@ -169,7 +174,9 @@ export function calculatePrice(input: PriceInput): PriceBreakdown {
   };
 }
 
-function validateLines(lines: readonly PricedLine[]): Set<string> {
+function validateLines(
+  lines: readonly PricedLine<string | null>[],
+): Set<string> {
   const keys = new Set<string>();
   for (const line of lines) {
     if (!line.key) throw new Error('A price line needs a key');

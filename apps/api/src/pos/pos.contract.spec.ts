@@ -86,11 +86,105 @@ describe('posSaleRequestSchema', () => {
   });
 });
 
+describe('posSaleRequestSchema bouquets', () => {
+  const bouquet = (overrides: object = {}) => ({
+    name: '  Wedding  ',
+    qty: 2,
+    components: [
+      { variantId: V1, qty: 7 },
+      { variantId: V2, qty: 3 },
+    ],
+    ...overrides,
+  });
+  const ok = (overrides: object) =>
+    posSaleRequestSchema.safeParse(sale(overrides)).success;
+
+  it('parses a bouquet only ticket, trims the name, defaults lines', () => {
+    const parsed = posSaleRequestSchema.parse(
+      sale({ lines: undefined, bouquets: [bouquet()] }),
+    );
+    expect(parsed.lines).toEqual([]);
+    expect(parsed.bouquets[0]!.name).toBe('Wedding');
+  });
+
+  it('defaults bouquets and still needs one line or bouquet', () => {
+    expect(posSaleRequestSchema.parse(sale()).bouquets).toEqual([]);
+    expect(ok({ lines: [], bouquets: [] })).toBe(false);
+    expect(ok({ lines: undefined, bouquets: undefined })).toBe(false);
+  });
+
+  it('refuses a bad name, qty and component list', () => {
+    expect(ok({ bouquets: [bouquet({ name: '   ' })] })).toBe(false);
+    expect(ok({ bouquets: [bouquet({ name: 'x'.repeat(101) })] })).toBe(false);
+    expect(ok({ bouquets: [bouquet({ qty: 0 })] })).toBe(false);
+    expect(ok({ bouquets: [bouquet({ qty: 101 })] })).toBe(false);
+    expect(ok({ bouquets: [bouquet({ components: [] })] })).toBe(false);
+    expect(
+      ok({
+        bouquets: [bouquet({ components: [{ variantId: V1, qty: 1001 }] })],
+      }),
+    ).toBe(false);
+  });
+
+  it('refuses a component twice but allows a variant in a line and a bouquet', () => {
+    expect(
+      ok({
+        bouquets: [
+          bouquet({
+            components: [
+              { variantId: V1, qty: 1 },
+              { variantId: V1, qty: 2 },
+            ],
+          }),
+        ],
+      }),
+    ).toBe(false);
+    expect(ok({ bouquets: [bouquet()] })).toBe(true);
+  });
+
+  it('allows 50 components and refuses 51', () => {
+    const components = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        variantId: `0190a5b0-0000-7000-8000-${String(i + 1).padStart(12, '0')}`,
+        qty: 1,
+      }));
+    expect(ok({ bouquets: [bouquet({ components: components(50) })] })).toBe(
+      true,
+    );
+    expect(ok({ bouquets: [bouquet({ components: components(51) })] })).toBe(
+      false,
+    );
+  });
+
+  it('limits bouquets to 20 and lines plus bouquets to 100', () => {
+    const lines = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        variantId: `0190a5b0-0000-7000-8000-${String(i + 1).padStart(12, '0')}`,
+        qty: 1,
+      }));
+    const bouquets = (n: number) => Array.from({ length: n }, () => bouquet());
+    expect(ok({ lines: lines(80), bouquets: bouquets(20) })).toBe(true);
+    expect(ok({ lines: lines(1), bouquets: bouquets(21) })).toBe(false);
+    expect(ok({ lines: lines(81), bouquets: bouquets(20) })).toBe(false);
+  });
+});
+
 describe('idempotencyKeySchema', () => {
   it('is a UUID', () => {
     expect(idempotencyKeySchema.safeParse(V1).success).toBe(true);
     expect(idempotencyKeySchema.safeParse('not-a-key').success).toBe(false);
     expect(idempotencyKeySchema.safeParse(undefined).success).toBe(false);
+  });
+});
+
+describe('posProductsQuerySchema kitType', () => {
+  it('takes a kit type and refuses another value', () => {
+    expect(posProductsQuerySchema.parse({ kitType: 'none' }).kitType).toBe(
+      'none',
+    );
+    expect(
+      posProductsQuerySchema.safeParse({ kitType: 'bundle' }).success,
+    ).toBe(false);
   });
 });
 

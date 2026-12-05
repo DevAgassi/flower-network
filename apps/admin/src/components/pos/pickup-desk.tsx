@@ -429,7 +429,8 @@ function OrderCard({
         {current.items.map((item) => (
           <li key={item.id} className="flex justify-between gap-4">
             <span>
-              {item.productName} ({item.sku}) × {item.qty}
+              {item.productName}
+              {item.sku ? ` (${item.sku})` : ''} × {item.qty}
             </span>
             <span>{money(item.total)}</span>
           </li>
@@ -498,7 +499,17 @@ function OrderCard({
         <DocumentError
           error={failure.error}
           shortages={failure.shortages}
-          lines={current.items}
+          lines={current.items.flatMap((item) =>
+            item.variantId && item.sku
+              ? [
+                  {
+                    variantId: item.variantId,
+                    sku: item.sku,
+                    productName: item.productName,
+                  },
+                ]
+              : [],
+          )}
           rejectedMessage={errors('invalid')}
         />
       )}

@@ -7,7 +7,8 @@ import {
 
 export interface TotalsItem {
   id: string;
-  variantId: string;
+  /** Null for a custom bouquet line (POS-04). */
+  variantId: string | null;
   qty: number;
   /** The snapshot price, never the current catalog price. */
   unitPrice: bigint;

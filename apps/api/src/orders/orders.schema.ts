@@ -215,6 +215,15 @@ export const orders = pgTable(
 );
 
 /**
+ * What an order line is (POS-04): a catalog variant, or a bouquet the florist
+ * built at the counter (a name and a list of components, no variant).
+ */
+export const orderItemKind = pgEnum('order_item_kind', [
+  'variant',
+  'custom_bouquet',
+]);
+
+/**
  * One line of an order: a snapshot of the name, SKU and price at placement,
  * so catalog changes never rewrite history. The cost is FIFO over stock
  * batches and is known only when the sale consumes them, so it is set then.
@@ -228,11 +237,13 @@ export const orderItems = pgTable(
     orderId: uuid('order_id')
       .notNull()
       .references(() => orders.id),
-    variantId: uuid('variant_id')
-      .notNull()
-      .references(() => productVariants.id),
+    kind: orderItemKind('kind').notNull().default('variant'),
+    /** Null exactly for a `custom_bouquet` line. */
+    variantId: uuid('variant_id').references(() => productVariants.id),
+    /** The bouquet name the florist gave, for a `custom_bouquet` line. */
     productName: varchar('product_name', { length: 200 }).notNull(),
-    sku: varchar('sku', { length: 64 }).notNull(),
+    /** Null exactly for a `custom_bouquet` line. */
+    sku: varchar('sku', { length: 64 }),
     qty: integer('qty').notNull(),
     /** Selling price of one piece at placement. */
     unitPrice: money('unit_price'),
@@ -253,6 +264,14 @@ export const orderItems = pgTable(
   (t) => [
     index('order_items_order_id_idx').on(t.orderId),
     index('order_items_variant_id_idx').on(t.variantId),
+    check(
+      'order_items_kind_variant',
+      sql`(${t.kind} = 'variant') = (${t.variantId} is not null)`,
+    ),
+    check(
+      'order_items_kind_sku',
+      sql`(${t.kind} = 'variant') = (${t.sku} is not null)`,
+    ),
     check('order_items_qty', sql`${t.qty} > 0`),
     check('order_items_unit_price', sql`${t.unitPrice} > 0`),
     check('order_items_amount', sql`${t.amount} = ${t.unitPrice} * ${t.qty}`),
@@ -264,6 +283,41 @@ export const orderItems = pgTable(
       'order_items_cost',
       sql`(${t.unitCost} is null) = (${t.cost} is null) and coalesce(${t.cost}, 0) >= 0 and coalesce(${t.unitCost}, 0) >= 0`,
     ),
+  ],
+);
+
+/**
+ * One component of a `custom_bouquet` line (POS-04): a snapshot of the
+ * variant's name, SKU and current price at the sale, `qty` pieces per
+ * bouquet. Only bouquet lines have rows.
+ */
+export const orderItemComponents = pgTable(
+  'order_item_components',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    orderItemId: uuid('order_item_id')
+      .notNull()
+      .references(() => orderItems.id),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => productVariants.id),
+    productName: varchar('product_name', { length: 200 }).notNull(),
+    sku: varchar('sku', { length: 64 }).notNull(),
+    /** Pieces per one bouquet. */
+    qty: integer('qty').notNull(),
+    /** Selling price of one piece at the sale. */
+    unitPrice: money('unit_price'),
+  },
+  (t) => [
+    uniqueIndex('order_item_components_item_variant_unique').on(
+      t.orderItemId,
+      t.variantId,
+    ),
+    index('order_item_components_variant_id_idx').on(t.variantId),
+    check('order_item_components_qty', sql`${t.qty} between 1 and 1000`),
+    check('order_item_components_unit_price', sql`${t.unitPrice} > 0`),
   ],
 );
 
@@ -323,6 +377,7 @@ export const orderAdjustments = pgTable(
 
 export type OrderRow = typeof orders.$inferSelect;
 export type OrderItemRow = typeof orderItems.$inferSelect;
+export type OrderItemComponentRow = typeof orderItemComponents.$inferSelect;
 export type OrderAdjustmentRow = typeof orderAdjustments.$inferSelect;
 export type OrderPaymentMethod = (typeof orderPaymentMethod.enumValues)[number];
 export type OrderState = (typeof orderState.enumValues)[number];

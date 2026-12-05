@@ -247,6 +247,13 @@ export class PosController {
       'Matches the product name or the SKU, case-insensitive; omit to list everything',
   })
   @ApiQuery({
+    name: 'kitType',
+    required: false,
+    enum: ['none', 'stocked', 'made_to_order'],
+    description:
+      'Only variants of this kit type; the bouquet builder asks for `none`',
+  })
+  @ApiQuery({
     name: 'limit',
     required: false,
     type: Number,

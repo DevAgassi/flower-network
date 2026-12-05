@@ -7,12 +7,18 @@ export interface ReservationRecipe {
   components: { variantId: string; qty: number }[];
 }
 
-/** One document line asking for pieces of a variant. */
-export interface ReservationLine {
-  lineId: string;
-  variantId: string;
-  qty: number;
-}
+/**
+ * One document line asking for pieces of a variant, or (a custom bouquet,
+ * POS-04) for its own explicit components: `qty` bouquets of `components`
+ * (pieces per bouquet), with no recipe lookup.
+ */
+export type ReservationLine =
+  | { lineId: string; variantId: string; qty: number }
+  | {
+      lineId: string;
+      qty: number;
+      components: readonly { variantId: string; qty: number }[];
+    };
 
 /** Pieces of one stock variant held for one document line. */
 export interface PlannedReservation {
@@ -41,8 +47,8 @@ export function planReservation(
 ): { reservations: PlannedReservation[]; demand: Map<string, StockShortage> } {
   const reservations: PlannedReservation[] = [];
   const demand = new Map<string, StockShortage>();
-  const add = (line: ReservationLine, variantId: string, qty: number) => {
-    reservations.push({ lineId: line.lineId, variantId, qty });
+  const add = (lineId: string, variantId: string, qty: number) => {
+    reservations.push({ lineId, variantId, qty });
     const key = stockKey({ locationId, variantId });
     const entry = demand.get(key) ?? {
       locationId,
@@ -57,6 +63,18 @@ export function planReservation(
     if (!Number.isInteger(line.qty) || line.qty <= 0) {
       throw new Error(`Invalid reservation quantity ${line.qty}`);
     }
+    if ('components' in line) {
+      if (!line.components.length) {
+        throw new Error(`Line ${line.lineId} has no components`);
+      }
+      for (const c of line.components) {
+        if (!Number.isInteger(c.qty) || c.qty <= 0) {
+          throw new Error(`Invalid component quantity ${c.qty}`);
+        }
+        add(line.lineId, c.variantId, line.qty * c.qty);
+      }
+      continue;
+    }
     const recipe = recipes.get(line.variantId);
     if (!recipe) throw new Error(`No recipe for variant ${line.variantId}`);
     if (recipe.kitType === 'made_to_order') {
@@ -64,10 +82,10 @@ export function planReservation(
         throw new Error(`Kit ${line.variantId} has no components`);
       }
       for (const c of recipe.components) {
-        add(line, c.variantId, line.qty * c.qty);
+        add(line.lineId, c.variantId, line.qty * c.qty);
       }
     } else {
-      add(line, line.variantId, line.qty);
+      add(line.lineId, line.variantId, line.qty);
     }
   }
   return { reservations, demand };

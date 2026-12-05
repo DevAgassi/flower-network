@@ -50,12 +50,14 @@ export interface OrderRows {
  * unpriced line or a line without its variant summary.
  */
 export function buildOrderRows(input: {
-  quote: Quote;
+  quote: Quote<string | null>;
   summaries: ReadonlyMap<string, VariantSummary>;
   /** `null` for a counter sale (POS-01). */
   contact: OrderContact | null;
+  /** Names of the custom bouquet lines (POS-04), by the quote's line key. */
+  bouquetNames?: ReadonlyMap<string, string>;
 }): OrderRows {
-  const { quote, summaries, contact } = input;
+  const { quote, summaries, contact, bouquetNames } = input;
   if (quote.unpriced.length) {
     throw new Error(
       `Unpriced lines cannot be ordered: ${quote.unpriced.join(', ')}`,
@@ -64,6 +66,24 @@ export function buildOrderRows(input: {
   if (!quote.lines.length) throw new Error('An order needs at least one line');
 
   const items = quote.lines.map((line) => {
+    if (line.variantId === null) {
+      const name = bouquetNames?.get(line.key);
+      if (name === undefined) throw new Error(`No name for line ${line.key}`);
+      return {
+        key: line.key,
+        row: {
+          kind: 'custom_bouquet' as const,
+          variantId: null,
+          productName: name,
+          sku: null,
+          qty: line.qty,
+          unitPrice: line.unitPrice,
+          amount: line.amount,
+          adjustmentTotal: line.adjustmentTotal,
+          total: line.total,
+        },
+      };
+    }
     const summary = summaries.get(line.variantId);
     if (!summary) throw new Error(`No summary for variant ${line.variantId}`);
     return {

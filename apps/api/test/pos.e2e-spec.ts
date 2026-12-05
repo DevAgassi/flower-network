@@ -33,6 +33,7 @@ import { locations } from '../src/locations/locations.schema.js';
 import { LocationsService } from '../src/locations/locations.service.js';
 import {
   orderAdjustments,
+  orderItemComponents,
   orderItems,
   orders,
 } from '../src/orders/orders.schema.js';
@@ -233,6 +234,17 @@ describe('POS quick sale (e2e)', () => {
         await db
           .delete(orderAdjustments)
           .where(inArray(orderAdjustments.orderId, ours));
+        const ourItems = (
+          await db
+            .select({ id: orderItems.id })
+            .from(orderItems)
+            .where(inArray(orderItems.orderId, ours))
+        ).map((i) => i.id);
+        if (ourItems.length) {
+          await db
+            .delete(orderItemComponents)
+            .where(inArray(orderItemComponents.orderItemId, ourItems));
+        }
         await db.delete(orderItems).where(inArray(orderItems.orderId, ours));
         const ourShipments = (
           await db
@@ -764,6 +776,300 @@ describe('POS quick sale (e2e)', () => {
     });
   });
 
+  describe('POST /pos/sales with custom bouquets (POS-04)', () => {
+    type Bouquet = {
+      name: string;
+      qty: number;
+      components: { variantId: string; qty: number }[];
+    };
+    const bouquetTicket = (
+      expectedTotal: string,
+      bouquets: Bouquet[],
+      lines: Line[] = [],
+    ) => ({
+      locationId: SHOP,
+      lines,
+      bouquets,
+      paymentMethod: 'pos_cash',
+      expectedTotal,
+    });
+    const sold = async (variantId: string) =>
+      (
+        await db
+          .select({ qty: stockMovements.qty, type: stockMovements.type })
+          .from(stockMovements)
+          .where(
+            and(
+              eq(stockMovements.variantId, variantId),
+              eq(stockMovements.locationId, SHOP),
+              eq(stockMovements.type, 'sale_pos'),
+            ),
+          )
+      ).reduce((sum, m) => sum - m.qty, 0);
+
+    it('sells a plain line and a bouquet: components, snapshot prices, stock, FIFO cost', async () => {
+      const rose = await newVariant({ price: '1000' });
+      const green = await newVariant({ price: '500' });
+      const ribbon = await newVariant({ price: '300' });
+      await stock(rose.id, SHOP, 30);
+      await stock(green.id, SHOP, 10);
+      await stock(ribbon.id, SHOP, 5);
+
+      // One bouquet: 7 roses + 2 greens = 8000; two bouquets = 16000; + ribbon.
+      const { body } = await sell(
+        'florist',
+        bouquetTicket(
+          '16300',
+          [
+            {
+              name: '  Red wedding  ',
+              qty: 2,
+              components: [
+                { variantId: rose.id, qty: 7 },
+                { variantId: green.id, qty: 2 },
+              ],
+            },
+          ],
+          [{ variantId: ribbon.id, qty: 1 }],
+        ),
+      ).expect(201);
+
+      expect(body).toMatchObject({
+        state: 'completed',
+        paymentState: 'paid',
+        itemTotal: '16300',
+        total: '16300',
+      });
+      expect(body.items).toHaveLength(2);
+      const plain = body.items.find(
+        (i: { kind: string }) => i.kind === 'variant',
+      );
+      const bouquet = body.items.find(
+        (i: { kind: string }) => i.kind === 'custom_bouquet',
+      );
+      expect(plain).toMatchObject({
+        variantId: ribbon.id,
+        sku: ribbon.sku,
+        components: [],
+      });
+      expect(bouquet).toMatchObject({
+        kind: 'custom_bouquet',
+        variantId: null,
+        sku: null,
+        productName: 'Red wedding',
+        qty: 2,
+        unitPrice: '8000',
+        amount: '16000',
+        total: '16000',
+      });
+      expect(bouquet.components).toHaveLength(2);
+      expect(bouquet.components).toEqual(
+        expect.arrayContaining([
+          {
+            variantId: rose.id,
+            productName: rose.name,
+            sku: rose.sku,
+            qty: 7,
+            unitPrice: '1000',
+          },
+          {
+            variantId: green.id,
+            productName: green.name,
+            sku: green.sku,
+            qty: 2,
+            unitPrice: '500',
+          },
+        ]),
+      );
+
+      // line qty x component qty went out through sale_pos movements
+      expect(await physical(rose.id, SHOP)).toBe(30 - 14);
+      expect(await physical(green.id, SHOP)).toBe(10 - 4);
+      expect(await physical(ribbon.id, SHOP)).toBe(4);
+      expect(await sold(rose.id)).toBe(14);
+      expect(await sold(green.id)).toBe(4);
+
+      // FIFO cost of the bouquet line: 18 pieces at 100.
+      const owned = (
+        await as('owner').get(`/orders/${body.number}`).expect(200)
+      ).body;
+      const ownedBouquet = owned.items.find(
+        (i: { kind: string }) => i.kind === 'custom_bouquet',
+      );
+      expect(ownedBouquet).toMatchObject({ unitCost: '900', cost: '1800' });
+      expect(ownedBouquet.components).toHaveLength(2);
+
+      for (const name of [
+        'custom_bouquet_lines_match_components',
+        'custom_bouquets_only_at_pos',
+        'custom_bouquet_movements_match_components',
+        'order_totals_match_rows',
+      ]) {
+        const invariant = INVARIANTS.find((i) => i.name === name)!;
+        const result = await db.execute<Record<string, unknown>>(
+          sql`select v.* from (${invariant.query}) v`,
+        );
+        expect(
+          result.rows.filter((r) => r.order_id === body.id),
+          name,
+        ).toEqual([]);
+      }
+    });
+
+    it('sums the demand of a variant over a line and a bouquet: 409 beyond the free stock', async () => {
+      const rose = await newVariant({ price: '1000' });
+      await stock(rose.id, SHOP, 10);
+      const before = await orderCount(SHOP);
+      const key = randomUUID();
+
+      const { body } = await sell(
+        'florist',
+        bouquetTicket(
+          '14000',
+          [
+            {
+              name: 'Roses',
+              qty: 1,
+              components: [{ variantId: rose.id, qty: 8 }],
+            },
+          ],
+          [{ variantId: rose.id, qty: 6 }],
+        ),
+        key,
+      ).expect(409);
+
+      expect(body).toMatchObject({
+        code: 'insufficient_stock',
+        items: [
+          {
+            variantId: rose.id,
+            locationId: SHOP,
+            available: 10,
+            requested: 14,
+          },
+        ],
+      });
+      expect(await orderCount(SHOP)).toBe(before);
+      expect(await physical(rose.id, SHOP)).toBe(10);
+      expect(await withKey(key)).toHaveLength(0);
+    });
+
+    it('refuses a kit, an unpriced and a hidden component, naming them', async () => {
+      const rose = await newVariant({ price: '1000' });
+      const kit = await newVariant({ price: '4000' });
+      await as('owner')
+        .put(`/products/${kit.productId}/variants/${kit.id}/composition`, {
+          kitType: 'made_to_order',
+          components: [{ variantId: rose.id, qty: 3 }],
+        })
+        .expect(200);
+      const unpriced = await newVariant({ price: null });
+      const hidden = await newVariant({ status: 'draft' });
+      for (const v of [rose, unpriced, hidden]) await stock(v.id, SHOP, 20);
+
+      for (const bad of [kit, unpriced, hidden]) {
+        const { body } = await sell(
+          'florist',
+          bouquetTicket('0', [
+            {
+              name: 'Bad',
+              qty: 1,
+              components: [
+                { variantId: rose.id, qty: 1 },
+                { variantId: bad.id, qty: 1 },
+              ],
+            },
+          ]),
+        ).expect(409);
+        expect(body.message).toContain(bad.id);
+        expect(body.message).not.toContain(rose.id);
+      }
+      expect(await physical(rose.id, SHOP)).toBe(20);
+    });
+
+    it('validates the ticket: no components, a component twice, nothing, too many', async () => {
+      const rose = await newVariant();
+      await stock(rose.id, SHOP, 20);
+      const component = { variantId: rose.id, qty: 1 };
+      const bad = (body: object) => sell('florist', body).expect(400);
+
+      await bad(
+        bouquetTicket('1', [{ name: 'Empty', qty: 1, components: [] }]),
+      );
+      await bad(
+        bouquetTicket('1', [
+          { name: 'Twice', qty: 1, components: [component, component] },
+        ]),
+      );
+      await bad(bouquetTicket('0', []));
+      await bad(
+        bouquetTicket('1', [{ name: ' ', qty: 1, components: [component] }]),
+      );
+      const lines = Array.from({ length: 90 }, () => ({
+        variantId: randomUUID(),
+        qty: 1,
+      }));
+      const bouquets = Array.from({ length: 11 }, (_, i) => ({
+        name: `B${i}`,
+        qty: 1,
+        components: [component],
+      }));
+      await bad(bouquetTicket('1', bouquets, lines));
+      expect(await physical(rose.id, SHOP)).toBe(20);
+    });
+
+    it('refuses a changed component price with pos_total_changed', async () => {
+      const rose = await newVariant({ price: '1000' });
+      await stock(rose.id, SHOP, 20);
+      const key = randomUUID();
+      const bouquets = [
+        {
+          name: 'Roses',
+          qty: 1,
+          components: [{ variantId: rose.id, qty: 5 }],
+        },
+      ];
+      await as('owner')
+        .patch(`/products/${rose.productId}/variants/${rose.id}`, {
+          price: '1200',
+        })
+        .expect(200);
+
+      const { body } = await sell(
+        'florist',
+        bouquetTicket('5000', bouquets),
+        key,
+      ).expect(409);
+
+      expect(body).toMatchObject({ code: 'pos_total_changed', total: '6000' });
+      expect(await physical(rose.id, SHOP)).toBe(20);
+      expect(await withKey(key)).toHaveLength(0);
+    });
+
+    it('returns the same sale with the bouquet for a repeated key', async () => {
+      const rose = await newVariant({ price: '1000' });
+      await stock(rose.id, SHOP, 20);
+      const key = randomUUID();
+      const bouquets = [
+        { name: 'Roses', qty: 1, components: [{ variantId: rose.id, qty: 5 }] },
+      ];
+      const first = await sell(
+        'florist',
+        bouquetTicket('5000', bouquets),
+        key,
+      ).expect(201);
+      const repeat = await sell(
+        'florist',
+        bouquetTicket('5000', bouquets),
+        key,
+      ).expect(201);
+
+      expect(repeat.body).toEqual(first.body);
+      expect(repeat.body.items[0].components).toHaveLength(1);
+      expect(await physical(rose.id, SHOP)).toBe(15);
+    });
+  });
+
   describe('GET /pos/locations/:locationId/products', () => {
     const search = (who: string, locationId: string, query = '') =>
       as(who).get(`/pos/locations/${locationId}/products${query}`);
@@ -792,6 +1098,7 @@ describe('POS quick sale (e2e)', () => {
       }
       return {
         id: body.variants[0].id as string,
+        productId: body.id as string,
         sku: body.variants[0].sku as string,
       };
     };
@@ -870,6 +1177,32 @@ describe('POS quick sale (e2e)', () => {
         kitType: 'made_to_order',
         availableQty: 3,
       });
+    });
+
+    it('lists no kits with kitType=none and only kits with made_to_order', async () => {
+      const tag = unique();
+      const rose = await make(tag, 'rose', '1000');
+      const kit = await make(tag, 'kit', '4000');
+      await as('owner')
+        .put(`/products/${kit.productId}/variants/${kit.id}/composition`, {
+          kitType: 'made_to_order',
+          components: [{ variantId: rose.id, qty: 3 }],
+        })
+        .expect(200);
+
+      const none = await search(
+        'florist',
+        SHOP,
+        `?q=${tag}&kitType=none`,
+      ).expect(200);
+      expect(idsOf(none.body.items)).toEqual([rose.id]);
+      const kits = await search(
+        'florist',
+        SHOP,
+        `?q=${tag}&kitType=made_to_order`,
+      ).expect(200);
+      expect(idsOf(kits.body.items)).toEqual([kit.id]);
+      await search('florist', SHOP, '?kitType=bundle').expect(400);
     });
 
     it('pages with a cursor', async () => {

@@ -797,6 +797,91 @@ export const INVARIANTS: readonly Invariant[] = [
     `,
   },
   {
+    name: 'custom_bouquet_lines_match_components',
+    description:
+      'a custom_bouquet line has at least one component and unit_price equals the sum of component unit_price x qty; a variant line has no component (POS-04)',
+    query: sql`
+      select i.id as order_item_id, i.order_id, i.kind::text as kind,
+        (select count(*) from order_item_components c where c.order_item_id = i.id) as components
+      from order_items i
+      where i.kind = 'custom_bouquet' and (
+        not exists (select 1 from order_item_components c where c.order_item_id = i.id)
+        or i.unit_price <> (
+          select sum(c.unit_price * c.qty)
+          from order_item_components c where c.order_item_id = i.id)
+      )
+      union all
+      select i.id, i.order_id, i.kind::text,
+        (select count(*) from order_item_components c where c.order_item_id = i.id)
+      from order_items i
+      where i.kind = 'variant'
+        and exists (select 1 from order_item_components c where c.order_item_id = i.id)
+    `,
+  },
+  {
+    name: 'custom_bouquets_only_at_pos',
+    description:
+      'custom_bouquet lines belong to orders of channel pos only (POS-04)',
+    query: sql`
+      select i.id as order_item_id, o.id as order_id, o.channel::text as channel
+      from order_items i
+      join orders o on o.id = i.order_id
+      where i.kind = 'custom_bouquet' and o.channel::text <> 'pos'
+    `,
+  },
+  {
+    name: 'custom_bouquet_movements_match_components',
+    description:
+      'a sold custom_bouquet line consumed, per variant, its components x line qty (its stock_reservations rows), and the sale_pos movements of its order equal, per variant, the consumed reservations of the order (POS-04)',
+    query: sql`
+      with bouquet_lines as (
+        select i.id, i.order_id, i.qty
+        from order_items i
+        join orders o on o.id = i.order_id
+        where i.kind = 'custom_bouquet' and o.state::text = 'completed'
+      ),
+      expected_line as (
+        select b.order_id, b.id as line_id, c.variant_id, b.qty::bigint * c.qty as qty
+        from bouquet_lines b
+        join order_item_components c on c.order_item_id = b.id
+      ),
+      actual_line as (
+        select r.source_id as order_id, r.source_line_id as line_id, r.variant_id, sum(r.qty)::bigint as qty
+        from stock_reservations r
+        where r.source_type::text = 'order' and r.state::text = 'consumed'
+          and r.source_line_id in (select id from bouquet_lines)
+        group by r.source_id, r.source_line_id, r.variant_id
+      ),
+      reserved_order as (
+        select r.source_id as order_id, r.variant_id, sum(r.qty)::bigint as qty
+        from stock_reservations r
+        where r.source_type::text = 'order' and r.state::text = 'consumed'
+          and r.source_id in (select order_id from bouquet_lines)
+        group by r.source_id, r.variant_id
+      ),
+      moved_order as (
+        select m.source_id as order_id, m.variant_id, sum(-m.qty)::bigint as qty
+        from stock_movements m
+        where m.type::text = 'sale_pos' and m.source_type::text = 'order'
+          and m.source_id in (select order_id from bouquet_lines)
+        group by m.source_id, m.variant_id
+      )
+      select coalesce(e.order_id, a.order_id) as order_id,
+        coalesce(e.line_id, a.line_id) as order_item_id,
+        coalesce(e.variant_id, a.variant_id) as variant_id,
+        e.qty as expected_qty, a.qty as actual_qty
+      from expected_line e
+      full join actual_line a on a.line_id = e.line_id and a.variant_id = e.variant_id
+      where e.qty is distinct from a.qty
+      union all
+      select coalesce(r.order_id, m.order_id), null::uuid,
+        coalesce(r.variant_id, m.variant_id), r.qty, m.qty
+      from reserved_order r
+      full join moved_order m on m.order_id = r.order_id and m.variant_id = r.variant_id
+      where r.qty is distinct from m.qty
+    `,
+  },
+  {
     name: 'pos_payments_have_cash_operation',
     description:
       'every counter payment (pos_cash / pos_card) has exactly one payment operation with the same amount and method, in a shift of the order store, and every payment operation points at such a payment (POS-02)',

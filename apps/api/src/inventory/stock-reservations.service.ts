@@ -3,7 +3,11 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { CatalogService } from '../catalog/catalog.service.js';
 import type { Transaction } from '../database/database.module.js';
-import { findShortages, planReservation } from './reservation-plan.js';
+import {
+  findShortages,
+  planReservation,
+  type ReservationLine,
+} from './reservation-plan.js';
 import {
   locationStocks,
   type StockReservation,
@@ -35,7 +39,7 @@ export class StockReservations {
 
   /**
    * Reserves the lines at one location: `made_to_order` kits hold their
-   * components. `409 insufficient_stock` (the ledger's body) when
+   * components, a custom bouquet line its explicit components. `409 insufficient_stock` (the ledger's body) when
    * `physical - reserved` is short for any key; nothing is written then.
    * Returns the inserted rows, one per (line, stock variant).
    */
@@ -43,11 +47,11 @@ export class StockReservations {
     tx: Transaction,
     source: StockSource,
     locationId: string,
-    lines: readonly { lineId: string; variantId: string; qty: number }[],
+    lines: readonly ReservationLine[],
   ): Promise<StockReservation[]> {
     if (!lines.length) return [];
     const recipes = await this.catalog.kitRecipes(
-      lines.map((l) => l.variantId),
+      lines.flatMap((l) => ('variantId' in l ? [l.variantId] : [])),
       tx,
     );
     const { reservations, demand } = planReservation(

@@ -1,3 +1,4 @@
+import { v7 as uuidv7 } from 'uuid';
 import { randomBytes, randomInt } from 'node:crypto';
 import { exactLocale } from '@flower/i18n';
 import {
@@ -47,6 +48,7 @@ import type { AuthenticatedUser } from '../identity/authenticated-user.js';
 import { UsersService } from '../identity/users.service.js';
 import { assertLocationAccess } from '../identity/location-scope.js';
 import { LocationsService } from '../locations/locations.service.js';
+import type { ReservationLine } from '../inventory/reservation-plan.js';
 import { StockReservations } from '../inventory/stock-reservations.service.js';
 import type { ShipmentMethod } from '../fulfillment/fulfillment.schema.js';
 import { toPage } from '../openapi/pagination.contract.js';
@@ -64,6 +66,8 @@ import { OnlinePaymentGate } from './online-payment-gate.js';
 import {
   type OrderAdjustmentRow,
   orderAdjustments,
+  type OrderItemComponentRow,
+  orderItemComponents,
   type OrderItemRow,
   orderItems,
   type OrderRow,
@@ -76,13 +80,25 @@ import type { OrderEvent } from './order-state-machine.js';
 import { OrderTransitions } from './order-transitions.service.js';
 import { ONLINE_PAYMENT_HOLD_MINUTES } from './payment-expiry.service.js';
 
+/** A line with the components of a custom bouquet (empty for a variant line). */
+export type OrderItemView = OrderItemRow & {
+  components: OrderItemComponentRow[];
+};
+
+/** A custom bouquet of a counter sale (POS-04). */
+export interface PosBouquetInput {
+  name: string;
+  qty: number;
+  components: readonly { variantId: string; qty: number }[];
+}
+
 /**
  * An order with its lines, adjustments, shipment and the shipment's selected
  * rate; lines in placement order.
  */
 export interface OrderView {
   order: OrderRow;
-  items: OrderItemRow[];
+  items: OrderItemView[];
   adjustments: OrderAdjustmentRow[];
   shipment: ShipmentRow;
   selectedRate: ShippingRateRow;
@@ -325,22 +341,23 @@ export class OrdersService implements OnModuleInit {
               )
             : null,
       });
+      // Ids are set here, so a line is matched by id, not by RETURNING order.
+      const itemIdByKey = new Map(rows.items.map((i) => [i.key, uuidv7()]));
       const items = await tx
         .insert(orderItems)
-        .values(rows.items.map((i) => ({ ...i.row, orderId: order.id })))
+        .values(
+          rows.items.map((i) => ({
+            ...i.row,
+            id: itemIdByKey.get(i.key)!,
+            orderId: order.id,
+          })),
+        )
         .returning();
-      const itemIdByKey = new Map(
-        rows.items.map((i, index) => [i.key, items[index]!.id]),
-      );
       await this.reservations.reserve(
         tx,
         { type: 'order', id: order.id },
         order.locationId,
-        items.map((i) => ({
-          lineId: i.id,
-          variantId: i.variantId,
-          qty: i.qty,
-        })),
+        items.map((i) => reservationLine(i)),
       );
       const created = await this.shipments.create(tx, {
         orderId: order.id,
@@ -399,7 +416,7 @@ export class OrdersService implements OnModuleInit {
         token,
         view: {
           order: placed,
-          items,
+          items: items.map((i) => ({ ...i, components: [] })),
           adjustments,
           shipment: created.shipment,
           selectedRate: created.selectedRate,
@@ -444,34 +461,68 @@ export class OrdersService implements OnModuleInit {
     input: {
       locationId: string;
       lines: readonly { variantId: string; qty: number }[];
+      bouquets: readonly PosBouquetInput[];
       key: string;
     },
   ): Promise<OrderView> {
     if (!(await this.locations.isActiveStore(input.locationId, tx))) {
       throw new NotFoundException('Store not found');
     }
-    const ids = input.lines.map((l) => l.variantId);
+    const componentIds = input.bouquets.flatMap((b) =>
+      b.components.map((c) => c.variantId),
+    );
+    const ids = [
+      ...new Set([...input.lines.map((l) => l.variantId), ...componentIds]),
+    ];
     const visible = await this.catalog.storefrontVisible(ids, tx);
-    const quote = await this.pricing.quote(
+    // One price per variant, read once: the plain lines and the components
+    // of every bouquet come from the same numbers.
+    const unit = await this.pricing.quote(
       {
-        lines: input.lines
-          .filter((l) => visible.has(l.variantId))
-          .map((l) => ({
-            key: l.variantId,
-            variantId: l.variantId,
-            qty: l.qty,
-          })),
+        lines: ids
+          .filter((id) => visible.has(id))
+          .map((id) => ({ key: id, variantId: id, qty: 1 })),
       },
       tx,
     );
+    const unitPrices = new Map(unit.lines.map((l) => [l.key, l.unitPrice]));
+    const recipes = await this.catalog.kitRecipes(componentIds, tx);
+    const kitComponents = [...new Set(componentIds)].filter(
+      (id) => recipes.get(id)?.kitType !== 'none',
+    );
     const refused = [
-      ...new Set([...ids.filter((id) => !visible.has(id)), ...quote.unpriced]),
+      ...new Set([
+        ...ids.filter((id) => !visible.has(id)),
+        ...unit.unpriced,
+        ...kitComponents.filter((id) => visible.has(id)),
+      ]),
     ];
     if (refused.length) {
       throw new ConflictException(
-        `Not for sale at the counter (not sellable or without a price): ${refused.join(', ')}`,
+        `Not for sale at the counter (not sellable, without a price, or a kit inside a bouquet): ${refused.join(', ')}`,
       );
     }
+    const bouquetLines = input.bouquets.map((b, index) => ({
+      key: `bouquet:${index}`,
+      variantId: null,
+      qty: b.qty,
+      unitPrice: b.components.reduce(
+        (sum, c) => sum + unitPrices.get(c.variantId)! * BigInt(c.qty),
+        0n,
+      ),
+    }));
+    const quote = {
+      ...this.pricing.calculate([
+        ...input.lines.map((l) => ({
+          key: l.variantId,
+          variantId: l.variantId,
+          qty: l.qty,
+          unitPrice: unitPrices.get(l.variantId)!,
+        })),
+        ...bouquetLines,
+      ]),
+      unpriced: [],
+    };
     const options = await this.deliveryZones.options(tx, {
       locationId: input.locationId,
       goodsTotal: quote.itemTotal,
@@ -489,7 +540,14 @@ export class OrdersService implements OnModuleInit {
     }
 
     const summaries = await this.catalog.variantSummaries(ids, tx);
-    const rows = buildOrderRows({ quote, summaries, contact: null });
+    const rows = buildOrderRows({
+      quote,
+      summaries,
+      contact: null,
+      bouquetNames: new Map(
+        input.bouquets.map((b, index) => [`bouquet:${index}`, b.name]),
+      ),
+    });
     const order = await this.insertOrder(tx, {
       ...rows.order,
       token: randomBytes(32).toString('base64url'),
@@ -503,15 +561,47 @@ export class OrdersService implements OnModuleInit {
       paymentExpiresAt: null,
       posSaleKey: input.key,
     });
+    // Ids are set here, so a bouquet is matched to its line by id, not by
+    // RETURNING order.
+    const itemIdByKey = new Map(rows.items.map((i) => [i.key, uuidv7()]));
     const items = await tx
       .insert(orderItems)
-      .values(rows.items.map((i) => ({ ...i.row, orderId: order.id })))
+      .values(
+        rows.items.map((i) => ({
+          ...i.row,
+          id: itemIdByKey.get(i.key)!,
+          orderId: order.id,
+        })),
+      )
       .returning();
+    const bouquetByItem = new Map<string, PosBouquetInput>(
+      input.bouquets.map((b, index) => [
+        itemIdByKey.get(`bouquet:${index}`)!,
+        b,
+      ]),
+    );
+    const componentRows = bouquetByItem.size
+      ? await tx
+          .insert(orderItemComponents)
+          .values(
+            [...bouquetByItem].flatMap(([itemId, b]) =>
+              b.components.map((c) => ({
+                orderItemId: itemId,
+                variantId: c.variantId,
+                productName: summaries.get(c.variantId)!.productName,
+                sku: summaries.get(c.variantId)!.sku,
+                qty: c.qty,
+                unitPrice: unitPrices.get(c.variantId)!,
+              })),
+            ),
+          )
+          .returning()
+      : [];
     await this.reservations.reserve(
       tx,
       { type: 'order', id: order.id },
       order.locationId,
-      items.map((i) => ({ lineId: i.id, variantId: i.variantId, qty: i.qty })),
+      items.map((i) => reservationLine(i, bouquetByItem.get(i.id)?.components)),
     );
     const created = await this.shipments.create(tx, {
       orderId: order.id,
@@ -521,7 +611,12 @@ export class OrdersService implements OnModuleInit {
     });
     return {
       order,
-      items,
+      items: items.map((i) => ({
+        ...i,
+        components: componentRows
+          .filter((c) => c.orderItemId === i.id)
+          .sort((a, b) => (a.id < b.id ? -1 : 1)),
+      })),
       adjustments: [],
       shipment: created.shipment,
       selectedRate: created.selectedRate,
@@ -929,6 +1024,7 @@ export class OrdersService implements OnModuleInit {
       .from(orderItems)
       .where(eq(orderItems.orderId, order.id))
       .orderBy(asc(orderItems.id));
+    const components = await this.componentsOf(db, items);
     const adjustments = await db
       .select()
       .from(orderAdjustments)
@@ -938,8 +1034,54 @@ export class OrdersService implements OnModuleInit {
       db,
       order.id,
     );
-    return { order, items, adjustments, shipment, selectedRate };
+    return {
+      order,
+      items: items.map((i) => ({
+        ...i,
+        components: components.get(i.id) ?? [],
+      })),
+      adjustments,
+      shipment,
+      selectedRate,
+    };
   }
+
+  /** The components of the bouquet lines among `items`, one query. */
+  private async componentsOf(
+    db: Database | Transaction,
+    items: readonly OrderItemRow[],
+  ): Promise<Map<string, OrderItemComponentRow[]>> {
+    const result = new Map<string, OrderItemComponentRow[]>();
+    const ids = items
+      .filter((i) => i.kind === 'custom_bouquet')
+      .map((i) => i.id);
+    if (!ids.length) return result;
+    const rows = await db
+      .select()
+      .from(orderItemComponents)
+      .where(inArray(orderItemComponents.orderItemId, ids))
+      .orderBy(asc(orderItemComponents.id));
+    for (const row of rows) {
+      const list = result.get(row.orderItemId) ?? [];
+      list.push(row);
+      result.set(row.orderItemId, list);
+    }
+    return result;
+  }
+}
+
+/** The stock line of an order item: its variant, or a bouquet's components. */
+function reservationLine(
+  item: OrderItemRow,
+  components?: readonly { variantId: string; qty: number }[],
+): ReservationLine {
+  if (item.variantId !== null) {
+    return { lineId: item.id, variantId: item.variantId, qty: item.qty };
+  }
+  if (!components?.length) {
+    throw new Error(`Bouquet line ${item.id} has no components`);
+  }
+  return { lineId: item.id, qty: item.qty, components };
 }
 
 const orderNotFound = () => new NotFoundException('Order not found');
