@@ -87,5 +87,6 @@ The currency lock check runs inside the `PATCH` transaction with `FOR UPDATE` on
 ## Not done yet
 
 - The first-run wizard (PLT-18).
-- Several currencies, or a currency per location: the design is one currency per network.
+- Changing the currency after money exists: PLT-19 ([#147](https://github.com/DevAgassi/flower-network/issues/147)) plans it as a maintenance window. Sales and payments are blocked, the live amounts (prices, delivery costs, promotions, stock costs) are converted at the current rate, and orders, payments and goods receipts keep their original currency as an archive.
+- Several currencies at once, or a currency per location: the design is one currency per network.
 - Events on a settings change: frontends pick it up through the 60 s cache.
