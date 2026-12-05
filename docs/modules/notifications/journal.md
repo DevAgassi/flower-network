@@ -17,7 +17,9 @@ Problems we hit, why they happened and how we solved them. Newest first. Entries
 
 **Fix.** Every file in `ALONE` now gets a project of its own (`e2e-alone-1`, `e2e-alone-2`, …) with its own `sequence.groupOrder`, so they run one after another.
 
-**Lesson.** A "run alone" group of more than one file is no longer alone. Isolation by `groupOrder` takes one group per file.
+**Then.** Running alone exposed a second flaky test: `pos-orders.e2e-spec.ts > GET /pos/locations/{id}/feed > sends ready, then an order event…` took the first `order` event of the store's stream. Without the other spec's relay, the outbox messages of the file's earlier tests (same store) now reached the stream late and came first. The test now watches only the events of the order it placed.
+
+**Lesson.** A "run alone" group of more than one file is no longer alone. Isolation by `groupOrder` takes one group per file. Changing how specs are scheduled changes which messages reach a test and when, so run the full e2e suite after such a change.
 
 ## 2026-12-04 · The test mail was missing from the capture in the full e2e run (PRI-02)
 
