@@ -6,6 +6,8 @@ import {
   idempotencyKeySchema,
   listShiftsQuerySchema,
   openShiftRequestSchema,
+  posHandoverRequestSchema,
+  posPickupsQuerySchema,
   posProductsQuerySchema,
   posSaleRequestSchema,
 } from './pos.contract.js';
@@ -212,5 +214,49 @@ describe('listShiftsQuerySchema', () => {
 
   it('refuses an unknown state', () => {
     expect(listShiftsQuerySchema.safeParse({ state: 'x' }).success).toBe(false);
+  });
+});
+
+describe('posHandoverRequestSchema', () => {
+  it('accepts a body without payment (an order paid online)', () => {
+    expect(posHandoverRequestSchema.parse({})).toEqual({});
+  });
+
+  it('parses the payment amount into a bigint', () => {
+    expect(
+      posHandoverRequestSchema.parse({
+        payment: { method: 'pos_card', amount: '4500' },
+      }),
+    ).toEqual({ payment: { method: 'pos_card', amount: 4500n } });
+  });
+
+  it.each([
+    ['an unknown method', { method: 'online_card', amount: '100' }],
+    ['a zero amount', { method: 'pos_cash', amount: '0' }],
+    ['a negative amount', { method: 'pos_cash', amount: '-5' }],
+    ['a non-numeric amount', { method: 'pos_cash', amount: '12.5' }],
+    ['a number amount', { method: 'pos_cash', amount: 100 }],
+    ['a missing amount', { method: 'pos_cash' }],
+  ])('rejects %s', (_name, payment) => {
+    expect(posHandoverRequestSchema.safeParse({ payment }).success).toBe(false);
+  });
+});
+
+describe('posPickupsQuerySchema', () => {
+  it('defaults the page size and trims q', () => {
+    expect(posPickupsQuerySchema.parse({ q: '  067 ' })).toEqual({
+      q: '067',
+      limit: 50,
+    });
+  });
+
+  it('rejects an empty or too long q', () => {
+    expect(posPickupsQuerySchema.safeParse({ q: '   ' }).success).toBe(false);
+    expect(
+      posPickupsQuerySchema.safeParse({ q: 'x'.repeat(101) }).success,
+    ).toBe(false);
+    expect(
+      posPickupsQuerySchema.safeParse({ q: 'x'.repeat(100) }).success,
+    ).toBe(true);
   });
 });

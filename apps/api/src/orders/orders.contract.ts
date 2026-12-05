@@ -34,15 +34,19 @@ const orderStateSchema = z.enum(orderState.enumValues).meta({
   id: 'OrderState',
   description: 'Fulfilment state; a new order is `placed`',
 });
-const orderPaymentStateSchema = z.enum(orderPaymentState.enumValues).meta({
-  id: 'OrderPaymentState',
-  description: 'Payment state; a new order is `pending`',
-});
-const orderPaymentMethodSchema = z.enum(orderPaymentMethod.enumValues).meta({
-  id: 'OrderPaymentMethod',
-  description:
-    '`online`: paid through the payment provider before the shop starts work; `in_store`: paid at the store when collecting (pickup only)',
-});
+export const orderPaymentStateSchema = z
+  .enum(orderPaymentState.enumValues)
+  .meta({
+    id: 'OrderPaymentState',
+    description: 'Payment state; a new order is `pending`',
+  });
+export const orderPaymentMethodSchema = z
+  .enum(orderPaymentMethod.enumValues)
+  .meta({
+    id: 'OrderPaymentMethod',
+    description:
+      '`online`: paid through the payment provider before the shop starts work; `in_store`: paid at the store when collecting (pickup only)',
+  });
 const orderChannelSchema = z
   .enum(orderChannel.enumValues)
   .meta({ id: 'OrderChannel' });

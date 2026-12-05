@@ -50,7 +50,16 @@ import {
   listShiftsQuerySchema,
   type OpenShiftRequest,
   openShiftRequestSchema,
+  type PosHandoverDto,
+  type PosHandoverRequest,
+  posHandoverRequestSchema,
+  posHandoverSchema,
   posLocationIdSchema,
+  type PosPickupPageDto,
+  type PosPickupsQuery,
+  pickupNumberSchema,
+  posPickupPageSchema,
+  posPickupsQuerySchema,
   type PosProductPageDto,
   type PosProductsQuery,
   posProductPageSchema,
@@ -66,6 +75,7 @@ import {
   type OperationView,
   type ShiftView,
 } from './cash-shifts.service.js';
+import { PosHandovers } from './pos-handovers.service.js';
 import { PosSales } from './pos-sales.service.js';
 
 const error = (status: HttpStatus, description?: string) =>
@@ -163,6 +173,7 @@ const IdempotencyKey = createParamDecorator(
 export class PosController {
   constructor(
     private readonly sales: PosSales,
+    private readonly handovers: PosHandovers,
     private readonly shifts: CashShifts,
   ) {}
 
@@ -246,6 +257,82 @@ export class PosController {
     return {
       items: page.items.map((p) => ({ ...p, unitPrice: toMoney(p.unitPrice) })),
       nextCursor: page.nextCursor,
+    };
+  }
+
+  @Get('locations/:locationId/pickups')
+  @ApiBearerAuth()
+  @RequirePermission('pos:sell')
+  @ApiOperation({
+    summary: 'Ready pickup orders of a store',
+    description:
+      'Cursor page, oldest first: orders `ready_for_pickup` at this store, with the buyer, the recipient, the amount still owed (`outstanding`, 0 when paid online) and the pickup deadline. `itemCount` is the number of order lines. `q` matches the order number (prefix), the contact or recipient name (contains) and, with at least 3 digits, the digits of the contact or recipient phone.',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    standardSchema: posPickupPageSchema,
+  })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(error(HttpStatus.UNAUTHORIZED))
+  @ApiResponse(error(HttpStatus.FORBIDDEN, 'No access to the store'))
+  @ApiResponse(error(HttpStatus.NOT_FOUND, 'Not an active store'))
+  // Swagger does not expand a query object schema into parameters.
+  @ApiQuery({
+    name: 'q',
+    required: false,
+    type: String,
+    description:
+      'Order number prefix, name, or phone digits (3+); case-insensitive; omit to list everything',
+  })
+  @ApiQuery(CURSOR_QUERY[0])
+  @ApiQuery(CURSOR_QUERY[1])
+  async pickups(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('locationId', { schema: posLocationIdSchema }) locationId: string,
+    @Query({ schema: posPickupsQuerySchema }) query: PosPickupsQuery,
+  ): Promise<PosPickupPageDto> {
+    const page = await this.handovers.pickups(user, locationId, query);
+    return {
+      items: page.items.map(({ id: _id, ...p }) => ({
+        ...p,
+        total: toMoney(p.total),
+        outstanding: toMoney(p.outstanding),
+        pickupExpiresAt: p.pickupExpiresAt?.toISOString() ?? null,
+        placedAt: p.placedAt.toISOString(),
+      })),
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  @Post('pickups/:number/handover')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @RequirePermission('pos:sell')
+  @ApiOperation({
+    summary: 'Hand over a ready pickup order',
+    description:
+      'One transaction: an unpaid order is paid at the counter (`payment`: the whole outstanding amount, cash or card, written to the open shift of the store), then the order is `completed` (shipment delivered, stock sold with its cost). An order paid online is handed over without `payment` and without an open shift. Two handovers of one order: the second is `pickup_not_ready`, money is never taken twice.',
+  })
+  @ApiResponse({ status: HttpStatus.OK, standardSchema: posHandoverSchema })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(error(HttpStatus.UNAUTHORIZED))
+  @ApiResponse(error(HttpStatus.FORBIDDEN, 'No access to the store'))
+  @ApiResponse(error(HttpStatus.NOT_FOUND, 'No such order'))
+  @ApiResponse(
+    error(
+      HttpStatus.CONFLICT,
+      '`pickup_not_ready` (the order is not `ready_for_pickup`, also a repeat), `payment_required` (unpaid, no `payment` in the body), `order_already_paid` (paid, `payment` in the body), `pos_total_changed` (with the outstanding `total`, nothing written), `shift_not_open` (a payment needs the open shift of the store), `insufficient_stock` (the ledger body)',
+    ),
+  )
+  async handOver(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('number', { schema: pickupNumberSchema }) number: string,
+    @Body({ schema: posHandoverRequestSchema }) body: PosHandoverRequest,
+  ): Promise<PosHandoverDto> {
+    const { view, payment } = await this.handovers.handOver(user, number, body);
+    return {
+      order: toStaffDto(view, user),
+      payment: payment && toStaffPayment(payment),
     };
   }
 

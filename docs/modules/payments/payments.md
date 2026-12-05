@@ -18,7 +18,7 @@ Do not mix them up:
 | `orders.payment_method` | `online`, `in_store`                  | what the customer chose at checkout                     |
 | `payments.method`       | `online_card`, `pos_cash`, `pos_card` | how one payment record was actually made (init.md §4.6) |
 
-`in_store` is only for pickup: a courier order must be paid online, because the recipient is usually not the buyer. `online_card` payments are made by a provider; `pos_cash` and `pos_card` are [counter payments](#counter-payments) (POS-01). POS-05 (pay on pickup) will reuse them.
+`in_store` is only for pickup: a courier order must be paid online, because the recipient is usually not the buyer. `online_card` payments are made by a provider; `pos_cash` and `pos_card` are [counter payments](#counter-payments) (POS-01); the [pickup handover](../pos/pickup-handover.md) (POS-05) takes `in_store` payments with them.
 
 ## The `payments` table
 
@@ -128,13 +128,13 @@ An attempt can stay `pending` without `redirect_url` when the process died betwe
 
 ## Counter payments
 
-`PaymentsService.recordCounterPayment(tx, { orderId, method, amount, actor })` (POS-01, [Quick sale](../pos/quick-sale.md)) records money taken in the shop, in the caller's transaction. `method` is `pos_cash` (cash) or `pos_card` (the shop's bank terminal). No provider is called. It:
+`PaymentsService.recordCounterPayment(tx, { orderId, method, amount, actor })` (POS-01, [Quick sale](../pos/quick-sale.md); POS-05, [Pickup handover](../pos/pickup-handover.md)) records money taken in the shop, in the caller's transaction. `method` is `pos_cash` (cash) or `pos_card` (the shop's bank terminal). No provider is called. It:
 
 1. inserts a `completed` payment with `provider = 'pos'` (`COUNTER_PROVIDER`) and `settled_at` = now;
 2. writes its `state_changes` row (`null → completed`, actor = the cashier);
 3. calls `OrderTransitions.recordPayment`, which sets `payment_total` and applies `pay`.
 
-The amount is the order total today: no partial or split payment. The `pos` provider is not in the registry: it has no webhooks and no status checks. Reconciliation never touches a counter payment, because it is written `completed` and reconciliation reads only `pending` attempts. `listForOrder(orderId, db?)` accepts a transaction.
+The amount is the whole outstanding amount (the order total for a sale or an unpaid pickup order): no partial or split payment. The `pos` provider is not in the registry: it has no webhooks and no status checks. Reconciliation never touches a counter payment, because it is written `completed` and reconciliation reads only `pending` attempts. `listForOrder(orderId, db?)` accepts a transaction.
 
 ## Settling
 
@@ -247,5 +247,5 @@ The guest order token is part of LiqPay's `result_url`, so LiqPay sees it. The t
 ## Not done yet
 
 - monobank: PAY-04. WayForPay: PAY-05.
-- Refunds: PAY-03 ([#75](https://github.com/DevAgassi/flower-network/issues/75)). POS payments and payment at pickup: POS-01 / POS-05.
+- Refunds: PAY-03 ([#75](https://github.com/DevAgassi/flower-network/issues/75)). POS payments and payment at pickup: POS-01 / POS-05 (done).
 - An admin screen for orders and payments; choosing the provider per location or in the admin.

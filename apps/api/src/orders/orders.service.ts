@@ -8,10 +8,22 @@ import {
   NotFoundException,
   type OnModuleInit,
 } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lt,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import { AppConfigService } from '../config/app-config.module.js';
 import { CartService, hashCartToken } from '../cart/cart.service.js';
-import { CatalogService } from '../catalog/catalog.service.js';
+import { CatalogService, likePattern } from '../catalog/catalog.service.js';
 import {
   DATABASE,
   type Database,
@@ -74,6 +86,26 @@ export interface OrderView {
   adjustments: OrderAdjustmentRow[];
   shipment: ShipmentRow;
   selectedRate: ShippingRateRow;
+}
+
+/** A row of the ready-pickups list of a store (POS-05). */
+export interface ReadyPickup {
+  id: string;
+  number: string;
+  contactName: string | null;
+  contactPhone: string | null;
+  paymentMethod: OrderPaymentMethod;
+  paymentState: OrderRow['paymentState'];
+  total: bigint;
+  /** `total - payment_total`: what the customer still owes. */
+  outstanding: bigint;
+  /** Number of order lines. */
+  itemCount: number;
+  pickupExpiresAt: Date | null;
+  placedAt: Date;
+  recipientName: string | null;
+  recipientPhone: string | null;
+  isAnonymous: boolean;
 }
 
 /** How the customer chose to receive the order. */
@@ -466,6 +498,105 @@ export class OrdersService implements OnModuleInit {
       adjustments: [],
       shipment: created.shipment,
       selectedRate: created.selectedRate,
+    };
+  }
+
+  /**
+   * The id and store of the order with this number, read without a lock (the
+   * handover learns the store first, POS-05); `404` for an unknown number.
+   */
+  async locateByNumber(
+    tx: Transaction,
+    number: string,
+  ): Promise<{ id: string; locationId: string }> {
+    const [order] = await tx
+      .select({ id: orders.id, locationId: orders.locationId })
+      .from(orders)
+      .where(eq(orders.number, number));
+    if (!order) throw orderNotFound();
+    return order;
+  }
+
+  /** The order as the staff view, read in the caller's transaction; `404`. */
+  async viewById(tx: Transaction, orderId: string): Promise<OrderView> {
+    const [order] = await tx
+      .select()
+      .from(orders)
+      .where(eq(orders.id, orderId));
+    if (!order) throw orderNotFound();
+    return this.view(tx, order);
+  }
+
+  /**
+   * The ready pickup orders of a store (POS-05), oldest first (keyset on the
+   * order id), with the recipient from the shipment. `q` matches the number
+   * (prefix), the contact or recipient name (contains) and, from 3 digits,
+   * the digits of the contact or recipient phone (contains).
+   */
+  async readyPickups(
+    db: Database | Transaction,
+    query: { locationId: string; q?: string; limit: number; cursor?: string },
+  ): Promise<{ items: ReadyPickup[]; nextCursor: string | null }> {
+    let search: SQL | undefined;
+    if (query.q) {
+      const contains = likePattern(query.q);
+      const digits = query.q.replace(/\D/g, '');
+      const phoneDigits = digits.length >= 3 ? digits : undefined;
+      const recipientIds = await this.shipments.pickupOrderIdsByRecipient(db, {
+        locationId: query.locationId,
+        namePattern: contains,
+        phoneDigits,
+      });
+      search = or(
+        sql`${orders.number} ilike ${likePattern(query.q).slice(1)}`,
+        sql`${orders.contactName} ilike ${contains}`,
+        phoneDigits
+          ? sql`regexp_replace(${orders.contactPhone}, '\\D', '', 'g') like ${`%${phoneDigits}%`}`
+          : undefined,
+        recipientIds.length
+          ? sql`${orders.id} = any(${sql.param(recipientIds)}::uuid[])`
+          : undefined,
+      );
+    }
+    const rows = await db
+      .select({
+        id: orders.id,
+        number: orders.number,
+        contactName: orders.contactName,
+        contactPhone: orders.contactPhone,
+        paymentMethod: orders.paymentMethod,
+        paymentState: orders.paymentState,
+        total: orders.total,
+        paymentTotal: orders.paymentTotal,
+        pickupExpiresAt: orders.pickupExpiresAt,
+        placedAt: orders.placedAt,
+        itemCount: sql<number>`(select count(*)::int from ${orderItems} where ${orderItems.orderId} = "orders"."id")`,
+      })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.state, 'ready_for_pickup'),
+          eq(orders.locationId, query.locationId),
+          search,
+          query.cursor ? gt(orders.id, query.cursor) : undefined,
+        ),
+      )
+      .orderBy(asc(orders.id))
+      .limit(query.limit + 1);
+    const page = toPage(rows, query.limit);
+    const recipients = await this.shipments.recipientsForOrders(
+      db,
+      page.items.map((r) => r.id),
+    );
+    return {
+      items: page.items.map(({ paymentTotal, ...r }) => ({
+        ...r,
+        outstanding: r.total - paymentTotal,
+        recipientName: recipients.get(r.id)?.recipientName ?? null,
+        recipientPhone: recipients.get(r.id)?.recipientPhone ?? null,
+        isAnonymous: recipients.get(r.id)?.isAnonymous ?? false,
+      })),
+      nextCursor: page.nextCursor,
     };
   }
 

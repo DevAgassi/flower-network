@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { useFormatMoney } from '@flower/i18n/react';
 import { useTranslations } from 'use-intl';
+import { PickupDesk } from '#/components/pos/pickup-desk';
 import { ShiftBar } from '#/components/shifts/shift-bar';
 import { DocumentError } from '#/components/documents/document-error';
 import { Alert, AlertDescription } from '#/components/ui/alert';
@@ -32,7 +33,12 @@ import {
 import { useCurrency } from '#/documents/currency';
 import { requirePermission } from '#/lib/require-permission';
 import { accessibleLocations } from '#/locations/accessible';
-import { posSearchSchema, resolveStore } from '#/pos/search';
+import {
+  POS_TABS,
+  type PosTab,
+  posSearchSchema,
+  resolveStore,
+} from '#/pos/search';
 import {
   type Change,
   type TicketLine,
@@ -125,6 +131,13 @@ function Pos() {
               key={store.id}
               storeId={store.id}
               canManageShifts={me.permissions.includes('pos:shifts')}
+              tab={search.tab ?? 'sale'}
+              onTabChange={(tab) =>
+                void navigate({
+                  search: (prev) => ({ ...prev, tab }),
+                  replace: true,
+                })
+              }
               onLockedChange={setLocked}
             />
           ) : (
@@ -140,13 +153,18 @@ function Pos() {
 function StoreDesk({
   storeId,
   canManageShifts,
+  tab,
+  onTabChange,
   onLockedChange,
 }: {
   storeId: string;
   canManageShifts: boolean;
+  tab: PosTab;
+  onTabChange: (tab: PosTab) => void;
   onLockedChange: (locked: boolean) => void;
 }) {
   const t = useTranslations('shifts.bar');
+  const pos = useTranslations('pos');
   const common = useTranslations('common');
   const queryClient = useQueryClient();
   const loadShift = useServerFn(getCurrentShift);
@@ -164,7 +182,7 @@ function StoreDesk({
     void queryClient.invalidateQueries({ queryKey: shiftKey });
   }
 
-  const counter = (
+  const sale = (
     <Counter
       storeId={storeId}
       onLockedChange={onLockedChange}
@@ -178,6 +196,55 @@ function StoreDesk({
       }}
     />
   );
+  // Both tabs stay mounted: switching must not drop the ticket or the open order.
+  const tabs = (shiftOpen: boolean | null) => (
+    <>
+      <div role="tablist" aria-label={pos('tabs.label')} className="flex gap-2">
+        {POS_TABS.map((option) => (
+          <Button
+            key={option}
+            role="tab"
+            id={`pos-tab-${option}`}
+            aria-selected={tab === option}
+            aria-controls={`pos-panel-${option}`}
+            variant={tab === option ? 'default' : 'outline'}
+            onClick={() => onTabChange(option)}
+          >
+            {pos(`tabs.${option}`)}
+          </Button>
+        ))}
+      </div>
+      <div
+        role="tabpanel"
+        id="pos-panel-sale"
+        aria-labelledby="pos-tab-sale"
+        hidden={tab !== 'sale'}
+        className="flex flex-col gap-4"
+      >
+        {shiftOpen === false ? (
+          <p className="text-muted-foreground">{pos('tabs.saleNeedsShift')}</p>
+        ) : (
+          sale
+        )}
+      </div>
+      <div
+        role="tabpanel"
+        id="pos-panel-pickups"
+        aria-labelledby="pos-tab-pickups"
+        hidden={tab !== 'pickups'}
+      >
+        <PickupDesk
+          storeId={storeId}
+          shiftOpen={shiftOpen}
+          onShiftNotOpen={() => {
+            setSaleRefused(true);
+            reload();
+          }}
+          onHandedOver={reload}
+        />
+      </div>
+    </>
+  );
 
   if (!canManageShifts) {
     return (
@@ -190,7 +257,7 @@ function StoreDesk({
             <AlertDescription>{t('saleRefused')}</AlertDescription>
           </Alert>
         )}
-        {counter}
+        {tabs(null)}
       </>
     );
   }
@@ -228,7 +295,7 @@ function StoreDesk({
         }}
         saleRefused={saleRefused}
       />
-      {shift.data.current && counter}
+      {tabs(shift.data.current !== null)}
     </>
   );
 }

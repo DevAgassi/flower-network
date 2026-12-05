@@ -22,6 +22,9 @@ import { OrderNotifier } from './order-notifier.service.js';
 import { OrderUpdater } from './order-updater.service.js';
 import { type OrderRow, orderItems, orders } from './orders.schema.js';
 
+/** Code of the `409` that refuses `complete` for an order not paid yet. */
+export const PAYMENT_REQUIRED = 'payment_required';
+
 /** Who caused a transition: a staff user's id, or `null` for the system. */
 export type TransitionActor = string | null;
 
@@ -96,6 +99,15 @@ export class OrderTransitions {
         'Only a paid counter sale can be sold at the counter',
       );
     }
+    if (event === 'complete' && order.paymentState !== 'paid') {
+      // POS-05: goods leave the store only for a paid order.
+      throw new ConflictException({
+        statusCode: 409,
+        error: 'Conflict',
+        code: PAYMENT_REQUIRED,
+        message: 'Take the payment before handing the order over',
+      });
+    }
     const shipmentEvent = SHIPMENT_EVENT_OF[event];
     let shipmentState = order.shipmentState;
     let method: 'pickup' | 'courier' | null = null;
@@ -156,6 +168,14 @@ export class OrderTransitions {
       await this.setCosts(tx, orderId, costs);
     }
     return updated!;
+  }
+
+  /**
+   * Locks the order `FOR UPDATE` for a pickup handover (POS-05) and returns
+   * its row; `404` for an unknown order. The caller checks state and payment.
+   */
+  lockForHandover(tx: Transaction, orderId: string): Promise<OrderRow> {
+    return this.lock(tx, orderId);
   }
 
   /**

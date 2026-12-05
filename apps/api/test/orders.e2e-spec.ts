@@ -648,11 +648,14 @@ describe('Orders (e2e)', () => {
      * A pickup is paid in the store (confirmed at placement), a courier
      * order is paid online (the fake provider confirms it), unless
      * `unpaid`: an online order still `placed`, waiting for its payment.
+     * `online`: a pickup paid online first (POS-05: only a paid order can be
+     * completed; an in-store pickup is paid at the counter handover).
      */
     const placedOrder = async (
       locationId = SHOP,
       shipment: object = pickup,
       unpaid = false,
+      online = false,
     ) => {
       const rose = await newVariant();
       await stock(rose.id, locationId);
@@ -661,7 +664,7 @@ describe('Orders (e2e)', () => {
         {
           contact,
           shipment,
-          ...(unpaid ? { paymentMethod: 'online' } : {}),
+          ...(unpaid || online ? { paymentMethod: 'online' } : {}),
         },
       ).expect(201);
       if (body.order.paymentMethod === 'online' && !unpaid) {
@@ -675,8 +678,8 @@ describe('Orders (e2e)', () => {
       (await as('owner').get(`/orders/${number}`).expect(200)).body.state;
 
     it('walks the pickup path and shows each state to the guest', async () => {
-      const { number, token } = await placedOrder();
-      // Paid in the store, so already confirmed.
+      const { number, token } = await placedOrder(SHOP, pickup, false, true);
+      // Paid online, so already confirmed.
       expect(await stateOf(number)).toBe('confirmed');
       for (const [event, state, shipmentState] of [
         ['start_assembly', 'assembling', 'pending'],
@@ -694,7 +697,7 @@ describe('Orders (e2e)', () => {
         expect(body).toMatchObject({
           number,
           state,
-          paymentState: 'pending',
+          paymentState: 'paid',
           shipmentState,
           shipment: { method: 'pickup', state: shipmentState, address: null },
         });

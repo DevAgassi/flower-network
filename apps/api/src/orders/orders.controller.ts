@@ -340,7 +340,7 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Move the order to its next fulfilment state',
     description:
-      'Applies a state machine event and moves the shipment with it; `409` when the event is not allowed from the current state (also for the loser of two concurrent calls) or for the shipment method (`mark_ready` is pickup only, `dispatch` courier only). Returns the updated order.',
+      'Applies a state machine event and moves the shipment with it; `409` when the event is not allowed from the current state (also for the loser of two concurrent calls) or for the shipment method (`mark_ready` is pickup only, `dispatch` courier only), and `409` with code `payment_required` for `complete` of an order that is not paid (an in-store pickup is paid and handed over at the counter: `POST /pos/pickups/{number}/handover`). Returns the updated order.',
   })
   @ApiResponse({ status: HttpStatus.OK, standardSchema: staffOrderSchema })
   @ApiResponse(error(HttpStatus.BAD_REQUEST))
@@ -350,7 +350,7 @@ export class OrdersController {
   @ApiResponse(
     error(
       HttpStatus.CONFLICT,
-      'Event not allowed from the current state or for the shipment method',
+      'Event not allowed from the current state or for the shipment method, or `complete` of an unpaid order (`payment_required`)',
     ),
   )
   async transition(

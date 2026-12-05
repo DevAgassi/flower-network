@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit in the POS module and how we solved them. Newest first; format: [docs/README.md](../../README.md#journal-entries).
 
+### Item count was 0
+
+- **When:** 2026-12-05 · POS-05 (#72)
+- **Symptom:** the first e2e run of the pickup list returned `itemCount` 0 for orders that had lines.
+- **Cause:** Drizzle renders `${orders.id}` unqualified inside a correlated subquery, so the name bound to the `order_items` column of the subquery's own scope and not to the outer order.
+- **Fix:** the outer column is qualified by hand as `"orders"."id"` in [`OrdersService.readyPickups`](../../../apps/api/src/orders/orders.service.ts).
+- **Lesson:** qualify the outer columns of a correlated subquery by hand (the same happened in PRI-02).
+
 ### A race test passed without testing the race
 
 - **When:** 2026-12-05 · POS-02 (#69)

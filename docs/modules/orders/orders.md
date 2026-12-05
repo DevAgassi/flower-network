@@ -41,7 +41,7 @@ Tag `orders`.
 - `locale` is optional and must be one of the supported locales (`LOCALES`, exact tag), else `400 Unsupported locale`. It is stored in `orders.locale` and returned as `locale` by the guest and the staff view. The storefront checkout sends its route locale.
 - `POST /orders` with a valid `X-Customer-Token` sets `orders.customer_id`. A missing, invalid or ended token places a guest order and never fails the request ([Customers](../customers/README.md#orders-linking)).
 - The guest view leaves out the contact because status links get forwarded (to the recipient, in a chat).
-- Transitions and cancel: `403` outside the user's locations, `404` unknown number, `409` the event is not allowed from the current [state](#states) (also the loser of two concurrent calls) or not for the shipment's method (`dispatch` on a pickup order, `mark_ready` on a courier order).
+- Transitions and cancel: `403` outside the user's locations, `404` unknown number, `409` the event is not allowed from the current [state](#states) (also the loser of two concurrent calls) or not for the shipment's method (`dispatch` on a pickup order, `mark_ready` on a courier order); `complete` of an unpaid order is `409` code `payment_required`.
 - `GET /orders/{number}/history` answers like `GET /orders/{number}`: `401` without a session, `403` without `orders:read` or for another store's order, `404` unknown number.
 - Staff reads: a florist sees only their locations (`403` for another location's order or `?locationId`); `unitCost` / `cost` are `null` without `inventory:costs`, and until the sale is posted.
 
@@ -67,7 +67,7 @@ IAM-03 ([#67](https://github.com/DevAgassi/flower-network/issues/67)). `GET /ord
 
 `StockReservations.reserve` runs after the items are inserted, in the same transaction, for the order's store: `made_to_order` kits reserve their components. Short stock → `409`, nothing is written ([Reservations](../inventory/reservations.md)).
 
-An `in_store` order is confirmed in the same transaction (`confirm`, system actor): there is nothing to wait for, the customer pays at the counter (POS-05). An `online` order stays `placed` until it is paid, see [Payment expiry](#payment-expiry). Payments: [Payments](../payments/payments.md).
+An `in_store` order is confirmed in the same transaction (`confirm`, system actor): there is nothing to wait for, the customer pays at the counter when collecting ([Pickup handover](../pos/pickup-handover.md), POS-05). An `online` order stays `placed` until it is paid, see [Payment expiry](#payment-expiry). Payments: [Payments](../payments/payments.md).
 
 ### Idempotency
 
@@ -119,6 +119,7 @@ stateDiagram-v2
 
 - `completed`, `cancelled`, `pickup_expired` are terminal.
 - **`sell` is for the `pos` channel only** (POS-01): a counter sale goes `placed` to `completed` at once. It is not a staff event (not in `STAFF_ORDER_EVENTS`) and the notifier sends nothing for it. Guard: the order must be of channel `pos` and `paid`, else `409`. See [Counter sales](#counter-sales-pos).
+- **`complete` needs a paid order** (POS-05): `OrderTransitions` refuses it while `payment_state` is not `paid` with `409` code `payment_required`, for every caller. An `in_store` pickup order is paid at the counter by the [handover](../pos/pickup-handover.md); courier orders are paid online before they are confirmed.
 - An order with the courier is not cancelled: a failed delivery is a return (ORD-04).
 - **`confirm` is guarded and normally automatic** (PAY-01). The guard: an `online` order that is not `paid` cannot be confirmed (`409`, also for staff). The automatic confirm: an `in_store` order at placement, an `online` order when it is paid (`OrderTransitions.recordPayment`). Staff `confirm` stays for an order that is still `placed` and allowed by the guard.
 - **`mark_ready` and `dispatch` are both allowed from `assembling` by the order machine.** The shipment's method is the guard: `mark_ready` only for pickup, `dispatch` only for courier (`409` otherwise, see [`OrderTransitions`](#ordertransitions)).
@@ -145,7 +146,7 @@ The machine lives with the shipment, in [Fulfillment](../fulfillment/shipments.m
 [`order-transitions.service.ts`](../../../apps/api/src/orders/order-transitions.service.ts), exported from `OrdersModule`, is the only writer of `state`, `payment_state` and `shipment_state` after placement; the amounts belong to [`OrderUpdater`](#orderupdater) (rule §8.8). `changeState(tx, orderId, event, actor)` / `changePaymentState(…)` run in the **caller's** transaction, so a transition commits with its consequences (stock reservation, payment record):
 
 1. `SELECT … FOR UPDATE` the order: concurrent transitions of one order serialize, the second sees the first one's result.
-2. Ask the machine; not allowed → `409 Cannot apply <event> to an order that is <state>`.
+2. Ask the machine; not allowed → `409 Cannot apply <event> to an order that is <state>`. `complete` of an order that is not `paid` → `409` code `payment_required` (POS-05).
 3. `changeState` only: apply the mapped shipment event with `ShipmentsService.apply` (locks the shipment row). Refused → `409 Cannot apply dispatch to a pickup order` / `Cannot apply mark_ready to a courier order`, nothing is written.
 4. `UPDATE` `state` and `shipment_state` together (or `payment_state`), return the row. `mark_ready` also sets `pickup_expires_at` = now + the store's `pickup_hold_hours`.
 5. Stock consequences, in the same transaction ([Reservations](../inventory/reservations.md)):

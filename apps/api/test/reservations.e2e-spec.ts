@@ -142,11 +142,21 @@ describe('Stock reservations (e2e)', () => {
     return token;
   };
 
-  const place = (cartToken: string, shipment: object = pickup) =>
+  const place = (
+    cartToken: string,
+    shipment: object = pickup,
+    paymentMethod?: 'online' | 'in_store',
+  ) =>
     http()
       .post('/orders')
       .set('X-Cart-Token', cartToken)
-      .send(withPayment({ contact, shipment }));
+      .send(
+        withPayment({
+          contact,
+          shipment,
+          ...(paymentMethod ? { paymentMethod } : {}),
+        }),
+      );
 
   const orderId = async (number: string) =>
     (await db.select().from(orders).where(eq(orders.number, number)))[0]!.id;
@@ -168,13 +178,20 @@ describe('Stock reservations (e2e)', () => {
     );
   };
   /** Places a pickup order of `qty` pieces of `variantId`; returns its number. */
-  const placed = async (variantId: string, qty: number, shipment?: object) => {
+  const placed = async (
+    variantId: string,
+    qty: number,
+    shipment?: object,
+    paymentMethod?: 'online' | 'in_store',
+  ) => {
     const { body } = await place(
       await filledCart([{ variantId, qty }]),
       shipment,
+      paymentMethod,
     ).expect(201);
-    // A courier order is paid online; that confirms it (a pickup is paid in
-    // the store and confirmed at placement).
+    // An online order is paid first; that confirms it (a pickup paid in the
+    // store is confirmed at placement, but only a paid order can be completed
+    // (POS-05), so the pickup that is completed below pays online).
     if (body.order.paymentMethod === 'online') {
       await payOrder(app.getHttpServer(), body.token).expect(201);
     }
@@ -472,7 +489,7 @@ describe('Stock reservations (e2e)', () => {
   it('posts the sale and fills the cost when a pickup order is completed', async () => {
     const rose = await newVariant();
     await receive(rose.id, 5, 101n);
-    const number = await placed(rose.id, 3);
+    const number = await placed(rose.id, 3, undefined, 'online');
     await readyOrder(number);
     await send(number, 'mark_ready').expect(200);
     await send(number, 'complete').expect(200);

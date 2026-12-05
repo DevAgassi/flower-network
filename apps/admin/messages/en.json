@@ -1368,6 +1368,53 @@
     "columns": {
       "product": "Product",
       "qty": "Pieces"
+    },
+    "tabs": {
+      "label": "Counter sections",
+      "sale": "Sale",
+      "pickups": "Pickups",
+      "saleNeedsShift": "Open a shift to sell at the counter."
+    },
+    "pickups": {
+      "title": "Ready pickup orders",
+      "searchLabel": "Search by order number, phone or name",
+      "searchHint": "Number, buyer or recipient name, or at least 3 digits of a phone.",
+      "loadFailed": "Could not load the pickup orders.",
+      "empty": "No orders are ready for pickup.",
+      "emptyFiltered": "No ready orders match the search.",
+      "recipientLine": "Recipient: {name} {phone}",
+      "anonymous": "Anonymous",
+      "toPay": "To pay: {amount}",
+      "paidOnline": "Paid online",
+      "until": "Until {date}",
+      "overdue": "Pickup period has passed",
+      "needShift": "Open a cash shift to take payment: this order is paid at the counter.",
+      "submitting": "Handing over...",
+      "takePayment": "Take payment and hand over",
+      "handOver": "Hand over",
+      "card": {
+        "title": "Order",
+        "choose": "Select an order from the list.",
+        "loadFailed": "Could not load the order.",
+        "number": "Order {number}",
+        "buyer": "Buyer: {name}, {phone}",
+        "recipient": "Recipient: {name}, {phone}",
+        "message": "Card message",
+        "lines": "Order lines",
+        "alreadyPaid": "Already paid: {amount}",
+        "outstanding": "To pay: {amount}"
+      },
+      "errors": {
+        "notReady": "This order is not ready for pickup, or it was already handed over.",
+        "paymentRequired": "The order is not paid: take the payment to hand it over.",
+        "alreadyPaid": "The order is already paid. Hand it over without a payment.",
+        "totalChanged": "The amount to pay changed: it is now {total}. Tell the customer and press the button again.",
+        "failed": "No answer from the server: the order may or may not have been handed over. The order was reloaded; check it before trying again."
+      },
+      "done": {
+        "title": "Order handed over",
+        "back": "Back to pickups"
+      }
     }
   },
   "shifts": {

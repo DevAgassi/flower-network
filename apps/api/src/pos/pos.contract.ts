@@ -2,7 +2,12 @@ import { z } from 'zod';
 import { kitTypeSchema } from '../catalog/catalog.contract.js';
 import { moneyAmount, moneyInput } from '../openapi/money.contract.js';
 import { pageSchema, paginationQuery } from '../openapi/pagination.contract.js';
-import { staffOrderSchema } from '../orders/orders.contract.js';
+import {
+  orderNumberSchema,
+  orderPaymentMethodSchema,
+  orderPaymentStateSchema,
+  staffOrderSchema,
+} from '../orders/orders.contract.js';
 import { staffPaymentSchema } from '../payments/payments.contract.js';
 
 /** Header that carries the idempotency key of a counter sale. */
@@ -263,3 +268,81 @@ export const cashOperationPageSchema = pageSchema(
   'CashOperationPage',
 );
 export type CashOperationPageDto = z.infer<typeof cashOperationPageSchema>;
+
+// --- Pickup handover (POS-05) ---
+
+export const posPickupsQuerySchema = z.object({
+  ...paginationQuery,
+  q: z.string().trim().min(1).max(100).optional().meta({
+    description:
+      'Matches the order number (prefix), the contact or recipient name (contains) and, with at least 3 digits, the digits of the contact or recipient phone (contains); case-insensitive; omit to list everything',
+  }),
+});
+export type PosPickupsQuery = z.infer<typeof posPickupsQuerySchema>;
+
+export const posPickupSchema = z
+  .object({
+    number: orderNumberSchema,
+    contactName: z.string().nullable(),
+    contactPhone: z.string().nullable(),
+    recipientName: z.string().nullable().meta({
+      description: 'Who receives the order; null without a recipient',
+    }),
+    recipientPhone: z.string().nullable(),
+    isAnonymous: z.boolean().meta({
+      description: 'The recipient is not told who sent the order',
+    }),
+    paymentMethod: orderPaymentMethodSchema.meta({
+      description:
+        '`in_store`: paid at the counter on handover; `online`: paid before',
+    }),
+    paymentState: orderPaymentStateSchema,
+    total: moneyAmount,
+    outstanding: moneyAmount.meta({
+      description:
+        'Still owed, `total - paymentTotal`; `0` for an order paid online',
+    }),
+    itemCount: z.number().int().min(0).meta({
+      description: 'Number of order lines (not pieces)',
+    }),
+    pickupExpiresAt: z.iso.datetime().nullable(),
+    placedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'PosPickup' });
+export type PosPickupDto = z.infer<typeof posPickupSchema>;
+
+export const posPickupPageSchema = pageSchema(posPickupSchema, 'PosPickupPage');
+export type PosPickupPageDto = z.infer<typeof posPickupPageSchema>;
+
+export const pickupNumberSchema = orderNumberSchema;
+
+export const posHandoverRequestSchema = z
+  .object({
+    payment: z
+      .object({
+        method: posPaymentMethodSchema,
+        amount: moneyInput
+          .refine((v) => v > 0n, 'Amount must be positive')
+          .meta({
+            description:
+              'The outstanding amount the cashier showed, minor units; a different outstanding amount is refused (`pos_total_changed`)',
+          }),
+      })
+      .optional()
+      .meta({
+        description:
+          'Required for an unpaid order (the whole outstanding amount), forbidden for an order paid online',
+      }),
+  })
+  .meta({ id: 'PosHandoverRequest' });
+export type PosHandoverRequest = z.infer<typeof posHandoverRequestSchema>;
+
+export const posHandoverSchema = z
+  .object({
+    order: staffOrderSchema,
+    payment: staffPaymentSchema.nullable().meta({
+      description: 'The counter payment taken; null when it was paid online',
+    }),
+  })
+  .meta({ id: 'PosHandover' });
+export type PosHandoverDto = z.infer<typeof posHandoverSchema>;
