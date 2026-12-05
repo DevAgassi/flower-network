@@ -18,6 +18,7 @@ import {
   isNull,
   lt,
   ne,
+  notExists,
   or,
   type SQL,
   sql,
@@ -107,6 +108,17 @@ export interface VariantSummary {
   isMaster: boolean;
   /** The variant or its product is soft-deleted; history still shows it. */
   deleted: boolean;
+}
+
+/** A variant on the POS screen: what the cashier picks from. */
+export interface CounterVariant {
+  id: string;
+  sku: string;
+  productName: string;
+  /** Option values in the order of the product's option types; empty for a single variant. */
+  label: string[];
+  kitType: KitType;
+  price: bigint;
 }
 
 export interface NewProduct {
@@ -202,10 +214,33 @@ function kitList(kits: { kitSku: string }[]): string {
   return `live kit ${kits.map((k) => k.kitSku).join(', ')}`;
 }
 
+const variantsOfProduct = alias(productVariants, 'variants_of_product');
 const live = isNull(products.deletedAt);
 const liveVariant = isNull(productVariants.deletedAt);
 const liveOptionValue = isNull(optionValues.deletedAt);
 const liveOptionType = isNull(optionTypes.deletedAt);
+
+/**
+ * A master variant is sold only while its product has no other live variant.
+ * Shared by `sellableRows` (the sale path) and `counterVariants` (the POS
+ * list), so what the counter offers and what a sale accepts cannot drift.
+ */
+const masterSoldAlone = (db: Database | Transaction) =>
+  or(
+    eq(productVariants.isMaster, false),
+    notExists(
+      db
+        .select({ one: sql`1` })
+        .from(variantsOfProduct)
+        .where(
+          and(
+            eq(variantsOfProduct.productId, productVariants.productId),
+            eq(variantsOfProduct.isMaster, false),
+            isNull(variantsOfProduct.deletedAt),
+          ),
+        ),
+    ),
+  );
 
 /**
  * Products and variants. The only code that reads or writes `products` and
@@ -507,6 +542,91 @@ export class CatalogService implements OnModuleInit {
     if (!unique.length) return new Set();
     const rows = await this.sellableRows(unique, db, { activeOnly: true });
     return new Set(rows.map((r) => r.id));
+  }
+
+  /**
+   * What the counter sells (POS-01): the variants `storefrontVisible` accepts
+   * that also have a selling price, newest first (keyset on the variant id).
+   * `q` matches the product name or the SKU, case-insensitive. Returns
+   * `limit + 1` rows at most, for `toPage`.
+   */
+  async counterVariants(query: {
+    q?: string;
+    limit: number;
+    cursor?: string;
+  }): Promise<CounterVariant[]> {
+    const search = query.q ? likePattern(query.q) : undefined;
+    const rows = await this.db
+      .select({
+        id: productVariants.id,
+        sku: productVariants.sku,
+        productId: productVariants.productId,
+        productName: products.name,
+        kitType: productVariants.kitType,
+        price: prices.amount,
+      })
+      .from(productVariants)
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .innerJoin(prices, eq(prices.variantId, productVariants.id))
+      .where(
+        and(
+          liveVariant,
+          live,
+          eq(products.status, 'active'),
+          masterSoldAlone(this.db),
+          search
+            ? or(
+                ilike(products.name, search),
+                ilike(productVariants.sku, search),
+              )
+            : undefined,
+          query.cursor ? lt(productVariants.id, query.cursor) : undefined,
+        ),
+      )
+      .orderBy(desc(productVariants.id))
+      .limit(query.limit + 1);
+    const labels = await this.optionLabels(rows.map((r) => r.id));
+    return rows.map(({ productId: _productId, ...r }) => ({
+      ...r,
+      label: labels.get(r.id) ?? [],
+    }));
+  }
+
+  /** Option value names per variant, in the order of the product's option types. */
+  private async optionLabels(
+    variantIds: readonly string[],
+  ): Promise<Map<string, string[]>> {
+    const result = new Map<string, string[]>();
+    if (!variantIds.length) return result;
+    const rows = await this.db
+      .select({
+        variantId: variantOptionValues.variantId,
+        name: optionValues.name,
+      })
+      .from(variantOptionValues)
+      .innerJoin(
+        optionValues,
+        eq(optionValues.id, variantOptionValues.optionValueId),
+      )
+      .innerJoin(
+        productVariants,
+        eq(productVariants.id, variantOptionValues.variantId),
+      )
+      .innerJoin(
+        productOptionTypes,
+        and(
+          eq(productOptionTypes.productId, productVariants.productId),
+          eq(productOptionTypes.optionTypeId, optionValues.optionTypeId),
+        ),
+      )
+      .where(inArray(variantOptionValues.variantId, [...variantIds]))
+      .orderBy(asc(productOptionTypes.position), asc(optionValues.id));
+    for (const r of rows) {
+      const names = result.get(r.variantId) ?? [];
+      names.push(r.name);
+      result.set(r.variantId, names);
+    }
+    return result;
   }
 
   /**
@@ -1034,13 +1154,8 @@ export class CatalogService implements OnModuleInit {
     db: Database | Transaction,
     options: { activeOnly?: boolean } = {},
   ): Promise<{ id: string; kitType: KitType }[]> {
-    const rows = await db
-      .select({
-        id: productVariants.id,
-        productId: productVariants.productId,
-        isMaster: productVariants.isMaster,
-        kitType: productVariants.kitType,
-      })
+    return db
+      .select({ id: productVariants.id, kitType: productVariants.kitType })
       .from(productVariants)
       .innerJoin(products, eq(products.id, productVariants.productId))
       .where(
@@ -1049,28 +1164,9 @@ export class CatalogService implements OnModuleInit {
           liveVariant,
           live,
           options.activeOnly ? eq(products.status, 'active') : undefined,
+          masterSoldAlone(db),
         ),
       );
-    const masterProductIds = rows
-      .filter((r) => r.isMaster)
-      .map((r) => r.productId);
-    const withOptions = new Set<string>();
-    if (masterProductIds.length) {
-      const others = await db
-        .select({ productId: productVariants.productId })
-        .from(productVariants)
-        .where(
-          and(
-            inArray(productVariants.productId, masterProductIds),
-            eq(productVariants.isMaster, false),
-            liveVariant,
-          ),
-        );
-      for (const o of others) withOptions.add(o.productId);
-    }
-    return rows
-      .filter((r) => !r.isMaster || !withOptions.has(r.productId))
-      .map(({ id, kitType }) => ({ id, kitType }));
   }
 
   /** Live kits (live variant of a live product) whose recipe has these variants. */

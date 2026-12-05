@@ -18,7 +18,7 @@ Do not mix them up:
 | `orders.payment_method` | `online`, `in_store`                  | what the customer chose at checkout                     |
 | `payments.method`       | `online_card`, `pos_cash`, `pos_card` | how one payment record was actually made (init.md §4.6) |
 
-`in_store` is only for pickup: a courier order must be paid online, because the recipient is usually not the buyer. Today only `online_card` payments exist; the POS ones come with POS-01 / POS-05.
+`in_store` is only for pickup: a courier order must be paid online, because the recipient is usually not the buyer. `online_card` payments are made by a provider; `pos_cash` and `pos_card` are [counter payments](#counter-payments) (POS-01). POS-05 (pay on pickup) will reuse them.
 
 ## The `payments` table
 
@@ -125,6 +125,16 @@ An attempt can stay `pending` without `redirect_url` when the process died betwe
 - `completed`: settled through `settleFromStatus` (the amount is checked) and returned settled;
 - `failed` or `not_found`: settled `failed` (`abandoned`) and a new attempt opens;
 - `pending`, an error, or an amount mismatch: returned as is.
+
+## Counter payments
+
+`PaymentsService.recordCounterPayment(tx, { orderId, method, amount, actor })` (POS-01, [Quick sale](../pos/quick-sale.md)) records money taken in the shop, in the caller's transaction. `method` is `pos_cash` (cash) or `pos_card` (the shop's bank terminal). No provider is called. It:
+
+1. inserts a `completed` payment with `provider = 'pos'` (`COUNTER_PROVIDER`) and `settled_at` = now;
+2. writes its `state_changes` row (`null → completed`, actor = the cashier);
+3. calls `OrderTransitions.recordPayment`, which sets `payment_total` and applies `pay`.
+
+The amount is the order total today: no partial or split payment. The `pos` provider is not in the registry: it has no webhooks and no status checks. Reconciliation never touches a counter payment, because it is written `completed` and reconciliation reads only `pending` attempts. `listForOrder(orderId, db?)` accepts a transaction.
 
 ## Settling
 

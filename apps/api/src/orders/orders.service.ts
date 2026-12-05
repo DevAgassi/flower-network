@@ -34,6 +34,7 @@ import { StateChanges } from '../state-changes/state-changes.service.js';
 import type { AuthenticatedUser } from '../identity/authenticated-user.js';
 import { UsersService } from '../identity/users.service.js';
 import { assertLocationAccess } from '../identity/location-scope.js';
+import { LocationsService } from '../locations/locations.service.js';
 import { StockReservations } from '../inventory/stock-reservations.service.js';
 import type { ShipmentMethod } from '../fulfillment/fulfillment.schema.js';
 import { toPage } from '../openapi/pagination.contract.js';
@@ -128,6 +129,7 @@ export class OrdersService implements OnModuleInit {
     private readonly stateChanges: StateChanges,
     private readonly users: UsersService,
     private readonly config: AppConfigService,
+    private readonly locations: LocationsService,
   ) {}
 
   onModuleInit(): void {
@@ -345,6 +347,116 @@ export class OrdersService implements OnModuleInit {
         },
       };
     });
+  }
+
+  /**
+   * The counter sale made with this idempotency key (POS-01), or `null`.
+   * The caller holds the key's advisory lock, so a concurrent first sale
+   * with the same key is already committed or waiting.
+   */
+  async findPosSale(tx: Transaction, key: string): Promise<OrderView | null> {
+    const [order] = await tx
+      .select()
+      .from(orders)
+      .where(eq(orders.posSaleKey, key));
+    return order ? this.view(tx, order) : null;
+  }
+
+  /**
+   * Writes a counter sale in the caller's transaction (POS-01): an order of
+   * channel `pos`, `placed`, with its lines, stock reserved and a pickup
+   * shipment at the store. The caller pays it and moves it with `sell`. `404`
+   * when the location is not an active store; `409` naming the variants that
+   * are not sold at the storefront or have no price; `409 insufficient_stock`
+   * from the reservation. No contact, no adjustments.
+   */
+  async createPosSale(
+    tx: Transaction,
+    input: {
+      locationId: string;
+      lines: readonly { variantId: string; qty: number }[];
+      key: string;
+    },
+  ): Promise<OrderView> {
+    if (!(await this.locations.isActiveStore(input.locationId, tx))) {
+      throw new NotFoundException('Store not found');
+    }
+    const ids = input.lines.map((l) => l.variantId);
+    const visible = await this.catalog.storefrontVisible(ids, tx);
+    const quote = await this.pricing.quote(
+      {
+        lines: input.lines
+          .filter((l) => visible.has(l.variantId))
+          .map((l) => ({
+            key: l.variantId,
+            variantId: l.variantId,
+            qty: l.qty,
+          })),
+      },
+      tx,
+    );
+    const refused = [
+      ...new Set([...ids.filter((id) => !visible.has(id)), ...quote.unpriced]),
+    ];
+    if (refused.length) {
+      throw new ConflictException(
+        `Not for sale at the counter (not sellable or without a price): ${refused.join(', ')}`,
+      );
+    }
+    const options = await this.deliveryZones.options(tx, {
+      locationId: input.locationId,
+      goodsTotal: quote.itemTotal,
+    });
+    const pickup = options.find(
+      (o): o is AvailableShippingOption => o.method === 'pickup' && o.available,
+    );
+    if (!pickup) throw new ConflictException('The store has no pickup rate');
+    // Pickup is always free (FUL-02); the sale's total has no shipping line,
+    // so a paid pickup would be silently lost. Fail loudly if that changes.
+    if (pickup.cost !== 0n) {
+      throw new Error(
+        `Pickup costs ${pickup.cost}: a POS sale assumes it is free`,
+      );
+    }
+
+    const summaries = await this.catalog.variantSummaries(ids, tx);
+    const rows = buildOrderRows({ quote, summaries, contact: null });
+    const order = await this.insertOrder(tx, {
+      ...rows.order,
+      token: randomBytes(32).toString('base64url'),
+      channel: 'pos',
+      locationId: input.locationId,
+      cartTokenHash: null,
+      customerId: null,
+      locale: null,
+      placedAt: new Date(),
+      paymentMethod: 'in_store',
+      paymentExpiresAt: null,
+      posSaleKey: input.key,
+    });
+    const items = await tx
+      .insert(orderItems)
+      .values(rows.items.map((i) => ({ ...i.row, orderId: order.id })))
+      .returning();
+    await this.reservations.reserve(
+      tx,
+      { type: 'order', id: order.id },
+      order.locationId,
+      items.map((i) => ({ lineId: i.id, variantId: i.variantId, qty: i.qty })),
+    );
+    const created = await this.shipments.create(tx, {
+      orderId: order.id,
+      locationId: order.locationId,
+      method: 'pickup',
+      rates: [pickup],
+    });
+    return {
+      order,
+      items,
+      adjustments: [],
+      shipment: created.shipment,
+      selectedRate: created.selectedRate,
+    };
   }
 
   /** The order behind a guest token; `404` for an unknown one. */

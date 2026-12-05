@@ -106,8 +106,9 @@ export const orders = pgTable(
       .notNull()
       .default('pending'),
     paymentMethod: orderPaymentMethod('payment_method').notNull(),
-    contactName: varchar('contact_name', { length: 200 }).notNull(),
-    contactPhone: varchar('contact_phone', { length: 32 }).notNull(),
+    /** Null only for a counter sale (channel `pos`): a walk-in customer is anonymous. */
+    contactName: varchar('contact_name', { length: 200 }),
+    contactPhone: varchar('contact_phone', { length: 32 }),
     contactEmail: varchar('contact_email', { length: 254 }),
     /**
      * The signed-in customer who placed the order (IAM-03); null for a guest
@@ -137,6 +138,11 @@ export const orders = pgTable(
      * idempotency key (one cart → at most one order). Null for POS sales.
      */
     cartTokenHash: varchar('cart_token_hash', { length: 64 }),
+    /**
+     * The idempotency key of a counter sale (POS-01, the `Idempotency-Key`
+     * header); set exactly for the `pos` channel.
+     */
+    posSaleKey: uuid('pos_sale_key'),
     publicMetadata: jsonb('public_metadata')
       .$type<Record<string, unknown>>()
       .notNull()
@@ -171,6 +177,9 @@ export const orders = pgTable(
     uniqueIndex('orders_cart_token_hash_unique')
       .on(t.cartTokenHash)
       .where(sql`${t.cartTokenHash} is not null`),
+    uniqueIndex('orders_pos_sale_key_unique')
+      .on(t.posSaleKey)
+      .where(sql`${t.posSaleKey} is not null`),
     index('orders_location_id_idx').on(t.locationId, t.id),
     index('orders_customer_id_idx').on(t.customerId, t.id),
     // `GET /orders/mine` also finds guest orders by the verified email.
@@ -184,6 +193,14 @@ export const orders = pgTable(
     check(
       'orders_payment_deadline',
       sql`${t.paymentMethod} = 'online' or ${t.paymentExpiresAt} is null`,
+    ),
+    check(
+      'orders_pos_sale_key',
+      sql`(${t.channel} = 'pos') = (${t.posSaleKey} is not null)`,
+    ),
+    check(
+      'orders_contact',
+      sql`${t.channel} = 'pos' or (${t.contactName} is not null and ${t.contactPhone} is not null)`,
     ),
     check('orders_number_format', sql`${t.number} ~ '^R[0-9]{9}$'`),
     check('orders_item_total', sql`${t.itemTotal} >= 0`),

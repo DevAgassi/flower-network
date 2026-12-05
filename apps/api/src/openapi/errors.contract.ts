@@ -15,6 +15,10 @@ export const apiErrorSchema = z
       description: 'Machine-readable reason, set by some conflicts',
       example: 'currency_locked',
     }),
+    total: z.string().optional().meta({
+      description:
+        'The computed total in minor units, set by the pos_total_changed conflict',
+    }),
     items: z
       .array(
         z.object({

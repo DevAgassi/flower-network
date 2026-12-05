@@ -22,6 +22,8 @@ export const SHIPMENT_STATE_MACHINE = {
     to: 'delivered',
     methods: ['pickup', 'courier'],
   },
+  // A counter sale: the goods leave with the customer at once (POS-01).
+  hand_over: { from: ['pending'], to: 'delivered', methods: ['pickup'] },
   cancel: {
     from: ['pending', 'ready'],
     to: 'cancelled',

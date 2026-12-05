@@ -12,6 +12,7 @@ import {
   PackageMinus,
   PackagePlus,
   Settings,
+  ShoppingCart,
   Store,
   TicketPercent,
   Truck,
@@ -24,6 +25,7 @@ export type Permission = ApiSchemas['Permission'];
 export interface NavItem {
   to:
     | '/'
+    | '/pos'
     | '/products'
     | '/taxonomies'
     | '/option-types'
@@ -42,6 +44,7 @@ export interface NavItem {
   /** Key inside the `nav` namespace of the catalog. */
   labelKey:
     | 'home'
+    | 'pos'
     | 'products'
     | 'categories'
     | 'options'
@@ -59,6 +62,7 @@ export interface NavItem {
     | 'docs';
   /** Key inside the `home` namespace: the card description of the section. Not set for Home itself. */
   descriptionKey?:
+    | 'descriptions.pos'
     | 'descriptions.products'
     | 'descriptions.categories'
     | 'descriptions.options'
@@ -86,6 +90,14 @@ export interface NavItem {
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { to: '/', labelKey: 'home', icon: House },
+  {
+    to: '/pos',
+    labelKey: 'pos',
+    descriptionKey: 'descriptions.pos',
+    icon: ShoppingCart,
+    permission: 'pos:sell',
+    guide: 'modules/pos/guides/quick-sale',
+  },
   {
     to: '/products',
     labelKey: 'products',

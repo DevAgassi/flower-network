@@ -12,12 +12,14 @@ export interface SeedProfile {
   floristsPerStore: number;
   couriers: number;
   suppliers: number;
-  /** Storefront customer accounts (no orders: the seed has none yet). */
+  /** Storefront customer accounts (they place no orders in the seed). */
   customers: number;
   /** Longer plans are split into several documents. */
   maxLinesPerDocument: number;
   /** How many stockable variants each store carries, picked by popularity. */
   storeAssortment: { min: number; max: number };
+  /** Counter sales per store per day (planned as far as the shelf allows). */
+  salesPerStoreDay: { min: number; max: number };
 }
 
 export const PROFILES: Record<ProfileName, SeedProfile> = {
@@ -33,6 +35,7 @@ export const PROFILES: Record<ProfileName, SeedProfile> = {
     customers: 3,
     maxLinesPerDocument: 60,
     storeAssortment: { min: 22, max: 34 },
+    salesPerStoreDay: { min: 15, max: 25 },
   },
   demo: {
     name: 'demo',
@@ -46,6 +49,7 @@ export const PROFILES: Record<ProfileName, SeedProfile> = {
     customers: 10,
     maxLinesPerDocument: 60,
     storeAssortment: { min: 200, max: 300 },
+    salesPerStoreDay: { min: 5, max: 9 },
   },
   volume: {
     name: 'volume',
@@ -59,6 +63,7 @@ export const PROFILES: Record<ProfileName, SeedProfile> = {
     customers: 100,
     maxLinesPerDocument: 80,
     storeAssortment: { min: 250, max: 400 },
+    salesPerStoreDay: { min: 3, max: 6 },
   },
 };
 

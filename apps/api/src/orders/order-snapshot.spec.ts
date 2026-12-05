@@ -34,6 +34,18 @@ function quote(
   };
 }
 
+describe('buildOrderRows for a counter sale', () => {
+  it('leaves the contact empty', () => {
+    const rows = buildOrderRows({ quote: quote(), summaries, contact: null });
+    expect(rows.order).toMatchObject({
+      contactName: null,
+      contactPhone: null,
+      contactEmail: null,
+      total: 45100n,
+    });
+  });
+});
+
 describe('buildOrderRows', () => {
   it('snapshots name, SKU and price per line and copies the totals', () => {
     const rows = buildOrderRows({ quote: quote(), summaries, contact });

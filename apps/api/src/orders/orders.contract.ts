@@ -300,7 +300,10 @@ export const staffOrderSchema = z
   .object({
     ...orderFields,
     channel: orderChannelSchema,
-    contact: contactSchema,
+    contact: contactSchema.nullable().meta({
+      description:
+        'The buyer; null for a counter sale (channel `pos`): a walk-in customer is anonymous',
+    }),
     shipment: staffShipmentSchema,
     items: z.array(staffOrderItemSchema),
   })
@@ -315,7 +318,9 @@ export const orderSummarySchema = z
     paymentState: orderPaymentStateSchema,
     shipmentState: orderShipmentStateSchema,
     locationId: z.uuid(),
-    contactName: z.string(),
+    contactName: z.string().nullable().meta({
+      description: 'Name of the buyer; null for a counter sale (channel `pos`)',
+    }),
     total: moneyAmount,
     placedAt: z.iso.datetime(),
   })

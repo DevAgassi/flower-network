@@ -1,0 +1,166 @@
+import { randomUUID } from 'node:crypto';
+import { inArray } from 'drizzle-orm';
+import { prices } from '../../catalog/catalog.schema.js';
+import type { Database } from '../../database/database.module.js';
+import { posSaleRequestSchema } from '../../pos/pos.contract.js';
+import { backdateSale } from '../backdate.js';
+import type { Random } from '../random.js';
+import type { SeedServices } from '../services.js';
+import { localTime, spread } from './clock.js';
+import type { DayInfo, SimContext } from './context.js';
+import { readLocationStock } from './state.js';
+
+const MINUTE_MS = 60_000;
+const MAX_LINES = 3;
+const MAX_QTY = 3;
+const KIT_CHANCE_PER_LINE = 0.15;
+const CASH_SHARE = 0.6;
+/**
+ * Sales run after the day's assemblies (15:00 plus a few seconds) and before
+ * the 20:00 write-offs, so each stock key keeps its ledger in time order.
+ * The window lies inside the store's opening hours (08:00-21:00, Sunday
+ * 09:00-20:00).
+ */
+const SALES_FROM = { hour: 15, minute: 30 };
+const SALES_WINDOW_MS = 4 * 60 * MINUTE_MS;
+
+/** What the counter may sell: storefront-visible variants with a price. */
+export interface Sellable {
+  /** Variant id -> selling price, minor units. */
+  prices: ReadonlyMap<string, bigint>;
+  /** Stocked kit variants among them (bouquets assembled on the shelf). */
+  kitIds: ReadonlySet<string>;
+}
+
+/**
+ * Reads once per run which of the stockable variants and stocked kits the
+ * counter sells (the storefront's rule plus a price): the same refusal the
+ * sale service would give, found before a sale is planned.
+ */
+export async function readSellable(
+  services: SeedServices,
+  db: Database,
+  variantIds: readonly string[],
+  kitIds: readonly string[],
+): Promise<Sellable> {
+  const ids = [...new Set([...variantIds, ...kitIds])];
+  const visible = await services.catalog.storefrontVisible(ids);
+  const priced = new Map<string, bigint>();
+  const CHUNK = 1000;
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const rows = await db
+      .select({ variantId: prices.variantId, amount: prices.amount })
+      .from(prices)
+      .where(inArray(prices.variantId, ids.slice(i, i + CHUNK)));
+    for (const row of rows) {
+      if (visible.has(row.variantId)) priced.set(row.variantId, row.amount);
+    }
+  }
+  return {
+    prices: priced,
+    kitIds: new Set(kitIds.filter((id) => priced.has(id))),
+  };
+}
+
+export interface PlannedSale {
+  lines: { variantId: string; qty: number }[];
+}
+
+/**
+ * One ticket: 1-3 distinct variants from the shelf, mostly plain flowers
+ * (weighted by popularity), now and then a stocked kit; quantity 1-3 within
+ * what the stock holds. The stock map is lowered by the planned lines, so
+ * several tickets of one day never plan more than the shelf holds. `null`
+ * when nothing sellable is on the shelf.
+ */
+export function planSale(
+  stock: Map<string, number>,
+  sellable: Pick<Sellable, 'kitIds'> & { prices: ReadonlyMap<string, unknown> },
+  popularityOf: (variantId: string) => number,
+  random: Random,
+): PlannedSale | null {
+  const onShelf = [...stock]
+    .filter(([id, qty]) => qty > 0 && sellable.prices.has(id))
+    .map(([id]) => id)
+    .sort();
+  const plain = onShelf.filter((id) => !sellable.kitIds.has(id));
+  const kits = onShelf.filter((id) => sellable.kitIds.has(id));
+  const lines: PlannedSale['lines'] = [];
+  const wanted = random.int(1, MAX_LINES);
+  while (lines.length < wanted && (plain.length || kits.length)) {
+    const useKit =
+      kits.length > 0 && (!plain.length || random.chance(KIT_CHANCE_PER_LINE));
+    const pool = useKit ? kits : plain;
+    const variantId = useKit
+      ? random.pick(pool)
+      : random.weighted(pool, popularityOf);
+    pool.splice(pool.indexOf(variantId), 1);
+    const qty = random.int(1, Math.min(MAX_QTY, stock.get(variantId) ?? 0));
+    stock.set(variantId, (stock.get(variantId) ?? 0) - qty);
+    lines.push({ variantId, qty });
+  }
+  return lines.length ? { lines } : null;
+}
+
+/**
+ * Counter sales (POS-01): each store makes `profile.salesPerStoreDay` sales
+ * between 15:30 and 19:30 network time, planned from the stock in the
+ * database. Every sale goes through `PosSales.sell` as a florist of the
+ * store (the same code as the HTTP route, one transaction: order, counter
+ * payment, `sell`), paid in cash or by card about 60/40, then backdated to
+ * its sale time with `backdateSale`.
+ */
+export async function runSales(
+  ctx: SimContext,
+  day: DayInfo,
+  sellable: Sellable,
+): Promise<void> {
+  const random = ctx.random.fork(`day${day.index}:sales`);
+  const { db, master, services, profile } = ctx;
+  const start = localTime(
+    ctx.timeZone,
+    day.date,
+    SALES_FROM.hour,
+    SALES_FROM.minute,
+  );
+  for (const store of master.stores) {
+    const stock = new Map(await readLocationStock(db, store.id));
+    const count = random.int(
+      profile.salesPerStoreDay.min,
+      profile.salesPerStoreDay.max,
+    );
+    for (let n = 0; n < count; n++) {
+      const sale = planSale(
+        stock,
+        sellable,
+        (id) => ctx.variantById.get(id)?.popularity ?? 1,
+        random,
+      );
+      if (!sale) break;
+      const total = sale.lines.reduce(
+        (sum, l) => sum + sellable.prices.get(l.variantId)! * BigInt(l.qty),
+        0n,
+      );
+      const body = posSaleRequestSchema.parse({
+        locationId: store.id,
+        lines: sale.lines,
+        paymentMethod: random.chance(CASH_SHARE) ? 'pos_cash' : 'pos_card',
+        expectedTotal: total.toString(),
+      });
+      const cashier = store.florists[(day.index + n) % store.florists.length];
+      const { view } = await services.posSales.sell(
+        cashier,
+        randomUUID(),
+        body,
+      );
+      // Spread over the window, with a random minute so ticks do not align.
+      const at = new Date(
+        spread(start, SALES_WINDOW_MS, n, count).getTime() +
+          random.int(0, 4) * MINUTE_MS +
+          n * 1000,
+      );
+      await backdateSale(db, view.order.id, at);
+      ctx.documents++;
+    }
+  }
+}

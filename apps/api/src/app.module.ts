@@ -18,6 +18,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
 import { ObservabilityModule } from './observability/observability.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
+import { PosModule } from './pos/pos.module.js';
 import { AppOutboxModule } from './outbox/outbox.module.js';
 import { PricingModule } from './pricing/pricing.module.js';
 import { ProcurementModule } from './procurement/procurement.module.js';
@@ -50,6 +51,7 @@ import { StorefrontModule } from './storefront/storefront.module.js';
     CartModule,
     OrdersModule,
     PaymentsModule,
+    PosModule,
     NotificationsModule,
     SettingsModule,
     CustomersModule,

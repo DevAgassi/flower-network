@@ -6,6 +6,7 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { Outbox } from '@nestjs/outbox';
+import { Registry } from '@prometheus-io/client';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
 import { CatalogModule } from '../catalog/catalog.module.js';
@@ -21,6 +22,7 @@ import { UsersService } from '../identity/users.service.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { LocationsModule } from '../locations/locations.module.js';
 import { PricingModule } from '../pricing/pricing.module.js';
+import { PosModule } from '../pos/pos.module.js';
 import { ProcurementModule } from '../procurement/procurement.module.js';
 import { RedisModule } from '../redis/redis.module.js';
 import { StorageModule } from '../storage/storage.module.js';
@@ -79,6 +81,17 @@ class SeedDatabaseModule implements OnApplicationShutdown {
 class SeedOutboxModule {}
 
 /**
+ * Payments and notifications register Prometheus counters on the global
+ * `Registry`. The seed serves no metrics: a bare registry takes them.
+ */
+@Global()
+@Module({
+  providers: [{ provide: Registry, useFactory: () => new Registry() }],
+  exports: [Registry],
+})
+class SeedMetricsModule {}
+
+/**
  * Only what the seed needs, over any database: the business modules and
  * their services, without HTTP, the outbox, schedules or the global auth
  * guard (`DatabaseModule` is left out on purpose: it connects to
@@ -95,12 +108,14 @@ export class SeedModule {
         StorageModule,
         SeedDatabaseModule.forUrl(url),
         SeedOutboxModule,
+        SeedMetricsModule,
         LocationsModule,
         FulfillmentModule,
         CatalogModule,
         InventoryModule,
         ProcurementModule,
         PricingModule,
+        PosModule,
         SettingsModule,
       ],
       providers: [UsersService, SessionStore],

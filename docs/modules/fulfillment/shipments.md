@@ -49,18 +49,20 @@ stateDiagram-v2
   pending --> shipped: ship (courier)
   ready --> delivered: deliver
   shipped --> delivered: deliver
+  pending --> delivered: hand_over (pickup, counter sale)
   pending --> cancelled: cancel
   ready --> cancelled: cancel
 ```
 
-| Event     | From               | To          | Method    |
-| --------- | ------------------ | ----------- | --------- |
-| `ready`   | `pending`          | `ready`     | `pickup`  |
-| `ship`    | `pending`          | `shipped`   | `courier` |
-| `deliver` | `ready`, `shipped` | `delivered` | any       |
-| `cancel`  | `pending`, `ready` | `cancelled` | any       |
+| Event       | From               | To          | Method    |
+| ----------- | ------------------ | ----------- | --------- |
+| `ready`     | `pending`          | `ready`     | `pickup`  |
+| `ship`      | `pending`          | `shipped`   | `courier` |
+| `deliver`   | `ready`, `shipped` | `delivered` | any       |
+| `hand_over` | `pending`          | `delivered` | `pickup`  |
+| `cancel`    | `pending`, `ready` | `cancelled` | any       |
 
-`delivered` and `cancelled` are terminal.
+`delivered` and `cancelled` are terminal. `hand_over` is for a counter sale ([POS](../pos/quick-sale.md)): the goods leave with the customer at once, so a pickup shipment goes `pending` to `delivered` without `ready`.
 
 ## `ShipmentsService`
 
@@ -83,6 +85,7 @@ stateDiagram-v2
 | `dispatch`                  | `ship`         |
 | `complete`                  | `deliver`      |
 | `cancel`, `expire_pickup`   | `cancel`       |
+| `sell`                      | `hand_over`    |
 
 `OrderTransitions.changeState` locks the order, checks the order machine, applies the shipment event in the same transaction, then writes `orders.state` and `orders.shipment_state` together. If the shipment refuses (wrong method), the order is not changed and the API answers `409`:
 

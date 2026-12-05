@@ -52,7 +52,8 @@ export interface OrderRows {
 export function buildOrderRows(input: {
   quote: Quote;
   summaries: ReadonlyMap<string, VariantSummary>;
-  contact: OrderContact;
+  /** `null` for a counter sale (POS-01). */
+  contact: OrderContact | null;
 }): OrderRows {
   const { quote, summaries, contact } = input;
   if (quote.unpriced.length) {
@@ -96,9 +97,9 @@ export function buildOrderRows(input: {
 
   return {
     order: {
-      contactName: contact.name,
-      contactPhone: contact.phone,
-      contactEmail: contact.email ?? null,
+      contactName: contact?.name ?? null,
+      contactPhone: contact?.phone ?? null,
+      contactEmail: contact?.email ?? null,
       itemTotal: quote.itemTotal,
       adjustmentTotal: quote.adjustmentTotal,
       promoTotal: quote.promoTotal,

@@ -35,6 +35,7 @@
     "stockTransfers": "Transfers",
     "stockCounts": "Stock counts",
     "writeOffs": "Write-offs",
+    "pos": "POS",
     "assemblies": "Bouquet assembly",
     "goodsReceipts": "Goods receipts",
     "suppliers": "Suppliers",
@@ -71,6 +72,7 @@
       "stockTransfers": "Move goods between locations and review shortfalls.",
       "stockCounts": "Count the shelf and bring the stock back in line.",
       "writeOffs": "Take wilted, damaged or lost pieces off stock with a reason.",
+      "pos": "Sell at the counter: build a ticket, take cash or card payment.",
       "assemblies": "Turn components into ready bouquets of a stocked kit.",
       "goodsReceipts": "Record deliveries from suppliers and put them on the shelf.",
       "suppliers": "The companies the network buys from.",
@@ -169,7 +171,8 @@
     "unsupportedImage": "This file is not a JPEG, PNG or WebP image. Other formats (HEIC, PDF, ...) are not accepted.",
     "imageTooLarge": "The file is larger than 15 MB.",
     "mediaLimitReached": "A product can have at most 20 photos.",
-    "slotPassed": "This delivery slot has already started."
+    "slotPassed": "This delivery slot has already started.",
+    "saleRejected": "The sale was refused: an item is not for sale, or this ticket was already used at another store. Refresh and check the ticket."
   },
   "products": {
     "title": "Products",
@@ -1312,6 +1315,52 @@
       "apps": "Applications",
       "process": "How we work",
       "docs": "About the documentation"
+    }
+  },
+  "pos": {
+    "title": "POS",
+    "description": "Quick counter sale: search, build the ticket, take payment.",
+    "store": "Store",
+    "selectStore": "Select a store",
+    "chooseStore": "Choose a store to start selling.",
+    "noStores": "You have no active store to sell at.",
+    "searchLabel": "Search by name or SKU",
+    "searchHint": "Press Enter to search; a single match or an exact SKU is added to the ticket.",
+    "noResults": "Nothing found.",
+    "loadFailed": "Could not load the products.",
+    "available": "Available: {qty}",
+    "outOfStock": "Out of stock",
+    "add": "Add {name} to the ticket",
+    "ticket": "Ticket",
+    "ticketEmpty": "The ticket is empty. Add products from the list.",
+    "decrease": "One less of {name}",
+    "increase": "One more of {name}",
+    "remove": "Remove {name} from the ticket",
+    "total": "Total",
+    "overAvailable": "Not enough stock for {name} ({sku}): available {available}. Reduce the quantity.",
+    "payment": "Payment",
+    "cash": "Cash",
+    "card": "Card",
+    "received": "Received from the customer",
+    "receivedHint": "Optional: shows the change; it is not saved.",
+    "change": "Change: {amount}",
+    "changeShort": "Short by {amount}",
+    "changeInvalid": "Enter an amount such as 200 or 125.50.",
+    "submit": "Complete sale",
+    "submitting": "Completing...",
+    "totalChanged": "The price changed: the total is now {total} (the ticket showed {shown}). Tell the customer and confirm to sell at the new total.",
+    "confirmTotal": "Sell for {total}",
+    "failed": "No answer from the server: the sale may or may not have gone through. Check the connection and press \"Complete sale\" again with the same ticket to find out; it will not be sold twice. The ticket, the payment method and the store are locked until then.",
+    "receipt": {
+      "title": "Sale completed",
+      "number": "Order {number}",
+      "method": "Paid by",
+      "change": "Change",
+      "newSale": "New sale"
+    },
+    "columns": {
+      "product": "Product",
+      "qty": "Pieces"
     }
   }
 }

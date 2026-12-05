@@ -173,13 +173,18 @@ export class PaymentsController {
     const orderId = await this.orders.orderIdForStaff(user, number);
     const rows = await this.payments.listForOrder(orderId);
     return {
-      items: rows.map((p) => ({
-        ...toGuestPayment(p),
-        provider: p.provider,
-        providerRef: p.providerRef,
-      })),
+      items: rows.map(toStaffPayment),
     };
   }
+}
+
+/** The staff view of a payment (also the payment of a POS sale). */
+export function toStaffPayment(p: PaymentRow) {
+  return {
+    ...toGuestPayment(p),
+    provider: p.provider,
+    providerRef: p.providerRef,
+  };
 }
 
 function toGuestPayment(p: PaymentRow): GuestPaymentDto {

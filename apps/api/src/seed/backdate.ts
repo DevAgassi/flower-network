@@ -72,39 +72,97 @@ export async function backdateStep(
     sql`update ${table} set ${assignments} where id = ${step.id}`,
   ];
   if (step.movementTypes?.length) {
-    const types = sql.join(
-      step.movementTypes.map((t) => sql`${t}`),
-      sql`, `,
+    statements.push(
+      moveMovements(step.type, step.id, step.movementTypes, step.at),
     );
-    // One statement: data-modifying CTEs share a snapshot, so a batch both
-    // created and consumed by the step must be updated only once.
-    statements.push(sql`
-      with moved as (
-        update stock_movements set created_at = ${step.at}
-        where source_type = ${step.type} and source_id = ${step.id}
-          and type in (${types})
-        returning id
-      ),
-      consumed as (
-        update stock_batch_consumptions set created_at = ${step.at}
-        where movement_id in (select id from moved)
-        returning batch_id
-      ),
-      created as (
-        update stock_batches
-        set created_at = ${step.at},
-            updated_at = ${step.at},
-            received_at = least(received_at, ${step.at})
-        where movement_id in (select id from moved)
-        returning id
-      )
-      update stock_batches set updated_at = ${step.at}
-      where id in (select batch_id from consumed)
-        and id not in (select id from created)
-    `);
   }
   await db.transaction(async (tx) => {
     for (const statement of statements) await tx.execute(statement);
+  });
+}
+
+/**
+ * Moves the movements of one source and their batches and consumptions to
+ * `at`, found by `(source_type, source_id)` and movement type.
+ */
+function moveMovements(
+  sourceType: string,
+  sourceId: string,
+  movementTypes: readonly StockMovement['type'][],
+  at: Date,
+): SQL {
+  const types = sql.join(
+    movementTypes.map((t) => sql`${t}`),
+    sql`, `,
+  );
+  // One statement: data-modifying CTEs share a snapshot, so a batch both
+  // created and consumed by the step must be updated only once.
+  return sql`
+    with moved as (
+      update stock_movements set created_at = ${at}
+      where source_type = ${sourceType} and source_id = ${sourceId}
+        and type in (${types})
+      returning id
+    ),
+    consumed as (
+      update stock_batch_consumptions set created_at = ${at}
+      where movement_id in (select id from moved)
+      returning batch_id
+    ),
+    created as (
+      update stock_batches
+      set created_at = ${at},
+          updated_at = ${at},
+          received_at = least(received_at, ${at})
+      where movement_id in (select id from moved)
+      returning id
+    )
+    update stock_batches set updated_at = ${at}
+    where id in (select batch_id from consumed)
+      and id not in (select id from created)
+  `;
+}
+
+/**
+ * Moves one counter sale (an order of channel `pos`, written by
+ * `PosSales.sell`) to the simulated sale time: the order, its items,
+ * pickup shipment and rate, counter payment, `state_changes`, the closed
+ * stock reservations and the `sale_pos` movements with their batches and
+ * consumptions. Rows are found by the order id, never by timestamps.
+ */
+export async function backdateSale(
+  db: Database,
+  orderId: string,
+  at: Date,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`
+      update orders set placed_at = ${at}, created_at = ${at}, updated_at = ${at}
+      where id = ${orderId}
+    `);
+    await tx.execute(
+      sql`update order_items set created_at = ${at} where order_id = ${orderId}`,
+    );
+    await tx.execute(sql`
+      update shipping_rates set created_at = ${at}
+      where shipment_id in (select id from shipments where order_id = ${orderId})
+    `);
+    await tx.execute(sql`
+      update shipments set created_at = ${at}, updated_at = ${at}
+      where order_id = ${orderId}
+    `);
+    await tx.execute(sql`
+      update payments set created_at = ${at}, updated_at = ${at}, settled_at = ${at}
+      where order_id = ${orderId}
+    `);
+    await tx.execute(
+      sql`update state_changes set created_at = ${at} where order_id = ${orderId}`,
+    );
+    await tx.execute(sql`
+      update stock_reservations set created_at = ${at}, closed_at = ${at}
+      where source_type = 'order' and source_id = ${orderId}
+    `);
+    await tx.execute(moveMovements('order', orderId, ['sale_pos'], at));
   });
 }
 

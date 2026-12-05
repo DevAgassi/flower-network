@@ -5,6 +5,7 @@ import { OptionTypeService } from '../catalog/option-types.service.js';
 import { TaxonomyService } from '../catalog/taxonomy.service.js';
 import { DeliverySlotsService } from '../fulfillment/delivery-slots.service.js';
 import { DeliveryZonesService } from '../fulfillment/delivery-zones.service.js';
+import { PosSales } from '../pos/pos-sales.service.js';
 import { PromotionsAdmin } from '../pricing/promotions-admin.service.js';
 import { UsersService } from '../identity/users.service.js';
 import { ContentLocales } from '../i18n/content-locales.js';
@@ -34,6 +35,7 @@ export interface SeedServices {
   counts: StockCountsService;
   contentLocales: ContentLocales;
   promotions: PromotionsAdmin;
+  posSales: PosSales;
 }
 
 /** Some modules do not export their services, hence the non-strict lookup. */
@@ -57,5 +59,6 @@ export function resolveServices(app: INestApplicationContext): SeedServices {
     counts: get(StockCountsService),
     contentLocales: get(ContentLocales),
     promotions: get(PromotionsAdmin),
+    posSales: get(PosSales),
   };
 }

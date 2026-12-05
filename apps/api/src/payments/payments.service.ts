@@ -41,6 +41,9 @@ import { type PaymentRow, paymentEvents, payments } from './payments.schema.js';
 /** An open attempt without a redirect URL older than this is checked at the provider. */
 export const ORPHAN_AFTER_MS = 60_000;
 
+/** `payments.provider` of a payment taken at the counter. */
+export const COUNTER_PROVIDER = 'pos';
+
 /** What `start` takes from the request body. */
 export interface StartPaymentOptions {
   provider?: string;
@@ -537,9 +540,53 @@ export class PaymentsService implements OnModuleInit {
     return settled!;
   }
 
+  /**
+   * Records money taken at the counter (POS-01): a `completed` payment
+   * with provider `pos` (cash, or the shop's bank terminal; no provider is
+   * called), its `state_changes` row, then the order learns about it through
+   * `OrderTransitions.recordPayment`. Runs in the caller's transaction. The
+   * amount is the whole order total today (no split payment).
+   */
+  async recordCounterPayment(
+    tx: Transaction,
+    input: {
+      orderId: string;
+      method: 'pos_cash' | 'pos_card';
+      amount: bigint;
+      actor: string | null;
+    },
+  ): Promise<PaymentRow> {
+    const [payment] = await tx
+      .insert(payments)
+      .values({
+        orderId: input.orderId,
+        method: input.method,
+        provider: COUNTER_PROVIDER,
+        amount: input.amount,
+        state: 'completed',
+        settledAt: new Date(),
+      })
+      .returning();
+    await this.stateChanges.record(tx, {
+      orderId: input.orderId,
+      entityType: 'payment',
+      entityId: payment!.id,
+      field: 'state',
+      previousState: null,
+      nextState: payment!.state,
+      event: null,
+      userId: input.actor,
+    });
+    await this.transitions.recordPayment(tx, input.orderId, input.actor);
+    return payment!;
+  }
+
   /** The payments of an order, oldest first. */
-  async listForOrder(orderId: string): Promise<PaymentRow[]> {
-    return this.db
+  async listForOrder(
+    orderId: string,
+    db: Database | Transaction = this.db,
+  ): Promise<PaymentRow[]> {
+    return db
       .select()
       .from(payments)
       .where(eq(payments.orderId, orderId))
