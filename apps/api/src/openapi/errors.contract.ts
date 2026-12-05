@@ -19,6 +19,13 @@ export const apiErrorSchema = z
       description:
         'The computed total in minor units, set by the pos_total_changed conflict',
     }),
+    shiftId: z.uuid().optional().meta({
+      description: 'The open shift, set by the shift_already_open conflict',
+    }),
+    expectedCash: z.string().optional().meta({
+      description:
+        'The expected cash in the drawer in minor units, set by the insufficient_cash conflict',
+    }),
     items: z
       .array(
         z.object({

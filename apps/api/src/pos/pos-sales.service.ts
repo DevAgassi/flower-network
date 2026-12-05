@@ -16,6 +16,7 @@ import { OrderTransitions } from '../orders/order-transitions.service.js';
 import { type OrderView, OrdersService } from '../orders/orders.service.js';
 import type { PaymentRow } from '../payments/payments.schema.js';
 import { PaymentsService } from '../payments/payments.service.js';
+import { CashShifts } from './cash-shifts.service.js';
 
 /** What the POS screen sends for a sale (validated by the contract). */
 export interface PosSaleInput {
@@ -64,15 +65,17 @@ export class PosSales {
     private readonly catalog: CatalogService,
     private readonly availability: AvailabilityService,
     private readonly locations: LocationsService,
+    private readonly shifts: CashShifts,
   ) {}
 
   /**
    * One transaction: lock the idempotency key, return the sale already made
-   * with it (`409` when it was made at another store), otherwise write the
-   * order, check the total against `expectedTotal` (`409 pos_total_changed`,
-   * nothing is kept), take the counter payment for the whole total and `sell`
-   * the order. `403` outside the user's locations, `404` not an active
-   * store, `409` for stock and items not for sale.
+   * with it (`409` when it was made at another store), otherwise lock the
+   * store's open cash shift (`409 shift_not_open`), write the order, check
+   * the total against `expectedTotal` (`409 pos_total_changed`, nothing is
+   * kept), take the counter payment for the whole total, record it in the
+   * shift and `sell` the order. `403` outside the user's locations, `404`
+   * not an active store, `409` for stock and items not for sale.
    */
   async sell(
     user: AuthenticatedUser,
@@ -99,6 +102,12 @@ export class PosSales {
         return { view: existing, payment: payment! };
       }
 
+      // A warehouse or unknown id has no shift: answer 404, not shift_not_open.
+      if (!(await this.locations.isActiveStore(body.locationId, tx))) {
+        throw new NotFoundException('Store not found');
+      }
+      // Shared lock for the rest of the transaction: a close waits for us.
+      const shift = await this.shifts.lockOpenShift(tx, body.locationId);
       const created = await this.orders.createPosSale(tx, {
         locationId: body.locationId,
         lines: body.lines,
@@ -118,6 +127,14 @@ export class PosSales {
         method: body.paymentMethod,
         amount: created.order.total,
         actor: user.id,
+      });
+      await this.shifts.recordPayment(tx, {
+        shiftId: shift.id,
+        paymentId: payment.id,
+        orderId: created.order.id,
+        method: body.paymentMethod === 'pos_cash' ? 'cash' : 'card',
+        amount: payment.amount,
+        userId: user.id,
       });
       await this.transitions.changeState(tx, created.order.id, 'sell', user.id);
       // Read again: the sale filled the costs of the lines.

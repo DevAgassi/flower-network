@@ -9,6 +9,7 @@ import type { Random } from '../random.js';
 import type { SeedServices } from '../services.js';
 import { localTime, spread } from './clock.js';
 import type { DayInfo, SimContext } from './context.js';
+import { closeStoreShift, openStoreShift } from './shifts.js';
 import { readLocationStock } from './state.js';
 
 const MINUTE_MS = 60_000;
@@ -182,7 +183,8 @@ export function planSale(
 /**
  * Counter sales (POS-01): each store makes `profile.salesPerStoreDay` sales
  * between 15:30 and 19:30 network time, planned from the stock in the
- * database. Every sale goes through `PosSales.sell` as a florist of the
+ * database, inside the store's cash shift (opened 08:30, closed 20:00, see
+ * `shifts.ts`). Every sale goes through `PosSales.sell` as a florist of the
  * store (the same code as the HTTP route, one transaction: order, counter
  * payment, `sell`), paid in cash or by card about 60/40, then backdated to
  * its sale time with `backdateSale`.
@@ -200,7 +202,9 @@ export async function runSales(
     SALES_FROM.hour,
     SALES_FROM.minute,
   );
-  for (const store of master.stores) {
+  for (const [storeIndex, store] of master.stores.entries()) {
+    // Every sale needs the store's open shift (POS-02): open at 08:30.
+    const shift = await openStoreShift(ctx, day, store);
     const stock = new Map(await readLocationStock(db, store.id));
     const count = random.int(
       profile.salesPerStoreDay.min,
@@ -240,5 +244,11 @@ export async function runSales(
       await backdateSale(db, view.order.id, at);
       ctx.documents++;
     }
+    await closeStoreShift(
+      ctx,
+      day,
+      shift,
+      ctx.random.fork(`day${day.index}:shifts:${storeIndex}`),
+    );
   }
 }

@@ -17,6 +17,7 @@ import {
   TicketPercent,
   Truck,
   Users,
+  Vault,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -26,6 +27,7 @@ export interface NavItem {
   to:
     | '/'
     | '/pos'
+    | '/pos/shifts'
     | '/products'
     | '/taxonomies'
     | '/option-types'
@@ -45,6 +47,7 @@ export interface NavItem {
   labelKey:
     | 'home'
     | 'pos'
+    | 'posShifts'
     | 'products'
     | 'categories'
     | 'options'
@@ -63,6 +66,7 @@ export interface NavItem {
   /** Key inside the `home` namespace: the card description of the section. Not set for Home itself. */
   descriptionKey?:
     | 'descriptions.pos'
+    | 'descriptions.posShifts'
     | 'descriptions.products'
     | 'descriptions.categories'
     | 'descriptions.options'
@@ -97,6 +101,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: ShoppingCart,
     permission: 'pos:sell',
     guide: 'modules/pos/guides/quick-sale',
+  },
+  {
+    to: '/pos/shifts',
+    labelKey: 'posShifts',
+    descriptionKey: 'descriptions.posShifts',
+    icon: Vault,
+    permission: 'pos:shifts',
+    guide: 'modules/pos/guides/cash-shifts',
   },
   {
     to: '/products',
@@ -229,14 +241,16 @@ export function visibleNavItems(
   );
 }
 
-/** The section a URL belongs to (`/goods-receipts/new` -> Goods receipts); undefined for Home and unknown URLs. */
+/** The section a URL belongs to (`/goods-receipts/new` -> Goods receipts); undefined for Home and unknown URLs. The longest match wins (`/pos/shifts` is Shifts, not POS). */
 export function sectionOf(
   pathname: string,
   items: readonly NavItem[] = NAV_ITEMS,
 ): NavItem | undefined {
-  return items.find(
-    (item) =>
-      item.to !== '/' &&
-      (pathname === item.to || pathname.startsWith(`${item.to}/`)),
-  );
+  return items
+    .filter(
+      (item) =>
+        item.to !== '/' &&
+        (pathname === item.to || pathname.startsWith(`${item.to}/`)),
+    )
+    .sort((a, b) => b.to.length - a.to.length)[0];
 }

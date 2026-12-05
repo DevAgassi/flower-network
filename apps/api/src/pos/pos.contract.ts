@@ -96,3 +96,170 @@ export const posProductPageSchema = pageSchema(
   'PosProductPage',
 );
 export type PosProductPageDto = z.infer<typeof posProductPageSchema>;
+
+// --- Cash shifts (POS-02) ---
+
+export const MAX_CASH_REASON = 200;
+export const MAX_CLOSE_NOTE = 500;
+
+export const shiftIdSchema = z.uuid();
+
+export const cashShiftStateSchema = z.enum(['open', 'closed']).meta({
+  id: 'CashShiftState',
+  description: '`open` until the shift is closed',
+});
+
+export const cashOperationKindSchema = z
+  .enum(['payment', 'cash_in', 'cash_out'])
+  .meta({
+    id: 'CashOperationKind',
+    description:
+      '`payment`: a counter payment; `cash_in` / `cash_out`: cash put into or taken out of the drawer',
+  });
+
+export const cashOperationMethodSchema = z.enum(['cash', 'card']).meta({
+  id: 'CashOperationMethod',
+  description: '`cash` goes through the drawer, `card` through the terminal',
+});
+
+export const openShiftRequestSchema = z
+  .object({
+    openingCash: moneyInput.meta({
+      description: 'The cash counted in the drawer at the start, minor units',
+    }),
+  })
+  .meta({ id: 'OpenShiftRequest' });
+export type OpenShiftRequest = z.infer<typeof openShiftRequestSchema>;
+
+export const closeShiftRequestSchema = z
+  .object({
+    countedCash: moneyInput.meta({
+      description: 'The cash counted in the drawer at the end, minor units',
+    }),
+    note: z
+      .string()
+      .trim()
+      .min(1)
+      .max(MAX_CLOSE_NOTE)
+      .optional()
+      .meta({
+        description: `Why the count differs, up to ${MAX_CLOSE_NOTE} characters`,
+      }),
+  })
+  .meta({ id: 'CloseShiftRequest' });
+export type CloseShiftRequest = z.infer<typeof closeShiftRequestSchema>;
+
+export const cashOperationRequestSchema = z
+  .object({
+    kind: z.enum(['cash_in', 'cash_out']),
+    amount: moneyInput
+      .refine((v) => v > 0n, 'Amount must be positive')
+      .meta({ description: 'Positive amount in minor units' }),
+    reason: z
+      .string()
+      .trim()
+      .min(1)
+      .max(MAX_CASH_REASON)
+      .meta({
+        description: `Why the cash moved (change, collection, expense), 1–${MAX_CASH_REASON} characters`,
+      }),
+  })
+  .meta({ id: 'CashOperationRequest' });
+export type CashOperationRequest = z.infer<typeof cashOperationRequestSchema>;
+
+export const listShiftsQuerySchema = z.object({
+  ...paginationQuery,
+  locationId: z.uuid().optional().meta({
+    description:
+      'Only shifts of this store; omit for every store the user may access',
+  }),
+  state: cashShiftStateSchema.optional().meta({
+    description: 'Only open or only closed shifts',
+  }),
+});
+export type ListShiftsQuery = z.infer<typeof listShiftsQuerySchema>;
+
+export const listOperationsQuerySchema = z.object({ ...paginationQuery });
+export type ListOperationsQuery = z.infer<typeof listOperationsQuerySchema>;
+
+const staffRefSchema = z
+  .object({ id: z.uuid(), name: z.string() })
+  .meta({ id: 'ShiftStaffRef' });
+
+const countAmountSchema = z
+  .object({ count: z.number().int().min(0), amount: moneyAmount })
+  .meta({ id: 'ShiftPaymentTotal' });
+
+export const cashShiftSummarySchema = z
+  .object({
+    cashPayments: countAmountSchema,
+    cardPayments: countAmountSchema,
+    cashIn: moneyAmount,
+    cashOut: moneyAmount,
+    expectedCash: moneyAmount.meta({
+      description:
+        'Opening cash + cash payments + cash in - cash out: live while open, the stored value once closed',
+    }),
+    difference: moneyAmount.nullable().meta({
+      description: 'Counted - expected (negative: a shortage); null while open',
+    }),
+  })
+  .meta({ id: 'CashShiftSummary' });
+
+export const cashShiftSchema = z
+  .object({
+    id: z.uuid(),
+    locationId: z.uuid(),
+    state: cashShiftStateSchema,
+    openedAt: z.iso.datetime(),
+    openedBy: staffRefSchema,
+    openingCash: moneyAmount,
+    closedAt: z.iso.datetime().nullable(),
+    closedBy: staffRefSchema.nullable(),
+    countedCash: moneyAmount.nullable(),
+    closeNote: z.string().nullable(),
+    summary: cashShiftSummarySchema,
+  })
+  .meta({ id: 'CashShift' });
+export type CashShiftDto = z.infer<typeof cashShiftSchema>;
+
+export const currentShiftSchema = z
+  .object({
+    current: cashShiftSchema.nullable(),
+    lastClosed: z
+      .object({ closedAt: z.iso.datetime(), countedCash: moneyAmount })
+      .nullable()
+      .meta({
+        description:
+          'The last closed shift of the store: pre-fills the next opening cash',
+      }),
+  })
+  .meta({ id: 'CurrentShift' });
+export type CurrentShiftDto = z.infer<typeof currentShiftSchema>;
+
+export const cashShiftPageSchema = pageSchema(cashShiftSchema, 'CashShiftPage');
+export type CashShiftPageDto = z.infer<typeof cashShiftPageSchema>;
+
+export const cashOperationSchema = z
+  .object({
+    id: z.uuid(),
+    shiftId: z.uuid(),
+    kind: cashOperationKindSchema,
+    method: cashOperationMethodSchema,
+    amount: moneyAmount,
+    reason: z.string().nullable(),
+    orderId: z.uuid().nullable(),
+    orderNumber: z.string().nullable().meta({
+      description: 'Number of the sold order; payments only',
+    }),
+    user: staffRefSchema,
+    createdAt: z.iso.datetime(),
+  })
+  .meta({ id: 'CashOperation' });
+export type CashOperationDto = z.infer<typeof cashOperationSchema>;
+
+export const cashOperationPageSchema = pageSchema(
+  cashOperationSchema,
+  'CashOperationPage',
+);
+export type CashOperationPageDto = z.infer<typeof cashOperationPageSchema>;
