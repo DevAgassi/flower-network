@@ -69,6 +69,17 @@ describe('visibleNavItems', () => {
     ]);
   });
 
+  it('shows Shifts with pos:shifts, right after POS', () => {
+    expect(visibleNavItems(['pos:shifts']).map((item) => item.to)).toEqual([
+      '/',
+      '/pos/shifts',
+      '/docs',
+    ]);
+    expect(
+      visibleNavItems(['pos:sell', 'pos:shifts']).map((item) => item.to),
+    ).toEqual(['/', '/pos', '/pos/shifts', '/docs']);
+  });
+
   it('shows Promotions with promotions:manage', () => {
     expect(
       visibleNavItems(['promotions:manage']).map((item) => item.to),
@@ -166,6 +177,12 @@ describe('sectionOf', () => {
     expect(sectionOf('/goods-receipts/new')?.to).toBe('/goods-receipts');
     expect(sectionOf('/stock-transfers/0190a1b2')?.to).toBe('/stock-transfers');
     expect(sectionOf('/stock')?.to).toBe('/stock');
+  });
+
+  it('prefers the longest match: Shifts is not POS', () => {
+    expect(sectionOf('/pos')?.to).toBe('/pos');
+    expect(sectionOf('/pos/shifts')?.to).toBe('/pos/shifts');
+    expect(sectionOf('/pos/shifts/0190a1b2')?.to).toBe('/pos/shifts');
   });
 
   it('does not mistake a longer name for a section', () => {

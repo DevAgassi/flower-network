@@ -232,10 +232,9 @@
 * Клієнт може оформити замовлення без реєстрації (за телефоном); акаунт — опціонально (ADR-3).
 
 ### 4.9. POS та фіскалізація
-* `cash_shifts`: `location_id`, `user_id`, `opened_at`, `closed_at`, `opening_cash`, `expected_cash`, `counted_cash`.
-* `cash_operations`: внесення / вилучення готівки протягом зміни.
+* **Реалізовано в POS-02 ([#69](https://github.com/DevAgassi/flower-network/issues/69)):** касова зміна — робочий період каси однієї точки. `cash_shifts`: `location_id`, `opened_by`, `opened_at`, `opening_cash`, `closed_by`, `closed_at`, `expected_cash`, `counted_cash`, `close_note`; не більше однієї відкритої зміни на точку (частковий унікальний індекс). `cash_operations`: `kind` (`payment`, `cash_in`, `cash_out`), `method` (`cash`, `card`), `amount`, `payment_id` / `order_id` (для платежів), `reason`, `idempotency_key`, `user_id`. Кожен платіж каси стає операцією `payment` у транзакції продажу, тож підсумки зміни рахуються лише з таблиць `pos`. Очікувана готівка = початкова + готівкові платежі + внесення − вилучення; різниця `counted − expected` не зберігається. Продаж без відкритої зміни — `409 shift_not_open`; вилучення більше за очікувану готівку — `409 insufficient_cash`. Зміну блокують `FOR SHARE` (продаж) і `FOR UPDATE` (закриття, внесення / вилучення). Право `pos:shifts` (owner, admin, florist). Фіскальна зміна (FSC-01), сліпе закриття, кілька кас на точку, автозакриття — не реалізовано.
 * Фіскалізація (ПРРО) — через інтерфейс `FiscalProvider`; на старті реалізація-заглушка, що зберігає чек локально.
-* **Реалізовано в POS-01 ([#68](https://github.com/DevAgassi/flower-network/issues/68)):** швидкий продаж на касі (`/pos` в `apps/admin`, `POST /pos/sales`). Продаж — замовлення каналу `pos` (див. 4.5.8), право `pos:sell`. Зміни, внесення й вилучення готівки — POS-02.
+* **Реалізовано в POS-01 ([#68](https://github.com/DevAgassi/flower-network/issues/68)):** швидкий продаж на касі (`/pos` в `apps/admin`, `POST /pos/sales`). Продаж — замовлення каналу `pos` (див. 4.5.8), право `pos:sell`. Зміни, внесення й вилучення готівки — POS-02 (вище).
 
 ### 4.10. Сповіщення
 * Інтерфейс каналу (`NotificationChannel`) + шаблони повідомлень (конкретний канал — ADR-5).

@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+import { cashDifference, emptyTotals, expectedCash } from './cash-summary.js';
+
+describe('expectedCash', () => {
+  it('is opening + cash payments + cash in - cash out, card aside', () => {
+    const totals = {
+      cashPayments: { count: 1, amount: 300n },
+      cardPayments: { count: 1, amount: 200n },
+      cashIn: 100n,
+      cashOut: 150n,
+    };
+    expect(expectedCash(500n, totals)).toBe(750n);
+  });
+
+  it('is the opening cash for a shift without operations', () => {
+    expect(expectedCash(500n, emptyTotals())).toBe(500n);
+  });
+});
+
+describe('cashDifference', () => {
+  it('is counted - expected: negative for a shortage', () => {
+    expect(cashDifference(740n, 750n)).toBe(-10n);
+    expect(cashDifference(760n, 750n)).toBe(10n);
+    expect(cashDifference(750n, 750n)).toBe(0n);
+  });
+});

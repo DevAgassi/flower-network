@@ -126,7 +126,8 @@ function moveMovements(
 /**
  * Moves one counter sale (an order of channel `pos`, written by
  * `PosSales.sell`) to the simulated sale time: the order, its items,
- * pickup shipment and rate, counter payment, `state_changes`, the closed
+ * pickup shipment and rate, counter payment and its cash operation,
+ * `state_changes`, the closed
  * stock reservations and the `sale_pos` movements with their batches and
  * consumptions. Rows are found by the order id, never by timestamps.
  */
@@ -156,6 +157,9 @@ export async function backdateSale(
       where order_id = ${orderId}
     `);
     await tx.execute(
+      sql`update cash_operations set created_at = ${at} where order_id = ${orderId}`,
+    );
+    await tx.execute(
       sql`update state_changes set created_at = ${at} where order_id = ${orderId}`,
     );
     await tx.execute(sql`
@@ -164,6 +168,41 @@ export async function backdateSale(
     `);
     await tx.execute(moveMovements('order', orderId, ['sale_pos'], at));
   });
+}
+
+/** Moves a shift opened by `CashShifts.open` to its simulated opening time. */
+export async function backdateShiftOpen(
+  db: Database,
+  shiftId: string,
+  at: Date,
+): Promise<void> {
+  await db.execute(sql`
+    update cash_shifts set opened_at = ${at}, created_at = ${at}, updated_at = ${at}
+    where id = ${shiftId}
+  `);
+}
+
+/** Moves the close of a shift (`closed_at`, `updated_at`) to `at`. */
+export async function backdateShiftClose(
+  db: Database,
+  shiftId: string,
+  at: Date,
+): Promise<void> {
+  await db.execute(sql`
+    update cash_shifts set closed_at = ${at}, updated_at = ${at}
+    where id = ${shiftId}
+  `);
+}
+
+/** Moves one cash in / out operation to its simulated time. */
+export async function backdateCashOperation(
+  db: Database,
+  operationId: string,
+  at: Date,
+): Promise<void> {
+  await db.execute(
+    sql`update cash_operations set created_at = ${at} where id = ${operationId}`,
+  );
 }
 
 /**

@@ -145,6 +145,7 @@ describe('Roles, permissions and staff management (e2e)', () => {
             'orders:fulfil',
             'orders:cancel',
             'pos:sell',
+            'pos:shifts',
             'promotions:manage',
           ],
           locations: 'all',

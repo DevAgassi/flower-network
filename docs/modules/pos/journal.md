@@ -9,6 +9,22 @@ audience: [developer]
 
 Problems we hit in the POS module and how we solved them. Newest first; format: [docs/README.md](../../README.md#journal-entries).
 
+### A race test passed without testing the race
+
+- **When:** 2026-12-05 · POS-02 (#69)
+- **Symptom:** the e2e test "sales in flight count in the close" fired six sales and a close together and always passed, also when no sale ever waited for the close.
+- **Cause:** `Promise.all` over HTTP calls does not decide which transaction takes the shift lock first; the case "a sale waits for a close, then finds the shift closed" may never happen in a run.
+- **Fix:** a second test holds the shift `FOR UPDATE` in its own transaction, starts the sale, polls `pg_stat_activity` until the sale waits on a lock (`wait_event_type = 'Lock'`), then closes the shift and commits; the sale must get `409 shift_not_open`.
+- **Lesson:** to test a lock wait, hold the lock yourself and wait for the waiter in `pg_stat_activity`; parallel requests alone do not prove the order of events.
+
+### The ticket showed under the closing report
+
+- **When:** 2026-12-05 · POS-02 (#69)
+- **Symptom:** in the browser smoke, the Z-report appeared with the product search and the ticket still below it.
+- **Cause:** the report is local state set at once, while the counter hides only when the reloaded shift query says there is no open shift.
+- **Fix:** on close, `/pos` writes "no open shift" into the query cache before the reload.
+- **Lesson:** when a screen hides part of itself on a server change, update the query cache at once; a reload leaves a window.
+
 ### Test cleanup failed on kit rows
 
 - **When:** 2026-12-05 · POS-01 (#68)

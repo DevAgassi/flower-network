@@ -36,6 +36,7 @@
     "stockCounts": "Stock counts",
     "writeOffs": "Write-offs",
     "pos": "POS",
+    "posShifts": "Shifts",
     "assemblies": "Bouquet assembly",
     "goodsReceipts": "Goods receipts",
     "suppliers": "Suppliers",
@@ -73,6 +74,7 @@
       "stockCounts": "Count the shelf and bring the stock back in line.",
       "writeOffs": "Take wilted, damaged or lost pieces off stock with a reason.",
       "pos": "Sell at the counter: build a ticket, take cash or card payment.",
+      "posShifts": "Cash shifts of the stores: open, close, history and differences.",
       "assemblies": "Turn components into ready bouquets of a stocked kit.",
       "goodsReceipts": "Record deliveries from suppliers and put them on the shelf.",
       "suppliers": "The companies the network buys from.",
@@ -172,7 +174,12 @@
     "imageTooLarge": "The file is larger than 15 MB.",
     "mediaLimitReached": "A product can have at most 20 photos.",
     "slotPassed": "This delivery slot has already started.",
-    "saleRejected": "The sale was refused: an item is not for sale, or this ticket was already used at another store. Refresh and check the ticket."
+    "saleRejected": "The sale was refused: an item is not for sale, or this ticket was already used at another store. Refresh and check the ticket.",
+    "shiftNotOpen": "The store has no open shift. Reload the page.",
+    "shiftAlreadyOpen": "A shift is already open at this store.",
+    "shiftClosed": "This shift is already closed.",
+    "insufficientCash": "There is not enough cash in the drawer for this.",
+    "idempotencyKeyReused": "This request was already used for another shift. Close the form and try again."
   },
   "products": {
     "title": "Products",
@@ -1361,6 +1368,131 @@
     "columns": {
       "product": "Product",
       "qty": "Pieces"
+    }
+  },
+  "shifts": {
+    "title": "Shifts",
+    "description": "Cash shifts of the stores: opening cash, cash movements, closing count and the difference.",
+    "store": "Store",
+    "allStores": "All stores",
+    "archived": "archived",
+    "filters": {
+      "state": "State",
+      "all": "All shifts"
+    },
+    "states": {
+      "open": "Open",
+      "closed": "Closed"
+    },
+    "columns": {
+      "opened": "Opened",
+      "store": "Store",
+      "closed": "Closed",
+      "openedBy": "Opened by",
+      "closedBy": "Closed by",
+      "opening": "Opening",
+      "expected": "Expected",
+      "counted": "Counted",
+      "difference": "Difference"
+    },
+    "empty": "No shifts yet.",
+    "emptyFiltered": "No shifts match the filter.",
+    "loadFailed": "Could not load the shifts.",
+    "kinds": {
+      "payment": "Payment",
+      "cash_in": "Cash in",
+      "cash_out": "Cash out"
+    },
+    "methods": {
+      "cash": "Cash",
+      "card": "Card"
+    },
+    "amount": {
+      "invalid": "Enter an amount such as 200 or 125.50.",
+      "zero": "The amount must be more than zero.",
+      "tooLarge": "The amount is too large."
+    },
+    "report": {
+      "xTitle": "Current totals (X-report)",
+      "zTitle": "Shift report (Z-report)",
+      "opening": "Opening cash",
+      "cashPayments": "Cash payments",
+      "cardPayments": "Card payments",
+      "payments": "{count, plural, one {# payment} other {# payments}}",
+      "cashIn": "Cash in",
+      "cashOut": "Cash out",
+      "expected": "Expected cash",
+      "counted": "Counted cash",
+      "difference": "Difference",
+      "short": "shortage",
+      "surplus": "surplus",
+      "even": "no difference",
+      "note": "Note"
+    },
+    "bar": {
+      "title": "Cash shift",
+      "loadFailed": "Could not load the cash shift.",
+      "noPermission": "A shift must be opened by someone who can manage shifts. Without an open shift a sale is refused.",
+      "noShift": "No open shift at this store. Open a shift to start selling.",
+      "saleRefused": "The sale was not made: the store has no open shift. Open a shift and sell again.",
+      "openingCash": "Opening cash",
+      "openingHint": "Count the cash in the drawer. Pre-filled with the count of the last closed shift.",
+      "open": "Open shift",
+      "opening": "Opening...",
+      "openLost": "No answer from the server. Check the connection and try again.",
+      "openedAt": "Opened {when} by {name}",
+      "expected": "Expected cash: {amount}",
+      "cashIn": "Cash in",
+      "cashOut": "Cash out",
+      "close": "Close shift",
+      "showReport": "Show report",
+      "hideReport": "Hide report",
+      "earlierDay": "This shift was opened on an earlier day. Close it and open a new one.",
+      "closedTitle": "Shift closed",
+      "openNew": "Open new shift"
+    },
+    "operation": {
+      "cashInTitle": "Cash in",
+      "cashOutTitle": "Cash out",
+      "description": "Money put into or taken out of the drawer outside sales.",
+      "amount": "Amount",
+      "reason": "Reason",
+      "reasonHint": "For example: change, collection, expense. Up to 200 characters.",
+      "reasonRequired": "Enter a reason of up to 200 characters.",
+      "submit": "Save",
+      "submitting": "Saving...",
+      "insufficient": "The drawer should hold only {amount}, so this cash out is too large.",
+      "failed": "No answer from the server: the operation may have been saved. Press Save again to find out; it will not be saved twice."
+    },
+    "close": {
+      "title": "Close shift",
+      "counted": "Counted cash",
+      "countedHint": "Count the cash in the drawer.",
+      "note": "Note (optional)",
+      "noteHint": "Why the count differs. Up to 500 characters.",
+      "noteTooLong": "The note is longer than 500 characters.",
+      "submit": "Close shift",
+      "submitting": "Closing...",
+      "failed": "No answer from the server. Check the connection and try again."
+    },
+    "detail": {
+      "back": "All shifts",
+      "title": "Shift of {store}",
+      "opened": "Opened {when} by {name}",
+      "closed": "Closed {when} by {name}",
+      "close": "Close shift",
+      "operations": "Operations",
+      "noOperations": "No operations yet.",
+      "operationsFailed": "Could not load the operations.",
+      "columns": {
+        "time": "Time",
+        "kind": "Kind",
+        "method": "Method",
+        "amount": "Amount",
+        "reason": "Reason",
+        "order": "Order",
+        "user": "By"
+      }
     }
   }
 }

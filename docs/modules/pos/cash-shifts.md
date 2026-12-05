@@ -1,0 +1,128 @@
+---
+title: Cash shifts
+module: pos
+kind: reference
+audience: [developer]
+---
+
+# Cash shifts
+
+A cash shift is the working period of one store's cash drawer. It starts with the counted opening cash, collects every counter payment and every manual cash movement, and ends with the counted closing cash. The difference between the expected and the counted cash is the result the owner looks at. Overview: [POS module](README.md). Sales that fill a shift: [Quick sale](quick-sale.md).
+
+## Flow
+
+```mermaid
+sequenceDiagram
+  participant F as Florist (/pos)
+  participant API as API (pos)
+  participant DB as PostgreSQL
+
+  F->>API: POST /pos/locations/{id}/shift { openingCash }
+  API->>DB: insert cash_shifts (one open shift per store)
+  F->>API: POST /pos/sales
+  API->>DB: BEGIN; shift row FOR SHARE (none: 409 shift_not_open)
+  API->>DB: order + payment + sell + cash_operations (kind payment)
+  API->>DB: COMMIT
+  F->>API: POST /pos/shifts/{id}/operations { cash_out, amount, reason }
+  API->>DB: shift FOR UPDATE; amount <= expected cash; insert operation
+  F->>API: POST /pos/shifts/{id}/close { countedCash, note? }
+  API->>DB: shift FOR UPDATE (waits for sales in flight); store expected and counted
+  API-->>F: the closed shift with its summary (Z-report)
+```
+
+**Expected cash** = opening cash + cash payments + cash in - cash out. Card payments are listed in the summary but do not touch the drawer. The **difference** is `counted - expected` (negative: shortage, positive: surplus); it is derived ([`cash-summary.ts`](../../../apps/api/src/pos/cash-summary.ts)), never stored.
+
+## Data
+
+Module `pos` owns two tables ([`pos.schema.ts`](../../../apps/api/src/pos/pos.schema.ts), migration `0037_cash_shifts`). Amounts are `bigint` minor units of the network currency.
+
+| Table             | Columns                                                                                                                                                                                |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cash_shifts`     | `id`, `location_id`, `opened_by`, `opened_at`, `opening_cash`, `closed_by`, `closed_at`, `expected_cash`, `counted_cash`, `close_note` (500), `created_at`, `updated_at`               |
+| `cash_operations` | `id`, `shift_id`, `kind` (`payment`, `cash_in`, `cash_out`), `method` (`cash`, `card`), `amount`, `payment_id`, `order_id`, `reason` (200), `idempotency_key`, `user_id`, `created_at` |
+
+Constraints:
+
+- unique index `cash_shifts_one_open_per_location`: one row per store where `closed_at is null`;
+- CHECK `cash_shifts_close_columns`: `closed_by`, `closed_at`, `expected_cash`, `counted_cash` are all null or all set;
+- CHECK `cash_shifts_amounts`: opening, expected and counted cash are not negative;
+- CHECK `cash_operations_amount`: `amount > 0`;
+- CHECK `cash_operations_payment_links`: `kind = 'payment'` exactly when `payment_id` and `order_id` are set;
+- CHECK `cash_operations_manual`: `cash_in` / `cash_out` have `method = 'cash'`, a `reason` of 1 to 200 characters and an idempotency key;
+- unique `payment_id` (one operation per payment); unique `idempotency_key` where not null.
+
+Every counter payment becomes a `payment` operation in the transaction of the sale, so the shift totals come from `cash_operations` alone: pos does not query `payments`. Order numbers come from `OrdersService.numbersByIds`, staff names from `UsersService.namesByIds` (a name not found shows as "Unknown"). The module registers the money source `pos` in `MoneySourceRegistry`: once a shift exists, the network currency is locked.
+
+## Locking
+
+[`CashShifts`](../../../apps/api/src/pos/cash-shifts.service.ts):
+
+- A sale takes the open shift row `FOR SHARE` (`lockOpenShift`), so sales run in parallel.
+- Close and cash in / out take it `FOR UPDATE`. Close waits for sales in flight; a sale that waited for a close re-reads the row, finds no open shift and gets `409 shift_not_open`.
+- Lock order in a sale: idempotency key, shift, stock rows. Close and cash operations lock only the shift, so there is no deadlock.
+- A waiting `FOR UPDATE` does not stop new `FOR SHARE` locks while other sales still hold theirs, so under a steady stream of overlapping sales a close can wait. At counter volumes (a sale holds the lock for milliseconds) this does not happen in practice; the e2e test `refuses a sale that waited for a close` covers the order of events.
+- `closed_at` and the `created_at` of operations are written with `clock_timestamp()` (not the transaction start), so "operation at or before `closed_at`" holds when a sale commits just before the close.
+- Two parallel opens: the unique index decides; the loser gets `409 shift_already_open`.
+
+## Idempotency
+
+- **Open, close:** guarded by state. A second open is `409 shift_already_open` with the open shift's id in the body (`shiftId`, an optional field of `ApiError`); a second close is `409 shift_closed`. The screen reloads the shift.
+- **Cash in / out:** header `Idempotency-Key` (a UUID, required), stored in `cash_operations.idempotency_key`. A repeat returns the stored operation (`201`), also after the shift closed. A key of another shift is `409 idempotency_key_reused`. A new key on a closed shift is `409 shift_closed`.
+- **Sale:** `POST /pos/sales` returns an earlier sale with the same key before it checks the shift, so a repeat after the close still returns the sale.
+
+## Rules
+
+- **Permission:** `pos:shifts` for every route (owner, admin, florist; not courier), see [roles](../identity/roles.md). Session only.
+- **Location scope:** `assertLocationAccess`. The list of a florist covers only their stores; `locationId` of another store is `403`.
+- **One open shift per store.** Several florists sell in the same shift. `opened_by` and `closed_by` record who opened and closed it (they may differ); every operation records its user.
+- **Open:** `openingCash >= 0`. Only an active store the user may access (`404` for a warehouse or an unknown id). The screen pre-fills the counted cash of `lastClosed`.
+- **Cash in / out:** `amount > 0`, `reason` 1 to 200 characters. A cash out above the expected cash is `409 insufficient_cash` (body `expectedCash`), so the expected cash never goes below zero.
+- **Close:** `countedCash >= 0`, `note` optional, trimmed, 1 to 500 characters when given. Any user with the permission at that store may close. The expected cash is computed under the lock and stored with the counted cash.
+- **A forgotten shift stays open.** Nothing closes it; it is closed before a new one is opened.
+- **A store deactivated later:** its shifts can still be read, listed and closed by id; `GET /pos/locations/{id}/shift` answers `404`.
+
+## API
+
+Tag `pos`, permission `pos:shifts`, `401` without a session. Money fields are strings of minor units.
+
+| Method | Path                                | What                                                                                                                                                                                               |
+| ------ | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/pos/locations/{locationId}/shift` | `{ current: CashShift or null, lastClosed: { closedAt, countedCash } or null }`; `403`, `404` (not an active store)                                                                                |
+| `POST` | `/pos/locations/{locationId}/shift` | body `{ openingCash }` → `201` `CashShift`; `400`, `403`, `404`, `409 shift_already_open`                                                                                                          |
+| `POST` | `/pos/shifts/{shiftId}/operations`  | header `Idempotency-Key`; body `{ kind: cash_in or cash_out, amount, reason }` → `201` `CashOperation`; `400`, `403`, `404`, `409` (`shift_closed`, `insufficient_cash`, `idempotency_key_reused`) |
+| `POST` | `/pos/shifts/{shiftId}/close`       | body `{ countedCash, note? }` → `200` `CashShift` (closed); `400`, `403`, `404`, `409 shift_closed`                                                                                                |
+| `GET`  | `/pos/shifts`                       | query `locationId?`, `state?` (`open` or `closed`), `limit?`, `cursor?` → cursor page of `CashShift`, newest first; omitted `locationId` means every store the user may access                     |
+| `GET`  | `/pos/shifts/{shiftId}`             | `CashShift`; `403`, `404`                                                                                                                                                                          |
+| `GET`  | `/pos/shifts/{shiftId}/operations`  | query `limit?`, `cursor?` → cursor page of `CashOperation`, newest first; `403`, `404`                                                                                                             |
+
+`POST /pos/sales` ([Quick sale](quick-sale.md#api)) gains `409 shift_not_open`.
+
+`CashShift`: `id`, `locationId`, `state` (`open` or `closed`), `openedAt`, `openedBy { id, name }`, `openingCash`, `closedAt`, `closedBy`, `countedCash`, `closeNote` (null while open) and `summary { cashPayments { count, amount }, cardPayments { count, amount }, cashIn, cashOut, expectedCash, difference }`. `difference` is null while open; `expectedCash` is live while open and the stored value once closed.
+
+`CashOperation`: `id`, `shiftId`, `kind`, `method`, `amount`, `reason`, `orderId`, `orderNumber` (payments only), `user { id, name }`, `createdAt`.
+
+## Invariants
+
+Checked by `pnpm db:verify` ([`invariants.ts`](../../../apps/api/src/seed/invariants.ts), list in [seed data](../platform/seed-data.md#invariants-pnpm-dbverify)):
+
+- `pos_payments_have_cash_operation`: every `pos_cash` / `pos_card` payment has exactly one `payment` operation with the same amount, order and method, in a shift of the order's store; every payment operation points at such a payment;
+- `cash_operations_inside_shift`: `opened_at <= created_at <= closed_at` (now while open, with the usual clock skew);
+- `closed_shift_expected_cash_adds_up`: a closed shift's `expected_cash` = opening + cash payments + cash in - cash out;
+- `shift_expected_cash_never_negative`: the running expected cash, in time order, never goes below zero.
+
+A dev database with POS sales made before POS-02 fails the first one: reseed it.
+
+## Decisions
+
+- **One drawer per store.** The simplest model that matches a small shop; the partial unique index enforces it.
+- **A counter sale needs an open shift,** for cash and for card, so no payment is outside a shift.
+- **pos owns the cash ledger.** `cash_operations` copies each counter payment, so totals need no query on `payments`. POS-05 (pay on pickup) and counter refunds (PAY-03) will add operations the same way.
+- **The difference is derived,** the expected cash is stored at close: the report of a closed shift never changes.
+- **Same permission for open, close and cash movements,** so a florist can run the drawer alone.
+
+## Not done yet
+
+- Fiscal shift on a software cash register (PRRO), X/Z fiscal reports: FSC-01 ([#73](https://github.com/DevAgassi/flower-network/issues/73)) will hook into open and close.
+- Blind close (hiding the expected cash until the count).
+- Several drawers per store, cash refunds (PAY-03), pay on pickup (POS-05, adds payment operations), a printed shift report.
+- Auto-closing forgotten shifts.

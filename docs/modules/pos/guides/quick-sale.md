@@ -7,7 +7,7 @@ audience: [owner, admin, florist]
 
 # Sell at the counter
 
-Open **POS** in the menu. Use it when a customer takes goods from the shelf and pays at once. The sale takes the goods off the stock of your store and counts in its revenue. You need the permission to sell; couriers do not have it.
+Open **POS** in the menu. Use it when a customer takes goods from the shelf and pays at once. The sale takes the goods off the stock of your store and counts in its revenue. You need the permission to sell; couriers do not have it. Selling needs an open cash shift of the store: see [Cash shifts](cash-shifts.md).
 
 ## Choose the store
 
@@ -40,3 +40,4 @@ The **Sale completed** panel shows the order number, the lines, the total, how i
 - **Not enough stock:** a message lists the products and the pieces that are available now. The ticket is updated to those numbers. Reduce the quantity or remove the line, then press **Complete sale** again.
 - **The sale could not be completed (connection lost):** the ticket is kept. Check the connection and press **Complete sale** again. Pressing it twice never sells twice: the same ticket makes one sale.
 - **A product is missing from the list:** the counter sells only what the online shop sells and what has a price. Ask an administrator to check the product and its price.
+- **The store has no open shift:** the sale is refused, with the message "The store has no open shift. Reload the page." or "The sale was not made: the store has no open shift". The ticket is kept. Open a shift as described in [Cash shifts](cash-shifts.md#open-a-shift), then press **Complete sale** again.

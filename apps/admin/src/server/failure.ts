@@ -25,7 +25,12 @@ export type ApiError =
   | 'imageTooLarge'
   | 'mediaLimitReached'
   | 'slotPassed'
-  | 'saleRejected';
+  | 'saleRejected'
+  | 'shiftNotOpen'
+  | 'shiftAlreadyOpen'
+  | 'shiftClosed'
+  | 'insufficientCash'
+  | 'idempotencyKeyReused';
 
 /** Errors a 409 can map to. */
 export type ConflictError = Exclude<

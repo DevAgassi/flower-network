@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { STAFF_ORDER_EVENTS } from '../orders/orders.contract.js';
 import {
+  cashOperationRequestSchema,
+  closeShiftRequestSchema,
   idempotencyKeySchema,
+  listShiftsQuerySchema,
+  openShiftRequestSchema,
   posProductsQuerySchema,
   posSaleRequestSchema,
 } from './pos.contract.js';
@@ -99,5 +103,114 @@ describe('posProductsQuerySchema', () => {
 describe('staff order events', () => {
   it('does not let staff send sell through /transitions', () => {
     expect(STAFF_ORDER_EVENTS).not.toContain('sell');
+  });
+});
+
+describe('openShiftRequestSchema', () => {
+  it('takes a non-negative opening cash as a bigint', () => {
+    expect(openShiftRequestSchema.parse({ openingCash: '0' })).toEqual({
+      openingCash: 0n,
+    });
+    expect(openShiftRequestSchema.parse({ openingCash: '50000' })).toEqual({
+      openingCash: 50000n,
+    });
+  });
+
+  it.each(['-1', '1.5', 'abc', ''])(
+    'refuses opening cash %j',
+    (openingCash) => {
+      expect(openShiftRequestSchema.safeParse({ openingCash }).success).toBe(
+        false,
+      );
+    },
+  );
+
+  it('needs the opening cash', () => {
+    expect(openShiftRequestSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe('closeShiftRequestSchema', () => {
+  it('takes the counted cash and an optional trimmed note', () => {
+    expect(closeShiftRequestSchema.parse({ countedCash: '740' })).toEqual({
+      countedCash: 740n,
+    });
+    expect(
+      closeShiftRequestSchema.parse({ countedCash: '0', note: ' short ' }),
+    ).toEqual({ countedCash: 0n, note: 'short' });
+  });
+
+  it('limits the note to 500 characters', () => {
+    const note = (n: number) => 'x'.repeat(n);
+    expect(
+      closeShiftRequestSchema.safeParse({ countedCash: '1', note: note(500) })
+        .success,
+    ).toBe(true);
+    expect(
+      closeShiftRequestSchema.safeParse({ countedCash: '1', note: note(501) })
+        .success,
+    ).toBe(false);
+  });
+
+  it('refuses a negative count', () => {
+    expect(
+      closeShiftRequestSchema.safeParse({ countedCash: '-5' }).success,
+    ).toBe(false);
+  });
+});
+
+describe('cashOperationRequestSchema', () => {
+  const op = (overrides: object = {}) => ({
+    kind: 'cash_out',
+    amount: '15000',
+    reason: 'Collection',
+    ...overrides,
+  });
+
+  it('parses a cash out', () => {
+    expect(cashOperationRequestSchema.parse(op())).toEqual({
+      kind: 'cash_out',
+      amount: 15000n,
+      reason: 'Collection',
+    });
+  });
+
+  it('refuses a zero amount and the payment kind', () => {
+    expect(
+      cashOperationRequestSchema.safeParse(op({ amount: '0' })).success,
+    ).toBe(false);
+    expect(
+      cashOperationRequestSchema.safeParse(op({ kind: 'payment' })).success,
+    ).toBe(false);
+  });
+
+  it('needs a reason of 1-200 characters', () => {
+    expect(
+      cashOperationRequestSchema.safeParse(op({ reason: '  ' })).success,
+    ).toBe(false);
+    expect(
+      cashOperationRequestSchema.safeParse(op({ reason: 'x'.repeat(200) }))
+        .success,
+    ).toBe(true);
+    expect(
+      cashOperationRequestSchema.safeParse(op({ reason: 'x'.repeat(201) }))
+        .success,
+    ).toBe(false);
+    expect(
+      cashOperationRequestSchema.safeParse(op({ reason: undefined })).success,
+    ).toBe(false);
+  });
+});
+
+describe('listShiftsQuerySchema', () => {
+  it('defaults the page size and takes the filters', () => {
+    expect(listShiftsQuerySchema.parse({})).toEqual({ limit: 50 });
+    expect(
+      listShiftsQuerySchema.parse({ locationId: LOCATION, state: 'open' }),
+    ).toEqual({ locationId: LOCATION, state: 'open', limit: 50 });
+  });
+
+  it('refuses an unknown state', () => {
+    expect(listShiftsQuerySchema.safeParse({ state: 'x' }).success).toBe(false);
   });
 });

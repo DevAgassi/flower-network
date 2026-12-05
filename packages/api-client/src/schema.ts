@@ -1905,7 +1905,7 @@ export interface paths {
         put?: never;
         /**
          * Sell at the counter
-         * @description One transaction: an order of channel `pos` with its lines, stock consumed (FIFO cost), a pickup shipment at the store, the counter payment for the whole total, the order `completed` and `paid`. Sells what the storefront sells (storefront-visible variants with a price). `expectedTotal` is what the customer was shown; a different computed total is `409` with code `pos_total_changed` and the new `total`, nothing written. The store must be an active store the user may access.
+         * @description One transaction: an order of channel `pos` with its lines, stock consumed (FIFO cost), a pickup shipment at the store, the counter payment for the whole total, the order `completed` and `paid`, and the payment written to the cash ledger of the open shift of the store (a store without an open shift cannot sell: `409` with code `shift_not_open`; a repeat of an earlier sale is still returned). Sells what the storefront sells (storefront-visible variants with a price). `expectedTotal` is what the customer was shown; a different computed total is `409` with code `pos_total_changed` and the new `total`, nothing written. The store must be an active store the user may access.
          */
         post: operations["Pos_sell"];
         delete?: never;
@@ -1926,6 +1926,111 @@ export interface paths {
          * @description Cursor page, newest variants first: storefront-visible variants with a selling price, with the pieces this store can sell now (`availableQty`, 0 is listed). `q` matches the product name or the SKU.
          */
         get: operations["Pos_products"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/locations/{locationId}/shift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The open cash shift of a store
+         * @description `current` is the open shift with its live totals (the X-report) or null; `lastClosed` is the last closed shift of the store (its counted cash pre-fills the next opening).
+         */
+        get: operations["Pos_currentShift"];
+        put?: never;
+        /**
+         * Open the cash shift of a store
+         * @description Starts the drawer with the counted opening cash. One open shift per store: a second open is `409` with code `shift_already_open` and the open shift id in `shiftId`.
+         */
+        post: operations["Pos_openShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/shifts/{shiftId}/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Operations of a cash shift, newest first
+         * @description Cursor page: counter payments (with the order number) and cash in / out.
+         */
+        get: operations["Pos_shiftOperations"];
+        put?: never;
+        /**
+         * Cash in or cash out of the drawer
+         * @description Cash put into (`cash_in`) or taken out of (`cash_out`) the drawer of an open shift, with a reason. A cash out larger than the expected cash is `409` with code `insufficient_cash`.
+         */
+        post: operations["Pos_addOperation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/shifts/{shiftId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a cash shift
+         * @description Stores the expected cash (computed under the shift lock, after sales in flight) and the counted cash; the response is the Z-report. Any user with access to the store may close.
+         */
+        post: operations["Pos_closeShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cash shifts, newest first
+         * @description Cursor page; limited to the stores the user works with (owner and admin: all).
+         */
+        get: operations["Pos_listShifts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/shifts/{shiftId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One cash shift with its totals */
+        get: operations["Pos_getShift"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2001,7 +2106,7 @@ export interface components {
          */
         StaffRole: "owner" | "admin" | "florist" | "courier";
         /** @enum {string} */
-        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "orders:fulfil" | "orders:cancel" | "pos:sell" | "settings:manage" | "promotions:manage";
+        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "orders:fulfil" | "orders:cancel" | "pos:sell" | "pos:shifts" | "settings:manage" | "promotions:manage";
         ApiError: {
             /** @example 401 */
             statusCode: number;
@@ -2016,6 +2121,13 @@ export interface components {
             code?: string;
             /** @description The computed total in minor units, set by the pos_total_changed conflict */
             total?: string;
+            /**
+             * Format: uuid
+             * @description The open shift, set by the shift_already_open conflict
+             */
+            shiftId?: string;
+            /** @description The expected cash in the drawer in minor units, set by the insufficient_cash conflict */
+            expectedCash?: string;
             /** @description Lines that are short, set by insufficient_stock and insufficient_batch_stock conflicts */
             items?: {
                 /** Format: uuid */
@@ -4558,6 +4670,126 @@ export interface components {
             kitType: components["schemas"]["KitType"];
             /** @description Pieces this store can sell now; a `made_to_order` bouquet: how many its components make */
             availableQty: number;
+        };
+        CurrentShift: {
+            current: components["schemas"]["CashShift"] | null;
+            /** @description The last closed shift of the store: pre-fills the next opening cash */
+            lastClosed: {
+                /** Format: date-time */
+                closedAt: string;
+                countedCash: components["schemas"]["MoneyAmount"];
+            } | null;
+        };
+        CashShift: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            locationId: string;
+            state: components["schemas"]["CashShiftState"];
+            /** Format: date-time */
+            openedAt: string;
+            openedBy: components["schemas"]["ShiftStaffRef"];
+            openingCash: components["schemas"]["MoneyAmount"];
+            /** Format: date-time */
+            closedAt: string | null;
+            closedBy: components["schemas"]["ShiftStaffRef"] | null;
+            countedCash: components["schemas"]["MoneyAmount"] | null;
+            closeNote: string | null;
+            summary: components["schemas"]["CashShiftSummary"];
+        };
+        /**
+         * @description `open` until the shift is closed
+         * @enum {string}
+         */
+        CashShiftState: "open" | "closed";
+        ShiftStaffRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        CashShiftSummary: {
+            cashPayments: components["schemas"]["ShiftPaymentTotal"];
+            cardPayments: components["schemas"]["ShiftPaymentTotal"];
+            cashIn: components["schemas"]["MoneyAmount"];
+            cashOut: components["schemas"]["MoneyAmount"];
+            /** @description Opening cash + cash payments + cash in - cash out: live while open, the stored value once closed */
+            expectedCash: components["schemas"]["MoneyAmount"];
+            /** @description Counted - expected (negative: a shortage); null while open */
+            difference: components["schemas"]["MoneyAmount"] | null;
+        };
+        ShiftPaymentTotal: {
+            count: number;
+            amount: components["schemas"]["MoneyAmount"];
+        };
+        OpenShiftRequest: {
+            /**
+             * @description The cash counted in the drawer at the start, minor units
+             * @example 12500
+             */
+            openingCash: string;
+        };
+        CashOperationRequest: {
+            /** @enum {string} */
+            kind: "cash_in" | "cash_out";
+            /**
+             * @description Positive amount in minor units
+             * @example 12500
+             */
+            amount: string;
+            /** @description Why the cash moved (change, collection, expense), 1–200 characters */
+            reason: string;
+        };
+        CashOperation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            shiftId: string;
+            kind: components["schemas"]["CashOperationKind"];
+            method: components["schemas"]["CashOperationMethod"];
+            amount: components["schemas"]["MoneyAmount"];
+            reason: string | null;
+            /** Format: uuid */
+            orderId: string | null;
+            /** @description Number of the sold order; payments only */
+            orderNumber: string | null;
+            user: components["schemas"]["ShiftStaffRef"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /**
+         * @description `payment`: a counter payment; `cash_in` / `cash_out`: cash put into or taken out of the drawer
+         * @enum {string}
+         */
+        CashOperationKind: "payment" | "cash_in" | "cash_out";
+        /**
+         * @description `cash` goes through the drawer, `card` through the terminal
+         * @enum {string}
+         */
+        CashOperationMethod: "cash" | "card";
+        CloseShiftRequest: {
+            /**
+             * @description The cash counted in the drawer at the end, minor units
+             * @example 12500
+             */
+            countedCash: string;
+            /** @description Why the count differs, up to 500 characters */
+            note?: string;
+        };
+        CashShiftPage: {
+            items: components["schemas"]["CashShift"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        CashOperationPage: {
+            items: components["schemas"]["CashOperation"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
         };
     };
     responses: never;
@@ -11702,7 +11934,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description `insufficient_stock` (the ledger body), items not for sale (the message names the variants), `pos_total_changed` (with `total`), or the key was used at another store */
+            /** @description `shift_not_open` (the store has no open cash shift), `insufficient_stock` (the ledger body), items not for sale (the message names the variants), `pos_total_changed` (with `total`), or the key was used at another store */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11769,6 +12001,464 @@ export interface operations {
                 };
             };
             /** @description Not an active store */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Pos_currentShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                locationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentShift"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description No access to the store
+             *
+             *     Requires the `pos:shifts` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not an active store */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Pos_openShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                locationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenShiftRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashShift"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description No access to the store
+             *
+             *     Requires the `pos:shifts` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not an active store */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `shift_already_open` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Pos_shiftOperations: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                shiftId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashOperationPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description No access to the store
+             *
+             *     Requires the `pos:shifts` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such shift */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Pos_addOperation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID per dialog, kept across retries. A repeat returns the first operation; a key used in another shift is `409` */
+                "Idempotency-Key": string;
+            };
+            path: {
+                shiftId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashOperationRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashOperation"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description No access to the store
+             *
+             *     Requires the `pos:shifts` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such shift */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `shift_closed`, `insufficient_cash`, or the key was used in another shift */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Pos_closeShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shiftId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseShiftRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashShift"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description No access to the store
+             *
+             *     Requires the `pos:shifts` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such shift */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `shift_closed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Pos_listShifts: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+                /** @description Only shifts of this store */
+                locationId?: string;
+                /** @description Only open or only closed shifts */
+                state?: "open" | "closed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashShiftPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description No access to the store
+             *
+             *     Requires the `pos:shifts` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Pos_getShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shiftId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashShift"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description No access to the store
+             *
+             *     Requires the `pos:shifts` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such shift */
             404: {
                 headers: {
                     [name: string]: unknown;

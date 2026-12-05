@@ -134,6 +134,7 @@ flowchart TB
     E_ADM_S4["ADM · Docs editing"]
     E_IAM_S4["IAM · Customer accounts, more"]
     E_NTF_S4["NTF · SMS & Viber"]
+    E_STF_S4["STF · Storefront resilience"]
     E_AI_S4["AI · Assistant"]
   end
 
@@ -145,7 +146,7 @@ flowchart TB
   classDef blocked fill:#fecaca,stroke:#b91c1c,color:#111827
 
   %% status:start
-  class E_PLT_S1,E_IAM_S1,E_LOC_S2,E_PLT_S2,E_CAT_S2,E_PRC_S2,E_INV_S2,E_ADM_S2,E_STF_S3,E_CRT_S3,E_ORD_S3,E_PAY_S3,E_FUL_S3,E_NTF_S3,E_IAM_S3,E_INV_S3,E_PRI_S3,E_PLT_S3,E_POS_S4,E_FSC_S4,E_ORD_S4,E_PAY_S4,E_ANL_S4,E_INV_S4,E_PLT_S4,E_ADM_S4,E_AI_S4,E_IAM_S4,E_NTF_S4 todo
+  class E_PLT_S1,E_IAM_S1,E_LOC_S2,E_PLT_S2,E_CAT_S2,E_PRC_S2,E_INV_S2,E_ADM_S2,E_STF_S3,E_CRT_S3,E_ORD_S3,E_PAY_S3,E_FUL_S3,E_NTF_S3,E_IAM_S3,E_INV_S3,E_PRI_S3,E_PLT_S3,E_POS_S4,E_FSC_S4,E_ORD_S4,E_PAY_S4,E_ANL_S4,E_INV_S4,E_PLT_S4,E_ADM_S4,E_AI_S4,E_IAM_S4,E_NTF_S4,E_STF_S4 todo
   %% status:end
 ```
 
@@ -182,6 +183,7 @@ flowchart TB
 | E_ADM_S4 | Docs editing | [#110](https://github.com/DevAgassi/flower-network/issues/110) |
 | E_IAM_S4 | Customer accounts, more | [#179](https://github.com/DevAgassi/flower-network/issues/179) |
 | E_NTF_S4 | SMS & Viber | [#180](https://github.com/DevAgassi/flower-network/issues/180) |
+| E_STF_S4 | Storefront resilience | [#192](https://github.com/DevAgassi/flower-network/issues/192) |
 | E_AI_S4 | Assistant | [#111](https://github.com/DevAgassi/flower-network/issues/111) |
 <!-- epics:end -->
 
@@ -269,7 +271,7 @@ The `Issue` column is filled in once the issue is created.
 | ID | Epic | Feature | Depends on | Status | Issue |
 |---|---|---|---|---|---|
 | POS-01 | E_POS_S4 | POS quick sale (orders channel `pos`) | ORD-02, IAM-02 | done | [#68](https://github.com/DevAgassi/flower-network/issues/68) |
-| POS-02 | E_POS_S4 | Cash shifts and cash operations | POS-01 | todo | [#69](https://github.com/DevAgassi/flower-network/issues/69) |
+| POS-02 | E_POS_S4 | Cash shifts and cash operations | POS-01 | done | [#69](https://github.com/DevAgassi/flower-network/issues/69) |
 | POS-03 | E_POS_S4 | Real-time online order feed (WebSocket / SSE) and assembling workflow | ORD-02, PLT-04 | todo | [#70](https://github.com/DevAgassi/flower-network/issues/70) |
 | POS-04 | E_POS_S4 | Custom bouquet at POS (components consumed from stock) | POS-01, INV-06 | todo | [#71](https://github.com/DevAgassi/flower-network/issues/71) |
 | POS-05 | E_POS_S4 | Pickup handover with pay-on-pickup | POS-01, ORD-03 | todo | [#72](https://github.com/DevAgassi/flower-network/issues/72) |
@@ -300,3 +302,4 @@ The `Issue` column is filled in once the issue is created.
 | IAM-06 | E_IAM_S4 | Saved delivery addresses and recipients in the customer account | IAM-03, FUL-04 | todo | [#184](https://github.com/DevAgassi/flower-network/issues/184) |
 | IAM-07 | E_IAM_S4 | Cart tied to the customer account (across devices) | IAM-03, CRT-01 | todo | [#185](https://github.com/DevAgassi/flower-network/issues/185) |
 | IAM-08 | E_IAM_S4 | Customers screen in the admin: list, search, orders | IAM-03, ADM-01 | todo | [#186](https://github.com/DevAgassi/flower-network/issues/186) |
+| STF-04 | E_STF_S4 | Storefront error page when the API is unreachable | STF-01 | todo | [#193](https://github.com/DevAgassi/flower-network/issues/193) |

@@ -37,6 +37,7 @@ import {
   orders,
 } from '../src/orders/orders.schema.js';
 import { payments } from '../src/payments/payments.schema.js';
+import { cashOperations, cashShifts } from '../src/pos/pos.schema.js';
 import { INVARIANTS } from '../src/seed/invariants.js';
 import { purgeStock, receiveStock } from './stock-helpers.js';
 
@@ -197,12 +198,31 @@ describe('POS quick sale (e2e)', () => {
     await staff('admin', 'admin', []);
     await staff('florist', 'florist', [SHOP]);
     await staff('courier', 'courier', [SHOP]);
+
+    // Counter sales need an open cash shift at the store (POS-02).
+    for (const id of [SHOP, OTHER_SHOP]) {
+      await as('owner')
+        .post(`/pos/locations/${id}/shift`, { openingCash: '0' })
+        .expect(201);
+    }
   });
 
   afterAll(async () => {
     if (!app) return;
     const locationIds = [SHOP, OTHER_SHOP, WAREHOUSE].filter(Boolean);
     if (locationIds.length) {
+      const shiftIds = (
+        await db
+          .select({ id: cashShifts.id })
+          .from(cashShifts)
+          .where(inArray(cashShifts.locationId, locationIds))
+      ).map((x) => x.id);
+      if (shiftIds.length) {
+        await db
+          .delete(cashOperations)
+          .where(inArray(cashOperations.shiftId, shiftIds));
+        await db.delete(cashShifts).where(inArray(cashShifts.id, shiftIds));
+      }
       const ours = (
         await db
           .select({ id: orders.id })
@@ -719,6 +739,7 @@ describe('POS quick sale (e2e)', () => {
         'order_payment_total_matches_payments',
         'state_changes_match_current',
         'state_changes_chain_continuous',
+        'pos_payments_have_cash_operation',
       ]) {
         const invariant = INVARIANTS.find((i) => i.name === name)!;
         const result = await db.execute<Record<string, unknown>>(

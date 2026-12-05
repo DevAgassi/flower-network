@@ -362,6 +362,16 @@ export class OrdersService implements OnModuleInit {
     return order ? this.view(tx, order) : null;
   }
 
+  /** Order numbers by order id (POS-02 shift reports); unknown ids are absent. */
+  async numbersByIds(ids: readonly string[]): Promise<Map<string, string>> {
+    if (!ids.length) return new Map();
+    const rows = await this.db
+      .select({ id: orders.id, number: orders.number })
+      .from(orders)
+      .where(inArray(orders.id, [...ids]));
+    return new Map(rows.map((r) => [r.id, r.number]));
+  }
+
   /**
    * Writes a counter sale in the caller's transaction (POS-01): an order of
    * channel `pos`, `placed`, with its lines, stock reserved and a pickup

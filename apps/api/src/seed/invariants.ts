@@ -797,6 +797,85 @@ export const INVARIANTS: readonly Invariant[] = [
     `,
   },
   {
+    name: 'pos_payments_have_cash_operation',
+    description:
+      'every counter payment (pos_cash / pos_card) has exactly one payment operation with the same amount and method, in a shift of the order store, and every payment operation points at such a payment (POS-02)',
+    query: sql`
+      select p.id as payment_id, p.order_id, 'operations: ' || (
+        select count(*) from cash_operations c where c.payment_id = p.id
+      ) as problem
+      from payments p
+      where p.method in ('pos_cash', 'pos_card')
+        and (select count(*) from cash_operations c where c.payment_id = p.id) <> 1
+      union all
+      select c.payment_id, c.order_id, 'operation does not match its payment'
+      from cash_operations c
+      left join payments p on p.id = c.payment_id
+      left join orders o on o.id = p.order_id
+      left join cash_shifts s on s.id = c.shift_id
+      where c.kind = 'payment' and (
+        p.id is null
+        or p.method not in ('pos_cash', 'pos_card')
+        or c.amount <> p.amount
+        or c.order_id <> p.order_id
+        or c.method::text <> case p.method::text
+          when 'pos_cash' then 'cash' else 'card' end
+        or s.location_id <> o.location_id
+      )
+    `,
+  },
+  {
+    name: 'cash_operations_inside_shift',
+    description:
+      'a cash operation lies inside its shift: opened_at <= created_at <= closed_at (now while the shift is open) (POS-02)',
+    query: sql`
+      select c.id as operation_id, c.shift_id, c.created_at, s.opened_at, s.closed_at
+      from cash_operations c
+      join cash_shifts s on s.id = c.shift_id
+      where c.created_at < s.opened_at - ${SKEW}
+        or c.created_at > coalesce(s.closed_at, now()) + ${SKEW}
+    `,
+  },
+  {
+    name: 'closed_shift_expected_cash_adds_up',
+    description:
+      'a closed shift stores expected_cash = opening cash + cash payments + cash in - cash out (POS-02)',
+    query: sql`
+      select s.id as shift_id, s.expected_cash, s.opening_cash + t.net as computed
+      from cash_shifts s
+      cross join lateral (
+        select coalesce(sum(case
+          when (c.kind = 'payment' and c.method = 'cash') or c.kind = 'cash_in'
+            then c.amount
+          when c.kind = 'cash_out' then -c.amount
+          else 0 end), 0) as net
+        from cash_operations c where c.shift_id = s.id
+      ) t
+      where s.closed_at is not null and s.expected_cash <> s.opening_cash + t.net
+    `,
+  },
+  {
+    name: 'shift_expected_cash_never_negative',
+    description:
+      'the running expected cash of a shift (operations in time order) never goes below zero (POS-02)',
+    query: sql`
+      select shift_id, id as operation_id, running
+      from (
+        select c.shift_id, c.id,
+          s.opening_cash + sum(case
+            when (c.kind = 'payment' and c.method = 'cash') or c.kind = 'cash_in'
+              then c.amount
+            when c.kind = 'cash_out' then -c.amount
+            else 0 end) over (
+              partition by c.shift_id order by c.created_at, c.id
+            ) as running
+        from cash_operations c
+        join cash_shifts s on s.id = c.shift_id
+      ) r
+      where running < 0
+    `,
+  },
+  {
     name: 'online_orders_have_contact',
     description:
       'an online order has the name and phone of its buyer (POS-01 made them nullable for pos orders)',

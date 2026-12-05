@@ -93,6 +93,9 @@ export const completePosSale = createServerFn({ method: 'POST' })
       ) {
         return { ok: false, error: 'totalChanged', total: error.total };
       }
+      if (response.status === 409 && error?.code === 'shift_not_open') {
+        return { ok: false, error: 'shiftNotOpen' };
+      }
       // A 409 is short stock, a variant not for sale or a key used at another store.
       return stockFailure(response, error, 'saleRejected');
     },
