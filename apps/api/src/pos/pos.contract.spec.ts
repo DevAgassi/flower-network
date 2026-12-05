@@ -9,6 +9,7 @@ import {
   posHandoverRequestSchema,
   posPickupsQuerySchema,
   posProductsQuerySchema,
+  posQueueQuerySchema,
   posSaleRequestSchema,
 } from './pos.contract.js';
 
@@ -258,5 +259,20 @@ describe('posPickupsQuerySchema', () => {
     expect(
       posPickupsQuerySchema.safeParse({ q: 'x'.repeat(100) }).success,
     ).toBe(true);
+  });
+});
+
+describe('posQueueQuerySchema', () => {
+  it('defaults to every queue state and the default page size', () => {
+    expect(posQueueQuerySchema.parse({})).toEqual({ limit: 50 });
+  });
+
+  it('accepts the three queue states only', () => {
+    for (const state of ['confirmed', 'assembling', 'in_delivery']) {
+      expect(posQueueQuerySchema.parse({ state }).state).toBe(state);
+    }
+    for (const state of ['placed', 'ready_for_pickup', 'completed', '']) {
+      expect(posQueueQuerySchema.safeParse({ state }).success).toBe(false);
+    }
   });
 });

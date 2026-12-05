@@ -40,7 +40,7 @@ src/
   config/                 environment schema and AppConfigModule
   database/               DatabaseModule, schema registry
   outbox/                 AppOutboxModule, inbox retention
-  redis/                  RedisModule (shared ioredis client)
+  redis/                  RedisModule (shared ioredis client; the POS feed adds a pub/sub subscriber, see pos/order-feed.md)
   identity/               staff users, sign-in, sessions, global AuthGuard
   observability/          tracing (OpenTelemetry), logging (pino), metrics (Prometheus)
   openapi/                OpenAPI document builder, /docs, generator for openapi.json

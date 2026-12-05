@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { useFormatMoney } from '@flower/i18n/react';
 import { useTranslations } from 'use-intl';
+import { OrderQueue } from '#/components/pos/order-queue';
 import { PickupDesk } from '#/components/pos/pickup-desk';
 import { ShiftBar } from '#/components/shifts/shift-bar';
 import { DocumentError } from '#/components/documents/document-error';
@@ -39,6 +40,8 @@ import {
   posSearchSchema,
   resolveStore,
 } from '#/pos/search';
+import { usePosCounts } from '#/pos/use-pos-counts';
+import { PICKUPS_COUNT_KEY, usePosFeed } from '#/pos/use-pos-feed';
 import {
   type Change,
   type TicketLine,
@@ -182,6 +185,9 @@ function StoreDesk({
     void queryClient.invalidateQueries({ queryKey: shiftKey });
   }
 
+  const feed = usePosFeed(storeId);
+  const counts = usePosCounts(storeId);
+
   const sale = (
     <Counter
       storeId={storeId}
@@ -199,6 +205,18 @@ function StoreDesk({
   // Both tabs stay mounted: switching must not drop the ticket or the open order.
   const tabs = (shiftOpen: boolean | null) => (
     <>
+      <p className="text-muted-foreground text-sm" role="status">
+        {feed.status === 'live'
+          ? pos('orders.feed.live')
+          : pos('orders.feed.reconnecting')}
+      </p>
+      {feed.newOrder !== null && (
+        <Alert role="status">
+          <AlertDescription>
+            {pos('orders.feed.newOrder', { number: feed.newOrder })}
+          </AlertDescription>
+        </Alert>
+      )}
       <div role="tablist" aria-label={pos('tabs.label')} className="flex gap-2">
         {POS_TABS.map((option) => (
           <Button
@@ -210,7 +228,17 @@ function StoreDesk({
             variant={tab === option ? 'default' : 'outline'}
             onClick={() => onTabChange(option)}
           >
-            {pos(`tabs.${option}`)}
+            {option === 'orders' && counts.orders !== null
+              ? pos('tabs.withCount', {
+                  label: pos('tabs.orders'),
+                  count: counts.orders,
+                })
+              : option === 'pickups' && counts.pickups !== null
+                ? pos('tabs.withCount', {
+                    label: pos('tabs.pickups'),
+                    count: counts.pickups,
+                  })
+                : pos(`tabs.${option}`)}
           </Button>
         ))}
       </div>
@@ -240,8 +268,21 @@ function StoreDesk({
             setSaleRefused(true);
             reload();
           }}
-          onHandedOver={reload}
+          onHandedOver={() => {
+            reload();
+            void queryClient.invalidateQueries({
+              queryKey: [PICKUPS_COUNT_KEY, storeId],
+            });
+          }}
         />
+      </div>
+      <div
+        role="tabpanel"
+        id="pos-panel-orders"
+        aria-labelledby="pos-tab-orders"
+        hidden={tab !== 'orders'}
+      >
+        <OrderQueue storeId={storeId} />
       </div>
     </>
   );

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { kitTypeSchema } from '../catalog/catalog.contract.js';
 import { moneyAmount, moneyInput } from '../openapi/money.contract.js';
+import { shipmentMethodSchema } from '../fulfillment/fulfillment.contract.js';
 import { pageSchema, paginationQuery } from '../openapi/pagination.contract.js';
 import {
   orderNumberSchema,
@@ -315,6 +316,69 @@ export const posPickupPageSchema = pageSchema(posPickupSchema, 'PosPickupPage');
 export type PosPickupPageDto = z.infer<typeof posPickupPageSchema>;
 
 export const pickupNumberSchema = orderNumberSchema;
+
+// --- Order queue and feed (POS-03) ---
+
+export const posQueueStateSchema = z
+  .enum(['confirmed', 'assembling', 'in_delivery'])
+  .meta({
+    id: 'PosQueueState',
+    description:
+      'Order states the counter queue shows: `confirmed` (new), `assembling`, `in_delivery` (with the courier)',
+  });
+
+export const posQueueQuerySchema = z.object({
+  ...paginationQuery,
+  state: posQueueStateSchema.optional().meta({
+    description: 'Only orders in this state; omit for all three',
+  }),
+});
+export type PosQueueQuery = z.infer<typeof posQueueQuerySchema>;
+
+export const posQueueOrderSchema = z
+  .object({
+    number: orderNumberSchema,
+    state: posQueueStateSchema,
+    shipmentMethod: shipmentMethodSchema,
+    slotStart: z.iso.datetime().nullable().meta({
+      description: 'Courier delivery window start; null without a slot',
+    }),
+    slotEnd: z.iso.datetime().nullable(),
+    paymentMethod: orderPaymentMethodSchema,
+    paymentState: orderPaymentStateSchema,
+    contactName: z.string().nullable(),
+    recipientName: z.string().nullable().meta({
+      description: 'Who receives the order; null without a recipient',
+    }),
+    isAnonymous: z.boolean().meta({
+      description: 'The recipient is not told who sent the order',
+    }),
+    itemCount: z.number().int().min(0).meta({
+      description: 'Number of order lines (not pieces)',
+    }),
+    placedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'PosQueueOrder' });
+export type PosQueueOrderDto = z.infer<typeof posQueueOrderSchema>;
+
+export const posQueuePageSchema = pageSchema(
+  posQueueOrderSchema,
+  'PosQueuePage',
+);
+export type PosQueuePageDto = z.infer<typeof posQueuePageSchema>;
+
+/** Data of an `order` event of the feed. */
+export const posFeedEventSchema = z
+  .object({
+    number: orderNumberSchema,
+    event: z.string().meta({ description: 'The order event that fired' }),
+    previousState: z.string(),
+    state: z.string(),
+    shipmentMethod: shipmentMethodSchema.nullable(),
+    occurredAt: z.iso.datetime(),
+  })
+  .meta({ id: 'PosFeedEvent' });
+export type PosFeedEventDto = z.infer<typeof posFeedEventSchema>;
 
 export const posHandoverRequestSchema = z
   .object({

@@ -1,9 +1,11 @@
 import {
   ConflictException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { Outbox } from '@nestjs/outbox';
 import { eq } from 'drizzle-orm';
 import { StockReservations } from '../inventory/stock-reservations.service.js';
 import { LocationsService } from '../locations/locations.service.js';
@@ -16,8 +18,13 @@ import {
   type PaymentEvent,
   SHIPMENT_EVENT_OF,
 } from './order-state-machine.js';
+import type { AppOutbox } from '../outbox/outbox.module.js';
 import { Promotions } from '../pricing/promotions.service.js';
 import { StateChanges } from '../state-changes/state-changes.service.js';
+import {
+  ORDER_STATE_CHANGED_TOPIC,
+  type OrderStateChangedPayload,
+} from './order-events.js';
 import { OrderNotifier } from './order-notifier.service.js';
 import { OrderUpdater } from './order-updater.service.js';
 import { type OrderRow, orderItems, orders } from './orders.schema.js';
@@ -63,6 +70,7 @@ export class OrderTransitions {
     private readonly stateChanges: StateChanges,
     private readonly updater: OrderUpdater,
     private readonly notifier: OrderNotifier,
+    @Inject(Outbox) private readonly outbox: AppOutbox,
   ) {}
 
   /**
@@ -143,6 +151,25 @@ export class OrderTransitions {
       previousState: order.state,
       actor,
     });
+    if (order.channel !== 'pos') {
+      // POS-03: counter sales never wait in a queue, so they publish nothing.
+      const payload: OrderStateChangedPayload = {
+        orderId,
+        number: order.number,
+        locationId: order.locationId,
+        channel: order.channel,
+        event,
+        previousState: order.state,
+        state: to,
+        shipmentMethod: method,
+        occurredAt: new Date().toISOString(),
+      };
+      await this.outbox.add(tx, {
+        topic: ORDER_STATE_CHANGED_TOPIC,
+        key: orderId,
+        payload,
+      });
+    }
     if (event === 'cancel' || event === 'expire_pickup') {
       await this.reservations.release(tx, source);
       await this.promotions.release(tx, orderId);

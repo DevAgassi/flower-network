@@ -84,6 +84,8 @@ The instrumentations patch libraries as they load, so anything imported earlier 
 | `outbox_messages_retried_total`                                                                     | counter   | `topic`                     | process running the relay    |
 | `outbox_messages_dead_lettered_total`                                                               | counter   | `topic`, `reason`           | process running the relay    |
 | `outbox_leases_lost_total`                                                                          | counter   | —                           | process running the relay    |
+| `pos_feed_streams`                                                                                  | gauge     | —                           | API (open POS feed streams)  |
+| `pos_feed_events_total`                                                                             | counter   | —                           | API (events sent to streams) |
 | `outbox_messages_pending`, `outbox_dead_letters`, `outbox_lag_seconds`, `outbox_messages_in_flight` | gauge     | —                           | only where `OUTBOX_RELAY=on` |
 
 - `route` is the matched pattern (`/orders/:id`), never the raw URL; unmatched requests are `unmatched`. This keeps the number of series bounded.

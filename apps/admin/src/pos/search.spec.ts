@@ -16,6 +16,15 @@ describe('posSearchSchema', () => {
   });
 });
 
+describe('tab', () => {
+  it('keeps the three tabs and drops an unknown one', () => {
+    for (const tab of ['sale', 'pickups', 'orders']) {
+      expect(posSearchSchema.parse({ tab }).tab).toBe(tab);
+    }
+    expect(posSearchSchema.parse({ tab: 'nope' }).tab).toBeUndefined();
+  });
+});
+
 describe('resolveStore', () => {
   const stores = [{ id: A }, { id: B }];
 

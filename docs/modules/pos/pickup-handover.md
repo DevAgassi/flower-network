@@ -7,7 +7,7 @@ audience: [developer]
 
 # Pickup handover
 
-Giving a ready pickup order to the customer at the counter. An order paid in the store (`payment_method = in_store`) is paid here, in the open [cash shift](cash-shifts.md), in the same transaction that hands the goods over. An order paid online is handed over without money. Overview: [POS module](README.md). Staff steps: [Hand over a pickup order](guides/pickup-handover.md).
+Giving a ready pickup order to the customer at the counter. An order paid in the store (`payment_method = in_store`) is paid here, in the open [cash shift](cash-shifts.md), in the same transaction that hands the goods over. An order paid online is handed over without money. Making an order ready (assembling on the POS screen) is in the [order feed](order-feed.md). Overview: [POS module](README.md). Staff steps: [Hand over a pickup order](guides/pickup-handover.md).
 
 ## Flow
 
@@ -113,6 +113,5 @@ A dev database with pickups completed unpaid before POS-05 fails the first one: 
 ## Not done yet
 
 - The seed places no online orders, so it hands nothing over: PLT-21 (Seed: online orders through checkout) will hand over in-store pickups through `PosHandovers`.
-- Handing over an order that is not ready, assembling on the POS screen: POS-03 ([#70](https://github.com/DevAgassi/flower-network/issues/70)).
 - Re-opening a `pickup_expired` order, split or partial payment, a tip, discounts at the handover.
 - Fiscal receipt (FSC-01), refunds (PAY-03, ORD-04).

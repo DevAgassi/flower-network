@@ -154,7 +154,7 @@ The machine lives with the shipment, in [Fulfillment](../fulfillment/shipments.m
    - `sell` consumes the reservations with movement type `sale_pos` (FIFO) and fills the line costs, like `complete` does with `sale_online`; `OrderTransitions` refuses it unless the order is of channel `pos` and `paid` (`409`);
    - the goods leaving the store post the sale: `complete` of a pickup order and `dispatch` of a courier order consume the reservations (`sale_online`, FIFO) and fill `order_items.cost` and `unit_cost` (the cost divided by `qty`, rounded half up). `complete` of a courier order posts nothing. Short physical stock → `409`, the transition is not applied.
 
-`actor` is the staff user id, `null` for the system. Step 4 also writes the [history](#state-history) rows (ORD-05) in the same transaction; after it, step 6 calls [`OrderNotifier`](#customer-emails) in the same transaction. No outbox event of its own is published yet (POS-03).
+`actor` is the staff user id, `null` for the system. Step 4 also writes the [history](#state-history) rows (ORD-05) in the same transaction; after it, step 6 calls [`OrderNotifier`](#customer-emails) in the same transaction. The same transaction adds the outbox message `orders.state-changed` (key: the order id; not for channel `pos`) with the order, the event, both states and the shipment method; the POS order feed reads it: [Order feed](../pos/order-feed.md#the-event-ordersstate-changed).
 
 Payments reach the order only through three more methods (PAY-01), all in the caller's transaction:
 
@@ -235,7 +235,7 @@ Migration `0030_state_changes.sql` writes one creation row per existing order (`
 | No pagination                                 | bounded per order                                                                       |
 | Backfill instead of tolerant invariants       | no entity without history, the invariants stay strict                                   |
 
-Not done: outbox events on a transition (POS-03), an admin screen for the history (proposed ADM-08), the `return` entity (ORD-04), a reason text, a customer actor (IAM-03).
+Not done: an admin screen for the history (proposed ADM-08), the `return` entity (ORD-04), a reason text, a customer actor (IAM-03).
 
 ## Pickup expiry
 

@@ -216,6 +216,40 @@ export class ShipmentsService {
   }
 
   /**
+   * Method, slot window and recipient of each order's shipment (POS-03);
+   * orders without a shipment are absent.
+   */
+  async queueDataForOrders(
+    db: Database | Transaction,
+    orderIds: readonly string[],
+  ): Promise<
+    Map<
+      string,
+      {
+        method: ShipmentMethod;
+        slotStart: Date | null;
+        slotEnd: Date | null;
+        recipientName: string | null;
+        isAnonymous: boolean;
+      }
+    >
+  > {
+    if (!orderIds.length) return new Map();
+    const rows = await db
+      .select({
+        orderId: shipments.orderId,
+        method: shipments.method,
+        slotStart: shipments.slotStart,
+        slotEnd: shipments.slotEnd,
+        recipientName: shipments.recipientName,
+        isAnonymous: shipments.isAnonymous,
+      })
+      .from(shipments)
+      .where(inArray(shipments.orderId, [...orderIds]));
+    return new Map(rows.map(({ orderId, ...r }) => [orderId, r]));
+  }
+
+  /**
    * Ids of the orders whose pickup shipment at the store has a recipient
    * matching the search (POS-05): `namePattern` is an `ilike` pattern for the
    * name, `phoneDigits` (when given) is contained in the digits of the phone.
