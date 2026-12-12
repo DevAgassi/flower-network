@@ -24,5 +24,5 @@
     "ANL": { "name": "analytics", "color": "4f46e5" },
     "AI": { "name": "ai", "color": "0f766e" }
   },
-  "links": [{ "label": "init.md", "path": "init.md" }]
+  "links": [{ "label": "docs", "path": "docs/README.md" }]
 }

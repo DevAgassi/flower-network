@@ -7,11 +7,15 @@ audience: [developer]
 
 # Pricing
 
-The one place that turns cart or order lines and adjustments into money totals. Sums are computed only here (rule §8.8), so the cart and the order show identical numbers for identical input. The calculator is an internal service; promotions (PRI-02) add tables, a staff API and cart coupon routes.
+The one place that turns cart or order lines and adjustments into money totals. Sums are computed only here (rule §8.8, [CLAUDE.md](../../../CLAUDE.md)), so the cart and the order show identical numbers for identical input. The calculator is an internal service; promotions (PRI-02) add tables, a staff API and cart coupon routes.
 
 Staff manage promotions in the admin ([guide](guides/promotions.md), PRI-03).
 
-Roadmap: PRI-01 ([#83](https://github.com/DevAgassi/flower-network/issues/83)); PRI-02 ([#84](https://github.com/DevAgassi/flower-network/issues/84)), PRI-03 ([#175](https://github.com/DevAgassi/flower-network/issues/175)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §4.5](../../../init.md)
+Roadmap: PRI-01 ([#83](https://github.com/DevAgassi/flower-network/issues/83)); PRI-02 ([#84](https://github.com/DevAgassi/flower-network/issues/84)), PRI-03 ([#175](https://github.com/DevAgassi/flower-network/issues/175)) in [ROADMAP.md](../../../ROADMAP.md)
+
+## Data model
+
+The calculator has no tables. Promotions add five ([details](promotions.md)): `promotions`, `promotion_rules` (conditions: amount, product, taxon, store), `promotion_actions` (discount on the order or on lines, free delivery), `coupon_codes`, `promotion_redemptions`. The amounts it computes are stored by [orders](../orders/orders.md#tables) in `order_items`, `order_adjustments` and the order's totals.
 
 ## Pieces
 

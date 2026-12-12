@@ -9,6 +9,16 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+## 2026-12-12 · The spec promised `H…` numbers for shipments (PLT-14)
+
+**Symptom.** The design document said documents have a human-readable `number` and listed `H…` for shipments. The `shipments` table has none.
+
+**Cause.** The rule was written for all documents up front; shipments are never shown to customers on their own, so the column was not needed in FUL-01.
+
+**Fix.** [Shipments](shipments.md) describes the table as built: a shipment is addressed through its order's `number`.
+
+**Lesson.** Add a public number to a table only when something outside the system has to quote it.
+
 ## 2026-11-30 · The seed could not find DeliveryZonesService (FUL-02)
 
 **Symptom.** `pnpm db:seed` failed with `Nest could not find DeliveryZonesService element`.

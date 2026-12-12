@@ -21,7 +21,7 @@ export const stateChangeEntity = pgEnum('state_change_entity', [
 export type StateChangeField = 'state' | 'payment_state';
 
 /**
- * One transition of one state machine of one entity (init.md §4.1). Written
+ * One transition of one state machine of one entity (docs/modules/platform/database.md, Conventions). Written
  * in the transaction of the change, by `StateChanges.record` only.
  */
 export const stateChanges = pgTable(

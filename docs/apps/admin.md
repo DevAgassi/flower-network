@@ -7,7 +7,7 @@ audience: [developer]
 
 # Admin (`apps/admin`)
 
-TanStack Start 1 on Vite with Nitro 3: the staff admin panel, and later the florist POS ([ADR-14](../../init.md)). It is a separate app from the storefront ([Web](web.md)), so a storefront overload or deploy never takes the admin and the till down, and the admin can be closed off on its own (subdomain, VPN). Tailwind CSS 4, shadcn/ui components, TanStack Query and Router. Module: [admin-ui](../modules/admin-ui/README.md).
+TanStack Start 1 on Vite with Nitro 3: the staff admin panel, and later the florist POS ([ADR-14](../decisions/ADR-014-admin-app.md)). It is a separate app from the storefront ([Web](web.md)), so a storefront overload or deploy never takes the admin and the till down, and the admin can be closed off on its own (subdomain, VPN). Tailwind CSS 4, shadcn/ui components, TanStack Query and Router. Module: [admin-ui](../modules/admin-ui/README.md).
 
 ## SPA mode with its own server
 

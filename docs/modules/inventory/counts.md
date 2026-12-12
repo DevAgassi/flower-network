@@ -13,7 +13,7 @@ Issue: [#46](https://github.com/DevAgassi/flower-network/issues/46). A stock cou
 
 **`stock_counts`** — `id` (UUIDv7), `number`, `status`, `location_id`, `note`, `counted_at`, `shortage_cost`, `surplus_cost`, `created_by`, `posted_by`, `posted_at`, `cancelled_at`, `created_at`, `updated_at`.
 
-- `number` is an identity column (`generated always`, unique). The API shows it as `SC-<n>` (init.md §4.1). Numbers may have gaps.
+- `number` is an identity column (`generated always`, unique). The API shows it as `SC-<n>` ([database conventions](../platform/database.md#conventions)). Numbers may have gaps.
 - `status`: `draft`, `posted`, `cancelled`.
 - `counted_at` is when the lines were last saved, the moment the expected quantities were taken (see [Expected quantity](#expected-quantity)).
 - `note` is optional, 1…2000 characters after trimming.
@@ -87,7 +87,7 @@ Found pieces most likely belong to a recent delivery that was miscounted. A cost
 
 ### Idempotency
 
-Posting a posted count answers `200` with the same document and writes nothing. The draft id is the idempotency key (init.md §8.7), so two parallel posts write the movements once. Cancelling a cancelled count is also a `200` no-op.
+Posting a posted count answers `200` with the same document and writes nothing. The draft id is the idempotency key ([CLAUDE.md](../../../CLAUDE.md)), so two parallel posts write the movements once. Cancelling a cancelled count is also a `200` no-op.
 
 ## Validation
 

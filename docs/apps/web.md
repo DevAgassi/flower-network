@@ -7,7 +7,7 @@ audience: [developer]
 
 # Web (`apps/web`)
 
-TanStack Start 1 on Vite with Nitro 3 as the server: the storefront. The admin panel and the florist POS (`/pos`) are a separate app, [`apps/admin`](admin.md), from ADM-01 ([ADR-14](../../init.md)), so the storefront and the admin deploy and fail independently. Tailwind CSS 4, shadcn/ui components, TanStack Query, Router and Table.
+TanStack Start 1 on Vite with Nitro 3 as the server: the storefront. The admin panel and the florist POS (`/pos`) are a separate app, [`apps/admin`](admin.md), from ADM-01 ([ADR-14](../decisions/ADR-014-admin-app.md)), so the storefront and the admin deploy and fail independently. Tailwind CSS 4, shadcn/ui components, TanStack Query, Router and Table.
 
 ## Source layout
 
@@ -36,7 +36,7 @@ Server functions (`createServerFn`) call the API through `apiClient()` from [`li
 
 ## Rules
 
-- URL search params are the single source of truth for catalog filters, pagination and the selected shop (init.md §8).
+- URL search params are the single source of truth for catalog filters, pagination and the selected shop ([CLAUDE.md](../../CLAUDE.md)).
 - `env.server.ts` is never imported from client code. Shared server-only helpers live in `*.server.ts` files, never as extra exports of a `*.functions.ts` file ([journal](../modules/storefront/journal.md)).
 - Leaflet touches `window`: the delivery map imports it dynamically inside `useEffect`, so it only loads on the client.
 - Imports inside the app use the `#/` alias for `src/`.

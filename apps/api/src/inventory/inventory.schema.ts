@@ -17,7 +17,7 @@ import { productVariants } from '../catalog/catalog.schema.js';
 import { users } from '../identity/identity.schema.js';
 import { locations } from '../locations/locations.schema.js';
 
-/** Why physical stock changed (init.md §4.3). The sign of `qty` follows the type. */
+/** Why physical stock changed (docs/modules/inventory/ledger.md). The sign of `qty` follows the type. */
 export const stockMovementType = pgEnum('stock_movement_type', [
   'receipt',
   'sale_online',
@@ -92,7 +92,7 @@ export const locationStocks = pgTable(
 
 /**
  * The ledger: one immutable row per change of physical stock, the source of
- * truth for `location_stocks.physical_qty` (init.md §2.5). Never updated or
+ * truth for `location_stocks.physical_qty` (docs/architecture.md, stock ledger). Never updated or
  * deleted.
  */
 export const stockMovements = pgTable(
@@ -144,7 +144,7 @@ export const stockMovements = pgTable(
 
 /**
  * Pieces of one variant that entered one location by one incoming movement,
- * at one unit cost (init.md §4.3). Outgoing movements take pieces from the
+ * at one unit cost (docs/modules/inventory/batches.md). Outgoing movements take pieces from the
  * open batches of their key in FIFO order `(received_at, id)`. Written only by
  * `StockLedger`, under the `location_stocks` row lock of the same key, so
  * batches need no locks of their own. Invariant per key:

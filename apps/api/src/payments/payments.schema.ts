@@ -16,7 +16,7 @@ import { v7 as uuidv7 } from 'uuid';
 import { orders } from '../orders/orders.schema.js';
 
 /**
- * How one payment was made (init.md §4.6). Online orders pay by
+ * How one payment was made (docs/modules/payments/payments.md). Online orders pay by
  * `online_card`; the POS ones (POS-01, POS-05) by cash or card at the counter.
  */
 export const paymentMethod = pgEnum('payment_method', [

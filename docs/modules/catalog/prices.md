@@ -20,7 +20,7 @@ The selling price of a variant: what a customer pays for one piece before discou
 | Only sellable variants carry a price    | `CatalogService` under the product lock; `db:verify` `prices_only_on_sellable` |
 
 - `amount` is `bigint` in **minor units of the network currency** ([network settings](../platform/settings.md)). There is no `currency` column: one network has one currency.
-- No history: an order line keeps its own snapshot of the price (init.md §4.5).
+- No history: an order line keeps its own snapshot of the price (see [orders](../orders/README.md)).
 - A soft-deleted variant keeps its row; it is never returned.
 
 ## Rules

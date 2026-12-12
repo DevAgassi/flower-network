@@ -60,7 +60,7 @@ Problems with tooling, the board and the workflow. Newest first. Entries are not
 ### Generated issues were almost empty
 
 - **When:** 2026-11-15 · PLT-04 (#26)
-- **Symptom:** an issue held only a title and links to `init.md`; the feature was unclear without reading the spec.
+- **Symptom:** an issue held only a title and links to the spec; the feature was unclear without reading the spec.
 - **Cause:** `gh roadmap sync` generates issues from one line of the registry.
 - **Fix:** before a feature starts, its issue body is rewritten in detail ([Workflow → Refine the issue](workflow.md#2-refine-the-issue-before-starting)).
 - **Lesson:** the issue is the brief; it has to stand on its own.
@@ -78,7 +78,7 @@ Problems with tooling, the board and the workflow. Newest first. Entries are not
 - **When:** 2026-11-15
 - **Symptom:** `gh roadmap sync` could not read the feature registry after formatting.
 - **Cause:** Prettier pads and realigns Markdown tables.
-- **Fix:** `ROADMAP.md` and `init.md` are listed in [.prettierignore](../../.prettierignore).
+- **Fix:** `ROADMAP.md` and the spec were listed in [.prettierignore](../../.prettierignore).
 - **Lesson:** files parsed by tools are excluded from formatters.
 
 ### GitHub Projects rejected the field name "Type"

@@ -9,7 +9,7 @@ audience: [developer]
 
 The directory of the network's physical places: **stores** (sell at the counter, hand out pickups) and central **warehouses** (receive goods, send transfers), with addresses, coordinates and weekly opening hours. Everything that happens somewhere — stock, staff, cash shifts, shipments — points at a location.
 
-Roadmap: LOC-01 ([#33](https://github.com/DevAgassi/flower-network/issues/33)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §4.3](../../../init.md)
+Roadmap: LOC-01 ([#33](https://github.com/DevAgassi/flower-network/issues/33)) in [ROADMAP.md](../../../ROADMAP.md)
 
 ## Pieces
 
@@ -32,6 +32,15 @@ flowchart LR
 
 - Data: `locations` and `location_hours`. Only this module reads or writes them; other modules call `LocationsService`. Tables of other modules may reference `locations.id` with a foreign key (`staff_locations` does).
 - Events: none yet.
+
+## Data model
+
+| Table            | Holds                                                     | Details                        |
+| ---------------- | --------------------------------------------------------- | ------------------------------ |
+| `locations`      | stores and warehouses: kind, status, address, coordinates | [Locations](locations.md#data) |
+| `location_hours` | weekly opening hours, one interval per weekday            | [Locations](locations.md#data) |
+
+Stock per location lives in [inventory](../inventory/README.md) (`location_stocks`).
 
 ## Guides
 

@@ -7,9 +7,9 @@ audience: [developer]
 
 # Admin UI
 
-The staff-facing screens of the network, served by the separate app `apps/admin` ([ADR-14](../../../init.md)): sign-in, the layout with navigation that shows each role only what it may use, staff management, and the catalog (products, variants, options, category trees) locations, stock and procurement (suppliers, goods receipts) screens, the stock transfers, counts, write-offs and bouquet assembly, and promotions with coupon codes screens, and the documentation section (`docs/` filtered by role, with a Help button on every screen). Later features (POS) add screens inside the same frame.
+The staff-facing screens of the network, served by the separate app `apps/admin` ([ADR-14](../../decisions/ADR-014-admin-app.md)): sign-in, the layout with navigation that shows each role only what it may use, staff management, and the catalog (products, variants, options, category trees) locations, stock and procurement (suppliers, goods receipts) screens, the stock transfers, counts, write-offs and bouquet assembly, and promotions with coupon codes screens, and the documentation section (`docs/` filtered by role, with a Help button on every screen). Later features (POS) add screens inside the same frame.
 
-Roadmap: ADM-01 ([#48](https://github.com/DevAgassi/flower-network/issues/48)), ADM-02 ([#49](https://github.com/DevAgassi/flower-network/issues/49)), ADM-03 ([#50](https://github.com/DevAgassi/flower-network/issues/50)), ADM-06 ([#140](https://github.com/DevAgassi/flower-network/issues/140)), ADM-07 ([#141](https://github.com/DevAgassi/flower-network/issues/141)), ADM-04 ([#95](https://github.com/DevAgassi/flower-network/issues/95)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md](../../../init.md) ADR-14
+Roadmap: ADM-01 ([#48](https://github.com/DevAgassi/flower-network/issues/48)), ADM-02 ([#49](https://github.com/DevAgassi/flower-network/issues/49)), ADM-03 ([#50](https://github.com/DevAgassi/flower-network/issues/50)), ADM-06 ([#140](https://github.com/DevAgassi/flower-network/issues/140)), ADM-07 ([#141](https://github.com/DevAgassi/flower-network/issues/141)), ADM-04 ([#95](https://github.com/DevAgassi/flower-network/issues/95)) in [ROADMAP.md](../../../ROADMAP.md) · Decision: [ADR-14](../../decisions/ADR-014-admin-app.md)
 
 ## Pieces
 

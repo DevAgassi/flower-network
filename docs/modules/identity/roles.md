@@ -18,7 +18,7 @@ Every staff user has one **role**. A role gives a set of **permissions**; routes
 | `florist` | Works at a shop: sales, bouquets, stock operations         | from `staff_locations` |
 | `courier` | Delivers orders                                            | from `staff_locations` |
 
-Stored as `users.role` (`staff_role` enum). Customers are not staff and have no role here: they sign in by phone with an optional account (ADR-3, IAM-03).
+Stored as `users.role` (`staff_role` enum). Customers are not staff and have no role here: they order as guests with a phone number or use an optional account that signs in by an email link ([Customers](../customers/README.md), ADR-3).
 
 ## Permission matrix
 

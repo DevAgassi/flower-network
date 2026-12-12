@@ -42,7 +42,7 @@ gh roadmap sync             # create/update issues, sub-issues, dependencies and
 
 ## 2. Refine the issue before starting
 
-A generated issue contains only a header with links. Before work starts, its body is rewritten so it can be understood without reading `init.md` ([#26](https://github.com/DevAgassi/flower-network/issues/26) is the reference):
+A generated issue contains only a header with links. Before work starts, its body is rewritten so it can be understood without reading the architecture doc ([#26](https://github.com/DevAgassi/flower-network/issues/26) is the reference):
 
 1. **Why we need it** — with a concrete failure example.
 2. **How it works** — diagram where useful.

@@ -22,7 +22,7 @@ import { locations } from '../locations/locations.schema.js';
 export const orderChannel = pgEnum('order_channel', ['online', 'pos']);
 
 /**
- * Fulfilment state (init.md §4.5.3). ORD-01 only writes `placed`; the
+ * Fulfilment state (docs/modules/orders/order-states.md). ORD-01 only writes `placed`; the
  * transitions belong to the state machine (ORD-02).
  */
 export const orderState = pgEnum('order_state', [
@@ -46,7 +46,7 @@ export const orderPaymentState = pgEnum('order_payment_state', [
 ]);
 
 /**
- * Shipment state of the order (init.md §4.5.3): the order-level summary of
+ * Shipment state of the order (docs/modules/orders/order-states.md): the order-level summary of
  * its shipments, like Spree's `order.shipment_state`. With one shipment per
  * order (ADR-2) it equals that shipment's `shipment_state`; split shipments
  * would add summary values here (`partial` …), not to the shipment's enum.

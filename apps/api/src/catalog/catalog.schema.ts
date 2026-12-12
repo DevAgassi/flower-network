@@ -35,7 +35,7 @@ const timestamps = {
     .notNull()
     .defaultNow()
     .$onUpdate(() => new Date()),
-  /** Soft delete (init.md §4.1): history keeps pointing at deleted rows. */
+  /** Soft delete (docs/modules/platform/database.md, Conventions): history keeps pointing at deleted rows. */
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
 };
 
@@ -148,7 +148,7 @@ export const taxonomies = pgTable(
 /**
  * A node of a taxonomy. `path` is the materialized path of slugs from the
  * top (`flowers.roses.ecuador`): "everything under Flowers" is
- * `path <@ 'flowers'`, served by the GiST index, no recursion (init.md §4.2).
+ * `path <@ 'flowers'`, served by the GiST index, no recursion (docs/modules/catalog/taxonomies.md).
  */
 export const taxons = pgTable(
   'taxons',

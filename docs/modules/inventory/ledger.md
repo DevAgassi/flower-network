@@ -85,5 +85,5 @@ Both answer `400`, `401`, `403`, `404` (unknown location). Both use cursor pagin
 
 - No write endpoint; tests and the seed generator (PLT-08) call the service.
 - No outbox event: there is no consumer yet. INV-07 ([availability](availability.md)) is a pull API and adds none; the first consumer adds `inventory.stock_changed`.
-- No reconciliation (INV-08). Reservations: [Reservations](reservations.md). Batches and FIFO: [Stock batches](batches.md).
+- No reconciliation. Planned: INV-08 ([#79](https://github.com/DevAgassi/flower-network/issues/79)), nightly check of `location_stocks` against the ledger. Planned: ORD-04 ([#74](https://github.com/DevAgassi/flower-network/issues/74)), `return` movements. Reservations: [Reservations](reservations.md). Batches and FIFO: [Stock batches](batches.md).
 - No metrics: a counter inside the caller's transaction would count rolled-back movements.

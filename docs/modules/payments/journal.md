@@ -9,6 +9,16 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+## 2026-12-12 · The spec named a single provider variable, a `refunds` table and `P…` numbers (PLT-14)
+
+**Symptom.** The design document described one `PAYMENT_PROVIDER` variable, a `refunds` table and a human-readable `P…` number for each payment. None of these exist in the code.
+
+**Cause.** The document was written before PAY-01 and PAY-02. PAY-02 replaced the single variable with the `PAYMENT_PROVIDERS` list; refunds wait for PAY-03; payments are identified by their UUIDv7 and `provider_ref`.
+
+**Fix.** [Payments](payments.md) describes `PAYMENT_PROVIDERS` and the built tables only (`payments`, `payment_events`).
+
+**Lesson.** A numbering scheme in a design is a promise only when a table column carries it; check the schema before documenting a number.
+
 ## 2026-12-04 · Two concurrent webhooks deadlocked on the payment row (PAY-02)
 
 **Symptom.** Two webhooks for the same payment, sent at the same time, made PostgreSQL abort one of them with a deadlock.

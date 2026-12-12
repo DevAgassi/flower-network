@@ -7,9 +7,9 @@ audience: [developer]
 
 # POS
 
-The point of sale at the counter of a store. A customer takes goods from the shelf, pays at once and leaves. The sale is an ordinary [order](../orders/README.md) of channel `pos`, so revenue, FIFO cost, stock movements and later analytics are counted in one place. The florist works on the `/pos` screen of the admin ([ADR-14](../../../init.md)).
+The point of sale at the counter of a store. A customer takes goods from the shelf, pays at once and leaves. The sale is an ordinary [order](../orders/README.md) of channel `pos`, so revenue, FIFO cost, stock movements and later analytics are counted in one place. The florist works on the `/pos` screen of the admin ([ADR-14](../../decisions/ADR-014-admin-app.md)).
 
-Roadmap: POS-01 ([#68](https://github.com/DevAgassi/flower-network/issues/68)), POS-02 ([#69](https://github.com/DevAgassi/flower-network/issues/69)), POS-03 ([#70](https://github.com/DevAgassi/flower-network/issues/70)), POS-04 ([#71](https://github.com/DevAgassi/flower-network/issues/71)), POS-05 ([#72](https://github.com/DevAgassi/flower-network/issues/72)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §4.5.8, §4.9, ADR-14](../../../init.md)
+Roadmap: POS-01 ([#68](https://github.com/DevAgassi/flower-network/issues/68)), POS-02 ([#69](https://github.com/DevAgassi/flower-network/issues/69)), POS-03 ([#70](https://github.com/DevAgassi/flower-network/issues/70)), POS-04 ([#71](https://github.com/DevAgassi/flower-network/issues/71)), POS-05 ([#72](https://github.com/DevAgassi/flower-network/issues/72)) in [ROADMAP.md](../../../ROADMAP.md) · Design: [Quick sale](quick-sale.md), [Cash shifts](cash-shifts.md), [ADR-14](../../decisions/ADR-014-admin-app.md)
 
 ## Pieces
 
@@ -34,6 +34,12 @@ Roadmap: POS-01 ([#68](https://github.com/DevAgassi/flower-network/issues/68)), 
 
 Tests: [`pos.contract.spec.ts`](../../../apps/api/src/pos/pos.contract.spec.ts), [`pos.e2e-spec.ts`](../../../apps/api/test/pos.e2e-spec.ts) (needs PostgreSQL), [`ticket.spec.ts`](../../../apps/admin/src/pos/ticket.spec.ts), [`bouquet.spec.ts`](../../../apps/admin/src/pos/bouquet.spec.ts), [`search.spec.ts`](../../../apps/admin/src/pos/search.spec.ts), [`cash-summary.spec.ts`](../../../apps/api/src/pos/cash-summary.spec.ts), [`pos-shifts.e2e-spec.ts`](../../../apps/api/test/pos-shifts.e2e-spec.ts) (needs PostgreSQL), seed [`shifts.spec.ts`](../../../apps/api/src/seed/simulation/shifts.spec.ts), [`pos-handover.e2e-spec.ts`](../../../apps/api/test/pos-handover.e2e-spec.ts) (needs PostgreSQL), [`pickup.spec.ts`](../../../apps/admin/src/pos/pickup.spec.ts), [`pos-orders.e2e-spec.ts`](../../../apps/api/test/pos-orders.e2e-spec.ts) (needs PostgreSQL and Redis), [`pos-feed.service.spec.ts`](../../../apps/api/src/pos/pos-feed.service.spec.ts), [`pos-feed-publisher.service.spec.ts`](../../../apps/api/src/pos/pos-feed-publisher.service.spec.ts), [`queue.spec.ts`](../../../apps/admin/src/pos/queue.spec.ts).
 
+## Data
+
+- `cash_shifts`: one cash drawer period of a store (opening cash, who opened and closed it, expected and counted cash at close); at most one open shift per store. Details: [Cash shifts](cash-shifts.md).
+- `cash_operations`: every cash movement of a shift: `payment` (one per counter payment), `cash_in`, `cash_out`. Shift totals are computed from these two tables only.
+- A counter sale has no table of its own: it is a row of `orders` with channel `pos`, see [Quick sale](quick-sale.md).
+
 ## How it fits together
 
 The `pos` module composes: `orders` writes the order, `payments` takes the counter payment, the order state machine moves the order. The [order feed](order-feed.md) shows the store its online orders live and the florist moves them through assembling. The same pieces serve the [pickup handover](pickup-handover.md): an order paid in the store is paid and handed over at the counter. It owns the cash ledger: a sale needs an open [cash shift](cash-shifts.md) of its store, and each counter payment (a sale or a handover) is copied into the shift as an operation in the same transaction. It lives apart because `payments` already imports `orders`, and `orders` must not import `payments`.
@@ -43,7 +49,7 @@ The `pos` module composes: `orders` writes the order, `payments` takes the count
 - Fiscal shift, blind close, several drawers, auto-closing of shifts: see [Cash shifts](cash-shifts.md#not-done-yet).
 - Cancelling an order from the counter, sound alerts, a courier app: see [Order feed](order-feed.md#not-done-yet).
 - Seed handovers of online pickup orders: PLT-21, see [Pickup handover](pickup-handover.md#not-done-yet).
-- Discounts and promo codes at the counter, a florist fee or a manual bouquet price (proposed POS-06), a customer contact on a sale, split payment, offline mode, fiscal receipt (FSC-01), returns (ORD-04, PAY-03).
+- Discounts and promo codes at the counter, a florist fee or a manual bouquet price (proposed POS-06), a customer contact on a sale, split payment, offline mode, fiscal receipt (FSC-01, [#73](https://github.com/DevAgassi/flower-network/issues/73)), returns (ORD-04, PAY-03).
 
 The [seed](../platform/seed-data.md) creates shifts and counter sales through `CashShifts` and `PosSales`.
 

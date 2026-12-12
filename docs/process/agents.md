@@ -51,7 +51,7 @@ Agents that do not depend on each other run in parallel: for example `check-runn
 Measured on 2026-11-28 over five features ([metrics](agents-log.md)): the main assistant made 48–85 calls per feature, and every call re-reads the whole conversation. A fresh session already starts at ~50k tokens (system prompt, tools, `CLAUDE.md`, memory); by the end of a feature a call reads 150–200k. Whatever enters the context early is paid for on every later call, so the rules aim at fewer main calls and a smaller context:
 
 1. **One feature per session.** When the PR is pushed and CI is green, write the handoff and stop; the next feature starts after `/clear`.
-2. **Read narrow.** Start with `node scripts/agents/feature-context.mjs <ID>` (skill `feature-start`): ROADMAP row and dependencies, issue, module documents, journal lessons and `init.md` sections with line ranges in one call of about 5 KB. Then `grep -n`, signatures and line ranges instead of whole files, whole `init.md` sections or issue JSON. A question that needs more than about three files ("how does module X do Y") goes to `Explore`, which returns the answer, not the files.
+2. **Read narrow.** Start with `node scripts/agents/feature-context.mjs <ID>` (skill `feature-start`): ROADMAP row and dependencies, issue, module documents, journal lessons, the ADR index and `docs/architecture.md` sections with line ranges in one call of about 5 KB. Then `grep -n`, signatures and line ranges instead of whole files, whole architecture sections or issue JSON. A question that needs more than about three files ("how does module X do Y") goes to `Explore`, which returns the answer, not the files.
 3. **No full diff in the main conversation.** `git diff --stat` for the overview; `reviewer` reads the diff; the main reads only the hunks the reviewer flags and the L2/L3 parts it designed.
 4. **Browser smoke → `smoke-tester`.** The main starts the servers (the agent never does), names the flows and the expected results; the agent writes, runs and fixes the script. Servers on other ports reach the kit through `SMOKE_API_URL` / `SMOKE_ADMIN_URL` / `SMOKE_WEB_URL`.
 5. **CI red after the push.** `ci-investigator` finds the cause; a fix of more than a few lines goes to `implementer` or `test-writer` with that finding. If the main context is already above ~150k, write the handoff and fix it in a fresh session.
@@ -67,7 +67,7 @@ Added on 2026-12-12 after a token review of Stages 1–3 (57 feature sessions, 4
 
 | Tool                                                                        | Kind             | Used by                                         | Replaces                                                                                                                                    |
 | --------------------------------------------------------------------------- | ---------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`feature-start`](../../.claude/skills/feature-start/SKILL.md)              | skill            | main, start of a feature                        | 15–25 separate reads of ROADMAP, docs index, journals, `init.md`                                                                            |
+| [`feature-start`](../../.claude/skills/feature-start/SKILL.md)              | skill            | main, start of a feature                        | 15–25 separate reads of ROADMAP, docs index, journals, the architecture doc                                                                 |
 | [`finish-feature`](../../.claude/skills/finish-feature/SKILL.md)            | skill            | main, end of a feature                          | ad hoc ship steps, hand-made metrics, long handoffs                                                                                         |
 | [`repo-recipes`](../../.claude/skills/repo-recipes/SKILL.md)                | skill            | preloaded in implementer, test-writer, reviewer | exploring reference modules file by file; review findings that repeat                                                                       |
 | [`seed-change`](../../.claude/skills/seed-change/SKILL.md)                  | skill            | implementer, main                               | the `seed-writer` candidate; 9-minute demo runs while iterating                                                                             |
@@ -131,8 +131,6 @@ Rules for every agent: no commits, pushes or merges; only the operations in its 
 
 Ideas noted during development, with the stage where they would help. (`seed-writer` became the `seed-change` skill on 2026-12-12.) Promote one to `.claude/agents/` when the same kind of subtask has come up several times.
 
-| Candidate       | What it would do                                           | Stage / lifetime   | Seen when |
-| --------------- | ---------------------------------------------------------- | ------------------ | --------- |
-| `init-migrator` | Move one section of `init.md` into `docs/` and `CLAUDE.md` | temporary — PLT-14 | —         |
+No candidates at the moment.
 
 Per-feature token metrics and the delegation log: [agents-log.md](agents-log.md).

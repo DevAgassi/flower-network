@@ -407,7 +407,7 @@ export class OrdersService implements OnModuleInit {
         });
       }
       await this.carts.complete(checkout.cartId, tx);
-      // Paid in the store: nothing to wait for, confirm at once (init.md §4.5.3).
+      // Paid in the store: nothing to wait for, confirm at once (docs/modules/orders/order-states.md).
       const placed =
         paymentMethod === 'in_store'
           ? await this.transitions.changeState(tx, order.id, 'confirm', null)

@@ -1312,12 +1312,14 @@
       "process": "Процес"
     },
     "modules": {
+      "product": "Продукт",
       "admin-ui": "Адмінка",
       "catalog": "Каталог",
       "locations": "Локації",
       "inventory": "Склад",
       "procurement": "Закупівлі",
       "identity": "Персонал і доступ",
+      "architecture": "Архітектура",
       "platform": "Платформа",
       "apps": "Застосунки",
       "process": "Як ми працюємо",

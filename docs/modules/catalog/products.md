@@ -23,7 +23,7 @@ Issue: [#34](https://github.com/DevAgassi/flower-network/issues/34).
 | One master variant per product                        | partial unique index on `product_id WHERE is_master`       |
 
 - `draft` products are being prepared and are not shown to customers; `active` ones are on sale.
-- `public_metadata` is for the storefront and integrations, `private_metadata` for internal data (init.md §4.1). `PATCH` replaces the whole object.
+- `public_metadata` is for the storefront and integrations, `private_metadata` for internal data ([database conventions](../platform/database.md#conventions)). `PATCH` replaces the whole object.
 
 ## Master variant
 
@@ -39,7 +39,7 @@ The API returns the result as `sellableVariantIds`. Stock, prices and carts must
 
 ## Soft delete
 
-`DELETE` sets `deleted_at` instead of removing rows (init.md §4.1): orders and stock movements keep pointing at them.
+`DELETE` sets `deleted_at` instead of removing rows ([database conventions](../platform/database.md#conventions)): orders and stock movements keep pointing at them.
 
 - Deleting a product deletes its variants too, in one transaction.
 - The master is deleted only together with its product (`400` otherwise).

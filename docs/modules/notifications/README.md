@@ -9,7 +9,7 @@ audience: [developer]
 
 How the system sends a message to a person. Other modules ask `Notifications.enqueue` inside their own transaction; the message is stored in `notifications` and delivered afterwards from the outbox over a channel that sits behind the `NotificationChannel` interface (ADR-5). Email over SMTP is the first channel; SMS and Viber become further channels.
 
-Roadmap: NTF-01 ([#65](https://github.com/DevAgassi/flower-network/issues/65)), NTF-02 ([#66](https://github.com/DevAgassi/flower-network/issues/66)) in [ROADMAP.md](../../../ROADMAP.md) · [Journal](journal.md) · [Guide: check email delivery](guides/owner.md) · Spec: [init.md §4.10, ADR-5](../../../init.md)
+Roadmap: NTF-01 ([#65](https://github.com/DevAgassi/flower-network/issues/65)), NTF-02 ([#66](https://github.com/DevAgassi/flower-network/issues/66)) in [ROADMAP.md](../../../ROADMAP.md) · [Journal](journal.md) · [Guide: check email delivery](guides/owner.md) · Decision: [ADR-5](../../decisions/ADR-005-notification-channels.md)
 
 ## Pieces
 
@@ -171,5 +171,6 @@ IAM-03. Template `customer.sign_in_link` (en, uk): variables `url` (http/https) 
 
 ## Not yet
 
-- SMS and Viber channels.
+- SMS and Viber channels: Planned: NTF-03 ([#182](https://github.com/DevAgassi/flower-network/issues/182)).
+- The warning "pickup hold expires soon": Planned: NTF-04 ([#203](https://github.com/DevAgassi/flower-network/issues/203)).
 - Staff alerts, a staff screen for the notification log, and customer opt-out.

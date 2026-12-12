@@ -9,7 +9,11 @@ audience: [developer]
 
 The storefront cart: what a customer is about to buy, from which store. Its own module and tables, not an order (ADR-9). Prices and availability are never stored in the cart: every request reads them live, so the cart always shows what the checkout will charge.
 
-Roadmap: CRT-01 ([#54](https://github.com/DevAgassi/flower-network/issues/54)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §4.5.1, ADR-9](../../../init.md)
+Roadmap: CRT-01 ([#54](https://github.com/DevAgassi/flower-network/issues/54)) in [ROADMAP.md](../../../ROADMAP.md) · Decision: [ADR-9](../../decisions/ADR-009-cart-module.md)
+
+## Data model
+
+Two tables ([details](cart.md#tables)): `carts` (token hash, chosen store, optional coupon code, sliding `expires_at`) and `cart_items` (variant and quantity 1–99, no price). A cart stays bound to the browser, not to a customer account: IAM-03 added `customer_id` to `orders` only.
 
 ## Pieces
 
@@ -47,14 +51,14 @@ flowchart LR
 ## Rules
 
 - A cart is reached only by its token, sent in the `X-Cart-Token` header; the database keeps the token's SHA-256.
-- Only `PgCartRepository` touches `carts` and `cart_items` (init.md rule §8.9).
-- Sums come from `PriceCalculator.quote`; the cart adds nothing up itself (rule §8.8).
+- Only `PgCartRepository` touches `carts` and `cart_items` (rule §8.9, [CLAUDE.md](../../../CLAUDE.md)).
+- Sums come from `PriceCalculator.quote`; the cart adds nothing up itself (rule §8.8, [CLAUDE.md](../../../CLAUDE.md)).
 - Only a storefront-visible variant with a price can be added; stock is reported, not enforced, until checkout.
 - An expired cart is invisible at once; the cleanup only reclaims space.
 
 ## Not yet
 
-- Link to a customer account and merging a guest cart into it: IAM-03.
+- Linking a cart to a customer account and merging a guest cart into it: not planned; the order links to the signed-in customer at placement (IAM-03).
 - The storefront cart and checkout pages: [Storefront](../storefront/README.md#cart-and-checkout) (STF-03). Delivery is chosen at placement ([Orders](../orders/orders.md)); the cart only previews it.
 - Reserving stock at checkout: ORD-03. The order itself is placed by [`POST /orders`](../orders/orders.md) (ORD-01), which calls `checkout` and `complete`.
 - Rate limiting of the public endpoints; admin view of carts; abandoned-cart reminders.

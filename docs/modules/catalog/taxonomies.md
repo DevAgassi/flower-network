@@ -17,7 +17,7 @@ Category trees of the catalog. Issue: [#35](https://github.com/DevAgassi/flower-
 
 ## Paths on `ltree`
 
-Every taxon stores the slugs from the top: `flowers.roses.ecuador` (init.md §4.2). The extension is enabled in migration `0000`; Drizzle maps the column through a small `customType`.
+Every taxon stores the slugs from the top: `flowers.roses.ecuador`. The extension is enabled in migration `0000`; Drizzle maps the column through a small `customType`.
 
 ```sql
 -- everything under Flowers, one indexed query, no recursion

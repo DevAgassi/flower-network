@@ -76,7 +76,7 @@ services:
       retries: 10
     restart: unless-stopped
 
-  # S3-compatible object storage (replaces MinIO, see ADR-11 in init.md).
+  # S3-compatible object storage (replaces MinIO, see docs/decisions/ADR-011-rustfs-local-s3.md).
   s3:
     image: rustfs/rustfs:1.0.5
     environment:

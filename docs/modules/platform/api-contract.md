@@ -113,7 +113,7 @@ GET /products?limit=50               → { items: [...50], nextCursor: "0193…"
 GET /products?limit=50&cursor=0193…  → { items: [...], nextCursor: null }   // last page
 ```
 
-- Newest first by UUIDv7 `id`; the next page is `id < cursor`. No `OFFSET` scans and no `COUNT(*)` on live tables (init.md §5), and pages stay correct while rows are inserted.
+- Newest first by UUIDv7 `id`; the next page is `id < cursor`. No `OFFSET` scans and no `COUNT(*)` on live tables ([Analytics](../../architecture.md#analytics)), and pages stay correct while rows are inserted.
 - In a module: spread `paginationQuery` into the query schema, fetch `limit + 1` rows ordered by `id desc`, return `toPage(rows, limit)`; the response schema is `pageSchema(itemSchema, 'ThingPage')`.
 - Short directories that never grow large (locations) return a plain array.
 

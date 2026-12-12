@@ -13,7 +13,7 @@ export type Machine<S extends string, E extends string> = Readonly<
 >;
 
 /**
- * Fulfilment state of an order (init.md §4.5.3). `completed`, `cancelled` and
+ * Fulfilment state of an order (docs/modules/orders/order-states.md). `completed`, `cancelled` and
  * `pickup_expired` are terminal. An order with the courier is not cancelled:
  * a failed delivery is a return (ORD-04). `expire_pickup` is the system's
  * (ORD-03 worker), never a staff action; `sell` is the POS sale's (POS-01),

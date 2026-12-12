@@ -1,6 +1,6 @@
 /**
  * The one place that turns lines and adjustments into money totals
- * (init.md §4.5.2, rule §8.8). Pure: no I/O, no clock, no rounding — every
+ * (docs/modules/pricing/calculator.md). Pure: no I/O, no clock, no rounding — every
  * input is an integer in minor units of the network currency, so the cart and
  * the order get identical numbers for identical input.
  */

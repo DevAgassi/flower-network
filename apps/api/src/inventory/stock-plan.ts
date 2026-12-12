@@ -78,7 +78,7 @@ const INCOMING: ReadonlySet<StockMovementType> = new Set([
   'assembly_produce',
 ]);
 
-/** Which documents may cause which movement types (init.md §4.3). */
+/** Which documents may cause which movement types (docs/modules/inventory/ledger.md). */
 const SOURCES: Record<StockMovementType, readonly StockSourceType[]> = {
   receipt: ['goods_receipt'],
   sale_online: ['order'],

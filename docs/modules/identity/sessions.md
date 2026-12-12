@@ -59,7 +59,7 @@ me(@CurrentUser() user: AuthenticatedUser) { … }   // the signed-in user
 
 ## Users
 
-Table `users` (module `identity`): `id` (UUIDv7), `email` (unique, stored lowercased — a check constraint enforces it), `name`, `password_hash`, `role` ([roles](roles.md)), `status` (`active` / `disabled`), `public_metadata` / `private_metadata` (`jsonb`, init.md §4.1), `last_login_at`, `created_at`, `updated_at`. All access goes through `UsersService`.
+Table `users` (module `identity`): `id` (UUIDv7), `email` (unique, stored lowercased — a check constraint enforces it), `name`, `password_hash`, `role` ([roles](roles.md)), `status` (`active` / `disabled`), `public_metadata` / `private_metadata` (`jsonb`, [conventions](../platform/database.md#conventions)), `last_login_at`, `created_at`, `updated_at`. All access goes through `UsersService`.
 
 ## Passwords
 

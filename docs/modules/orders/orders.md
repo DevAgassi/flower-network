@@ -71,7 +71,7 @@ An `in_store` order is confirmed in the same transaction (`confirm`, system acto
 
 ### Idempotency
 
-The cart token is the idempotency key (rule §8.7): one cart becomes at most one order. The order keeps the cart token's SHA-256 in `cart_token_hash` (partial unique index). When `checkout` answers `404`, the service looks for an order with that hash and returns it — same `token`, same body, `201`:
+The cart token is the idempotency key (rule §8.7 in [CLAUDE.md](../../../CLAUDE.md)): one cart becomes at most one order. The order keeps the cart token's SHA-256 in `cart_token_hash` (partial unique index). When `checkout` answers `404`, the service looks for an order with that hash and returns it — same `token`, same body, `201`:
 
 - a retry after a lost response finds the cart deleted and the order present;
 - two concurrent submits serialize on the cart's row lock (`FOR UPDATE`); the second one wakes up to a deleted cart and, in a new statement under READ COMMITTED, sees the first one's committed order.
@@ -122,7 +122,7 @@ Item ids are set before the insert (online placement and counter sale), so reser
 
 `orders.locale` is `varchar(35)`, nullable (migration `0033_order_locale`): the BCP 47 tag the customer ordered in; orders placed before it stay null.
 
-Enums: `order_state` (all states of init.md §4.5.3, see [States](order-states.md#states)), `order_payment_state`, `order_payment_method` (`online`, `in_store`), `order_shipment_state`, `order_channel` (`online`, `pos`), `adjustment_source`. Orders and their rows are never deleted. Any order locks the network currency (`MoneySourceRegistry`, source `orders`).
+Enums: `order_state` (all states, see [States](order-states.md#states)), `order_payment_state`, `order_payment_method` (`online`, `in_store`), `order_shipment_state`, `order_channel` (`online`, `pos`), `adjustment_source`. Orders and their rows are never deleted. Any order locks the network currency (`MoneySourceRegistry`, source `orders`).
 
 ## States and transitions
 

@@ -7,7 +7,7 @@ audience: [developer]
 
 # Bouquet composition
 
-What a bouquet is made of and how it is made. A **kit** is a variant built from other variants (its **components**), each with a quantity in pieces. The kit type says whether the bouquet is assembled in advance and holds stock (`stocked`) or is assembled for each order (`made_to_order`). Issue: [#39](https://github.com/DevAgassi/flower-network/issues/39) · Spec: [init.md §4.2](../../../init.md).
+What a bouquet is made of and how it is made. A **kit** is a variant built from other variants (its **components**), each with a quantity in pieces. The kit type says whether the bouquet is assembled in advance and holds stock (`stocked`) or is assembled for each order (`made_to_order`). Issue: [#39](https://github.com/DevAgassi/flower-network/issues/39).
 
 The recipe is read by later features: [bouquet assembly](../inventory/assemblies.md) (INV-06, [#47](https://github.com/DevAgassi/flower-network/issues/47)) consumes the components of a `stocked` kit; [availability per location](../inventory/availability.md) (INV-07, [#51](https://github.com/DevAgassi/flower-network/issues/51)) computes a `made_to_order` kit as `min(floor(available(component) / qty))`.
 

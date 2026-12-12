@@ -21,7 +21,7 @@ interface ProductListingProps {
 
 /**
  * Filters, products and paging of a listing page. Every control only changes
- * the URL search params; the route loader reads them (init.md §8.4).
+ * the URL search params; the route loader reads them (docs/modules/platform/api-contract.md).
  */
 export function ProductListing({
   page,

@@ -15,7 +15,7 @@ A goods receipt is the document that puts flowers on a location's shelf with wha
 
 **`goods_receipts`** — `id` (UUIDv7), `number`, `status`, `location_id`, `supplier_id`, `supplier_document` (supplier's invoice or waybill number, up to 100 characters), `received_at`, `note`, `total_cost`, `created_by`, `posted_by`, `posted_at`, `cancelled_at`, `created_at`, `updated_at`.
 
-- `number` is an identity column (`generated always`, unique). The API shows it as `GR-<n>` (init.md §4.1). An identity can skip a value on rollback, so numbers may have gaps.
+- `number` is an identity column (`generated always`, unique). The API shows it as `GR-<n>` ([database conventions](../platform/database.md#conventions)). An identity can skip a value on rollback, so numbers may have gaps.
 - `status`: `draft`, `posted`, `cancelled`.
 - `received_at` is optional in a draft. It becomes the `received_at` of the batches (the FIFO key); posting fills it with the current time when empty.
 - `total_cost` is the sum of `qty × unit_cost` in minor units (`bigint`), recomputed on every write.
@@ -71,7 +71,7 @@ Changes and cancellation take the same row lock, so they never interleave with a
 
 ### Idempotency
 
-Posting a posted receipt answers `200` with the same document and writes nothing. The draft id is the idempotency key (init.md §8.7), so no `Idempotency-Key` header is needed, and two parallel posts write the movements once. Cancelling a cancelled receipt is also a `200` no-op. A duplicate draft is harmless: it moves no stock and can be cancelled.
+Posting a posted receipt answers `200` with the same document and writes nothing. The draft id is the idempotency key ([CLAUDE.md](../../../CLAUDE.md)), so no `Idempotency-Key` header is needed, and two parallel posts write the movements once. Cancelling a cancelled receipt is also a `200` no-op. A duplicate draft is harmless: it moves no stock and can be cancelled.
 
 ## API
 
