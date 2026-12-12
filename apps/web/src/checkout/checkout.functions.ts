@@ -1,4 +1,5 @@
-import { type ApiSchemas, createApiClient } from '@flower/api-client';
+import type { ApiSchemas } from '@flower/api-client';
+import { apiClient } from '#/lib/api.server';
 import { createServerFn } from '@tanstack/react-start';
 import {
   deleteCookie,
@@ -29,7 +30,7 @@ import {
 // cart token stays in its httpOnly cookie; the order token is returned on
 // purpose, it is the status link.
 
-const api = () => createApiClient(getServerEnv().API_URL);
+const api = () => apiClient();
 
 const TOKEN_HEADER = 'X-Cart-Token';
 

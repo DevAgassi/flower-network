@@ -1,9 +1,13 @@
-import { createApiClient } from '@flower/api-client';
 import { createFileRoute } from '@tanstack/react-router';
 import { pickDefaultLocale } from '@flower/i18n';
 import { categorySplat } from '#/catalog/catalog-paths';
 import { getServerEnv } from '#/env.server';
 import { getNetworkSettings } from '#/i18n/network-settings';
+import {
+  apiClient,
+  isApiUnavailable,
+  RETRY_AFTER_SECONDS,
+} from '#/lib/api.server';
 import { buildSitemap, type SitemapPage } from '#/seo/seo';
 
 /**
@@ -11,8 +15,8 @@ import { buildSitemap, type SitemapPage } from '#/seo/seo';
  * products, each category and each visible product (STF-01). Slugs and
  * paths are the same in every locale, so the base content is read.
  */
-async function sitemapPages(apiUrl: string): Promise<SitemapPage[]> {
-  const api = createApiClient(apiUrl);
+async function sitemapPages(): Promise<SitemapPage[]> {
+  const api = apiClient();
   const { data: trees, response } = await api.GET('/storefront/taxonomies');
   if (!trees)
     throw new Error(`API /storefront/taxonomies responded ${response.status}`);
@@ -44,20 +48,32 @@ export const Route = createFileRoute('/sitemap.xml')({
   server: {
     handlers: {
       GET: async () => {
-        const env = getServerEnv();
-        const settings = await getNetworkSettings();
-        const xml = buildSitemap(await sitemapPages(env.API_URL), {
-          siteUrl: env.SITE_URL,
-          locales: env.LOCALES,
-          defaultLocale: pickDefaultLocale(
-            settings.defaultLocale,
-            env.LOCALES,
-            env.DEFAULT_LOCALE,
-          ),
-        });
-        return new Response(xml, {
-          headers: { 'Content-Type': 'application/xml; charset=utf-8' },
-        });
+        try {
+          const env = getServerEnv();
+          const settings = await getNetworkSettings();
+          const xml = buildSitemap(await sitemapPages(), {
+            siteUrl: env.SITE_URL,
+            locales: env.LOCALES,
+            defaultLocale: pickDefaultLocale(
+              settings.defaultLocale,
+              env.LOCALES,
+              env.DEFAULT_LOCALE,
+            ),
+          });
+          return new Response(xml, {
+            headers: { 'Content-Type': 'application/xml; charset=utf-8' },
+          });
+        } catch (error) {
+          // A temporary outage is a 503 for crawlers, not a broken site.
+          if (!isApiUnavailable(error)) throw error;
+          return new Response('Service unavailable', {
+            status: 503,
+            headers: {
+              'Retry-After': String(RETRY_AFTER_SECONDS),
+              'Content-Type': 'text/plain; charset=utf-8',
+            },
+          });
+        }
       },
     },
   },

@@ -12,6 +12,7 @@ import {
 } from '@tanstack/react-start/server';
 import { z } from 'zod';
 import { getServerEnv } from '#/env.server';
+import { isApiUnavailable } from '#/lib/api.server';
 import { loadMessages } from './catalogs';
 import { getNetworkSettings } from './network-settings';
 
@@ -34,20 +35,28 @@ export interface I18nState {
   now: string;
 }
 
+/** Network default language; `DEFAULT_LOCALE` when the API is unavailable and nothing is cached. */
 async function networkDefaultLocale(): Promise<string> {
   const env = getServerEnv();
-  const settings = await getNetworkSettings();
-  return pickDefaultLocale(
-    settings.defaultLocale,
-    env.LOCALES,
-    env.DEFAULT_LOCALE,
-  );
+  try {
+    const settings = await getNetworkSettings();
+    return pickDefaultLocale(
+      settings.defaultLocale,
+      env.LOCALES,
+      env.DEFAULT_LOCALE,
+    );
+  } catch (error) {
+    // The API is down and nothing is cached: the next step of the chain.
+    if (!isApiUnavailable(error)) throw error;
+    return pickDefaultLocale(null, env.LOCALES, env.DEFAULT_LOCALE);
+  }
 }
 
 /**
  * Locale the visitor prefers, for the redirect of `/`: the `locale` cookie,
  * then `Accept-Language`, then the network default language (settings) when
- * the web app deploys it, then `DEFAULT_LOCALE`. A customer's saved locale is
+ * the web app deploys it (skipped while the API is unavailable), then
+ * `DEFAULT_LOCALE`. A customer's saved locale is
  * added in front in IAM-03.
  */
 export const getPreferredLocale = createServerFn({ method: 'GET' }).handler(

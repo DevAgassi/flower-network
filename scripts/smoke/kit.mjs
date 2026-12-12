@@ -19,7 +19,13 @@
 //   SMOKE_CREDS       JSON { "<role>": { "email", "password" } } (default %TEMP%/flower-smoke/creds.json)
 //   SMOKE_PLAYWRIGHT  folder whose node_modules holds playwright-core (default: this repository)
 //   SMOKE_CHANNEL     browser channel, default chrome (falls back to msedge)
+//   SMOKE_API_URL     API origin, default http://localhost:3001
+//   SMOKE_ADMIN_URL   admin origin, default http://localhost:3002
+//   SMOKE_WEB_URL     storefront origin, default http://localhost:3000 — set these
+//                     when the caller started servers on other ports
 //   RUN               rerun number written to progress.log
+// Dev servers keep an HMR connection open: `waitForLoadState('networkidle')`
+// never settles, wait for an element instead.
 // The credentials are never printed.
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -28,10 +34,13 @@ import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const URLS = {
-  api: 'http://localhost:3001',
-  admin: 'http://localhost:3002',
-  web: 'http://localhost:3000',
+  api: process.env.SMOKE_API_URL ?? 'http://localhost:3001',
+  admin: process.env.SMOKE_ADMIN_URL ?? 'http://localhost:3002',
+  web: process.env.SMOKE_WEB_URL ?? 'http://localhost:3000',
 };
+
+/** Origins the kit talks to, after the environment overrides. */
+export const SMOKE_URLS = Object.freeze({ ...URLS });
 
 function loadPlaywright() {
   const dirs = [process.env.SMOKE_PLAYWRIGHT, ROOT].filter(Boolean);

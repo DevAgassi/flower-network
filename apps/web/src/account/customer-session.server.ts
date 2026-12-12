@@ -1,4 +1,4 @@
-import { createApiClient } from '@flower/api-client';
+import { apiClient } from '#/lib/api.server';
 import {
   deleteCookie,
   getCookie,
@@ -23,7 +23,7 @@ export function customerApi() {
   const headers: Record<string, string> = {};
   const xff = forwardedFor(getRequestHeader('x-forwarded-for'), getRequestIP());
   if (xff) headers['X-Forwarded-For'] = xff;
-  return createApiClient(getServerEnv().API_URL, { headers });
+  return apiClient({ headers });
 }
 
 export function privateResponse(): void {

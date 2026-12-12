@@ -9,6 +9,7 @@ The end of a feature runs on the largest context of the session, so every step h
 
 ## 1. Before the report
 
+0. Smoke (UI features): **the main starts the servers** the flows need, waits until they answer, then launches `smoke-tester` with the flows and, for non-default ports, the origins (`SMOKE_API_URL`, `SMOKE_ADMIN_URL`, `SMOKE_WEB_URL`). The agent never starts or stops servers. Afterwards the main stops every server it started (by PID) and checks the ports are free.
 1. `check-runner` (background) with **all** checks, including the full API e2e and `pnpm rules:check`. Not while a smoke test writes data.
 2. In parallel, `docs-writer` with the decisions and journal facts — after the last code fix, so it documents what the code does, not what is planned.
 3. Every reviewer finding is fixed, or has an issue/ROADMAP row (owner OK for `gh roadmap sync`). No "known gaps" in the report.
