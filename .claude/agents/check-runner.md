@@ -19,12 +19,15 @@ Run the set the caller names; by default all of them, in this order, each as its
 | unit       | `pnpm test`                                                                       | exit 0                         |
 | build      | `pnpm build`                                                                      | exit 0                         |
 | docs       | `pnpm docs:check`                                                                 | exit 0                         |
+| rules      | `pnpm rules:check`                                                                | exit 0                         |
 | e2e        | `pnpm --filter @flower/api test:e2e`                                              | exit 0                         |
 | migrations | `pnpm --filter @flower/api db:check` then `pnpm --filter @flower/api db:generate` | exit 0 and no new file         |
 | contract   | `pnpm api:generate`                                                               | `git status --short` unchanged |
 | roadmap    | `gh roadmap sync --dry-run`                                                       | exit 0                         |
 
 - `e2e` needs the Docker infrastructure (`pnpm infra:up`). If it fails to connect to PostgreSQL or Redis, report "infra not running" — do not start Docker yourself.
+- `contract` rebuilds the API: if the dev API answers on `http://localhost:3001/health`, skip it and report "contract skipped: dev API running" (running it can kill the dev server; ADM-07) unless the caller says the dev server is stopped.
+- Never run `e2e` while the caller says a browser smoke test is running: both write to the same dev database.
 - `migrations` and `contract` may create or change files. Compare `git status --short` before and after; if they produced changes, report the changed paths and leave them in place for the caller to judge.
 - Take `git status --short` once at the start so you can tell new changes from existing ones.
 

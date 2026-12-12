@@ -63,8 +63,8 @@ Either applicable (the adjustments and a `freeShipping` flag) or a reason: `not_
 ## Redemption and release
 
 - Placement writes a redemption only when the final order holds at least one `promotion` adjustment of that promotion. A free-shipping code on a pickup, or a percent that rounds to 0, does not use the code up.
-- `cancel` and `expire_pickup` ([`OrderTransitions`](../orders/orders.md#ordertransitions)) call `release`: `released_at` is set and the row stays for history, so the use is free again.
-- The order keeps its adjustments at the requested amounts; [`OrderUpdater`](../orders/orders.md#orderupdater) re-clamps them as before. Promotions are not evaluated again for a placed order.
+- `cancel` and `expire_pickup` ([`OrderTransitions`](../orders/order-states.md#ordertransitions)) call `release`: `released_at` is set and the row stays for history, so the use is free again.
+- The order keeps its adjustments at the requested amounts; [`OrderUpdater`](../orders/order-states.md#orderupdater) re-clamps them as before. Promotions are not evaluated again for a placed order.
 
 ## Staff API
 

@@ -54,7 +54,7 @@ Details: [Price calculator](calculator.md).
 
 - Automatic promotions, per-customer limits: [Promotions](promotions.md#not-yet).
 - Delivery zones and rates: done in [Fulfillment](../fulfillment/delivery-zones.md) (FUL-02).
-- Storing totals and adjustments (`orders` columns, `order_adjustments`): done in ORD-01 and ORD-06 ([Orders](../orders/orders.md#orderupdater)).
+- Storing totals and adjustments (`orders` columns, `order_adjustments`): done in ORD-01 and ORD-06 ([Orders](../orders/order-states.md#orderupdater)).
 - Taxes (prices are tax-inclusive), price lists per location or channel, multi-currency.
 - Spreading an order-level discount over lines (partial refunds): ORD-04, PAY-03.
 

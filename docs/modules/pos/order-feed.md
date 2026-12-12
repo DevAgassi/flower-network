@@ -80,7 +80,7 @@ Metrics of the process, no labels ([Observability](../platform/observability.md#
 
 ## Actions
 
-The steps reuse `POST /orders/{number}/transitions` (`orders:fulfil`: owner, admin, florist; [Orders](../orders/orders.md#ordertransitions)). There is no new mutation route. Events: `start_assembly` (confirmed to assembling), `mark_ready` (pickup: assembling to ready for pickup), `dispatch` (courier: assembling to in delivery; the stock is posted here), `complete` (courier: in delivery to completed). A pickup order that is ready is handed over in the Pickups tab ([Pickup handover](pickup-handover.md)).
+The steps reuse `POST /orders/{number}/transitions` (`orders:fulfil`: owner, admin, florist; [Orders](../orders/order-states.md#ordertransitions)). There is no new mutation route. Events: `start_assembly` (confirmed to assembling), `mark_ready` (pickup: assembling to ready for pickup), `dispatch` (courier: assembling to in delivery; the stock is posted here), `complete` (courier: in delivery to completed). A pickup order that is ready is handed over in the Pickups tab ([Pickup handover](pickup-handover.md)).
 
 ## Admin
 

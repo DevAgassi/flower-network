@@ -995,7 +995,8 @@
                 "active"
               ],
               "type": "string"
-            }
+            },
+            "description": "Only products in this status"
           },
           {
             "name": "q",

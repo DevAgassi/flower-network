@@ -5700,6 +5700,7 @@ export interface operations {
                 limit?: number;
                 /** @description `nextCursor` of the previous page */
                 cursor?: string;
+                /** @description Only products in this status */
                 status?: "draft" | "active";
                 /** @description Search in product names and SKUs */
                 q?: string;

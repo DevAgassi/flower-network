@@ -24,7 +24,7 @@ Roadmap: PAY-01 ([#63](https://github.com/DevAgassi/flower-network/issues/63)), 
 | `FakePaymentProvider`: development stand-in                                                                           | [`fake-payment.provider.ts`](../../../apps/api/src/payments/fake-payment.provider.ts)                     | [Payments](payments.md#fake-provider)              |
 | `PaymentsService`: `start`, `settle`, `settleIn`, webhooks, `listForOrder`                                            | [`payments.service.ts`](../../../apps/api/src/payments/payments.service.ts)                               | [Payments](payments.md#starting-a-payment)         |
 | Endpoints `/payments/methods`, `/orders/guest/payments`, `/payments/webhooks/{provider}`, `/orders/{number}/payments` | [`payments.controller.ts`](../../../apps/api/src/payments/payments.controller.ts)                         | [Payments](payments.md#endpoints)                  |
-| `PaymentExpiry`: cron that cancels unpaid online orders                                                               | [`payment-expiry.service.ts`](../../../apps/api/src/orders/payment-expiry.service.ts)                     | [Orders](../orders/orders.md#payment-expiry)       |
+| `PaymentExpiry`: cron that cancels unpaid online orders                                                               | [`payment-expiry.service.ts`](../../../apps/api/src/orders/payment-expiry.service.ts)                     | [Orders](../orders/order-states.md#payment-expiry) |
 
 Tests: [`payments.e2e-spec.ts`](../../../apps/api/test/payments.e2e-spec.ts).
 
@@ -51,7 +51,7 @@ flowchart LR
 
 ## Rules
 
-- The payments module never writes `orders`: `payment_state` and the automatic confirm go through `OrderTransitions`, `payment_total` through `OrderUpdater` ([Orders](../orders/orders.md#ordertransitions), [OrderUpdater](../orders/orders.md#orderupdater)). `PaymentsService` registers the reader of completed payments in `OrderPaymentTotals` at start-up, so orders never query `payments`.
+- The payments module never writes `orders`: `payment_state` and the automatic confirm go through `OrderTransitions`, `payment_total` through `OrderUpdater` ([Orders](../orders/order-states.md#ordertransitions), [OrderUpdater](../orders/order-states.md#orderupdater)). `PaymentsService` registers the reader of completed payments in `OrderPaymentTotals` at start-up, so orders never query `payments`.
 - The provider is never called inside a database transaction.
 - One completion path: `PaymentsService.settle`. The provider's immediate answer, the webhook and reconciliation all end in it (`settleIn` inside a transaction).
 - At most one `pending` payment per order.
