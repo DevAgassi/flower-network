@@ -10,6 +10,7 @@ import type { Random } from '../random.js';
 import type { SeedServices } from '../services.js';
 import { localTime, spread } from './clock.js';
 import type { DayInfo, SimContext } from './context.js';
+import { runCounterRefunds } from './refunds.js';
 import { closeStoreShift, openStoreShift } from './shifts.js';
 import { readLocationAvailable } from './state.js';
 
@@ -370,6 +371,12 @@ export async function runSales(
       (a, b) => a.at.getTime() - b.at.getTime(),
     );
     for (const event of timeline) await event.run();
+    await runCounterRefunds(
+      ctx,
+      day,
+      store.id,
+      ctx.random.fork(`day${day.index}:counter-refunds:${storeIndex}`),
+    );
     await closeStoreShift(
       ctx,
       day,

@@ -1,0 +1,163 @@
+---
+title: Refunds
+module: payments
+kind: reference
+audience: [developer]
+---
+
+# Refunds
+
+Money sent back for a completed payment (PAY-03, [#75](https://github.com/DevAgassi/flower-network/issues/75)). Overview: [Payments module](README.md). Staff steps: [Refund a customer](guides/refunds.md).
+
+A refund belongs to **one** payment and goes back the way the money came: an online payment through the provider that took it (ADR-4), a counter payment (`pos_cash`, `pos_card`) at the counter inside the store's open cash shift. Online money never goes back in cash.
+
+## Data
+
+Code: [`payments.schema.ts`](../../../apps/api/src/payments/payments.schema.ts), migration `0040_refunds`.
+
+Table `refunds`:
+
+- `id`: UUIDv7.
+- `number`: identity integer, shown as `RF-<n>` (`formatRefundNumber`).
+- `order_id`: FK `orders`.
+- `location_id`: FK `locations`; the order's store, copied (it never changes), so lists and scopes need no join.
+- `payment_id`: FK `payments`.
+- `return_authorization_id?`: FK `return_authorizations`; set exactly for reason `return`.
+- `amount`: `bigint` minor units of the network currency.
+- `reason`: enum `refund_reason`: `return`, `order_cancelled`, `overpayment`, `compensation`.
+- `note?`: up to 500 characters.
+- `state`: enum `refund_state`: `pending` (default), `completed`, `failed`.
+- `provider`: `payments.provider` of the payment, copied (`pos` for a counter payment).
+- `provider_ref?`: the provider's id of the refund.
+- `failure_reason?`: the provider's text, or the resolver's note.
+- `resolution_note?`, `resolved_by?`: set when a person resolved a `pending` refund.
+- `idempotency_key`: the `Idempotency-Key` of the creating request.
+- `created_by`, `settled_at?`, `created_at`, `updated_at`.
+
+Constraints and indexes:
+
+- `refunds_amount`: `amount > 0`.
+- `refunds_settled`: `(state = 'pending') = (settled_at is null)`.
+- `refunds_return_link`: `(reason = 'return') = (return_authorization_id is not null)`.
+- `refunds_failure_reason`: `(state = 'failed') = (failure_reason is not null)`.
+- `refunds_compensation_note`: reason `compensation` needs a `note`.
+- Unique: `refunds_number_unique`, `refunds_idempotency_key_unique`.
+- Indexes on `(order_id, id)`, `(location_id, id)`, `payment_id`, `(state, id)`, `return_authorization_id`.
+
+Other tables:
+
+- `orders.refund_total`: sum of the order's **completed** refunds, default 0. CHECK `orders_refund_total`: `0 <= refund_total <= payment_total`. `payment_total` stays the gross sum of completed payments, so `total - payment_total` keeps meaning "still owed".
+- `cash_operations.refund_id` and kind `refund` ([Cash shifts](../pos/cash-shifts.md)).
+- `state_changes`: entity `refund` ([State history](../orders/order-states.md#state-history)).
+
+`pending` and `completed` refunds count against every limit; `failed` ones do not. The only writer of `refunds.state` is `RefundsService` ([`refunds.service.ts`](../../../apps/api/src/payments/refunds.service.ts)).
+
+## Reasons and limits
+
+Code: [`refund-limits.ts`](../../../apps/api/src/payments/refund-limits.ts) (pure `refundLimit`, `checkRefund`). A refund needs the order's `payment_state` to be `paid` or `partially_refunded` (else `order_not_refundable`) and the payment to be `completed` (else `payment_not_refundable`). Every limit is also capped by what is left of the payment (`amount` minus its pending and completed refunds), and is checked under the order's row lock.
+
+- `return`: needs a **received** return of the order (`return_not_received` otherwise). Bound: value of all received returns of the order minus earlier `return` refunds.
+- `order_cancelled`: order `cancelled` or `pickup_expired`. Bound: everything left of the payment.
+- `overpayment`: any order state. Bound: `payment_total - total` minus earlier `overpayment` refunds. The order stays `paid`.
+- `compensation`: order `completed` or `returned`; a note is required. Bound: everything left of the payment.
+
+An amount above the bound is `409 refund_limit_exceeded` with `refundable`.
+
+### Returned value
+
+Code: [`returned-value.ts`](../../../apps/api/src/orders/returned-value.ts) (pure `returnedValue`), read through `ReturnsService.returnedValue`. It is what the customer paid for the returned pieces: each line's `total` per piece, plus a share of the **order-level adjustments** (bound to neither a line nor a shipment) in proportion to the line totals. It is computed over all received returns of the order at once (pieces of every decision count, `not_returned` too) and rounded down once, so several returns never drift: when everything is back, the value is the goods total exactly. Shipping is not goods; a failed delivery's fee goes back as `compensation`.
+
+## Flows
+
+### Online payment
+
+`RefundsService.create`, two transactions with the provider call outside:
+
+1. Read the order and payment without a lock; `assertLocationAccess`; a payment of another order is `400`. Look up the idempotency key (below).
+2. Transaction 1: lock the order (`OrderTransitions.lockForRefund`), look up the key again, re-read the payment, validate (return, note, limits). The provider must have `refund` (else `409 refund_unavailable`). Insert the refund `pending` and its `state_changes` row (`null` to `pending`). Commit.
+3. Call `PaymentProvider.refund`, outside any transaction.
+4. Transaction 2: `settle` locks the refund row and sets `completed` or `failed` (a refund that is no longer `pending` is returned unchanged). `completed` calls `OrderTransitions.recordRefund` (below).
+
+A `failed` answer is `201` with state `failed`. If the provider **throws**, or its answer cannot be stored, the refund stays `pending` and the call answers `502 refund_outcome_unknown` with `refundId`.
+
+### LiqPay refund
+
+[`LiqPayProvider.refund`](../../../apps/api/src/payments/liqpay-payment.provider.ts) calls `action: refund` on the same API as `status`, addressed by our payment id (`order_id`), with a 10 s timeout. The request has no idempotency key, and the status API does not report refunded amounts.
+
+- `failed`: `result` is `error`, or `status` is `error` or `failure`.
+- `completed`: `result` is `ok` and `status` is `reversed`, `success` or missing.
+- Anything else (an in-progress status), an HTTP error, a timeout or an unreadable answer **throws**: the money may or may not have gone, the refund stays `pending`.
+
+[`FakePaymentProvider.refund`](../../../apps/api/src/payments/fake-payment.provider.ts) completes at once. Provider webhooks are not used for refunds; LiqPay `reversed` stays `ignored` ([Payments](payments.md#liqpay)).
+
+### Counter payment
+
+One transaction, no provider call:
+
+1. Lock the store's open cash shift `FOR UPDATE` through `CounterRefundDrawer` (`409 shift_not_open` when there is none).
+2. Lock the order, look up the key, validate.
+3. A `pos_cash` refund above the shift's expected cash is `409 insufficient_cash` with `expectedCash`.
+4. Insert the refund `completed`, write `state_changes`, write the `refund` cash operation (method `cash` for `pos_cash`, `card` for `pos_card`), call `recordRefund`.
+
+`pos` registers the implementation in [`CounterRefundDrawer`](../../../apps/api/src/payments/counter-refund-drawer.ts) (the `OrderPaymentTotals` pattern: `pos` imports `payments`, not the other way round). A card refund is made on the shop's bank terminal; the app only records it.
+
+### Resolving a pending refund
+
+`POST /refunds/{id}/resolve` is for a refund the provider did not answer. A person checks the provider's merchant cabinet and records `completed` or `failed` with a note (and optionally the provider's reference). It works once: `resolved_by` and `resolution_note` are stored, and a second call is `409 refund_not_pending`. A `failed` resolution frees the limit; a `completed` one moves the order like any completed refund.
+
+The app never retries a pending refund and never fails it by itself: a retry could pay twice, and an automatic `failed` would let staff pay twice.
+
+## Locks
+
+- Online create: order, then the new refund row (nobody else can wait on a row that does not exist yet).
+- Counter create: shift, then order, then the new refund row. A sale, a close and a refund serialize on the shift.
+- `settle` and `resolve`: refund row, then order (inside `recordRefund`).
+
+No cycle: a transaction that holds an order lock never waits for an existing refund row, and `settle` takes the refund row first. This is also why the order is locked only after the shift: the same order as in a sale ([Cash shifts](../pos/cash-shifts.md#locking)).
+
+## Idempotency
+
+Header `Idempotency-Key` (a UUID, required). The key is looked up **twice**: once before any lock or check, so a repeat after the shift closed (or after the refund changed the order) still returns the stored refund and never calls the provider again; and again under the order lock, which catches parallel repeats. A pending refund is returned as it is. A key stored for another order or payment is `409 idempotency_key_reused`.
+
+## The order side
+
+- `OrderUpdater` writes `refund_total` (the reader of completed refunds is registered by `RefundsService` in `OrderPaymentTotals.registerRefunds`), see [OrderUpdater](../orders/order-states.md#orderupdater).
+- `OrderTransitions.recordRefund(tx, orderId, actor)` runs after a completed refund: it recomputes the amounts and applies the event from `refundEvent` on the net `payment_total - refund_total`: `0` gives `refund` (`refunded`); below `total` gives `refund_partially`; still covering `total` gives nothing (a surplus went back, the order stays `paid`).
+- `complete` accepts `partially_refunded` as well as `paid`: a partial return refund on an order still `in_delivery` must not block it.
+- `returned` is a terminal state for the late-payment warning ([order states](../orders/order-states.md#ordertransitions)).
+- `GET /orders?refundDue=true` lists orders that still owe money: `cancelled` or `pickup_expired` with `payment_total > refund_total`, and orders whose net paid is above `total`. A late payment on a cancelled, already refunded order shows up there again.
+
+## API
+
+Tag `refunds`. Code: [`refunds.controller.ts`](../../../apps/api/src/payments/refunds.controller.ts), [`refunds.contract.ts`](../../../apps/api/src/payments/refunds.contract.ts). Money fields are strings of minor units.
+
+- `POST /orders/{number}/refunds`: permission `payments:refund` (owner, admin). Header `Idempotency-Key`. Body: `paymentId`, `amount`, `reason`, `returnId?`, `note?`. `201` the refund. `400` missing key, unknown payment or return, a return missing or given for the wrong reason, a missing note for `compensation`. `401`, `403` no permission or the store is not the user's. `404` unknown order. `409` codes: `refund_limit_exceeded` (`refundable`), `order_not_refundable`, `payment_not_refundable`, `return_not_received`, `refund_unavailable`, `shift_not_open`, `insufficient_cash` (`expectedCash`), `idempotency_key_reused`. `502` `refund_outcome_unknown` (`refundId`).
+- `GET /orders/{number}/refunds`: `orders:read`. The order's refunds, oldest first, and its payments with `refunded`, `refundable` and `limits` per reason (null when the reason is not allowed now). `400`, `401`, `403`, `404`.
+- `GET /refunds`: `orders:read`. Cursor page, newest first, limited to the user's stores. Query: `limit`, `cursor`, `state`, `locationId`, `orderNumber`, `returnId`. `403` for a store that is not the user's.
+- `GET /refunds/{id}`: `orders:read`. `400`, `401`, `403`, `404`.
+- `POST /refunds/{id}/resolve`: `payments:refund`. Body: `outcome` (`completed` or `failed`), `note`, `providerRef?`. `200` the refund. `409 refund_not_pending`.
+
+Permission `payments:refund` is new: owner and admin ([Roles](../identity/roles.md)). Florists and couriers get `403`.
+
+Metric `refunds_total{provider, outcome}`; outcome is `completed`, `failed` or `unknown` (the provider did not answer).
+
+Every refund state change writes `state_changes` (entity `refund`; actor `null` for the provider's answer). No outbox event: nothing consumes one yet.
+
+## Decisions (PAY-03)
+
+- One refund is one payment: the money goes back through that payment's provider; an order paid twice needs two refunds.
+- Reasons are a fixed enum, not a table: analytics group by them, the UI translates them, each has its own limit.
+- The return bound is cumulative and rounded down once: exact when everything is back.
+- An unknown provider outcome leaves the refund `pending` and answers `502`: LiqPay has no idempotency key and no way to read refunded amounts.
+- Counter refunds need the store's open shift, keep the drawer reconciled, and never go through a provider.
+- `payment_total` stays gross; `refund_total` is separate.
+- Refunds are written only by `RefundsService`; `pos` registers its drawer in payments.
+
+## Not done yet
+
+- Customer email about a refund (a later NTF feature).
+- Fiscal receipt of a refund: FSC-01 ([#73](https://github.com/DevAgassi/flower-network/issues/73)).
+- Store credit, gift cards, refund to another payment method.
+- Automatic reconciliation of a `pending` refund: LiqPay gives no way to read it.
+- monobank and WayForPay refunds: PAY-04, PAY-05 implement `refund` with their providers.
+- A list of received returns that are not refunded yet (PAY-06, [#206](https://github.com/DevAgassi/flower-network/issues/206); it crosses `orders` and `payments`).

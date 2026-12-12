@@ -30,16 +30,16 @@ sequenceDiagram
   API-->>F: the closed shift with its summary (Z-report)
 ```
 
-**Expected cash** = opening cash + cash payments + cash in - cash out. Card payments are listed in the summary but do not touch the drawer. The **difference** is `counted - expected` (negative: shortage, positive: surplus); it is derived ([`cash-summary.ts`](../../../apps/api/src/pos/cash-summary.ts)), never stored.
+**Expected cash** = opening cash + cash payments + cash in - cash out - cash refunds. Card payments and card refunds are listed in the summary but do not touch the drawer. The **difference** is `counted - expected` (negative: shortage, positive: surplus); it is derived ([`cash-summary.ts`](../../../apps/api/src/pos/cash-summary.ts)), never stored.
 
 ## Data
 
 Module `pos` owns two tables ([`pos.schema.ts`](../../../apps/api/src/pos/pos.schema.ts), migration `0037_cash_shifts`). Amounts are `bigint` minor units of the network currency.
 
-| Table             | Columns                                                                                                                                                                                |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cash_shifts`     | `id`, `location_id`, `opened_by`, `opened_at`, `opening_cash`, `closed_by`, `closed_at`, `expected_cash`, `counted_cash`, `close_note` (500), `created_at`, `updated_at`               |
-| `cash_operations` | `id`, `shift_id`, `kind` (`payment`, `cash_in`, `cash_out`), `method` (`cash`, `card`), `amount`, `payment_id`, `order_id`, `reason` (200), `idempotency_key`, `user_id`, `created_at` |
+| Table             | Columns                                                                                                                                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cash_shifts`     | `id`, `location_id`, `opened_by`, `opened_at`, `opening_cash`, `closed_by`, `closed_at`, `expected_cash`, `counted_cash`, `close_note` (500), `created_at`, `updated_at`                                      |
+| `cash_operations` | `id`, `shift_id`, `kind` (`payment`, `refund`, `cash_in`, `cash_out`), `method` (`cash`, `card`), `amount`, `payment_id`, `refund_id`, `order_id`, `reason` (200), `idempotency_key`, `user_id`, `created_at` |
 
 Constraints:
 
@@ -47,9 +47,9 @@ Constraints:
 - CHECK `cash_shifts_close_columns`: `closed_by`, `closed_at`, `expected_cash`, `counted_cash` are all null or all set;
 - CHECK `cash_shifts_amounts`: opening, expected and counted cash are not negative;
 - CHECK `cash_operations_amount`: `amount > 0`;
-- CHECK `cash_operations_payment_links`: `kind = 'payment'` exactly when `payment_id` and `order_id` are set;
-- CHECK `cash_operations_manual`: `cash_in` / `cash_out` have `method = 'cash'`, a `reason` of 1 to 200 characters and an idempotency key;
-- unique `payment_id` (one operation per payment); unique `idempotency_key` where not null.
+- CHECK `cash_operations_payment_links`: `kind = 'payment'` exactly when `payment_id` and `order_id` are set, and `kind = 'refund'` exactly when `refund_id` and `order_id` are set;
+- CHECK `cash_operations_manual`: `cash_in` / `cash_out` (not payments or refunds) have `method = 'cash'`, a `reason` of 1 to 200 characters and an idempotency key;
+- unique `payment_id` (one operation per payment) and unique `refund_id` (one per refund); unique `idempotency_key` where not null.
 
 Every counter payment becomes a `payment` operation in the transaction of the sale, so the shift totals come from `cash_operations` alone: pos does not query `payments`. Order numbers come from `OrdersService.numbersByIds`, staff names from `UsersService.namesByIds` (a name not found shows as "Unknown"). The module registers the money source `pos` in `MoneySourceRegistry`: once a shift exists, the network currency is locked.
 
@@ -66,6 +66,7 @@ Every counter payment becomes a `payment` operation in the transaction of the sa
 
 ## Idempotency
 
+- **Counter refund:** `POST /orders/{number}/refunds` takes the shift `FOR UPDATE`, then the order, and looks the key up again; see [Refunds](../payments/refunds.md#idempotency).
 - **Open, close:** guarded by state. A second open is `409 shift_already_open` with the open shift's id in the body (`shiftId`, an optional field of `ApiError`); a second close is `409 shift_closed`. The screen reloads the shift.
 - **Cash in / out:** header `Idempotency-Key` (a UUID, required), stored in `cash_operations.idempotency_key`. A repeat returns the stored operation (`201`), also after the shift closed. A key of another shift is `409 idempotency_key_reused`. A new key on a closed shift is `409 shift_closed`.
 - **Sale:** `POST /pos/sales` returns an earlier sale with the same key before it checks the shift, so a repeat after the close still returns the sale.
@@ -95,11 +96,13 @@ Tag `pos`, permission `pos:shifts`, `401` without a session. Money fields are st
 | `GET`  | `/pos/shifts/{shiftId}`             | `CashShift`; `403`, `404`                                                                                                                                                                          |
 | `GET`  | `/pos/shifts/{shiftId}/operations`  | query `limit?`, `cursor?` → cursor page of `CashOperation`, newest first; `403`, `404`                                                                                                             |
 
+A counter refund (`POST /orders/{number}/refunds`, [Refunds](../payments/refunds.md)) needs the store's open shift too: `409 shift_not_open`, and a cash refund above the expected cash is `409 insufficient_cash`.
+
 `POST /pos/sales` ([Quick sale](quick-sale.md#api)) and a handover that takes payment (`POST /pos/pickups/{number}/handover`, [Pickup handover](pickup-handover.md#api)) gain `409 shift_not_open`. A handover of an order paid online needs no shift.
 
-`CashShift`: `id`, `locationId`, `state` (`open` or `closed`), `openedAt`, `openedBy { id, name }`, `openingCash`, `closedAt`, `closedBy`, `countedCash`, `closeNote` (null while open) and `summary { cashPayments { count, amount }, cardPayments { count, amount }, cashIn, cashOut, expectedCash, difference }`. `difference` is null while open; `expectedCash` is live while open and the stored value once closed.
+`CashShift`: `id`, `locationId`, `state` (`open` or `closed`), `openedAt`, `openedBy { id, name }`, `openingCash`, `closedAt`, `closedBy`, `countedCash`, `closeNote` (null while open) and `summary { cashPayments { count, amount }, cardPayments { count, amount }, cashRefunds { count, amount }, cardRefunds { count, amount }, cashIn, cashOut, expectedCash, difference }`. `difference` is null while open; `expectedCash` is live while open and the stored value once closed.
 
-`CashOperation`: `id`, `shiftId`, `kind`, `method`, `amount`, `reason`, `orderId`, `orderNumber` (payments only), `user { id, name }`, `createdAt`.
+`CashOperation`: `id`, `shiftId`, `kind`, `method`, `amount`, `reason`, `orderId`, `orderNumber` (payments and refunds), `refundId` (refunds only), `user { id, name }`, `createdAt`.
 
 ## Invariants
 
@@ -107,8 +110,9 @@ Checked by `pnpm db:verify` ([`invariants.ts`](../../../apps/api/src/seed/invari
 
 - `pos_payments_have_cash_operation`: every `pos_cash` / `pos_card` payment has exactly one `payment` operation with the same amount, order and method, in a shift of the order's store; every payment operation points at such a payment;
 - `cash_operations_inside_shift`: `opened_at <= created_at <= closed_at` (now while open, with the usual clock skew);
-- `closed_shift_expected_cash_adds_up`: a closed shift's `expected_cash` = opening + cash payments + cash in - cash out;
-- `shift_expected_cash_never_negative`: the running expected cash, in time order, never goes below zero.
+- `closed_shift_expected_cash_adds_up`: a closed shift's `expected_cash` = opening + cash payments + cash in - cash out - cash refunds;
+- `shift_expected_cash_never_negative`: the running expected cash, in time order, never goes below zero (a cash refund counts as money out);
+- `pos_refunds_have_cash_operation`: every completed refund of a counter payment has exactly one `refund` operation with the same amount and method, in a shift of the order's store, and every refund operation points at such a refund.
 
 A dev database with POS sales made before POS-02 fails the first one: reseed it.
 
@@ -116,7 +120,7 @@ A dev database with POS sales made before POS-02 fails the first one: reseed it.
 
 - **One drawer per store.** The simplest model that matches a small shop; the partial unique index enforces it.
 - **A counter sale needs an open shift,** for cash and for card, so no payment is outside a shift.
-- **pos owns the cash ledger.** `cash_operations` copies each counter payment, so totals need no query on `payments`. A [pickup handover](pickup-handover.md) paid at the counter adds its `payment` operation the same way (POS-05); counter refunds (PAY-03) will too.
+- **pos owns the cash ledger.** `cash_operations` copies each counter payment, so totals need no query on `payments`. A [pickup handover](pickup-handover.md) paid at the counter adds its `payment` operation the same way (POS-05); a counter [refund](../payments/refunds.md#counter-payment) (PAY-03) adds a `refund` operation the same way, through the `CounterRefundDrawer` port that `CashShifts` registers in payments.
 - **The difference is derived,** the expected cash is stored at close: the report of a closed shift never changes.
 - **Same permission for open, close and cash movements,** so a florist can run the drawer alone.
 
@@ -124,5 +128,5 @@ A dev database with POS sales made before POS-02 fails the first one: reseed it.
 
 - Fiscal shift on a software cash register (PRRO), X/Z fiscal reports: FSC-01 ([#73](https://github.com/DevAgassi/flower-network/issues/73)) will hook into open and close.
 - Blind close (hiding the expected cash until the count).
-- Several drawers per store, cash refunds (PAY-03), a printed shift report.
+- Several drawers per store, a printed shift report.
 - Auto-closing forgotten shifts.

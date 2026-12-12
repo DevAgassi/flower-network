@@ -320,3 +320,103 @@ describe('LiqPayProvider.fetchStatus', () => {
     await expect(make().fetchStatus(PAYMENT_ID)).rejects.toThrow('offline');
   });
 });
+
+describe('LiqPayProvider.refund', () => {
+  const input = {
+    refundId: '01a240f5-75c2-745f-9cb3-3e8aae128ffe',
+    paymentId: PAYMENT_ID,
+    providerRef: '7',
+    amount: 12345n,
+    currency: 'UAH',
+  };
+  const answer = (body: unknown, status = 200) =>
+    vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify(body), { status }));
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('posts a signed refund request in major units, by our payment id', async () => {
+    const fetchSpy = answer({
+      result: 'ok',
+      status: 'reversed',
+      payment_id: 7,
+    });
+    expect(await make().refund(input)).toEqual({
+      status: 'completed',
+      providerRef: '7',
+    });
+    const [url, init] = fetchSpy.mock.calls[0]!;
+    expect(url).toBe('https://www.liqpay.ua/api/request');
+    const form = new URLSearchParams(init!.body as string);
+    expect(form.get('signature')).toBe(sign(form.get('data')!));
+    expect(
+      JSON.parse(Buffer.from(form.get('data')!, 'base64').toString()),
+    ).toEqual({
+      version: 3,
+      public_key: 'pub_key',
+      action: 'refund',
+      order_id: PAYMENT_ID,
+      amount: 123.45,
+    });
+    expect(init!.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('completes on ok without a status or a payment id', async () => {
+    answer({ result: 'ok' });
+    expect(await make().refund(input)).toEqual({
+      status: 'completed',
+      providerRef: null,
+    });
+  });
+
+  it('fails on an error answer with the provider text as the reason', async () => {
+    answer({
+      result: 'error',
+      status: 'error',
+      err_code: 'refund_amount_err',
+      err_description: 'Amount is too big',
+    });
+    expect(await make().refund(input)).toEqual({
+      status: 'failed',
+      reason: 'Amount is too big',
+    });
+    answer({ result: 'error', err_code: 'payment_not_found' });
+    expect(await make().refund(input)).toEqual({
+      status: 'failed',
+      reason: 'payment_not_found',
+    });
+    answer({ result: 'ok', status: 'failure' });
+    expect(await make().refund(input)).toEqual({
+      status: 'failed',
+      reason: 'status failure',
+    });
+  });
+
+  it('throws when the outcome is unknown: HTTP error, timeout, unreadable body', async () => {
+    answer({}, 500);
+    await expect(make().refund(input)).rejects.toThrow(/500/);
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(
+      new DOMException('timed out', 'TimeoutError'),
+    );
+    await expect(make().refund(input)).rejects.toThrow('timed out');
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('<html>', { status: 200 }),
+    );
+    await expect(make().refund(input)).rejects.toThrow(/not readable/);
+    answer({ unexpected: true });
+    await expect(make().refund(input)).rejects.toThrow(/not final/);
+  });
+
+  it('completes on success, and throws on an ok whose status is still in progress', async () => {
+    answer({ result: 'ok', status: 'success', payment_id: 7 });
+    expect(await make().refund(input)).toEqual({
+      status: 'completed',
+      providerRef: '7',
+    });
+    for (const status of ['processing', 'wait_reserve', 'wait_accept']) {
+      answer({ result: 'ok', status });
+      await expect(make().refund(input)).rejects.toThrow(/not final/);
+    }
+  });
+});

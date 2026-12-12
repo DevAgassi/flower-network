@@ -34,7 +34,15 @@ export type ApiError =
   | 'orderNotReturnable'
   | 'returnQtyExceeded'
   | 'notRestockable'
-  | 'noSaleRecord';
+  | 'noSaleRecord'
+  | 'refundLimitExceeded'
+  | 'orderNotRefundable'
+  | 'paymentNotRefundable'
+  | 'returnNotReceived'
+  | 'refundUnavailable'
+  | 'refundNotPending'
+  | 'refundKeyReused'
+  | 'refundOutcomeUnknown';
 
 /** Errors a 409 can map to. */
 export type ConflictError = Exclude<
@@ -49,6 +57,7 @@ export type ConflictError = Exclude<
   | 'returnQtyExceeded'
   | 'notRestockable'
   | 'noSaleRecord'
+  | 'refundOutcomeUnknown'
 >;
 
 /**
@@ -72,6 +81,10 @@ export type Failure = {
   returnable?: { orderItemId: string; returnable: number; requested: number }[];
   /** Set with `notRestockable`: the order lines that cannot be restocked. */
   orderItemIds?: string[];
+  /** Set with `refundLimitExceeded`: what can still be refunded, minor units. */
+  refundable?: string;
+  /** Set with `refundOutcomeUnknown`: the refund left pending, to resolve once the provider is checked. */
+  refundId?: string;
 };
 
 /**
@@ -207,4 +220,59 @@ export function returnFailure(
     };
   }
   return failure(response, conflict);
+}
+
+/** The 409 codes of the refund calls and the error each one stands for. */
+const REFUND_CONFLICTS: Record<string, ConflictError> = {
+  refund_limit_exceeded: 'refundLimitExceeded',
+  order_not_refundable: 'orderNotRefundable',
+  payment_not_refundable: 'paymentNotRefundable',
+  return_not_received: 'returnNotReceived',
+  refund_unavailable: 'refundUnavailable',
+  refund_not_pending: 'refundNotPending',
+  shift_not_open: 'shiftNotOpen',
+  insufficient_cash: 'insufficientCash',
+  idempotency_key_reused: 'refundKeyReused',
+};
+
+/** The part of an API error body that the refund calls read. */
+type RefundErrorBody = {
+  code?: string;
+  refundable?: string;
+  refundId?: string;
+};
+
+/**
+ * Like `failure`, for the refund calls: every 409 code above gets its own
+ * message (`refund_limit_exceeded` carries what is left to refund), and
+ * `502 refund_outcome_unknown` means the refund is pending at the provider.
+ * A 409 with any other code throws.
+ */
+export function refundFailure(
+  response: Response,
+  error: RefundErrorBody | undefined,
+): Failure {
+  if (response.status === 502 && error?.code === 'refund_outcome_unknown') {
+    onUnauthorized(response);
+    return {
+      ok: false,
+      error: 'refundOutcomeUnknown',
+      ...(error.refundId ? { refundId: error.refundId } : {}),
+    };
+  }
+  const code = error?.code;
+  if (
+    response.status === 409 &&
+    code !== undefined &&
+    Object.hasOwn(REFUND_CONFLICTS, code)
+  ) {
+    return {
+      ok: false,
+      error: REFUND_CONFLICTS[code],
+      ...(error?.refundable !== undefined
+        ? { refundable: error.refundable }
+        : {}),
+    };
+  }
+  return failure(response);
 }

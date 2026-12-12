@@ -1,9 +1,6 @@
 import {
-  BadRequestException,
   Body,
   Controller,
-  createParamDecorator,
-  type ExecutionContext,
   Get,
   HttpCode,
   HttpStatus,
@@ -22,11 +19,11 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Request } from 'express';
 import { CurrentUser, RequirePermission } from '../identity/auth.decorators.js';
 import type { AuthenticatedUser } from '../identity/authenticated-user.js';
 import { apiErrorSchema } from '../openapi/errors.contract.js';
 import { toMoney } from '../openapi/money.contract.js';
+import { IdempotencyKey } from '../openapi/idempotency-key.js';
 import { MAX_PAGE_SIZE } from '../openapi/pagination.contract.js';
 import { toStaffDto } from '../orders/orders.controller.js';
 import { toStaffPayment } from '../payments/payments.controller.js';
@@ -45,8 +42,6 @@ import {
   closeShiftRequestSchema,
   type CurrentShiftDto,
   currentShiftSchema,
-  IDEMPOTENCY_KEY_HEADER,
-  idempotencyKeySchema,
   type ListOperationsQuery,
   type ListShiftsQuery,
   listOperationsQuerySchema,
@@ -116,6 +111,14 @@ function toShiftDto({
         count: summary.cardPayments.count,
         amount: toMoney(summary.cardPayments.amount),
       },
+      cashRefunds: {
+        count: summary.cashRefunds.count,
+        amount: toMoney(summary.cashRefunds.amount),
+      },
+      cardRefunds: {
+        count: summary.cardRefunds.count,
+        amount: toMoney(summary.cardRefunds.amount),
+      },
       cashIn: toMoney(summary.cashIn),
       cashOut: toMoney(summary.cashOut),
       expectedCash: toMoney(summary.expectedCash),
@@ -139,6 +142,7 @@ function toOperationDto({
     reason: operation.reason,
     orderId: operation.orderId,
     orderNumber,
+    refundId: operation.refundId,
     user,
     createdAt: operation.createdAt.toISOString(),
   };
@@ -159,22 +163,6 @@ const CURSOR_QUERY = [
     description: '`nextCursor` of the previous page',
   },
 ] as const;
-
-/** The `Idempotency-Key` header as a UUID; `400` when missing or malformed. */
-const IdempotencyKey = createParamDecorator(
-  (_data: unknown, ctx: ExecutionContext) => {
-    const value = ctx.switchToHttp().getRequest<Request>().headers[
-      IDEMPOTENCY_KEY_HEADER
-    ];
-    const parsed = idempotencyKeySchema.safeParse(value);
-    if (!parsed.success) {
-      throw new BadRequestException(
-        'Missing or malformed Idempotency-Key header (a UUID)',
-      );
-    }
-    return parsed.data;
-  },
-);
 
 /** The staff POS: quick counter sales and the product search (POS-01). */
 @ApiTags('pos')

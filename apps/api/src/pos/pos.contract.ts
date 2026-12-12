@@ -9,12 +9,14 @@ import {
   orderPaymentStateSchema,
   staffOrderSchema,
 } from '../orders/orders.contract.js';
+import {
+  IDEMPOTENCY_KEY_HEADER,
+  idempotencyKeySchema,
+} from '../openapi/idempotency-key.js';
 import { staffPaymentSchema } from '../payments/payments.contract.js';
 
-/** Header that carries the idempotency key of a counter sale. */
-export const IDEMPOTENCY_KEY_HEADER = 'idempotency-key';
-
-export const idempotencyKeySchema = z.uuid();
+// The header and its schema are shared with refunds (PAY-03); kept exported here.
+export { IDEMPOTENCY_KEY_HEADER, idempotencyKeySchema };
 export const posLocationIdSchema = z.uuid();
 
 /** Tickets: at most 100 lines and bouquets together (POS-01, POS-04). */
@@ -175,11 +177,11 @@ export const cashShiftStateSchema = z.enum(['open', 'closed']).meta({
 });
 
 export const cashOperationKindSchema = z
-  .enum(['payment', 'cash_in', 'cash_out'])
+  .enum(['payment', 'cash_in', 'cash_out', 'refund'])
   .meta({
     id: 'CashOperationKind',
     description:
-      '`payment`: a counter payment; `cash_in` / `cash_out`: cash put into or taken out of the drawer',
+      '`payment`: a counter payment; `refund`: money given back for a counter payment (a cash refund leaves the drawer, a card refund goes through the terminal); `cash_in` / `cash_out`: cash put into or taken out of the drawer',
   });
 
 export const cashOperationMethodSchema = z.enum(['cash', 'card']).meta({
@@ -259,11 +261,14 @@ export const cashShiftSummarySchema = z
   .object({
     cashPayments: countAmountSchema,
     cardPayments: countAmountSchema,
+    // Refunds of counter payments: cash leaves the drawer, card goes through the terminal.
+    cashRefunds: countAmountSchema,
+    cardRefunds: countAmountSchema,
     cashIn: moneyAmount,
     cashOut: moneyAmount,
     expectedCash: moneyAmount.meta({
       description:
-        'Opening cash + cash payments + cash in - cash out: live while open, the stored value once closed',
+        'Opening cash + cash payments + cash in - cash out - cash refunds: live while open, the stored value once closed',
     }),
     difference: moneyAmount.nullable().meta({
       description: 'Counted - expected (negative: a shortage); null while open',
@@ -315,7 +320,10 @@ export const cashOperationSchema = z
     reason: z.string().nullable(),
     orderId: z.uuid().nullable(),
     orderNumber: z.string().nullable().meta({
-      description: 'Number of the sold order; payments only',
+      description: 'Number of the order; payments and refunds only',
+    }),
+    refundId: z.uuid().nullable().meta({
+      description: 'The refund behind a `refund` operation; null otherwise',
     }),
     user: staffRefSchema,
     createdAt: z.iso.datetime(),

@@ -36,7 +36,7 @@ Choose the **Reason** of the return:
 4. Set every line to its full quantity. Choose **Write off** for flowers that did not survive the trip, **Restock** only for goods that are untouched.
 5. Press **Create return**, then press **Receive** on the return that opens.
 
-When every piece of the order is back, the order becomes **Returned** and leaves the order queue. Refunding the customer is a separate step that is not available yet.
+When every piece of the order is back, the order becomes **Returned** and leaves the order queue. Paying the customer back is a separate step: see [Refund a customer](../../payments/guides/refunds.md). A received return has a **Refund** button for owners and admins.
 
 ## A complaint without goods
 

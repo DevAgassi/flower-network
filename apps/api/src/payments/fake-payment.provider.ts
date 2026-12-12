@@ -4,6 +4,8 @@ import {
   type ParsedWebhook,
   type PaymentProvider,
   type ProviderPaymentResult,
+  type ProviderRefundResult,
+  type RefundInput,
   type WebhookRequest,
 } from './payment-provider.js';
 
@@ -21,6 +23,14 @@ export class FakePaymentProvider implements PaymentProvider {
     return Promise.resolve({
       status: 'completed',
       providerRef: `fake_${input.paymentId}`,
+    });
+  }
+
+  /** Refunds at once, like `createPayment` pays at once. */
+  refund(input: RefundInput): Promise<ProviderRefundResult> {
+    return Promise.resolve({
+      status: 'completed',
+      providerRef: `fake-refund-${input.refundId}`,
     });
   }
 

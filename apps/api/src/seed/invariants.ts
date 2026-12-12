@@ -705,7 +705,7 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'state_changes_match_current',
     description:
-      'every order (state, payment_state), payment, shipment and return has state history and its latest next_state equals the current column (ORD-05)',
+      'every order (state, payment_state), payment, shipment, return and refund has state history and its latest next_state equals the current column (ORD-05, PAY-03)',
     query: sql`
       with current as (
         select 'order' as entity_type, id as entity_id, 'state' as field, state::text as state from orders
@@ -717,6 +717,8 @@ export const INVARIANTS: readonly Invariant[] = [
         select 'shipment', id, 'state', state::text from shipments
         union all
         select 'return', id, 'state', state::text from return_authorizations
+        union all
+        select 'refund', id, 'state', state::text from refunds
       ),
       latest as (
         select distinct on (entity_type, entity_id, field)
@@ -751,13 +753,13 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'online_orders_past_placed_are_paid',
     description:
-      'an online order whose state is not placed, cancelled or pickup_expired has payment_state paid (PAY-01)',
+      'an online order whose state is not placed, cancelled or pickup_expired has payment_state paid, or partially_refunded / refunded after a refund (PAY-01, PAY-03)',
     query: sql`
       select id as order_id, state, payment_state
       from orders
       where payment_method = 'online'
         and state::text not in ('placed', 'cancelled', 'pickup_expired')
-        and payment_state <> 'paid'
+        and payment_state::text not in ('paid', 'partially_refunded', 'refunded')
     `,
   },
   {
@@ -793,7 +795,8 @@ export const INVARIANTS: readonly Invariant[] = [
       select o.id as order_id, o.state, o.payment_state, o.payment_total, o.total
       from orders o
       where o.channel = 'pos' and (
-        o.state::text not in ('completed', 'returned') or o.payment_state <> 'paid'
+        o.state::text not in ('completed', 'returned')
+        or o.payment_state::text not in ('paid', 'partially_refunded', 'refunded')
         or o.payment_total <> o.total or o.pos_sale_key is null
         or o.contact_name is not null or o.contact_phone is not null
         or o.contact_email is not null
@@ -939,12 +942,13 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'completed_orders_are_paid',
     description:
-      'a completed or returned order has payment_state = paid and payment_total >= total: the goods leave only for a paid order (POS-05)',
+      'a completed or returned order was paid (payment_state paid, or partially_refunded / refunded after a refund) and has payment_total >= total: the goods leave only for a paid order (POS-05, PAY-03)',
     query: sql`
       select id, number, payment_state, payment_total, total
       from orders
       where state::text in ('completed', 'returned')
-        and (payment_state <> 'paid' or payment_total < total)
+        and (payment_state::text not in ('paid', 'partially_refunded', 'refunded')
+          or payment_total < total)
     `,
   },
   {
@@ -974,7 +978,7 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'closed_shift_expected_cash_adds_up',
     description:
-      'a closed shift stores expected_cash = opening cash + cash payments + cash in - cash out (POS-02)',
+      'a closed shift stores expected_cash = opening cash + cash payments + cash in - cash out - cash refunds (POS-02, PAY-03)',
     query: sql`
       select s.id as shift_id, s.expected_cash, s.opening_cash + t.net as computed
       from cash_shifts s
@@ -982,7 +986,8 @@ export const INVARIANTS: readonly Invariant[] = [
         select coalesce(sum(case
           when (c.kind = 'payment' and c.method = 'cash') or c.kind = 'cash_in'
             then c.amount
-          when c.kind = 'cash_out' then -c.amount
+          when c.kind = 'cash_out' or (c.kind::text = 'refund' and c.method = 'cash')
+            then -c.amount
           else 0 end), 0) as net
         from cash_operations c where c.shift_id = s.id
       ) t
@@ -1000,7 +1005,8 @@ export const INVARIANTS: readonly Invariant[] = [
           s.opening_cash + sum(case
             when (c.kind = 'payment' and c.method = 'cash') or c.kind = 'cash_in'
               then c.amount
-            when c.kind = 'cash_out' then -c.amount
+            when c.kind = 'cash_out' or (c.kind::text = 'refund' and c.method = 'cash')
+            then -c.amount
             else 0 end) over (
               partition by c.shift_id order by c.created_at, c.id
             ) as running
@@ -1206,6 +1212,135 @@ export const INVARIANTS: readonly Invariant[] = [
         group by o.id, o.state
       ) t
       where (state = 'returned') <> covered
+    `,
+  },
+  {
+    name: 'refunds_within_payment',
+    description:
+      'a refund belongs to a completed payment of its own order and store, and the pending and completed refunds of a payment add up to at most its amount (PAY-03)',
+    query: sql`
+      select p.id as payment_id, p.order_id, p.amount, sum(r.amount) as refunded,
+        'refunds exceed the payment' as problem
+      from payments p
+      join refunds r on r.payment_id = p.id and r.state::text in ('pending', 'completed')
+      group by p.id, p.order_id, p.amount
+      having sum(r.amount) > p.amount
+      union all
+      select r.payment_id, r.order_id, r.amount, r.amount,
+        'refund does not match its payment or order'
+      from refunds r
+      join payments p on p.id = r.payment_id
+      join orders o on o.id = r.order_id
+      where r.state::text <> 'failed' and (
+        p.order_id <> r.order_id or p.state::text <> 'completed'
+        or o.location_id <> r.location_id or p.provider <> r.provider)
+    `,
+  },
+  {
+    name: 'order_refund_total_matches',
+    description:
+      'orders.refund_total equals the sum of the order completed refunds (PAY-03)',
+    query: sql`
+      select o.id as order_id, o.refund_total,
+        coalesce(sum(r.amount) filter (where r.state::text = 'completed'), 0) as completed_refunds
+      from orders o
+      left join refunds r on r.order_id = o.id
+      group by o.id
+      having o.refund_total <> coalesce(sum(r.amount) filter (where r.state::text = 'completed'), 0)
+    `,
+  },
+  {
+    name: 'payment_state_matches_refunds',
+    description:
+      'payment_state is refunded when the completed refunds equal everything paid, partially_refunded while some of it is refunded and some is not (PAY-03). A refunded cancelled or expired order may hold a late payment on top: it is listed by GET /orders?refundDue=true',
+    query: sql`
+      select o.id as order_id, o.payment_state, o.payment_total, o.refund_total, o.total
+      from orders o
+      where (o.payment_state::text = 'refunded' and o.payment_total <> o.refund_total
+          and not (o.payment_total > o.refund_total
+            and o.state::text in ('cancelled', 'pickup_expired')))
+        or (o.payment_state::text = 'partially_refunded'
+          and (o.refund_total <= 0 or o.payment_total <= o.refund_total))
+        or (o.payment_state::text = 'paid' and o.payment_total > 0
+          and o.refund_total >= o.payment_total)
+    `,
+  },
+  {
+    name: 'return_refunds_within_returned_value',
+    description:
+      'the pending and completed refunds with reason return of an order add up to at most the value of the goods in its received returns (pieces x line total, order-level adjustments shared in proportion, as returnedValue computes it), and each points at a received return of the same order (PAY-03)',
+    query: sql`
+      select o.id as order_id, rr.refunded, v.value, 'refunds exceed the returned value' as problem
+      from (
+        -- Only orders with a return refund: the value subqueries are heavy.
+        select distinct r.order_id as id from refunds r
+        where r.reason::text = 'return' and r.state::text in ('pending', 'completed')
+      ) o
+      cross join lateral (
+        select sum(r.amount) as refunded from refunds r
+        where r.order_id = o.id and r.reason::text = 'return'
+          and r.state::text in ('pending', 'completed')
+      ) rr
+      cross join lateral (
+        select
+          case when t.lines_total > 0 and t.lines_total + t.shared > 0
+            then t.fraction * (t.lines_total + t.shared) / t.lines_total
+            else 0 end as value
+        from (
+          select coalesce(sum(l.total), 0) as lines_total,
+            coalesce(sum(l.total::numeric * coalesce(q.qty, 0) / l.qty), 0) as fraction,
+            coalesce((
+              select sum(a.amount) from order_adjustments a
+              where a.order_id = o.id and a.order_item_id is null
+                and a.shipment_id is null), 0) as shared
+          from order_items l
+          left join (
+            select i.order_item_id, sum(i.qty) as qty
+            from return_items i
+            join return_authorizations ra on ra.id = i.return_authorization_id
+            where ra.state = 'received' and ra.order_id = o.id
+            group by i.order_item_id
+          ) q on q.order_item_id = l.id
+          where l.order_id = o.id
+        ) t
+      ) v
+      where rr.refunded > v.value + 0.0001
+      union all
+      select r.order_id, r.amount, null, 'return refund of a return that is not received or is foreign'
+      from refunds r
+      left join return_authorizations ra on ra.id = r.return_authorization_id
+      where r.reason::text = 'return' and r.state::text <> 'failed'
+        and (ra.id is null or ra.order_id <> r.order_id or ra.state <> 'received')
+    `,
+  },
+  {
+    name: 'pos_refunds_have_cash_operation',
+    description:
+      'a completed refund of a counter payment (pos_cash / pos_card) has exactly one refund operation with the same amount and method, in a shift of the order store, and every refund operation points at such a refund (PAY-03)',
+    query: sql`
+      select r.id as refund_id, r.order_id, 'operations: ' || (
+        select count(*) from cash_operations c where c.refund_id = r.id
+      ) as problem
+      from refunds r
+      join payments p on p.id = r.payment_id
+      where r.state::text = 'completed' and p.method in ('pos_cash', 'pos_card')
+        and (select count(*) from cash_operations c where c.refund_id = r.id) <> 1
+      union all
+      select c.refund_id, c.order_id, 'operation does not match its refund'
+      from cash_operations c
+      left join refunds r on r.id = c.refund_id
+      left join payments p on p.id = r.payment_id
+      left join cash_shifts s on s.id = c.shift_id
+      where c.kind::text = 'refund' and (
+        r.id is null
+        or r.state::text <> 'completed'
+        or p.method not in ('pos_cash', 'pos_card')
+        or c.amount <> r.amount
+        or c.order_id <> r.order_id
+        or c.method::text <> case p.method::text
+          when 'pos_cash' then 'cash' else 'card' end
+        or s.location_id <> r.location_id
+      )
     `,
   },
   {

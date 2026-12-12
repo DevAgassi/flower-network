@@ -46,6 +46,13 @@ export interface SimContext {
   documents: number;
   /** Returns received so far (ORD-04): the last days force one when there is none. */
   returnsReceived: number;
+  /** Refunds made so far (PAY-03): the last days force one of each kind when there is none. */
+  refundStats: {
+    online: number;
+    counter: number;
+    cancelled: number;
+    pending: number;
+  };
 }
 
 export function chunk<T>(items: readonly T[], size: number): T[][] {

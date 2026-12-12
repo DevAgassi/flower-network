@@ -19,6 +19,7 @@ import { receiptGroups, runReceipts } from './receipts.js';
 import { readStocks } from './state.js';
 import { buildTargets } from './targets.js';
 import { closePendingTransfers, runTransfers } from './transfers.js';
+import { runRefunds } from './refunds.js';
 import { runReturns } from './returns.js';
 import { kitShelfLifeLookup, runWriteOffs } from './write-offs.js';
 
@@ -37,7 +38,7 @@ export interface SimulationOptions {
  * chronological order. A day: pending transfers close (08:00), receipts, transfers,
  * online placements (11:00-14:45), assemblies (15:00), online preparation
  * (15:05-15:26), counter sales with online handovers and courier events
- * (15:30-19:30), write-offs (20:00), returns (20:10), counts. Every day starts from the stock the database holds;
+ * (15:30-19:30), write-offs (20:00), returns (20:10), refunds (20:12), counts. Every day starts from the stock the database holds;
  * documents go through the services and are moved to their business time
  * right after each step (see `backdateStep`). Returns the number of
  * documents created.
@@ -81,6 +82,7 @@ export async function simulateHistory(
     online: await createOnlineState(services, db),
     documents: 0,
     returnsReceived: 0,
+    refundStats: { online: 0, counter: 0, cancelled: 0, pending: 0 },
   };
   const locationIds = [
     ...master.warehouses.map((w) => w.id),
@@ -117,6 +119,7 @@ export async function simulateHistory(
     ctx.online.active.clear();
     await runWriteOffs(ctx, day);
     await runReturns(ctx, day);
+    await runRefunds(ctx, day);
     await runCounts(ctx, day);
     if ((index + 1) % PROGRESS_EVERY_DAYS === 0 || day.daysLeft === 0) {
       const seconds = (Date.now() - started) / 1000;

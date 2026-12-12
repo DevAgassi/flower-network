@@ -1979,6 +1979,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orders/{number}/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Refunds of an order and what is left to refund
+         * @description The order's refunds, oldest first, and its payments with what was refunded, what is left (`refundable`) and the limit per reason (`limits`; null when the reason is not allowed now).
+         */
+        get: operations["Refunds_forOrder"];
+        put?: never;
+        /**
+         * Refund a payment of an order
+         * @description Sends money back for one completed payment, the way it came: an online payment through its provider, a counter payment at the counter inside the store's open cash shift (a cash refund cannot exceed the expected cash and lowers it). Every reason has its own limit, checked under the order lock against pending and completed refunds: `return` needs a received return of the order (`returnId`), `order_cancelled` a cancelled or expired order, `overpayment` a payment above the total, `compensation` a completed or returned order and a note. A refusal is `409` with a code (`refund_limit_exceeded` with `refundable`, `order_not_refundable`, `payment_not_refundable`, `return_not_received`). A provider that answers `failed` gives `201` with state `failed`; one that does not answer gives `502` with code `refund_outcome_unknown` and the `refundId`: the refund stays `pending` and counts against the limits until it is resolved.
+         */
+        post: operations["Refunds_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Refunds, newest first
+         * @description Cursor page; limited to the stores the user works with.
+         */
+        get: operations["Refunds_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/refunds/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One refund */
+        get: operations["Refunds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/refunds/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve a pending refund
+         * @description For a refund the provider did not answer: after checking the provider's merchant cabinet, a person records whether the money went back (`completed`, the order moves like for any completed refund) or not (`failed`, the limit is free again). Works once: a refund that is not pending is `409` with code `refund_not_pending`.
+         */
+        post: operations["Refunds_resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pos/sales": {
         parameters: {
             query?: never;
@@ -2271,7 +2352,7 @@ export interface components {
          */
         StaffRole: "owner" | "admin" | "florist" | "courier";
         /** @enum {string} */
-        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "orders:fulfil" | "orders:cancel" | "orders:return" | "pos:sell" | "pos:shifts" | "settings:manage" | "promotions:manage";
+        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "orders:fulfil" | "orders:cancel" | "orders:return" | "pos:sell" | "pos:shifts" | "payments:refund" | "settings:manage" | "promotions:manage";
         ApiError: {
             /** @example 401 */
             statusCode: number;
@@ -2293,6 +2374,13 @@ export interface components {
             shiftId?: string;
             /** @description The expected cash in the drawer in minor units, set by the insufficient_cash conflict */
             expectedCash?: string;
+            /** @description What can still be refunded for the reason, in minor units, set by the refund_limit_exceeded conflict */
+            refundable?: string;
+            /**
+             * Format: uuid
+             * @description The refund left pending, set by the refund_outcome_unknown error: resolve it once the provider is checked
+             */
+            refundId?: string;
             /** @description Lines that are short: `available` for insufficient_stock and insufficient_batch_stock conflicts; `orderItemId` and `returnable` (pieces still open for a return) for return_qty_exceeded */
             items?: {
                 /** Format: uuid */
@@ -4339,6 +4427,8 @@ export interface components {
             shipmentTotal: components["schemas"]["MoneyAmount"];
             total: components["schemas"]["MoneyAmount"];
             paymentTotal: components["schemas"]["MoneyAmount"];
+            /** @description What has been paid back (completed refunds); the net paid is `paymentTotal - refundTotal` */
+            refundTotal: components["schemas"]["MoneyAmount"];
             shipment: components["schemas"]["GuestShipment"];
             items: components["schemas"]["OrderItem"][];
         };
@@ -4477,6 +4567,8 @@ export interface components {
             /** @description Name of the buyer; null for a counter sale (channel `pos`) */
             contactName: string | null;
             total: components["schemas"]["MoneyAmount"];
+            paymentTotal: components["schemas"]["MoneyAmount"];
+            refundTotal: components["schemas"]["MoneyAmount"];
             /** Format: date-time */
             placedAt: string;
         };
@@ -4515,6 +4607,8 @@ export interface components {
             shipmentTotal: components["schemas"]["MoneyAmount"];
             total: components["schemas"]["MoneyAmount"];
             paymentTotal: components["schemas"]["MoneyAmount"];
+            /** @description What has been paid back (completed refunds); the net paid is `paymentTotal - refundTotal` */
+            refundTotal: components["schemas"]["MoneyAmount"];
             channel: components["schemas"]["OrderChannel"];
             /** @description The buyer; null for a counter sale (channel `pos`): a walk-in customer is anonymous */
             contact: components["schemas"]["OrderContact"] | null;
@@ -4619,7 +4713,7 @@ export interface components {
          * @description The entity that changed state
          * @enum {string}
          */
-        StateChangeEntity: "order" | "payment" | "shipment" | "return";
+        StateChangeEntity: "order" | "payment" | "shipment" | "return" | "refund";
         /**
          * @description Which state machine of the entity moved; `payment_state` only for `order`
          * @enum {string}
@@ -4896,6 +4990,129 @@ export interface components {
             /** @description The provider id of the payment; null until it answers */
             providerRef: string | null;
         };
+        CreateRefundRequest: {
+            /**
+             * Format: uuid
+             * @description The completed payment to refund; an order paid twice needs one refund per payment
+             */
+            paymentId: string;
+            /**
+             * @description Minor units, at most the limit of the reason
+             * @example 12500
+             */
+            amount: string;
+            reason: components["schemas"]["RefundReason"];
+            /**
+             * Format: uuid
+             * @description The received return of the order; required for `return`
+             */
+            returnId?: string;
+            /** @description Required for `compensation` */
+            note?: string;
+        };
+        /**
+         * @description return: goods came back (a received return, up to its value); order_cancelled: the order was cancelled or expired after it was paid (up to what is left of the payment); overpayment: the customer paid more than the order costs (up to the surplus); compensation: a complaint or a failed delivery fee, completed or returned orders only, needs a note
+         * @enum {string}
+         */
+        RefundReason: "return" | "order_cancelled" | "overpayment" | "compensation";
+        Refund: {
+            /** Format: uuid */
+            id: string;
+            /** @example RF-42 */
+            number: string;
+            /** @example R123456789 */
+            orderNumber: string;
+            /**
+             * Format: uuid
+             * @description The store of the order
+             */
+            locationId: string;
+            /** Format: uuid */
+            paymentId: string;
+            paymentMethod: components["schemas"]["RefundPaymentMethod"];
+            /** @description Provider of the payment; `pos` for a counter payment */
+            provider: string;
+            amount: components["schemas"]["MoneyAmount"];
+            reason: components["schemas"]["RefundReason"];
+            note: string | null;
+            state: components["schemas"]["RefundState"];
+            /** Format: uuid */
+            returnId: string | null;
+            /** @example RA-7 */
+            returnNumber: string | null;
+            failureReason: string | null;
+            resolutionNote: string | null;
+            createdBy: components["schemas"]["RefundStaffRef"];
+            resolvedBy: components["schemas"]["RefundStaffRef"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            settledAt: string | null;
+        };
+        /**
+         * @description How the refunded payment was made
+         * @enum {string}
+         */
+        RefundPaymentMethod: "online_card" | "pos_cash" | "pos_card";
+        /**
+         * @description pending: asked, the provider did not answer, a person resolves it, counts against every limit; completed: money is back; failed: refused, counts for nothing
+         * @enum {string}
+         */
+        RefundState: "pending" | "completed" | "failed";
+        RefundStaffRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        OrderRefunds: {
+            refunds: components["schemas"]["Refund"][];
+            payments: components["schemas"]["RefundablePayment"][];
+        };
+        RefundablePayment: {
+            /** Format: uuid */
+            id: string;
+            method: components["schemas"]["RefundablePaymentMethod"];
+            provider: string;
+            state: components["schemas"]["RefundablePaymentState"];
+            amount: components["schemas"]["MoneyAmount"];
+            /** @description Pending and completed refunds of this payment */
+            refunded: components["schemas"]["MoneyAmount"];
+            /** @description What is left of the payment: `amount - refunded`; `0` unless the payment is completed */
+            refundable: components["schemas"]["MoneyAmount"];
+            limits: components["schemas"]["RefundLimits"];
+        };
+        /**
+         * @description How the payment was made
+         * @enum {string}
+         */
+        RefundablePaymentMethod: "online_card" | "pos_cash" | "pos_card";
+        /** @enum {string} */
+        RefundablePaymentState: "pending" | "completed" | "failed";
+        /** @description What can be refunded now to the payment for each reason; null when the reason is not allowed now (the order state, the payment state) */
+        RefundLimits: {
+            return: components["schemas"]["MoneyAmount"] | null;
+            order_cancelled: components["schemas"]["MoneyAmount"] | null;
+            overpayment: components["schemas"]["MoneyAmount"] | null;
+            compensation: components["schemas"]["MoneyAmount"] | null;
+        };
+        RefundPage: {
+            items: components["schemas"]["Refund"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        ResolveRefundRequest: {
+            /**
+             * @description What the provider did, as found in its merchant cabinet: `completed` (the money went back) or `failed` (it did not)
+             * @enum {string}
+             */
+            outcome: "completed" | "failed";
+            note: string;
+            /** @description The provider reference of the refund, when known */
+            providerRef?: string;
+        };
         PosSaleRequest: {
             /**
              * Format: uuid
@@ -4974,6 +5191,8 @@ export interface components {
             shipmentTotal: components["schemas"]["MoneyAmount"];
             total: components["schemas"]["MoneyAmount"];
             paymentTotal: components["schemas"]["MoneyAmount"];
+            /** @description What has been paid back (completed refunds); the net paid is `paymentTotal - refundTotal` */
+            refundTotal: components["schemas"]["MoneyAmount"];
             channel: components["schemas"]["OrderChannel"];
             /** @description The buyer; null for a counter sale (channel `pos`): a walk-in customer is anonymous */
             contact: components["schemas"]["OrderContact"] | null;
@@ -5125,9 +5344,11 @@ export interface components {
         CashShiftSummary: {
             cashPayments: components["schemas"]["ShiftPaymentTotal"];
             cardPayments: components["schemas"]["ShiftPaymentTotal"];
+            cashRefunds: components["schemas"]["ShiftPaymentTotal"];
+            cardRefunds: components["schemas"]["ShiftPaymentTotal"];
             cashIn: components["schemas"]["MoneyAmount"];
             cashOut: components["schemas"]["MoneyAmount"];
-            /** @description Opening cash + cash payments + cash in - cash out: live while open, the stored value once closed */
+            /** @description Opening cash + cash payments + cash in - cash out - cash refunds: live while open, the stored value once closed */
             expectedCash: components["schemas"]["MoneyAmount"];
             /** @description Counted - expected (negative: a shortage); null while open */
             difference: components["schemas"]["MoneyAmount"] | null;
@@ -5165,17 +5386,22 @@ export interface components {
             reason: string | null;
             /** Format: uuid */
             orderId: string | null;
-            /** @description Number of the sold order; payments only */
+            /** @description Number of the order; payments and refunds only */
             orderNumber: string | null;
+            /**
+             * Format: uuid
+             * @description The refund behind a `refund` operation; null otherwise
+             */
+            refundId: string | null;
             user: components["schemas"]["ShiftStaffRef"];
             /** Format: date-time */
             createdAt: string;
         };
         /**
-         * @description `payment`: a counter payment; `cash_in` / `cash_out`: cash put into or taken out of the drawer
+         * @description `payment`: a counter payment; `refund`: money given back for a counter payment (a cash refund leaves the drawer, a card refund goes through the terminal); `cash_in` / `cash_out`: cash put into or taken out of the drawer
          * @enum {string}
          */
-        CashOperationKind: "payment" | "cash_in" | "cash_out";
+        CashOperationKind: "payment" | "cash_in" | "cash_out" | "refund";
         /**
          * @description `cash` goes through the drawer, `card` through the terminal
          * @enum {string}
@@ -11361,6 +11587,8 @@ export interface operations {
                 locationId?: string;
                 /** @description Only orders in this state */
                 state?: "placed" | "confirmed" | "assembling" | "ready_for_pickup" | "in_delivery" | "completed" | "cancelled" | "pickup_expired" | "returned";
+                /** @description `true`: only orders that still owe the customer money (cancelled or expired and not refunded in full, or paid above their total) */
+                refundDue?: "true" | "false";
             };
             header?: never;
             path?: never;
@@ -12644,6 +12872,327 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Refunds_forOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderRefunds"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Refunds_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A UUID per refund dialog, kept across retries. A repeat returns the first refund (also a pending one) and never calls the provider again; the key of another order or payment is `409` */
+                "Idempotency-Key": string;
+            };
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRefundRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refund"];
+                };
+            };
+            /** @description Missing key, unknown payment or return, a return or note missing for the reason */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description No `payments:refund` or no access to the store
+             *
+             *     Requires the `payments:refund` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown order */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `refund_limit_exceeded` (with `refundable`), `order_not_refundable`, `payment_not_refundable`, `return_not_received`, `refund_unavailable`, `shift_not_open`, `insufficient_cash` (with `expectedCash`), or `idempotency_key_reused` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `refund_outcome_unknown`: the provider did not answer; the refund is pending (`refundId`) */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Refunds_list: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+                /** @description Only refunds in this state (`pending`: waiting for a person) */
+                state?: "pending" | "completed" | "failed";
+                /** @description Only refunds of orders of this store */
+                locationId?: string;
+                /** @description Only refunds of this order, e.g. `R123456789` */
+                orderNumber?: string;
+                /** @description Only refunds of this return */
+                returnId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description The store is not one of the user
+             *
+             *     Requires the `orders:read` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Refunds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refund"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Refunds_resolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveRefundRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refund"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `payments:refund` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `refund_not_pending`: it was settled already */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

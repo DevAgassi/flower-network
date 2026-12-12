@@ -149,7 +149,11 @@ function ShiftDetail() {
                     <TableCell>{kinds(operation.kind)}</TableCell>
                     <TableCell>{methods(operation.method)}</TableCell>
                     <TableCell>
-                      {operation.kind === 'cash_out' ? '−' : ''}
+                      {operation.kind === 'cash_out' ||
+                      (operation.kind === 'refund' &&
+                        operation.method === 'cash')
+                        ? '−'
+                        : ''}
                       {money(operation.amount)}
                     </TableCell>
                     <TableCell>{operation.reason ?? ''}</TableCell>

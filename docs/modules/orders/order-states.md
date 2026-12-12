@@ -48,7 +48,7 @@ stateDiagram-v2
 - `cancelled`, `pickup_expired` and `returned` are terminal; `completed` only leads to `returned`.
 - **`return` is system only** (ORD-04): `ReturnsService.receive` applies it when every piece of the order is back, i.e. the `restock` and `write_off` items of its received returns cover every line. It is not a staff event, moves no stock itself (the return's movements are posted by the receive) and moves the shipment to `returned`. A partial return leaves the state. See [Returns](returns.md#the-order).
 - **`sell` is for the `pos` channel only** (POS-01): a counter sale goes `placed` to `completed` at once. It is not a staff event (not in `STAFF_ORDER_EVENTS`) and the notifier sends nothing for it. Guard: the order must be of channel `pos` and `paid`, else `409`. See [Counter sales](orders.md#counter-sales-pos).
-- **`complete` needs a paid order** (POS-05): `OrderTransitions` refuses it while `payment_state` is not `paid` with `409` code `payment_required`, for every caller. An `in_store` pickup order is paid at the counter by the [handover](../pos/pickup-handover.md); courier orders are paid online before they are confirmed.
+- **`complete` needs a paid order** (POS-05): `OrderTransitions` refuses it while `payment_state` is neither `paid` nor `partially_refunded` (PAY-03) with `409` code `payment_required`, for every caller. An `in_store` pickup order is paid at the counter by the [handover](../pos/pickup-handover.md); courier orders are paid online before they are confirmed.
 - An order with the courier is not cancelled: a failed delivery is a [return](returns.md): the courier brings the goods back, staff record a return with reason `delivery_failed`, and receiving it moves the order to `returned`.
 - **`confirm` is guarded and normally automatic** (PAY-01). The guard: an `online` order that is not `paid` cannot be confirmed (`409`, also for staff). The automatic confirm: an `in_store` order at placement, an `online` order when it is paid (`OrderTransitions.recordPayment`). Staff `confirm` stays for an order that is still `placed` and allowed by the guard.
 - **`mark_ready` and `dispatch` are both allowed from `assembling` by the order machine.** The shipment's method is the guard: `mark_ready` only for pickup, `dispatch` only for courier (`409` otherwise, see [`OrderTransitions`](#ordertransitions)).
@@ -62,7 +62,7 @@ stateDiagram-v2
 | `refund`           | `paid`, `partially_refunded` | `refunded`           |
 | `refund_partially` | `paid`, `partially_refunded` | `partially_refunded` |
 
-System only: payments ([PAY-01](../payments/payments.md), PAY-02) and the POS handover (POS-05) drive it. No endpoint changes it — a payment state without a payment record would be a lie.
+System only: payments ([PAY-01](../payments/payments.md), PAY-02), the POS handover (POS-05) and [refunds](../payments/refunds.md) (PAY-03) drive it. No endpoint changes it — a payment state without a payment record would be a lie. `refund` and `refund_partially` are chosen by `refundEvent` from the net paid (`payment_total - refund_total`): nothing left gives `refund`, less than `total` gives `refund_partially`, still covering `total` gives no event (a surplus went back, the order stays `paid`).
 
 ### Shipment (`shipment_state`)
 
@@ -75,7 +75,7 @@ The machine lives with the shipment, in [Fulfillment](../fulfillment/shipments.m
 [`order-transitions.service.ts`](../../../apps/api/src/orders/order-transitions.service.ts), exported from `OrdersModule`, is the only writer of `state`, `payment_state` and `shipment_state` after placement; the amounts belong to [`OrderUpdater`](#orderupdater) (rule §8.8). `changeState(tx, orderId, event, actor)` / `changePaymentState(…)` run in the **caller's** transaction, so a transition commits with its consequences (stock reservation, payment record):
 
 1. `SELECT … FOR UPDATE` the order: concurrent transitions of one order serialize, the second sees the first one's result.
-2. Ask the machine; not allowed → `409 Cannot apply <event> to an order that is <state>`. `complete` of an order that is not `paid` → `409` code `payment_required` (POS-05).
+2. Ask the machine; not allowed → `409 Cannot apply <event> to an order that is <state>`. `complete` of an order that is neither `paid` nor `partially_refunded` → `409` code `payment_required` (POS-05; a part of the money may have gone back for a return while the order was still `in_delivery`).
 3. `changeState` only: apply the mapped shipment event with `ShipmentsService.apply` (locks the shipment row). Refused → `409 Cannot apply dispatch to a pickup order` / `Cannot apply mark_ready to a courier order`, nothing is written.
 4. `UPDATE` `state` and `shipment_state` together (or `payment_state`), return the row. `mark_ready` also sets `pickup_expires_at` = now + the store's `pickup_hold_hours`.
 5. Stock consequences, in the same transaction ([Reservations](../inventory/reservations.md)):
@@ -85,9 +85,10 @@ The machine lives with the shipment, in [Fulfillment](../fulfillment/shipments.m
 
 `actor` is the staff user id, `null` for the system. Step 4 also writes the [history](#state-history) rows (ORD-05) in the same transaction; after it, step 6 calls [`OrderNotifier`](#customer-emails) in the same transaction. The same transaction adds the outbox message `orders.state-changed` (key: the order id; not for channel `pos`) with the order, the event, both states and the shipment method; the POS order feed reads it: [Order feed](../pos/order-feed.md#the-event-ordersstate-changed).
 
-Payments reach the order only through three more methods (PAY-01), all in the caller's transaction:
+Payments reach the order only through four more methods (PAY-01, PAY-03), all in the caller's transaction:
 
-- `recordPayment(tx, orderId, actor)`: the payment must already be stored as `completed` in the caller's transaction. It calls [`OrderUpdater.update`](#orderupdater), which sets `payment_total` to the sum of completed payments. Once `payment_total >= total` it applies `pay` (an already `paid` order keeps its state), clears `payment_expires_at`, and confirms an `online` order that is still `placed`. Overpayment is logged. In a terminal state (`completed`, `cancelled`, `pickup_expired`) the money is still recorded and a warning says a refund is needed (PAY-03).
+- `recordPayment(tx, orderId, actor)`: the payment must already be stored as `completed` in the caller's transaction. It calls [`OrderUpdater.update`](#orderupdater), which sets `payment_total` to the sum of completed payments. Once `payment_total >= total` it applies `pay` (an already `paid` order keeps its state), clears `payment_expires_at`, and confirms an `online` order that is still `placed`. Overpayment is logged. In a terminal state (`completed`, `returned`, `cancelled`, `pickup_expired`: `TERMINAL_STATES`) the money is still recorded and a warning says a refund is needed ([Refunds](../payments/refunds.md)).
+- `recordRefund(tx, orderId, actor)` (PAY-03): the refund must already be stored as `completed`. `OrderUpdater.update` recomputes `refund_total`, then `refundEvent` decides whether `refund` or `refund_partially` applies; the change is written to `state_changes` with the event. `lockForRefund(tx, number)` locks the order by number for a refund; `findByNumber(db, number)` reads it without a lock.
 - `recordPaymentFailure(tx, orderId)`: applies `fail` (`pending` → `failed`); an order already `failed` or paid is left as it is.
 - `lockAwaitingPayment(tx, token, now)`: locks the guest's order for starting a payment and returns the outstanding amount (`total - payment_total`) and the deadline. `404` unknown token; `409` the order is paid in the store, its payment is not `pending` or `failed`, it is not `placed`, or the deadline has passed.
 
@@ -105,28 +106,28 @@ Payments reach the order only through three more methods (PAY-01), all in the ca
 
 1. Read the order's items and adjustments (both by `id`, which is the order the adjustments were applied in).
 2. `recalculateOrder` ([`order-totals.ts`](../../../apps/api/src/orders/order-totals.ts), pure) feeds `calculatePrice` with the snapshot `unit_price` of each item (never the current catalog price) and each adjustment's `requested_amount`. A discount clamped earlier grows back when its base grows.
-3. Write only what changed: item `amount`, `adjustment_total`, `total`; adjustment applied `amount`; the order's `item_total`, `adjustment_total`, `promo_total`, `shipment_total`, `total` and `payment_total`. Nothing changed → no `UPDATE` of the order.
-4. `payment_total` = sum of the order's completed payments (`payment_total < total` means the order is underpaid), read through `OrderPaymentTotals` ([`order-payment-totals.ts`](../../../apps/api/src/orders/order-payment-totals.ts)). Orders may not query `payments` and `payments` imports `orders`, so `PaymentsService` registers the reader at start-up (the pattern of `OnlinePaymentGate`); nothing registered throws.
+3. Write only what changed: item `amount`, `adjustment_total`, `total`; adjustment applied `amount`; the order's `item_total`, `adjustment_total`, `promo_total`, `shipment_total`, `total`, `payment_total` and `refund_total`. Nothing changed → no `UPDATE` of the order.
+4. `payment_total` = sum of the order's completed payments (`payment_total < total` means the order is underpaid), and `refund_total` = sum of its completed refunds, both read through `OrderPaymentTotals` ([`order-payment-totals.ts`](../../../apps/api/src/orders/order-payment-totals.ts)). Orders may not query `payments` and `payments` imports `orders`, so `PaymentsService` and `RefundsService` register the readers at start-up (the pattern of `OnlinePaymentGate`); nothing registered throws.
 
 It is idempotent and never touches the states. `OrderTransitions` depends on it (`recordPayment` calls it), not the other way round. Because the stored amounts can always be recomputed from the rows, `pnpm db:verify` checks `order_totals_match_rows` ([Seed data](../platform/seed-data.md)).
 
-Not done: a staff endpoint that adds a discount or a charge to a placed order (no roadmap feature yet; it will call `OrderUpdater`), and the payment state when a total changes after payment (PAY-03).
+Not done: a staff endpoint that adds a discount or a charge to a placed order (no roadmap feature yet; it will call `OrderUpdater`), and the payment state when a total changes after payment (no feature yet).
 
 ## State history
 
-Every change of `orders.state`, `orders.payment_state`, `payments.state`, `shipments.state` and `return_authorizations.state` writes one row to `state_changes` (ORD-05, [#85](https://github.com/DevAgassi/flower-network/issues/85)), in the transaction of the change. A refused transition writes nothing. The code is the small module [`state-changes/`](../../../apps/api/src/state-changes/): its docs live here because `state-changes` is not a roadmap module and the history is read through the order.
+Every change of `orders.state`, `orders.payment_state`, `payments.state`, `refunds.state`, `shipments.state` and `return_authorizations.state` writes one row to `state_changes` (ORD-05, [#85](https://github.com/DevAgassi/flower-network/issues/85)), in the transaction of the change. A refused transition writes nothing. The code is the small module [`state-changes/`](../../../apps/api/src/state-changes/): its docs live here because `state-changes` is not a roadmap module and the history is read through the order.
 
-| Column                         | Meaning                                                                      |
-| ------------------------------ | ---------------------------------------------------------------------------- |
-| `id`                           | UUIDv7; the timeline sorts by it                                             |
-| `order_id`                     | FK to `orders`, `on delete cascade`: the order the entity belongs to         |
-| `entity_type`                  | enum `state_change_entity`: `order`, `payment`, `shipment`, `return`         |
-| `entity_id`                    | id of the order, payment or shipment (no FK: polymorphic)                    |
-| `field`                        | `state` or `payment_state` (the latter only for `order`)                     |
-| `previous_state`, `next_state` | text; `previous_state` is `null` when the entity was created in `next_state` |
-| `event`                        | the machine event (`confirm`, `cancel`, `pay`, `ship` …); `null` at creation |
-| `user_id`                      | FK to `users`: the staff member; `null` = the system or a webhook            |
-| `created_at`                   | `timestamptz`                                                                |
+| Column                         | Meaning                                                                        |
+| ------------------------------ | ------------------------------------------------------------------------------ |
+| `id`                           | UUIDv7; the timeline sorts by it                                               |
+| `order_id`                     | FK to `orders`, `on delete cascade`: the order the entity belongs to           |
+| `entity_type`                  | enum `state_change_entity`: `order`, `payment`, `shipment`, `return`, `refund` |
+| `entity_id`                    | id of the order, payment or shipment (no FK: polymorphic)                      |
+| `field`                        | `state` or `payment_state` (the latter only for `order`)                       |
+| `previous_state`, `next_state` | text; `previous_state` is `null` when the entity was created in `next_state`   |
+| `event`                        | the machine event (`confirm`, `cancel`, `pay`, `ship` …); `null` at creation   |
+| `user_id`                      | FK to `users`: the staff member; `null` = the system or a webhook              |
+| `created_at`                   | `timestamptz`                                                                  |
 
 Index `(order_id, id)`. `StateChanges.record(tx, change)` inserts one row in the caller's transaction; `forOrder(db, orderId)` reads the order's rows by `id`. `StateChangesModule` exports the service; it sits below `orders`, `payments` and `fulfillment`, so all three can write.
 

@@ -9559,6 +9559,19 @@
               "type": "string"
             },
             "description": "Only orders in this state"
+          },
+          {
+            "name": "refundDue",
+            "required": false,
+            "in": "query",
+            "description": "`true`: only orders that still owe the customer money (cancelled or expired and not refunded in full, or paid above their total)",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -11377,6 +11390,529 @@
         "x-required-permission": "orders:read"
       }
     },
+    "/orders/{number}/refunds": {
+      "post": {
+        "description": "Sends money back for one completed payment, the way it came: an online payment through its provider, a counter payment at the counter inside the store's open cash shift (a cash refund cannot exceed the expected cash and lowers it). Every reason has its own limit, checked under the order lock against pending and completed refunds: `return` needs a received return of the order (`returnId`), `order_cancelled` a cancelled or expired order, `overpayment` a payment above the total, `compensation` a completed or returned order and a note. A refusal is `409` with a code (`refund_limit_exceeded` with `refundable`, `order_not_refundable`, `payment_not_refundable`, `return_not_received`). A provider that answers `failed` gives `201` with state `failed`; one that does not answer gives `502` with code `refund_outcome_unknown` and the `refundId`: the refund stays `pending` and counts against the limits until it is resolved.",
+        "operationId": "Refunds_create",
+        "parameters": [
+          {
+            "name": "number",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^R[0-9]{9}$",
+              "example": "R123456789"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A UUID per refund dialog, kept across retries. A repeat returns the first refund (also a pending one) and never calls the provider again; the key of another order or payment is `409`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRefundRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refund"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing key, unknown payment or return, a return or note missing for the reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No `payments:refund` or no access to the store\n\nRequires the `payments:refund` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`refund_limit_exceeded` (with `refundable`), `order_not_refundable`, `payment_not_refundable`, `return_not_received`, `refund_unavailable`, `shift_not_open`, `insufficient_cash` (with `expectedCash`), or `idempotency_key_reused`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`refund_outcome_unknown`: the provider did not answer; the refund is pending (`refundId`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Refund a payment of an order",
+        "tags": [
+          "refunds"
+        ],
+        "x-required-permission": "payments:refund"
+      },
+      "get": {
+        "description": "The order's refunds, oldest first, and its payments with what was refunded, what is left (`refundable`) and the limit per reason (`limits`; null when the reason is not allowed now).",
+        "operationId": "Refunds_forOrder",
+        "parameters": [
+          {
+            "name": "number",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^R[0-9]{9}$",
+              "example": "R123456789"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderRefunds"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `orders:read` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Refunds of an order and what is left to refund",
+        "tags": [
+          "refunds"
+        ],
+        "x-required-permission": "orders:read"
+      }
+    },
+    "/refunds": {
+      "get": {
+        "description": "Cursor page; limited to the stores the user works with.",
+        "operationId": "Refunds_list",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size, 1–200 (default 50)",
+            "schema": {
+              "default": 50,
+              "description": "Page size, 1–200",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`nextCursor` of the previous page",
+            "schema": {
+              "description": "`nextCursor` of the previous page; omit for the first page",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "state",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "pending",
+                "completed",
+                "failed"
+              ],
+              "type": "string"
+            },
+            "description": "Only refunds in this state (`pending`: waiting for a person)"
+          },
+          {
+            "name": "locationId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "description": "Only refunds of orders of this store"
+          },
+          {
+            "name": "orderNumber",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^R[0-9]{9}$",
+              "example": "R123456789"
+            },
+            "description": "Only refunds of this order, e.g. `R123456789`"
+          },
+          {
+            "name": "returnId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "description": "Only refunds of this return"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The store is not one of the user\n\nRequires the `orders:read` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Refunds, newest first",
+        "tags": [
+          "refunds"
+        ],
+        "x-required-permission": "orders:read"
+      }
+    },
+    "/refunds/{id}": {
+      "get": {
+        "operationId": "Refunds_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refund"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `orders:read` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One refund",
+        "tags": [
+          "refunds"
+        ],
+        "x-required-permission": "orders:read"
+      }
+    },
+    "/refunds/{id}/resolve": {
+      "post": {
+        "description": "For a refund the provider did not answer: after checking the provider's merchant cabinet, a person records whether the money went back (`completed`, the order moves like for any completed refund) or not (`failed`, the limit is free again). Works once: a refund that is not pending is `409` with code `refund_not_pending`.",
+        "operationId": "Refunds_resolve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveRefundRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refund"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `payments:refund` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`refund_not_pending`: it was settled already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Resolve a pending refund",
+        "tags": [
+          "refunds"
+        ],
+        "x-required-permission": "payments:refund"
+      }
+    },
     "/pos/sales": {
       "post": {
         "description": "One transaction: an order of channel `pos` with its lines, stock consumed (FIFO cost), a pickup shipment at the store, the counter payment for the whole total, the order `completed` and `paid`, and the payment written to the cash ledger of the open shift of the store (a store without an open shift cannot sell: `409` with code `shift_not_open`; a repeat of an earlier sale is still returned). Sells what the storefront sells (storefront-visible variants with a price). `expectedTotal` is what the customer was shown; a different computed total is `409` with code `pos_total_changed` and the new `total`, nothing written. The store must be an active store the user may access.",
@@ -12935,6 +13471,7 @@
           "orders:return",
           "pos:sell",
           "pos:shifts",
+          "payments:refund",
           "settings:manage",
           "promotions:manage"
         ]
@@ -12984,6 +13521,16 @@
           "expectedCash": {
             "description": "The expected cash in the drawer in minor units, set by the insufficient_cash conflict",
             "type": "string"
+          },
+          "refundable": {
+            "description": "What can still be refunded for the reason, in minor units, set by the refund_limit_exceeded conflict",
+            "type": "string"
+          },
+          "refundId": {
+            "description": "The refund left pending, set by the refund_outcome_unknown error: resolve it once the provider is checked",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
           "items": {
             "description": "Lines that are short: `available` for insufficient_stock and insufficient_batch_stock conflicts; `orderItemId` and `returnable` (pieces still open for a return) for return_qty_exceeded",
@@ -19762,6 +20309,14 @@
           "paymentTotal": {
             "$ref": "#/components/schemas/MoneyAmount"
           },
+          "refundTotal": {
+            "description": "What has been paid back (completed refunds); the net paid is `paymentTotal - refundTotal`",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
           "shipment": {
             "$ref": "#/components/schemas/GuestShipment"
           },
@@ -19790,6 +20345,7 @@
           "shipmentTotal",
           "total",
           "paymentTotal",
+          "refundTotal",
           "shipment",
           "items"
         ],
@@ -20182,6 +20738,12 @@
           "total": {
             "$ref": "#/components/schemas/MoneyAmount"
           },
+          "paymentTotal": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
+          "refundTotal": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
           "placedAt": {
             "type": "string",
             "format": "date-time",
@@ -20197,6 +20759,8 @@
           "locationId",
           "contactName",
           "total",
+          "paymentTotal",
+          "refundTotal",
           "placedAt"
         ],
         "additionalProperties": false
@@ -20282,6 +20846,14 @@
           "paymentTotal": {
             "$ref": "#/components/schemas/MoneyAmount"
           },
+          "refundTotal": {
+            "description": "What has been paid back (completed refunds); the net paid is `paymentTotal - refundTotal`",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
           "channel": {
             "$ref": "#/components/schemas/OrderChannel"
           },
@@ -20322,6 +20894,7 @@
           "shipmentTotal",
           "total",
           "paymentTotal",
+          "refundTotal",
           "channel",
           "contact",
           "shipment",
@@ -20650,7 +21223,8 @@
           "order",
           "payment",
           "shipment",
-          "return"
+          "return",
+          "refund"
         ],
         "description": "The entity that changed state"
       },
@@ -21487,6 +22061,389 @@
         ],
         "additionalProperties": false
       },
+      "CreateRefundRequest": {
+        "type": "object",
+        "properties": {
+          "paymentId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The completed payment to refund; an order paid twice needs one refund per payment"
+          },
+          "amount": {
+            "description": "Minor units, at most the limit of the reason",
+            "example": "12500",
+            "type": "string",
+            "pattern": "^\\d{1,11}$"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/RefundReason"
+          },
+          "returnId": {
+            "description": "The received return of the order; required for `return`",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "note": {
+            "description": "Required for `compensation`",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "paymentId",
+          "amount",
+          "reason"
+        ]
+      },
+      "RefundReason": {
+        "type": "string",
+        "enum": [
+          "return",
+          "order_cancelled",
+          "overpayment",
+          "compensation"
+        ],
+        "description": "return: goods came back (a received return, up to its value); order_cancelled: the order was cancelled or expired after it was paid (up to what is left of the payment); overpayment: the customer paid more than the order costs (up to the surplus); compensation: a complaint or a failed delivery fee, completed or returned orders only, needs a note"
+      },
+      "Refund": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "number": {
+            "type": "string",
+            "example": "RF-42"
+          },
+          "orderNumber": {
+            "type": "string",
+            "pattern": "^R[0-9]{9}$",
+            "example": "R123456789"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The store of the order"
+          },
+          "paymentId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "paymentMethod": {
+            "$ref": "#/components/schemas/RefundPaymentMethod"
+          },
+          "provider": {
+            "type": "string",
+            "description": "Provider of the payment; `pos` for a counter payment"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/RefundReason"
+          },
+          "note": {
+            "nullable": true,
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RefundState"
+          },
+          "returnId": {
+            "nullable": true,
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "returnNumber": {
+            "nullable": true,
+            "example": "RA-7",
+            "type": "string"
+          },
+          "failureReason": {
+            "nullable": true,
+            "type": "string"
+          },
+          "resolutionNote": {
+            "nullable": true,
+            "type": "string"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/RefundStaffRef"
+          },
+          "resolvedBy": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundStaffRef"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "settledAt": {
+            "nullable": true,
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "orderNumber",
+          "locationId",
+          "paymentId",
+          "paymentMethod",
+          "provider",
+          "amount",
+          "reason",
+          "note",
+          "state",
+          "returnId",
+          "returnNumber",
+          "failureReason",
+          "resolutionNote",
+          "createdBy",
+          "resolvedBy",
+          "createdAt",
+          "settledAt"
+        ],
+        "additionalProperties": false
+      },
+      "RefundPaymentMethod": {
+        "type": "string",
+        "enum": [
+          "online_card",
+          "pos_cash",
+          "pos_card"
+        ],
+        "description": "How the refunded payment was made"
+      },
+      "RefundState": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "completed",
+          "failed"
+        ],
+        "description": "pending: asked, the provider did not answer, a person resolves it, counts against every limit; completed: money is back; failed: refused, counts for nothing"
+      },
+      "RefundStaffRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "OrderRefunds": {
+        "type": "object",
+        "properties": {
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Refund"
+            }
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RefundablePayment"
+            }
+          }
+        },
+        "required": [
+          "refunds",
+          "payments"
+        ],
+        "additionalProperties": false
+      },
+      "RefundablePayment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "method": {
+            "$ref": "#/components/schemas/RefundablePaymentMethod"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RefundablePaymentState"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
+          "refunded": {
+            "description": "Pending and completed refunds of this payment",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "refundable": {
+            "description": "What is left of the payment: `amount - refunded`; `0` unless the payment is completed",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "limits": {
+            "$ref": "#/components/schemas/RefundLimits"
+          }
+        },
+        "required": [
+          "id",
+          "method",
+          "provider",
+          "state",
+          "amount",
+          "refunded",
+          "refundable",
+          "limits"
+        ],
+        "additionalProperties": false
+      },
+      "RefundablePaymentMethod": {
+        "type": "string",
+        "enum": [
+          "online_card",
+          "pos_cash",
+          "pos_card"
+        ],
+        "description": "How the payment was made"
+      },
+      "RefundablePaymentState": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "completed",
+          "failed"
+        ]
+      },
+      "RefundLimits": {
+        "type": "object",
+        "properties": {
+          "return": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "order_cancelled": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "overpayment": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "compensation": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          }
+        },
+        "required": [
+          "return",
+          "order_cancelled",
+          "overpayment",
+          "compensation"
+        ],
+        "additionalProperties": false,
+        "description": "What can be refunded now to the payment for each reason; null when the reason is not allowed now (the order state, the payment state)"
+      },
+      "RefundPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Refund"
+            }
+          },
+          "nextCursor": {
+            "nullable": true,
+            "description": "Pass as `cursor` to get the next page; null on the last",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "ResolveRefundRequest": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "failed"
+            ],
+            "description": "What the provider did, as found in its merchant cabinet: `completed` (the money went back) or `failed` (it did not)"
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "providerRef": {
+            "description": "The provider reference of the refund, when known",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "outcome",
+          "note"
+        ]
+      },
       "PosSaleRequest": {
         "type": "object",
         "properties": {
@@ -21675,6 +22632,14 @@
           "paymentTotal": {
             "$ref": "#/components/schemas/MoneyAmount"
           },
+          "refundTotal": {
+            "description": "What has been paid back (completed refunds); the net paid is `paymentTotal - refundTotal`",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
           "channel": {
             "$ref": "#/components/schemas/OrderChannel"
           },
@@ -21718,6 +22683,7 @@
           "shipmentTotal",
           "total",
           "paymentTotal",
+          "refundTotal",
           "channel",
           "contact",
           "shipment",
@@ -22206,6 +23172,12 @@
           "cardPayments": {
             "$ref": "#/components/schemas/ShiftPaymentTotal"
           },
+          "cashRefunds": {
+            "$ref": "#/components/schemas/ShiftPaymentTotal"
+          },
+          "cardRefunds": {
+            "$ref": "#/components/schemas/ShiftPaymentTotal"
+          },
           "cashIn": {
             "$ref": "#/components/schemas/MoneyAmount"
           },
@@ -22213,7 +23185,7 @@
             "$ref": "#/components/schemas/MoneyAmount"
           },
           "expectedCash": {
-            "description": "Opening cash + cash payments + cash in - cash out: live while open, the stored value once closed",
+            "description": "Opening cash + cash payments + cash in - cash out - cash refunds: live while open, the stored value once closed",
             "allOf": [
               {
                 "$ref": "#/components/schemas/MoneyAmount"
@@ -22233,6 +23205,8 @@
         "required": [
           "cashPayments",
           "cardPayments",
+          "cashRefunds",
+          "cardRefunds",
           "cashIn",
           "cashOut",
           "expectedCash",
@@ -22335,8 +23309,15 @@
           },
           "orderNumber": {
             "nullable": true,
-            "description": "Number of the sold order; payments only",
+            "description": "Number of the order; payments and refunds only",
             "type": "string"
+          },
+          "refundId": {
+            "nullable": true,
+            "description": "The refund behind a `refund` operation; null otherwise",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
           "user": {
             "$ref": "#/components/schemas/ShiftStaffRef"
@@ -22356,6 +23337,7 @@
           "reason",
           "orderId",
           "orderNumber",
+          "refundId",
           "user",
           "createdAt"
         ],
@@ -22366,9 +23348,10 @@
         "enum": [
           "payment",
           "cash_in",
-          "cash_out"
+          "cash_out",
+          "refund"
         ],
-        "description": "`payment`: a counter payment; `cash_in` / `cash_out`: cash put into or taken out of the drawer"
+        "description": "`payment`: a counter payment; `refund`: money given back for a counter payment (a cash refund leaves the drawer, a card refund goes through the terminal); `cash_in` / `cash_out`: cash put into or taken out of the drawer"
       },
       "CashOperationMethod": {
         "type": "string",

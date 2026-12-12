@@ -14,13 +14,17 @@ import { v7 as uuidv7 } from 'uuid';
 import { users } from '../identity/identity.schema.js';
 import { locations } from '../locations/locations.schema.js';
 import { orders } from '../orders/orders.schema.js';
-import { payments } from '../payments/payments.schema.js';
+import { payments, refunds } from '../payments/payments.schema.js';
 
-/** What a cash operation is: a counter payment or a manual movement. */
+/**
+ * What a cash operation is: a counter payment, a refund of one (PAY-03) or a
+ * manual movement.
+ */
 export const cashOperationKind = pgEnum('cash_operation_kind', [
   'payment',
   'cash_in',
   'cash_out',
+  'refund',
 ]);
 
 /** How the money moved: through the drawer (`cash`) or the bank terminal. */
@@ -104,6 +108,8 @@ export const cashOperations = pgTable(
     method: cashOperationMethod('method').notNull(),
     amount: bigint('amount', { mode: 'bigint' }).notNull(),
     paymentId: uuid('payment_id').references(() => payments.id),
+    /** Set exactly for a `refund` operation. */
+    refundId: uuid('refund_id').references(() => refunds.id),
     orderId: uuid('order_id').references(() => orders.id),
     reason: varchar('reason', { length: 200 }),
     /** Header of a cash in / out request; null for payments. */
@@ -118,18 +124,26 @@ export const cashOperations = pgTable(
   (t) => [
     index('cash_operations_shift_id_idx').on(t.shiftId, t.id),
     uniqueIndex('cash_operations_payment_id_unique').on(t.paymentId),
+    uniqueIndex('cash_operations_refund_id_unique')
+      .on(t.refundId)
+      .where(sql`${t.refundId} is not null`),
     uniqueIndex('cash_operations_idempotency_key_unique')
       .on(t.idempotencyKey)
       .where(sql`${t.idempotencyKey} is not null`),
     check('cash_operations_amount', sql`${t.amount} > 0`),
+    // `kind` is compared as text: the migration that adds the enum value
+    // cannot use it as an enum literal in the same transaction.
     check(
       'cash_operations_payment_links',
-      sql`(${t.kind} = 'payment') = (${t.paymentId} is not null and ${t.orderId} is not null)
-        and (${t.kind} = 'payment' or (${t.paymentId} is null and ${t.orderId} is null))`,
+      sql`(${t.kind}::text = 'payment') = (${t.paymentId} is not null and ${t.orderId} is not null)
+        and (${t.kind}::text = 'refund') = (${t.refundId} is not null and ${t.orderId} is not null)
+        and (${t.kind}::text in ('payment', 'refund') or (${t.paymentId} is null and ${t.orderId} is null))
+        and (${t.kind}::text = 'payment' or ${t.paymentId} is null)
+        and (${t.kind}::text = 'refund' or ${t.refundId} is null)`,
     ),
     check(
       'cash_operations_manual',
-      sql`${t.kind} = 'payment' or (
+      sql`${t.kind}::text in ('payment', 'refund') or (
         ${t.method} = 'cash'
         and ${t.reason} is not null
         and char_length(${t.reason}) between 1 and 200

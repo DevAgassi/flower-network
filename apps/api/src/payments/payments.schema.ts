@@ -3,6 +3,7 @@ import {
   bigint,
   check,
   index,
+  integer,
   jsonb,
   pgEnum,
   pgTable,
@@ -13,7 +14,10 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 import { v7 as uuidv7 } from 'uuid';
-import { orders } from '../orders/orders.schema.js';
+import { users } from '../identity/identity.schema.js';
+import { locations } from '../locations/locations.schema.js';
+import { orders, returnAuthorizations } from '../orders/orders.schema.js';
+import { REFUND_REASONS } from './refund-limits.js';
 
 /**
  * How one payment was made (docs/modules/payments/payments.md). Online orders pay by
@@ -138,3 +142,104 @@ export const paymentEvents = pgTable(
 );
 
 export type PaymentEventRow = typeof paymentEvents.$inferSelect;
+
+/** Why money goes back; the values live with the pure limits (`refund-limits.ts`). */
+export const refundReason = pgEnum('refund_reason', REFUND_REASONS);
+
+/**
+ * `pending`: the refund is recorded and counts against every limit, the
+ * provider has not answered (or answered nothing); `completed` / `failed` are
+ * final. Only `RefundsService` changes it.
+ */
+export const refundState = pgEnum('refund_state', [
+  'pending',
+  'completed',
+  'failed',
+]);
+
+/**
+ * Money sent back for one completed payment (PAY-03, `RF-<n>`). Online
+ * payments go back through the provider that took them, counter payments at
+ * the counter inside the store's open cash shift. `pending` and `completed`
+ * rows count against the limits; `failed` ones do not. Written only by
+ * `RefundsService`.
+ */
+export const refunds = pgTable(
+  'refunds',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    /** Human-readable number, shown as `RF-<n>`. */
+    number: integer('number').notNull().generatedAlwaysAsIdentity(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id),
+    /** The order's store, copied (it never changes, ADR-2): lists and scopes read it. */
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    paymentId: uuid('payment_id')
+      .notNull()
+      .references(() => payments.id),
+    /** The received return the goods came back in; set exactly for reason `return`. */
+    returnAuthorizationId: uuid('return_authorization_id').references(
+      () => returnAuthorizations.id,
+    ),
+    /** Minor units of the network currency. */
+    amount: bigint('amount', { mode: 'bigint' }).notNull(),
+    reason: refundReason('reason').notNull(),
+    note: varchar('note', { length: 500 }),
+    state: refundState('state').notNull().default('pending'),
+    /** `payments.provider` of the payment, copied. */
+    provider: varchar('provider', { length: 50 }).notNull(),
+    /** The provider's id of the refund; null until it answers. */
+    providerRef: varchar('provider_ref', { length: 200 }),
+    failureReason: varchar('failure_reason', { length: 500 }),
+    /** What the person who resolved a `pending` refund wrote. */
+    resolutionNote: varchar('resolution_note', { length: 500 }),
+    /** `Idempotency-Key` header of the request that created it. */
+    idempotencyKey: uuid('idempotency_key').notNull(),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    resolvedBy: uuid('resolved_by').references(() => users.id),
+    settledAt: timestamp('settled_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex('refunds_number_unique').on(t.number),
+    uniqueIndex('refunds_idempotency_key_unique').on(t.idempotencyKey),
+    index('refunds_order_id_idx').on(t.orderId, t.id),
+    index('refunds_location_id_idx').on(t.locationId, t.id),
+    index('refunds_payment_id_idx').on(t.paymentId),
+    index('refunds_state_id_idx').on(t.state, t.id),
+    index('refunds_return_authorization_id_idx').on(t.returnAuthorizationId),
+    check('refunds_amount', sql`${t.amount} > 0`),
+    check(
+      'refunds_settled',
+      sql`(${t.state} = 'pending') = (${t.settledAt} is null)`,
+    ),
+    check(
+      'refunds_return_link',
+      sql`(${t.reason} = 'return') = (${t.returnAuthorizationId} is not null)`,
+    ),
+    check(
+      'refunds_failure_reason',
+      sql`(${t.state} = 'failed') = (${t.failureReason} is not null)`,
+    ),
+    check(
+      'refunds_compensation_note',
+      sql`${t.reason} <> 'compensation' or ${t.note} is not null`,
+    ),
+  ],
+);
+
+export type RefundRow = typeof refunds.$inferSelect;
+export type RefundState = (typeof refundState.enumValues)[number];

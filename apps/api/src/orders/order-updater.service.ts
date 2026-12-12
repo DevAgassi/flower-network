@@ -16,7 +16,8 @@ import {
  * and the applied amounts of its adjustments. Placement writes the initial
  * snapshot from the checkout quote. `update` recomputes everything from the
  * rows (`recalculateOrder`, snapshot prices, requested adjustment amounts)
- * and `payment_total` from the completed payments, so it is idempotent and
+ * and `payment_total` / `refund_total` from the completed payments and
+ * refunds, so it is idempotent and
  * nothing drifts. It never touches the states: those belong to
  * `OrderTransitions`, which depends on this class (not the other way round).
  */
@@ -72,6 +73,7 @@ export class OrderUpdater {
     const next = {
       ...result.order,
       paymentTotal: await this.paymentTotals.paidFor(tx, orderId),
+      refundTotal: await this.paymentTotals.refundedFor(tx, orderId),
     };
     const unchanged = (Object.keys(next) as (keyof typeof next)[]).every(
       (key) => order[key] === next[key],

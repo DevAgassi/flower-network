@@ -281,6 +281,10 @@ const orderFields = {
   shipmentTotal: moneyAmount,
   total: moneyAmount,
   paymentTotal: moneyAmount,
+  refundTotal: moneyAmount.meta({
+    description:
+      'What has been paid back (completed refunds); the net paid is `paymentTotal - refundTotal`',
+  }),
 };
 
 export const guestOrderSchema = z
@@ -354,6 +358,8 @@ export const orderSummarySchema = z
       description: 'Name of the buyer; null for a counter sale (channel `pos`)',
     }),
     total: moneyAmount,
+    paymentTotal: moneyAmount,
+    refundTotal: moneyAmount,
     placedAt: z.iso.datetime(),
   })
   .meta({ id: 'OrderSummary' });
@@ -394,6 +400,14 @@ export const listOrdersQuerySchema = z.object({
   ...paginationQuery,
   locationId: z.uuid().optional(),
   state: orderStateSchema.optional(),
+  refundDue: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional()
+    .meta({
+      description:
+        '`true`: only orders that still owe the customer money: cancelled or expired orders not refunded in full, and orders paid for more than they cost',
+    }),
 });
 export type ListOrdersQuery = z.infer<typeof listOrdersQuerySchema>;
 

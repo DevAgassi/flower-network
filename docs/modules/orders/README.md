@@ -77,10 +77,9 @@ flowchart LR
 
 ## Not yet
 
-- Refund of an order paid after it was cancelled: PAY-03.
-- A staff endpoint to add a discount or a charge to a placed order (no roadmap feature yet; it will call `OrderUpdater`). The payment state when a total changes after payment: PAY-03.
+- A staff endpoint to add a discount or a charge to a placed order (no roadmap feature yet; it will call `OrderUpdater`). The payment state when a total changes after payment (no feature yet).
 - Payments and payment method: PAY-01. Recipient and card message are done (FUL-04, [Shipments](../fulfillment/shipments.md#recipient-and-card)). Delivery cost and zones are done (FUL-02, [Delivery zones](../fulfillment/delivery-zones.md)), and so are courier delivery slots (FUL-03, [Delivery slots](../fulfillment/delivery-slots.md#order-placement): `slotStart` in `POST /orders`). Shipments themselves: [Fulfillment](../fulfillment/README.md).
-- Exchanges. Refunds of a return: PAY-03. Other limits of returns: [Returns](returns.md#not-done-yet).
+- Exchanges. Refunds are done ([Refunds](../payments/refunds.md)). Other limits of returns: [Returns](returns.md#not-done-yet).
 - Outbox events on placement and on transitions (first consumers: NTF-02, POS-03); an admin orders screen with the history (proposed ADM-08); seed orders.
 
 Staff guide: [Process a return](guides/returns.md). See also: [Journal](journal.md).

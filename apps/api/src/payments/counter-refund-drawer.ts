@@ -1,0 +1,63 @@
+import { Injectable } from '@nestjs/common';
+import type { Transaction } from '../database/database.module.js';
+
+/** The store's open cash shift, locked for a counter refund. */
+export interface LockedShift {
+  shiftId: string;
+  /** What should be in the drawer now, minor units. */
+  expectedCash: bigint;
+}
+
+/** What `pos` provides to refund counter payments (PAY-03). */
+export interface CounterRefundDrawerImpl {
+  /**
+   * The open shift of the store `FOR UPDATE` and its expected cash;
+   * `409 shift_not_open` when there is none.
+   */
+  lockForRefund(tx: Transaction, locationId: string): Promise<LockedShift>;
+  /** Writes the `refund` cash operation of a counter refund in the caller's transaction. */
+  record(
+    tx: Transaction,
+    input: {
+      shiftId: string;
+      refundId: string;
+      orderId: string;
+      method: 'cash' | 'card';
+      amount: bigint;
+      userId: string;
+    },
+  ): Promise<void>;
+}
+
+/**
+ * The seam from payments to the counter's cash drawer. The pos module imports
+ * payments and payments may not query pos tables, so `CashShifts` registers
+ * the implementation here (same pattern as `OrderPaymentTotals`). Nothing
+ * registered is a wiring bug and throws.
+ */
+@Injectable()
+export class CounterRefundDrawer {
+  private impl: CounterRefundDrawerImpl | null = null;
+
+  register(impl: CounterRefundDrawerImpl): void {
+    this.impl = impl;
+  }
+
+  lockForRefund(tx: Transaction, locationId: string): Promise<LockedShift> {
+    return this.registered().lockForRefund(tx, locationId);
+  }
+
+  record(
+    tx: Transaction,
+    input: Parameters<CounterRefundDrawerImpl['record']>[1],
+  ): Promise<void> {
+    return this.registered().record(tx, input);
+  }
+
+  private registered(): CounterRefundDrawerImpl {
+    if (!this.impl) {
+      throw new Error('No counter refund drawer is registered');
+    }
+    return this.impl;
+  }
+}

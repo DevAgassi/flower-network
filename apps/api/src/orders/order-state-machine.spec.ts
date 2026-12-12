@@ -13,6 +13,7 @@ import {
   type OrderEvent,
   PAYMENT_EVENTS,
   type PaymentEvent,
+  refundEvent,
   SHIPMENT_EVENT_OF,
 } from './order-state-machine.js';
 import {
@@ -185,5 +186,46 @@ describe('payment state machine', () => {
     expect(PAYMENT_EVENTS.map((e) => nextPaymentState('refunded', e))).toEqual(
       PAYMENT_EVENTS.map(() => null),
     );
+  });
+});
+
+describe('refundEvent', () => {
+  const order = (
+    paymentState: OrderPaymentState,
+    paymentTotal: bigint,
+    refundTotal: bigint,
+    total = 10_000n,
+  ) => ({ paymentState, total, paymentTotal, refundTotal });
+
+  it('refunds when nothing is left', () => {
+    expect(refundEvent(order('paid', 10_000n, 10_000n))).toBe('refund');
+    expect(refundEvent(order('partially_refunded', 10_000n, 10_000n))).toBe(
+      'refund',
+    );
+  });
+
+  it('refunds partially when the net no longer covers the total', () => {
+    expect(refundEvent(order('paid', 10_000n, 1n))).toBe('refund_partially');
+  });
+
+  it('keeps an already partially refunded order as it is', () => {
+    expect(refundEvent(order('partially_refunded', 10_000n, 2_000n))).toBe(
+      null,
+    );
+  });
+
+  it('keeps paid when a surplus went back', () => {
+    expect(refundEvent(order('paid', 20_000n, 10_000n))).toBe(null);
+  });
+
+  it('refunds a cancelled order in full', () => {
+    expect(refundEvent(order('paid', 10_000n, 10_000n, 10_000n))).toBe(
+      'refund',
+    );
+  });
+
+  it('moves nothing from a state the machine does not allow', () => {
+    expect(refundEvent(order('refunded', 10_000n, 10_000n))).toBe(null);
+    expect(refundEvent(order('pending', 0n, 0n))).toBe(null);
   });
 });

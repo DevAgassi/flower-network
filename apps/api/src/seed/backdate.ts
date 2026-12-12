@@ -230,6 +230,41 @@ export async function backdateReturn(
   });
 }
 
+/**
+ * Moves a refund and what its service call wrote to the business time `at`:
+ * the refund row, its counter cash operation, and the state changes and the
+ * order stamp of the call (`mark` is a UUIDv7 taken before it, as in
+ * `backdateReturn`). A refund still `pending` keeps no `settled_at`.
+ */
+export async function backdateRefund(
+  db: Database,
+  step: { refundId: string; orderId: string; mark: string; at: Date },
+): Promise<void> {
+  const { refundId, orderId, mark, at } = step;
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`
+      update refunds
+      set created_at = ${at}, updated_at = ${at},
+        settled_at = case when settled_at is not null then ${at}::timestamptz end
+      where id = ${refundId}
+    `);
+    await tx.execute(sql`
+      update cash_operations set created_at = ${at} where refund_id = ${refundId}
+    `);
+    await tx.execute(sql`
+      update state_changes set created_at = ${at}
+      where order_id = ${orderId} and id > ${mark}::uuid
+    `);
+    await tx.execute(sql`
+      update orders set updated_at = ${at}
+      where id = ${orderId} and exists (
+        select 1 from state_changes
+        where order_id = ${orderId} and id > ${mark}::uuid
+          and entity_type = 'order')
+    `);
+  });
+}
+
 /** What a step of an online order did (see `backdateOrderStep`). */
 export type OrderStepKind =
   /** `placeFromCart`, and the payment right after it when both share the mark. */

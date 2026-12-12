@@ -57,6 +57,7 @@ pnpm db:verify [--database <name>]
   - [cash shifts](../pos/cash-shifts.md) at every store, every day: opened at 08:30 with the last counted cash (the first day with a float of 100000 minor units), closed at 20:00. The sales above fall inside it. At 19:50 a `cash_out` "Collection" takes the cash above the float; at close the count equals the expected cash, except about one shift in twenty, short by 100 to 5000 minor units with a note. The opener and the closer are different florists when the store has two. All shifts and operations are backdated like the sales ([`shifts.ts`](../../../apps/api/src/seed/simulation/shifts.ts), draws from `random.fork('day<i>:shifts:<storeIndex>')`). The sales go through `PosSales`, so each payment gets its operation;
   - [online orders](#online-orders) through cart, checkout, payment and the staff transitions: placed 11:00-14:30, prepared at 15:05-15:25, handed over or delivered in the afternoon;
   - [returns](#returns) at 20:10 network time, after the write-offs and before the counts, and failed courier deliveries inside the online orders;
+  - [refunds](#refunds) of online returns at 20:12 and of counter returns at 19:40 inside the shift;
   - weekly counts at stores and monthly counts at warehouses;
   - some drafts and cancelled documents.
 
@@ -96,6 +97,15 @@ Each store receives `onlineOrdersPerStoreDay` online orders a day (`tiny` 3-5, `
 - **Failed deliveries** (`failDelivery`): about 1% (`DELIVERY_FAIL_SHARE`) of the courier deliveries are not accepted. The whole order comes back with reason `delivery_failed`, every line `write_off`, in place of the order's `complete`; the receive moves the order to `returned`.
 - **Left open:** the second-to-last day leaves one return `cancelled`, the last day one `authorized`. A run with no received return by its last days (`tiny`) forces one.
 
+## Refunds
+
+[`refunds.ts`](../../../apps/api/src/seed/simulation/refunds.ts) refunds through `RefundsService` as an admin, then backdates them (`backdateRefund` in [`backdate.ts`](../../../apps/api/src/seed/backdate.ts)). See [Refunds](../payments/refunds.md).
+
+- **Online returns** (`runRefunds`, 20:12 network time, right after the returns are received): about 70% (`REFUND_SHARE`) of the received returns of online orders with no refund yet are refunded with reason `return`, the whole limit or half of it (`FULL_SHARE` 50%), through the fake provider.
+- **Counter returns** (`runCounterRefunds`, 19:40 inside the store's open shift, before the 19:50 collection): at most one a day per store, for a return of a counter sale, in the method the customer paid with; a cash refund also writes its `refund` cash operation. An empty drawer skips it.
+- **Cancelled orders:** about one cancelled or expired paid online order a day is refunded in full with reason `order_cancelled`.
+- **Left open:** the last day leaves one refund `pending` (the provider call is made to throw once). A run with none of these kinds in its last three days (`tiny`) forces one of each.
+
 ## Stock targets
 
 Receipts and transfers refill each location to a target level. The targets come from a demand model ([`demand.ts`](../../../apps/api/src/seed/simulation/demand.ts), [`targets.ts`](../../../apps/api/src/seed/simulation/targets.ts)) built from the planners' own constants, so changing a sale parameter moves the stock with it.
@@ -130,7 +140,7 @@ Code: [`guards.ts`](../../../apps/api/src/seed/guards.ts), [`reset.ts`](../../..
 
 ## Limitations
 
-Counter sales and online orders happen in the afternoon only (sales 15:30-19:30, online placements 11:00-14:45), after the day's transfers and assemblies; courier orders use the windows from 16:00, so the morning and midday slots stay empty. The history ends yesterday: no order is in progress "today" (apart from yesterday's uncollected pickups). Seeded online orders carry no promo code, no refund and no failed card payment (returns: see [Returns](#returns)). A sale costs about 0.1 s and an online order takes several service calls (about 0.2 s of the run each on `demo`), so `demo` and `volume` use few of them per store a day to keep the run time; the stock targets follow that demand instead.
+Counter sales and online orders happen in the afternoon only (sales 15:30-19:30, online placements 11:00-14:45), after the day's transfers and assemblies; courier orders use the windows from 16:00, so the morning and midday slots stay empty. The history ends yesterday: no order is in progress "today" (apart from yesterday's uncollected pickups). Seeded online orders carry no promo code and no failed card payment (returns and refunds: see [Returns](#returns) and [Refunds](#refunds)). A sale costs about 0.1 s and an online order takes several service calls (about 0.2 s of the run each on `demo`), so `demo` and `volume` use few of them per store a day to keep the run time; the stock targets follow that demand instead.
 
 Measured on `demo` (seed 42, 90 days, PLT-21): warehouses received about 78,200 pieces; stores sold about 15,300 pieces at the counter and 2,700 online (890 online orders: 797 completed, 65 cancelled of which 19 by staff, 28 pickups expired) and used about 51,500 stems in 1,768 bouquets; about 6,000 pieces wilted (7.6%: 3,900 at stores, 2,100 at the warehouse). The run takes about 9.1 minutes (6.1 before PLT-21). PLT-20 alone (no online orders, counter sales planned from physical stock) received about 49,700 pieces and wilted 10.4%; before PLT-20, with fixed levels of 10-40 pieces per perishable variant, about 455,000 of 521,000 received pieces (87%) wilted. In `tiny` (14 days, 15-25 sales and 3-5 online orders a store a day) the run takes about 70 s.
 

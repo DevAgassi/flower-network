@@ -26,7 +26,38 @@ export interface PaymentProvider {
    * be reached or answers with an error.
    */
   fetchStatus?(paymentId: string): Promise<ProviderStatus>;
+  /**
+   * Sends money back for a completed payment (PAY-03). Called outside any
+   * database transaction. Absent when the provider cannot refund (the refund
+   * is then refused before anything is stored).
+   *
+   * **Throwing means the outcome is unknown**: the provider may or may not
+   * have paid the money back (a timeout, a dropped connection, an unreadable
+   * answer). Never treat a throw as `failed`: the app leaves the refund
+   * `pending` and a person resolves it. Return `failed` only when the
+   * provider clearly refused.
+   */
+  refund?(input: RefundInput): Promise<ProviderRefundResult>;
 }
+
+export interface RefundInput {
+  /** Our refund id, for the provider's records. */
+  refundId: string;
+  /** Our id of the payment being refunded (the provider's order reference). */
+  paymentId: string;
+  /** The provider's own id of the payment; null when it never answered with one. */
+  providerRef: string | null;
+  /** Minor units of `currency`, `> 0`. */
+  amount: bigint;
+  /** ISO 4217 code of the network currency. */
+  currency: string;
+}
+
+/** What the provider answered to a refund request. */
+export type ProviderRefundResult =
+  | { status: 'completed'; providerRef: string | null }
+  /** The provider refused; `reason` is its own text, never customer data. */
+  | { status: 'failed'; reason: string };
 
 export interface CreatePaymentInput {
   /** Our payment id: the provider's idempotency key / order reference. */

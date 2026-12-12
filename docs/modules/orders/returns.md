@@ -7,7 +7,7 @@ audience: [developer]
 
 # Returns
 
-ORD-04 ([#74](https://github.com/DevAgassi/flower-network/issues/74)). Goods come back to the shop: a failed courier delivery, a complaint, an unused item. A **return authorization** (`RA-<n>`) records what comes back from one order, why, and what happens to each line. Receiving it posts the stock movements and fixes the costs. Refunds are PAY-03 (not done). Staff steps: [Process a return](guides/returns.md).
+ORD-04 ([#74](https://github.com/DevAgassi/flower-network/issues/74)). Goods come back to the shop: a failed courier delivery, a complaint, an unused item. A **return authorization** (`RA-<n>`) records what comes back from one order, why, and what happens to each line. Receiving it posts the stock movements and fixes the costs. The money goes back through a [refund](../payments/refunds.md) (PAY-03). Staff steps: [Process a return](guides/returns.md).
 
 Code: [`returns.service.ts`](../../../apps/api/src/orders/returns.service.ts) (`ReturnsService`, the only writer of `return_authorizations.state`), [`returns.controller.ts`](../../../apps/api/src/orders/returns.controller.ts), [`returns.contract.ts`](../../../apps/api/src/orders/returns.contract.ts), the pure [`return-plan.ts`](../../../apps/api/src/orders/return-plan.ts) and [`return-state-machine.ts`](../../../apps/api/src/orders/return-state-machine.ts), tables in [`orders.schema.ts`](../../../apps/api/src/orders/orders.schema.ts). Migration `0039_order_returns.sql`.
 
@@ -48,7 +48,7 @@ What an item's decision does when the return is received, at the order's locatio
 
 - `restock`: one `return` movement (+) per component; it creates a new batch at the sale's unit cost. For an unused vase, a card, a stocked bouquet that is fine.
 - `write_off`: the same `return` movement, then a `write_off` movement (−) taken from the batch that `return` just created (`fromLine`, see [Ledger](../inventory/ledger.md#applymovements)). Net stock is unchanged, but the ledger and the waste see the loss at its cost. The usual case for wilted flowers.
-- `not_returned`: no movement. The customer keeps or discards the goods; the refund (PAY-03) is the only consequence. Its cost is `null`.
+- `not_returned`: no movement. The customer keeps or discards the goods; a [refund](../payments/refunds.md) is the only consequence. Its cost is `null`.
 
 The movement `reason` is the return's reason. The item `cost` is pieces × sale-basis unit cost; the return's `total_cost` is the sum of its item costs.
 
@@ -72,7 +72,7 @@ A returned piece comes back as a new batch with that unit cost and date. Pieces 
 - Order event **`return`**: `in_delivery`, `completed` → **`returned`** (terminal), system only. `ReturnsService.receive` applies it through `OrderTransitions.changeState` when `isFullyReturned` holds: the `restock` and `write_off` items of all received returns cover every line quantity. `not_returned` items do not count.
 - The shipment follows (event `return`, `shipped` or `delivered` → `returned`): [States and transitions](order-states.md#fulfilment-state), [Shipments](../fulfillment/shipments.md#states).
 - A partial return leaves the order state as it is.
-- Payment state and order totals do not change (refunds: PAY-03). No stock consequence in `OrderTransitions` for `return`: the movements are the return's own.
+- Receiving does not move money: payment state and order totals do not change. The customer is paid back by a separate [refund](../payments/refunds.md) with reason `return`, linked to the received return and bounded by the value of the returned goods (`ReturnsService.returnedValue`, over all received returns of the order). No stock consequence in `OrderTransitions` for `return`: the movements are the return's own.
 - The transition emits the existing outbox message `orders.state-changed` (not for channel `pos`). No new event.
 
 ## Validation and error codes
@@ -129,15 +129,15 @@ Permissions: `orders:return` is held by the owner, admin and florist, not by the
 | Order state           | New `returned` state, applied by the system                                                                                            | A failed delivery otherwise has no exit from `in_delivery`                                                                                                                          |
 | Permission            | New `orders:return`: owner, admin, florist. Reads: `orders:read`                                                                       | Returns are counter work; couriers bring the goods to a florist                                                                                                                     |
 | Where                 | Inside the `orders` module (`orders/returns*`)                                                                                         | Returns read order lines; modules never query each other's tables                                                                                                                   |
-| Outbox                | No new event; the order's `return` transition already emits `orders.state-changed`                                                     | No consumer yet (PAY-03 and ANL read tables or call the service)                                                                                                                    |
+| Outbox                | No new event; the order's `return` transition already emits `orders.state-changed`                                                     | No consumer yet (ANL reads tables or calls the service)                                                                                                                             |
 
 ## Seed and invariants
 
-The demo simulation books returns and failed deliveries; `pnpm db:verify` checks four rules: see [Seed data](../platform/seed-data.md#returns).
+The demo simulation books returns and failed deliveries; `pnpm db:verify` checks four rules: see [Seed data](../platform/seed-data.md#returns); refunds of returns are seeded too ([Refunds](../payments/refunds.md)).
 
 ## Not done yet
 
-- Refunds and `refund_reasons`: PAY-03 ([#75](https://github.com/DevAgassi/flower-network/issues/75)). Cash back at the counter: PAY-03 with the cash shift.
+- A list of received returns that are not refunded yet (PAY-06, [#206](https://github.com/DevAgassi/flower-network/issues/206)).
 - Exchanges (return one bouquet, give another).
 - Customer-initiated return requests on the storefront, customer emails about a return.
 - A return window (days after the sale), approval by an admin, per-role limits.

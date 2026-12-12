@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('./api', () => ({ onUnauthorized: vi.fn() }));
 
-const { failure, mediaFailure, returnFailure, stockFailure } =
+const { failure, mediaFailure, refundFailure, returnFailure, stockFailure } =
   await import('./failure');
 
 const variantId = '0198a0b0-0000-7000-8000-000000000001';
@@ -169,5 +169,57 @@ describe('returnFailure', () => {
       ok: false,
       error: 'documentStatusChanged',
     });
+  });
+});
+
+describe('refundFailure', () => {
+  it('keeps what is left to refund with refund_limit_exceeded', () => {
+    expect(
+      refundFailure(status(409), {
+        code: 'refund_limit_exceeded',
+        refundable: '4500',
+      }),
+    ).toEqual({ ok: false, error: 'refundLimitExceeded', refundable: '4500' });
+  });
+
+  it.each([
+    ['order_not_refundable', 'orderNotRefundable'],
+    ['payment_not_refundable', 'paymentNotRefundable'],
+    ['return_not_received', 'returnNotReceived'],
+    ['refund_unavailable', 'refundUnavailable'],
+    ['refund_not_pending', 'refundNotPending'],
+    ['shift_not_open', 'shiftNotOpen'],
+    ['insufficient_cash', 'insufficientCash'],
+    ['idempotency_key_reused', 'refundKeyReused'],
+  ])('maps the 409 code %s to %s', (code, error) => {
+    expect(refundFailure(status(409), { code })).toEqual({ ok: false, error });
+  });
+
+  it('maps 502 refund_outcome_unknown to the pending refund', () => {
+    expect(
+      refundFailure(status(502), {
+        code: 'refund_outcome_unknown',
+        refundId: variantId,
+      }),
+    ).toEqual({
+      ok: false,
+      error: 'refundOutcomeUnknown',
+      refundId: variantId,
+    });
+  });
+
+  it('maps a 400 and a 403 like any call', () => {
+    expect(refundFailure(status(400), undefined)).toEqual({
+      ok: false,
+      error: 'invalid',
+    });
+    expect(refundFailure(status(403), undefined)).toEqual({
+      ok: false,
+      error: 'forbidden',
+    });
+  });
+
+  it('throws on a 409 with an unknown code', () => {
+    expect(() => refundFailure(status(409), { code: 'other' })).toThrow();
   });
 });

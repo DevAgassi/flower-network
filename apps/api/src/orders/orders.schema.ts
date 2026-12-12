@@ -139,6 +139,12 @@ export const orders = pgTable(
     /** What has been paid; `payment_total < total` means underpaid. */
     paymentTotal: money('payment_total').default(sql`0`),
     /**
+     * What has been paid back (PAY-03): the sum of completed refunds, written
+     * only by `OrderUpdater`. `payment_total` stays gross; the net paid is
+     * `payment_total - refund_total`.
+     */
+    refundTotal: money('refund_total').default(sql`0`),
+    /**
      * SHA-256 of the cart token the order was placed from: the checkout's
      * idempotency key (one cart → at most one order). Null for POS sales.
      */
@@ -212,6 +218,10 @@ export const orders = pgTable(
     check('orders_promo_total', sql`${t.promoTotal} <= 0`),
     check('orders_shipment_total', sql`${t.shipmentTotal} >= 0`),
     check('orders_payment_total', sql`${t.paymentTotal} >= 0`),
+    check(
+      'orders_refund_total',
+      sql`${t.refundTotal} >= 0 and ${t.refundTotal} <= ${t.paymentTotal}`,
+    ),
     check(
       'orders_total',
       sql`${t.total} >= 0 and ${t.total} = ${t.itemTotal} + ${t.shipmentTotal} + ${t.adjustmentTotal}`,

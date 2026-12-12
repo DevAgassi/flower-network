@@ -18,4 +18,21 @@ describe('OrderPaymentTotals', () => {
     await expect(totals.paidFor(tx, 'o1')).resolves.toBe(4200n);
     expect(read).toHaveBeenCalledWith(tx, 'o1');
   });
+
+  it('throws when no refund reader is registered', async () => {
+    const totals = new OrderPaymentTotals();
+    totals.register(vi.fn());
+    await expect(totals.refundedFor(tx, 'o1')).rejects.toThrow(
+      'No refund totals reader is registered',
+    );
+  });
+
+  it('returns the value of the registered refund reader, called with tx and order id', async () => {
+    const totals = new OrderPaymentTotals();
+    const read = vi.fn().mockResolvedValue(700n);
+    totals.registerRefunds(read);
+
+    await expect(totals.refundedFor(tx, 'o1')).resolves.toBe(700n);
+    expect(read).toHaveBeenCalledWith(tx, 'o1');
+  });
 });

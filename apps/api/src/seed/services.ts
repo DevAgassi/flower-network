@@ -9,7 +9,9 @@ import { DeliveryZonesService } from '../fulfillment/delivery-zones.service.js';
 import { OrderTransitions } from '../orders/order-transitions.service.js';
 import { OrdersService } from '../orders/orders.service.js';
 import { ReturnsService } from '../orders/returns.service.js';
+import { PaymentProviders } from '../payments/payment-providers.js';
 import { PaymentsService } from '../payments/payments.service.js';
+import { RefundsService } from '../payments/refunds.service.js';
 import { CashShifts } from '../pos/cash-shifts.service.js';
 import { PosHandovers } from '../pos/pos-handovers.service.js';
 import { PosSales } from '../pos/pos-sales.service.js';
@@ -48,6 +50,8 @@ export interface SeedServices {
   carts: CartService;
   orders: OrdersService;
   payments: PaymentsService;
+  refunds: RefundsService;
+  paymentProviders: PaymentProviders;
   orderTransitions: OrderTransitions;
   posHandovers: PosHandovers;
   returns: ReturnsService;
@@ -80,6 +84,8 @@ export function resolveServices(app: INestApplicationContext): SeedServices {
     carts: get(CartService),
     orders: get(OrdersService),
     payments: get(PaymentsService),
+    refunds: get(RefundsService),
+    paymentProviders: get(PaymentProviders),
     orderTransitions: get(OrderTransitions),
     posHandovers: get(PosHandovers),
     returns: get(ReturnsService),

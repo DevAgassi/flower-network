@@ -26,6 +26,7 @@ import { UsersService } from '../identity/users.service.js';
 import { LocationsService } from '../locations/locations.service.js';
 import { toPage } from '../openapi/pagination.contract.js';
 import { OrdersService } from '../orders/orders.service.js';
+import { CounterRefundDrawer } from '../payments/counter-refund-drawer.js';
 import { MoneySourceRegistry } from '../settings/money-source.registry.js';
 import {
   cashDifference,
@@ -127,9 +128,17 @@ export class CashShifts implements OnModuleInit {
     private readonly users: UsersService,
     private readonly orders: OrdersService,
     private readonly moneySources: MoneySourceRegistry,
+    private readonly refundDrawer: CounterRefundDrawer,
   ) {}
 
   onModuleInit(): void {
+    // Counter refunds (PAY-03) run in the store's shift: payments reaches the
+    // drawer only through this port.
+    this.refundDrawer.register({
+      lockForRefund: (tx, locationId) =>
+        this.lockShiftForRefund(tx, locationId),
+      record: (tx, input) => this.recordRefund(tx, input),
+    });
     // Shift amounts are in the network currency: any shift locks it.
     this.moneySources.register('pos', async () => {
       const rows = await this.db
@@ -432,6 +441,59 @@ export class CashShifts implements OnModuleInit {
     });
   }
 
+  /**
+   * For a counter refund (PAY-03): the open shift of the store locked `FOR
+   * UPDATE` (a refund and a sale or a close serialize on it) with its expected
+   * cash. `409 shift_not_open` when there is none.
+   */
+  private async lockShiftForRefund(
+    tx: Transaction,
+    locationId: string,
+  ): Promise<{ shiftId: string; expectedCash: bigint }> {
+    const [shift] = await tx
+      .select()
+      .from(cashShifts)
+      .where(
+        and(eq(cashShifts.locationId, locationId), isNull(cashShifts.closedAt)),
+      )
+      .for('update');
+    if (!shift) {
+      return conflict(
+        SHIFT_NOT_OPEN,
+        'The store has no open shift: open a shift to refund at the counter',
+      );
+    }
+    const totals = (await this.totals(tx, [shift.id])).get(shift.id);
+    return {
+      shiftId: shift.id,
+      expectedCash: expectedCash(shift.openingCash, totals ?? emptyTotals()),
+    };
+  }
+
+  /** Writes the `refund` operation of a counter refund; the caller holds the shift lock. */
+  private async recordRefund(
+    tx: Transaction,
+    input: {
+      shiftId: string;
+      refundId: string;
+      orderId: string;
+      method: CashOperationMethod;
+      amount: bigint;
+      userId: string;
+    },
+  ): Promise<void> {
+    await tx.insert(cashOperations).values({
+      shiftId: input.shiftId,
+      kind: 'refund' satisfies CashOperationKind,
+      method: input.method,
+      amount: input.amount,
+      refundId: input.refundId,
+      orderId: input.orderId,
+      userId: input.userId,
+      createdAt: sql`clock_timestamp()`,
+    });
+  }
+
   /** `403`, `404` unless an active store. */
   private async assertActiveStore(
     user: AuthenticatedUser,
@@ -486,6 +548,10 @@ export class CashShifts implements OnModuleInit {
         cashAmount: sql<string>`coalesce(sum(${amount}) filter (where ${kind} = 'payment' and ${method} = 'cash'), 0)::text`,
         cardCount: sql<number>`(count(*) filter (where ${kind} = 'payment' and ${method} = 'card'))::int`,
         cardAmount: sql<string>`coalesce(sum(${amount}) filter (where ${kind} = 'payment' and ${method} = 'card'), 0)::text`,
+        cashRefundCount: sql<number>`(count(*) filter (where ${kind} = 'refund' and ${method} = 'cash'))::int`,
+        cashRefundAmount: sql<string>`coalesce(sum(${amount}) filter (where ${kind} = 'refund' and ${method} = 'cash'), 0)::text`,
+        cardRefundCount: sql<number>`(count(*) filter (where ${kind} = 'refund' and ${method} = 'card'))::int`,
+        cardRefundAmount: sql<string>`coalesce(sum(${amount}) filter (where ${kind} = 'refund' and ${method} = 'card'), 0)::text`,
         cashIn: sql<string>`coalesce(sum(${amount}) filter (where ${kind} = 'cash_in'), 0)::text`,
         cashOut: sql<string>`coalesce(sum(${amount}) filter (where ${kind} = 'cash_out'), 0)::text`,
       })
@@ -498,6 +564,14 @@ export class CashShifts implements OnModuleInit {
         {
           cashPayments: { count: r.cashCount, amount: BigInt(r.cashAmount) },
           cardPayments: { count: r.cardCount, amount: BigInt(r.cardAmount) },
+          cashRefunds: {
+            count: r.cashRefundCount,
+            amount: BigInt(r.cashRefundAmount),
+          },
+          cardRefunds: {
+            count: r.cardRefundCount,
+            amount: BigInt(r.cardRefundAmount),
+          },
           cashIn: BigInt(r.cashIn),
           cashOut: BigInt(r.cashOut),
         },

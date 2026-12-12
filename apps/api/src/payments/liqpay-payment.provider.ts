@@ -5,7 +5,9 @@ import {
   type ParsedWebhook,
   type PaymentProvider,
   type ProviderPaymentResult,
+  type ProviderRefundResult,
   type ProviderStatus,
+  type RefundInput,
   type WebhookRequest,
 } from './payment-provider.js';
 
@@ -182,6 +184,63 @@ export class LiqPayProvider implements PaymentProvider {
       default:
         return { status: 'pending' };
     }
+  }
+
+  /**
+   * Refunds a payment through LiqPay's `refund` action, addressed by our
+   * payment id (the `order_id` of the checkout). The request has no
+   * idempotency key and LiqPay does not report refunded amounts, so a failure
+   * to get a clear answer (HTTP error, timeout, unreadable body) throws and
+   * the caller leaves the refund `pending` for a person to check. Only an
+   * explicit error answer is `failed`.
+   */
+  async refund(input: RefundInput): Promise<ProviderRefundResult> {
+    const { data, signature } = this.sign({
+      version: 3,
+      public_key: this.options.publicKey,
+      action: 'refund',
+      order_id: input.paymentId,
+      amount: Number(formatAmount(input.amount)),
+    });
+    const response = await fetch(REQUEST_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ data, signature }).toString(),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      throw new Error(`LiqPay refund request answered ${response.status}`);
+    }
+    let body: Record<string, unknown>;
+    try {
+      const parsed: unknown = await response.json();
+      if (typeof parsed !== 'object' || parsed === null) {
+        throw new Error('not an object');
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      throw new Error('LiqPay refund answer is not readable');
+    }
+    const status = typeof body.status === 'string' ? body.status : null;
+    if (body.result === 'error' || status === 'error' || status === 'failure') {
+      return {
+        status: 'failed',
+        reason: failureReason(body, status ?? 'error'),
+      };
+    }
+    // Only a final success counts: `reversed` (the documented answer),
+    // `success`, or an `ok` without a status. An in-progress status
+    // (`processing`, `wait_*` …) is not money paid back yet, so it is thrown
+    // as unknown and the refund stays pending for a person to resolve.
+    if (
+      body.result === 'ok' &&
+      (status === null || status === 'reversed' || status === 'success')
+    ) {
+      return { status: 'completed', providerRef: idText(body.payment_id) };
+    }
+    throw new Error(
+      `LiqPay refund answer is not final (result ${String(body.result)}, status ${status ?? 'none'})`,
+    );
   }
 
   /**

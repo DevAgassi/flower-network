@@ -258,6 +258,13 @@ export class OrdersController {
     enum: orderState.enumValues,
     description: 'Only orders in this state',
   })
+  @ApiQuery({
+    name: 'refundDue',
+    required: false,
+    enum: ['true', 'false'],
+    description:
+      '`true`: only orders that still owe the customer money (cancelled or expired and not refunded in full, or paid above their total)',
+  })
   async list(
     @CurrentUser() user: AuthenticatedUser,
     @Query({ schema: listOrdersQuerySchema }) query: ListOrdersQuery,
@@ -273,6 +280,8 @@ export class OrdersController {
         locationId: o.locationId,
         contactName: o.contactName,
         total: toMoney(o.total),
+        paymentTotal: toMoney(o.paymentTotal),
+        refundTotal: toMoney(o.refundTotal),
         placedAt: o.placedAt.toISOString(),
       })),
       nextCursor: page.nextCursor,
@@ -493,5 +502,6 @@ function toGuestDto(view: OrderView): GuestOrderDto {
     shipmentTotal: toMoney(order.shipmentTotal),
     total: toMoney(order.total),
     paymentTotal: toMoney(order.paymentTotal),
+    refundTotal: toMoney(order.refundTotal),
   };
 }

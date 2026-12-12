@@ -16,6 +16,7 @@ export const stateChangeEntity = pgEnum('state_change_entity', [
   'payment',
   'shipment',
   'return',
+  'refund',
 ]);
 
 /** Which machine of the entity moved; `payment_state` exists only for orders. */
