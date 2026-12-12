@@ -55,6 +55,12 @@
     },
     "goToCart": "Go to cart"
   },
+  "errorPage": {
+    "title": "The shop is temporarily unavailable",
+    "body": "We can't load this page right now. Please try again in a minute.",
+    "retry": "Try again",
+    "details": "Details"
+  },
   "notFound": {
     "title": "Page not found",
     "home": "Go to the home page"

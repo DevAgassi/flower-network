@@ -16,7 +16,7 @@ src/
   routes/                 file-based routes; routeTree.gen.ts is generated — do not edit
                           $locale/ (home, products, c/$, p/$slug, cart, checkout, orders/$token), sitemap[.]xml.ts, robots[.]txt.ts
   integrations/           TanStack Query provider and devtools
-  lib/                    helpers (cn() for class names)
+  lib/                    helpers (cn() for class names); api.server.ts: the API client of the web server
   components/             site-header, product-card, product-listing, not-found-page, language switcher
   catalog/                server functions over the API (catalog.functions.ts), path and search helpers (catalog-paths.ts), locale-data.ts
   cart/                   cart cookie, cart server functions, pure cart logic, header badge hook
@@ -26,12 +26,13 @@ src/
   env.server.ts           server-only environment schema
   server-plugins/         Nitro plugins (validate-env.ts runs at server start)
   router.tsx              router setup
+  start.ts                global server-function middleware (503 when the API is unavailable)
   styles.css              Tailwind entry
 ```
 
 ## Talking to the API
 
-Server functions (`createServerFn`) call the API through the typed client from `@flower/api-client` with `getServerEnv().API_URL`, so the API address never reaches the browser bundle. Paths, bodies and responses are typed from the API's OpenAPI document; when the API changes a shape, the web stops type-checking until it is updated ([API contract](../modules/platform/api-contract.md)). The catalog pages call the public `/storefront` endpoints this way ([`catalog.functions.ts`](../../apps/web/src/catalog/catalog.functions.ts)); `/` only redirects to the preferred locale, and the old API-health page is gone. Pages and URLs: [Storefront](../modules/storefront/README.md).
+Server functions (`createServerFn`) call the API through `apiClient()` from [`lib/api.server.ts`](../../apps/web/src/lib/api.server.ts) (never `createApiClient` directly): the typed client from `@flower/api-client` with `getServerEnv().API_URL`, so the API address never reaches the browser bundle. Paths, bodies and responses are typed from the API's OpenAPI document; when the API changes a shape, the web stops type-checking until it is updated ([API contract](../modules/platform/api-contract.md)). The catalog pages call the public `/storefront` endpoints this way ([`catalog.functions.ts`](../../apps/web/src/catalog/catalog.functions.ts)); `/` only redirects to the preferred locale, and the old API-health page is gone. `apiClient()` throws `ApiUnavailableError` on a network failure, or on a GET/HEAD that answers `502`/`503`/`504` or takes longer than 10 s, and the middleware in `start.ts` answers `503` + `Retry-After`; details in [Errors and API outages](../modules/storefront/README.md#errors-and-api-outages). Pages and URLs: [Storefront](../modules/storefront/README.md).
 
 ## Rules
 

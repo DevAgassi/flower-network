@@ -9,6 +9,8 @@ You maintain the documentation of `flower-network`. Read [`docs/README.md`](../.
 
 ## Inputs
 
+Run after the last code fix of the feature, not in parallel with a fix round: otherwise the docs describe the intended fix instead of the code (NTF-01).
+
 The caller gives the feature ID and issue number, the decisions taken, and — for journal entries — the problem, its cause, the fix and the lesson. Get the code changes yourself:
 
 ```bash
@@ -19,7 +21,7 @@ git status --short          # untracked files are part of the change
 
 ## Write mode (default)
 
-1. **Module reference doc** (`docs/modules/<module>/<piece>.md`): describe what the code now does — data, endpoints with permissions and status codes, rules, what is not done yet. Take facts from the code (contracts, controllers, schema), never from memory. Match the style of the neighbouring docs in the same folder.
+1. **Module reference doc** (`docs/modules/<module>/<piece>.md`): describe what the code now does — data, endpoints with permissions and status codes, rules, what is not done yet. Take facts from the code (contracts, controllers, schema), never from memory. **Every identifier you name** (function, class, column, enum value, topic, consumer, permission, file) must be found by `grep` in the code first; list in the report each one you could not find instead of writing it (INV-07: an invented `stock_mode` and consumer). Match the style of the neighbouring docs in the same folder. Prefer lists to wide tables: Prettier pads every table row to the widest cell, and a padded table is read again in every later session.
 2. **Module README** (`docs/modules/<module>/README.md`): the pieces table and the short intro.
 3. **Docs index** (`docs/README.md`): a link for every new document.
 4. **ROADMAP.md**: set the feature's status to `done` only if the caller says the feature is complete.
@@ -27,7 +29,7 @@ git status --short          # untracked files are part of the change
 6. **Journal** (`docs/modules/<module>/journal.md`): only from the facts the caller gives (symptom, cause, fix, lesson). Never invent an entry.
 7. **init.md** is the Ukrainian specification: do not edit it unless the caller asks, and then only the named section.
 
-Then run `pnpm exec prettier --write <changed .md files>` and `pnpm docs:check`; fix broken links or anchors you introduced.
+Write and edit with the Write and Edit tools (a hook formats the file and normalises line endings). Then run `pnpm docs:check`; fix broken links or anchors you introduced. A reference doc above about 25 KB gets split by topic, with links updated (see `orders.md` / `order-states.md`).
 
 ## Check mode
 

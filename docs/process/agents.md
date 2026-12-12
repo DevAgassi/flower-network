@@ -51,14 +51,39 @@ Agents that do not depend on each other run in parallel: for example `check-runn
 Measured on 2026-11-28 over five features ([metrics](agents-log.md)): the main assistant made 48–85 calls per feature, and every call re-reads the whole conversation. A fresh session already starts at ~50k tokens (system prompt, tools, `CLAUDE.md`, memory); by the end of a feature a call reads 150–200k. Whatever enters the context early is paid for on every later call, so the rules aim at fewer main calls and a smaller context:
 
 1. **One feature per session.** When the PR is pushed and CI is green, write the handoff and stop; the next feature starts after `/clear`.
-2. **Read narrow.** `grep -n`, signatures and line ranges instead of whole files, whole `init.md` sections or issue JSON. A question that needs more than about three files ("how does module X do Y") goes to `Explore`, which returns the answer, not the files.
+2. **Read narrow.** Start with `node scripts/agents/feature-context.mjs <ID>` (skill `feature-start`): ROADMAP row and dependencies, issue, module documents, journal lessons and `init.md` sections with line ranges in one call of about 5 KB. Then `grep -n`, signatures and line ranges instead of whole files, whole `init.md` sections or issue JSON. A question that needs more than about three files ("how does module X do Y") goes to `Explore`, which returns the answer, not the files.
 3. **No full diff in the main conversation.** `git diff --stat` for the overview; `reviewer` reads the diff; the main reads only the hunks the reviewer flags and the L2/L3 parts it designed.
-4. **Browser smoke → `smoke-tester`.** The main names the flows and the expected results; the agent writes, runs and fixes the script.
+4. **Browser smoke → `smoke-tester`.** The main starts the servers (the agent never does), names the flows and the expected results; the agent writes, runs and fixes the script. Servers on other ports reach the kit through `SMOKE_API_URL` / `SMOKE_ADMIN_URL` / `SMOKE_WEB_URL`.
 5. **CI red after the push.** `ci-investigator` finds the cause; a fix of more than a few lines goes to `implementer` or `test-writer` with that finding. If the main context is already above ~150k, write the handoff and fix it in a fresh session.
 6. **Ship in two calls.** One shell call commits (`-F` file), pushes and opens the PR; `github-ops` moves the board and waits for CI.
-7. **Metrics and log rows** go into [agents-log.md](agents-log.md) without reading the whole file: find the table with `grep -n`, insert the row, run Prettier on the file.
+7. **Metrics** come from `node scripts/agents/session-metrics.mjs --feature <ID> --append …` (skill `finish-feature`), never from reading transcripts in the conversation. Log entries go into [agents-log.md](agents-log.md) without reading the whole file.
+8. **Patterns come from recipes.** Agents that write or review code load the `repo-recipes` skill instead of exploring reference modules; a brief names the recipe instead of pasting code.
 
 Target per feature: at most 50 main calls and 6M cached tokens read (2026-11-28 average: 68 calls, 8.8M). These rules never apply to L3 code or to the design of a feature: those are read in full. After 5–10 features under these rules, compare quality (review findings, rework, bugs found later) and tokens with the features before; relax a rule that cost quality.
+
+## Skills, hooks and scripts
+
+Added on 2026-12-12 after a token review of Stages 1–3 (57 feature sessions, 465M tokens of main context). Findings: tool results were 28% of the main context, and 57% of those were reads of code and documents through `sed`/`cat`/`grep`; the `implementer` spent 51% of its tool results re-reading the repository's patterns; the end of a feature (ship, CI, handoff, metrics) took 30% of the main context at the highest context size; padded Markdown tables made `docs/README.md` (37 KB) and the metrics log (89 KB) expensive to read; the same mistakes came back in review (shell-stripped regexes, `this.db` inside transactions, hard-coded permission lists, invented names in docs, smoke reruns on selectors).
+
+| Tool                                                                        | Kind             | Used by                                         | Replaces                                                                                                                                    |
+| --------------------------------------------------------------------------- | ---------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`feature-start`](../../.claude/skills/feature-start/SKILL.md)              | skill            | main, start of a feature                        | 15–25 separate reads of ROADMAP, docs index, journals, `init.md`                                                                            |
+| [`finish-feature`](../../.claude/skills/finish-feature/SKILL.md)            | skill            | main, end of a feature                          | ad hoc ship steps, hand-made metrics, long handoffs                                                                                         |
+| [`repo-recipes`](../../.claude/skills/repo-recipes/SKILL.md)                | skill            | preloaded in implementer, test-writer, reviewer | exploring reference modules file by file; review findings that repeat                                                                       |
+| [`seed-change`](../../.claude/skills/seed-change/SKILL.md)                  | skill            | implementer, main                               | the `seed-writer` candidate; 9-minute demo runs while iterating                                                                             |
+| [`feature-context.mjs`](../../scripts/agents/feature-context.mjs)           | script           | `feature-start`, implementer                    | reading whole planning documents                                                                                                            |
+| [`session-metrics.mjs`](../../scripts/agents/session-metrics.mjs)           | script           | `finish-feature`, stage reviews                 | summing transcripts by hand in the conversation                                                                                             |
+| [`kit.mjs`](../../scripts/smoke/kit.mjs)                                    | script           | smoke-tester                                    | login, waits, bilingual labels and logging written anew per feature                                                                         |
+| [`check-rules.mjs`](../../scripts/check-rules.mjs) (`pnpm rules:check`, CI) | check            | everyone, CI `checks`                           | review findings: `this.db` in a transaction, `@ApiQuery` without a description, `console.*`, environment reads, regexes without backslashes |
+| [`no-shell-code-writes.mjs`](../../.claude/hooks/no-shell-code-writes.mjs)  | PreToolUse hook  | every Bash / PowerShell call                    | regexes losing backslashes in shell writes (FUL-03, POS-03)                                                                                 |
+| [`format-file.mjs`](../../.claude/hooks/format-file.mjs)                    | PostToolUse hook | every Write / Edit                              | Prettier fix rounds, CRLF from docs-writer, U+FFFD in agent text                                                                            |
+
+Rules:
+
+- A recurring review finding becomes a check (`check-rules.mjs`, a unit test) or a hook before it becomes another line of prose.
+- A recurring kind of subtask becomes a recipe or a script before it becomes an agent: a script costs no tokens.
+- A document read by most sessions stays small: lists instead of wide tables, split by topic above about 25 KB.
+- After 5–10 features with these tools, compare `session-metrics.mjs` output with the rows before 2026-12-12 and record the result in the [log](agents-log.md).
 
 ## Supervising background agents
 
@@ -104,11 +129,10 @@ Rules for every agent: no commits, pushes or merges; only the operations in its 
 
 ## Candidates
 
-Ideas noted during development, with the stage where they would help. Promote one to `.claude/agents/` when the same kind of subtask has come up several times.
+Ideas noted during development, with the stage where they would help. (`seed-writer` became the `seed-change` skill on 2026-12-12.) Promote one to `.claude/agents/` when the same kind of subtask has come up several times.
 
-| Candidate       | What it would do                                              | Stage / lifetime             | Seen when |
-| --------------- | ------------------------------------------------------------- | ---------------------------- | --------- |
-| `seed-writer`   | Generate realistic seed data for new tables from their schema | temporary — Stage 2 (PLT-08) | —         |
-| `init-migrator` | Move one section of `init.md` into `docs/` and `CLAUDE.md`    | temporary — PLT-14           | —         |
+| Candidate       | What it would do                                           | Stage / lifetime   | Seen when |
+| --------------- | ---------------------------------------------------------- | ------------------ | --------- |
+| `init-migrator` | Move one section of `init.md` into `docs/` and `CLAUDE.md` | temporary — PLT-14 | —         |
 
 Per-feature token metrics and the delegation log: [agents-log.md](agents-log.md).

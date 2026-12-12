@@ -1,4 +1,5 @@
 import { createRouter as createTanStackRouter } from '@tanstack/react-router';
+import { ErrorPage } from './components/error-page';
 import { routeTree } from './routeTree.gen';
 
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
@@ -12,6 +13,7 @@ export function getRouter() {
     routeTree,
     context,
     scrollRestoration: true,
+    defaultErrorComponent: ErrorPage,
     defaultPreload: 'intent',
     defaultPreloadStaleTime: 0,
   });

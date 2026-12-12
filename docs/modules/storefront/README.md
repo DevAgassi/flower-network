@@ -9,7 +9,7 @@ audience: [developer]
 
 What a customer sees: category and product pages, search, option filters, sitemap, and the cart and checkout. A public read-only catalog API, the store directory of the locations module, and the pages in [`apps/web`](../../apps/web.md).
 
-Roadmap: STF-01 ([#52](https://github.com/DevAgassi/flower-network/issues/52)), STF-02 ([#53](https://github.com/DevAgassi/flower-network/issues/53)), STF-03 ([#60](https://github.com/DevAgassi/flower-network/issues/60)), PAY-01 ([#63](https://github.com/DevAgassi/flower-network/issues/63), payment step) in [ROADMAP.md](../../../ROADMAP.md) · Code: controller in [`apps/api/src/storefront/`](../../../apps/api/src/storefront/), `storefront.service.ts` and `storefront.contract.ts` in [`apps/api/src/catalog/`](../../../apps/api/src/catalog/), [`apps/web/src/`](../../../apps/web/src/) (`catalog/`, `cart/`, `checkout/`, `seo/`, `routes/$locale/`)
+Roadmap: STF-01 ([#52](https://github.com/DevAgassi/flower-network/issues/52)), STF-02 ([#53](https://github.com/DevAgassi/flower-network/issues/53)), STF-03 ([#60](https://github.com/DevAgassi/flower-network/issues/60)), STF-04 ([#193](https://github.com/DevAgassi/flower-network/issues/193), API outages), PAY-01 ([#63](https://github.com/DevAgassi/flower-network/issues/63), payment step) in [ROADMAP.md](../../../ROADMAP.md) · Code: controller in [`apps/api/src/storefront/`](../../../apps/api/src/storefront/), `storefront.service.ts` and `storefront.contract.ts` in [`apps/api/src/catalog/`](../../../apps/api/src/catalog/), [`apps/web/src/`](../../../apps/web/src/) (`catalog/`, `cart/`, `checkout/`, `seo/`, `routes/$locale/`)
 
 ## Visibility
 
@@ -93,7 +93,7 @@ STF-03. Code: [`cart/`](../../../apps/web/src/cart/), [`checkout/`](../../../app
 
 ### Order status page
 
-`/{locale}/orders/{token}` shows the guest view of an order (number, state, store, method, slot, lines, totals; while the order is `ready_for_pickup` it shows "Pick up by …" from `pickupExpiresAt`); staff-only data is not part of it. It also shows the payment method and state. While the order awaits its payment (online, `placed`, payment `pending` or `failed`, deadline ahead) it shows the payment deadline and a **Pay now** button that calls `startPayment` (redirect rules as above); after a failed payment it shows a failure message and the button stays for a retry. An unpaid online order is cancelled by the API after the deadline ([Payment expiry](../orders/orders.md#payment-expiry)). The token is in the storefront URL by decision: the guest link is the customer's only handle on the order. The page is `noindex` and its `head` calls `seoHead` without `path`, so there is no canonical, `hreflang` or `og:url` that would repeat the token.
+`/{locale}/orders/{token}` shows the guest view of an order (number, state, store, method, slot, lines, totals; while the order is `ready_for_pickup` it shows "Pick up by …" from `pickupExpiresAt`); staff-only data is not part of it. It also shows the payment method and state. While the order awaits its payment (online, `placed`, payment `pending` or `failed`, deadline ahead) it shows the payment deadline and a **Pay now** button that calls `startPayment` (redirect rules as above); after a failed payment it shows a failure message and the button stays for a retry. An unpaid online order is cancelled by the API after the deadline ([Payment expiry](../orders/order-states.md#payment-expiry)). The token is in the storefront URL by decision: the guest link is the customer's only handle on the order. The page is `noindex` and its `head` calls `seoHead` without `path`, so there is no canonical, `hreflang` or `og:url` that would repeat the token.
 
 ## Account
 
@@ -117,6 +117,17 @@ IAM-03 ([#67](https://github.com/DevAgassi/flower-network/issues/67)). Optional:
 - Canonical, `hreflang`, sitemap and `robots.txt` use [`SITE_URL`](../platform/configuration.md#variables).
 - Pages under `/{locale}/` do not read the cookie or `Accept-Language`, so their HTML can be cached by URL; only `/` varies.
 
+## Errors and API outages
+
+STF-04. Code: [`lib/api.server.ts`](../../../apps/web/src/lib/api.server.ts), [`start.ts`](../../../apps/web/src/start.ts), [`components/error-page.tsx`](../../../apps/web/src/components/error-page.tsx).
+
+- **Detection.** Every web-server call goes through `apiClient()`, never `createApiClient` directly. A network failure, a GET/HEAD whose answer (body included) takes longer than 10 s (`API_READ_TIMEOUT_MS`), or a `502`, `503` or `504` to a GET/HEAD throws `ApiUnavailableError`. Writes are never aborted, and a write that gets a `502`/`503`/`504` is returned to the caller as it is: the API may have done the work (an order placed behind a proxy timeout). A request the caller aborted rethrows the caller's error. An API `500` stays a normal error, so the page status is `500`.
+- **Status.** A global function middleware (`start.ts`) turns an `ApiUnavailableError` that leaves a server function into `503` with `Retry-After: 30`. During SSR this overrides the router's `500`. The status is set there and not where the API call fails, so a failure that a caller handles keeps its own status (the `/` redirect stays `302`).
+- **Page.** `ErrorPage` is the router's `defaultErrorComponent`: "temporarily unavailable" and a "Try again" button (`router.invalidate()`). It renders under the header when the `/$locale` layout loaded, and alone when the layout's loader failed. The error message shows only in development.
+- **Text and language.** The text is the `errorPage` namespace of `messages/*.json`, bundled into the client as that namespace only (Vite glob `import: 'errorPage'`). The locale is the URL segment when a catalog exists, else `en`; `<html lang>` follows it.
+- **`/`** falls back to `DEFAULT_LOCALE` when the network default language cannot be read.
+- **`/sitemap.xml`** answers `503` with `Retry-After` when the API is unavailable.
+
 ## Decisions
 
 - **Availability filter is a pull** (STF-02): the allow-list is one query on the store's `location_stocks` rows plus kit recipes, per request. A projection fed by `inventory.stock_changed` would need every stock writer and every recipe change to emit it and would be eventually consistent.
@@ -125,6 +136,7 @@ IAM-03 ([#67](https://github.com/DevAgassi/flower-network/issues/67)). Optional:
 
 ## Limits and not done yet
 
+- API outages: no automatic retry (the visitor presses "Try again"), no serving of cached pages during an outage, and one text for "unavailable" and for bugs. A static maintenance page for a down web server is PLT-10.
 - The sitemap is not split above 50 000 URLs (the `volume` seed has about 650 products) and is built on every request, without caching.
 - `q` is an `ilike '%…%'` scan over product names, without an index or a rate limit: fine for a few thousand products.
 - `og:locale` is the bare locale (`uk`), not `language_TERRITORY`.

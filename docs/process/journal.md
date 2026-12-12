@@ -104,3 +104,19 @@ Problems with tooling, the board and the workflow. Newest first. Entries are not
 - **Cause:** git used the machine's global email.
 - **Fix:** history rewritten to the GitHub `noreply` address.
 - **Lesson:** set the `noreply` email in a repository before its first commit.
+
+### Padded Markdown tables made the most-read documents expensive
+
+- **When:** 2026-12-12
+- **Symptom:** `docs/README.md` was 37 KB and the metrics log 89 KB; sessions read them often, and their size was mostly spaces.
+- **Cause:** Prettier pads every cell of a Markdown table to the widest cell in its column, so one long row widens the whole table.
+- **Fix:** the docs index and the agent log became lists, the metrics went to a CSV written by `session-metrics.mjs`, and `orders.md` and `seed-data.md` were split by topic.
+- **Lesson:** a document that many sessions read uses lists, not wide tables; split it by topic above about 25 KB.
+
+### The same review findings came back feature after feature
+
+- **When:** 2026-12-12
+- **Symptom:** regexes written through the shell lost their backslashes, `this.db` was used inside a transaction, `@ApiQuery` had no description, permission lists in e2e tests drifted from the matrix — each found again in review.
+- **Cause:** the rules lived only in prose (CLAUDE.md, briefs); agents rediscovered patterns by reading reference modules.
+- **Fix:** a PreToolUse hook blocks shell writes into code files, a PostToolUse hook formats every written file, `pnpm rules:check` runs in CI, and the `repo-recipes` skill gives agents the patterns and the pitfalls ([agents.md](agents.md#skills-hooks-and-scripts)).
+- **Lesson:** a finding that repeats twice becomes a check, a hook or a recipe, not another sentence in a brief.

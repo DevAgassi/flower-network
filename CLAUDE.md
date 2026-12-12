@@ -28,7 +28,7 @@ pnpm db:seed --profile demo --reset      # fill the database with a simulated ne
 pnpm db:verify                         # check the data invariants, exit 1 on a violation
 pnpm dev                               # api :3001 (with outbox relay) + web :3000 + admin :3002
 
-pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm docs:check
+pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm docs:check && pnpm rules:check
 pnpm --filter @flower/api test:e2e     # real PostgreSQL, needs infra:up
 pnpm build
 pnpm --filter @flower/api db:generate  # migration from *.schema.ts changes
@@ -37,7 +37,11 @@ pnpm api:generate                      # after changing a controller/contract: o
 pnpm --filter @flower/api user:create --email <e> --name "<n>" --role owner  # first owner, prints its password once
 gh roadmap sync --dry-run              # after editing ROADMAP.md; without --dry-run it writes to GitHub
                                        # a ROADMAP description becomes the issue title: keep it short, details go in the issue body
+node scripts/agents/feature-context.mjs <ID>   # ROADMAP row, dependencies, issue, module docs, lessons, init.md sections
+node scripts/agents/session-metrics.mjs --feature <ID>   # tokens and cost of a feature session (--append writes the CSV row)
 ```
+
+Agent tooling ([details](docs/process/agents.md#skills-hooks-and-scripts)): skills `feature-start`, `finish-feature`, `repo-recipes` (patterns + pitfalls, read before writing code), `seed-change`; hooks block shell writes into code files and run Prettier after every Write/Edit; browser smoke uses [scripts/smoke/kit.mjs](scripts/smoke/kit.mjs).
 
 oxlint prints nothing when there are no problems.
 
@@ -65,7 +69,7 @@ apps/api/src/
 apps/api/test/            e2e tests
 apps/api/drizzle/         SQL migrations (generated)
 apps/api/openapi.json     API contract (generated)
-apps/web/src/             storefront, TanStack Start: routes/, catalog/ (API calls, URL helpers), seo/, env.server.ts, server-plugins/ (admin and POS: apps/admin)
+apps/web/src/             storefront, TanStack Start: routes/, catalog/ (API calls, URL helpers), lib/api.server.ts (API client), seo/, env.server.ts, server-plugins/ (admin and POS: apps/admin)
 apps/admin/src/           admin + future POS (ADR-14), TanStack Start SPA mode; server/ functions hold the session cookie
 packages/api-client/      @flower/api-client — typed client generated from openapi.json
 packages/i18n/            @flower/i18n — locales, Intl formatting, React glue, catalog check
@@ -95,7 +99,7 @@ docs/                     documentation (rules: docs/README.md)
 3. One PR per feature with `Closes #N`; the same PR sets the feature to `done` in ROADMAP.md and updates `docs/`. CI (`checks`, `database`) must be green before merge — [docs/process/ci.md](docs/process/ci.md). Never hide a command's exit code (`cmd | tail` returns tail's status).
 4. Board: move the started issue (and its epic) to **In Progress**; implement, report, wait for review. Only on the owner's "commit and push": commit, push, open the PR, move the issue to **Done**. Board chores can go to the `github-ops` subagent; never bulk-edit the board.
 5. Stacked PRs: merge one at a time, retarget to `main` before deleting a base branch, never in a loop.
-6. Token budget ([details](docs/process/agents.md#token-budget-of-a-feature-session)): one feature per session. Read with `grep -n` and line ranges, not whole files; ask `Explore` when a question spans many files. For the full diff use `git diff --stat` and the `reviewer`. Browser smoke goes to `smoke-tester`, CI fixes to `ci-investigator` + `implementer`. **Exception:** L3 code and the design of a feature are read in full, because quality comes before tokens.
+6. Token budget ([details](docs/process/agents.md#token-budget-of-a-feature-session)): one feature per session, started with the `feature-start` skill and ended with `finish-feature`. Read with `grep -n` and line ranges, not whole files; ask `Explore` when a question spans many files. For the full diff use `git diff --stat` and the `reviewer`. Browser smoke goes to `smoke-tester`, CI fixes to `ci-investigator` + `implementer`. **Exception:** L3 code and the design of a feature are read in full, because quality comes before tokens.
 
 ## Documentation duty
 

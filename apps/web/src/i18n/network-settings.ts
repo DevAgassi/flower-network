@@ -1,5 +1,5 @@
-import { createApiClient, type ApiSchemas } from '@flower/api-client';
-import { getServerEnv } from '#/env.server';
+import type { ApiSchemas } from '@flower/api-client';
+import { apiClient } from '#/lib/api.server';
 
 // Server only: the network settings (time zone, currency, default language)
 // from the public `GET /settings`, kept in this process for a minute.
@@ -14,7 +14,7 @@ let cached: { value: NetworkSettings; expiresAt: number } | undefined;
 let loading: Promise<NetworkSettings> | undefined;
 
 async function load(): Promise<NetworkSettings> {
-  const api = createApiClient(getServerEnv().API_URL);
+  const api = apiClient();
   try {
     const { data, response } = await api.GET('/settings');
     if (!data) throw new Error(`API responded ${response.status}`);

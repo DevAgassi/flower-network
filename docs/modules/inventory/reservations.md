@@ -35,10 +35,10 @@ Issue: [#62](https://github.com/DevAgassi/flower-network/issues/62) (ORD-03). A 
 - **Consume.** One `sale` movement per reservation row through `applyMovements`, so batches are consumed FIFO ([Stock batches](batches.md)). The cost of a line is the sum over its rows (a kit sums its components). `type` is `sale_online` for orders; `sale_pos` is for POS-01 and POS-04 (the components of a [custom bouquet](../pos/quick-sale.md#custom-bouquet)).
 - **No active rows.** `release` and `consume` do nothing (`consume` returns an empty map), so a retried or repeated transition is safe.
 
-Who calls it: [`OrdersService`](../orders/orders.md#placing-an-order) reserves at placement, [`OrderTransitions`](../orders/orders.md#ordertransitions) releases and consumes.
+Who calls it: [`OrdersService`](../orders/orders.md#placing-an-order) reserves at placement, [`OrderTransitions`](../orders/order-states.md#ordertransitions) releases and consumes.
 
 ## Not done yet
 
 - `reserved_qty <= physical_qty` is not enforced. A write-off or a count can lower `physical_qty` below the reservations; `consume` then answers `409` because the physical stock is short.
 - POS sales that respect reservations: POS-01.
-- The 15-minute hold for online payment: PAY-01. Expiry of a pickup hold is in [Orders](../orders/orders.md#pickup-expiry).
+- The 15-minute hold for online payment: PAY-01. Expiry of a pickup hold is in [Orders](../orders/order-states.md#pickup-expiry).

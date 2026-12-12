@@ -141,8 +141,8 @@ The amount is the whole outstanding amount (the order total for a sale or an unp
 `PaymentsService.settle(paymentId, outcome)` is the **single completion path**; `settleIn(tx, …)` is the same inside a caller's transaction (the webhook uses it). In one transaction it locks the payment row, then:
 
 - if the payment is not `pending`, returns it unchanged: settling twice, or a late or repeated webhook, cannot pay twice or undo a payment;
-- sets `state`, `provider_ref`, `settled_at` and records the change in `state_changes` (event = the outcome, actor `null`; the start insert records `null → pending`), see [State history](../orders/orders.md#state-history);
-- `completed`: `OrderTransitions.recordPayment` (the payment is already stored as completed) has `OrderUpdater` recompute `payment_total`, applies `pay` once covered and confirms the order ([Orders](../orders/orders.md#ordertransitions));
+- sets `state`, `provider_ref`, `settled_at` and records the change in `state_changes` (event = the outcome, actor `null`; the start insert records `null → pending`), see [State history](../orders/order-states.md#state-history);
+- `completed`: `OrderTransitions.recordPayment` (the payment is already stored as completed) has `OrderUpdater` recompute `payment_total`, applies `pay` once covered and confirms the order ([Orders](../orders/order-states.md#ordertransitions));
 - `failed`: logs the reason (`warn`) and `OrderTransitions.recordPaymentFailure` marks the order's payment `failed`.
 
 **One exception.** `completed` after `failed` is recorded, with a warning: the money was taken. It happens when the customer retried on LiqPay's page after a declined card, or when an attempt failed as `abandoned` was paid after all. `failed` never overrides `completed`. The order side allows `failed` → `paid`. A possible double charge (the customer also paid a newer attempt) shows as an overpayment; the refund is PAY-03.
