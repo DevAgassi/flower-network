@@ -7,8 +7,10 @@
 //   node scripts/agents/session-metrics.mjs --from 2026-12-06T09:00Z [--to …]
 //   … --append --setup "…" --findings "…" --rework "…"
 //
-// The window starts at the first transcript entry on a branch
-// `feat/<feature>-*` (or at --from) and ends now (or at --to). Costs are
+// The window starts at the session of the feature — the last `/clear` before
+// the first transcript entry on a branch `feat/<feature>-*`, else the first
+// tool call naming the feature, else that entry — or at --from, and ends at
+// the branch's last entry (or at --to). Costs are
 // estimates at the list prices below, the same as earlier rows of the log.
 import {
   appendFileSync,
@@ -151,8 +153,67 @@ if (args.feature && (!from || !to)) {
   }
   if (!first)
     throw new Error(`No transcript entry on a branch feat/${args.feature}-*`);
-  from ??= first;
+  from ??= sessionStart(first, String(args.feature));
   to ??= last;
+}
+
+/**
+ * The branch is created after the analysis, so the feature's session starts
+ * earlier: at the last `/clear` before the branch's first entry, else at the
+ * first tool call that names the feature ID, in the same conversation.
+ */
+function sessionStart(branchStart, feature) {
+  const id = feature.toLowerCase();
+  const ownBranch = `feat/${id}-`;
+  let start = branchStart;
+  for (const file of files) {
+    if (file.includes('subagents')) continue;
+    const rows = readRows(file).filter(
+      (r) =>
+        r.timestamp && !r.isSidechain && new Date(r.timestamp) <= branchStart,
+    );
+    // Only the conversation that went on to create the branch.
+    if (!rows.length || branchStart - new Date(rows.at(-1).timestamp) > 60_000)
+      continue;
+    let clear = null;
+    let mention = null;
+    for (const row of rows) {
+      const t = new Date(row.timestamp);
+      const branch = String(row.gitBranch ?? '').toLowerCase();
+      // Work on another feature's branch ends any earlier candidate.
+      if (branch.startsWith('feat/') && !branch.startsWith(ownBranch)) {
+        clear = null;
+        mention = null;
+        continue;
+      }
+      const content = row.message?.content;
+      // A typed command is a user row with string content; tool results are arrays.
+      if (
+        row.type === 'user' &&
+        typeof content === 'string' &&
+        content.includes('<command-name>/clear</command-name>')
+      ) {
+        clear = t;
+        mention = null;
+      }
+      if (
+        !mention &&
+        row.type === 'assistant' &&
+        Array.isArray(content) &&
+        content.some(
+          (c) =>
+            c?.type === 'tool_use' &&
+            JSON.stringify(c.input ?? {})
+              .toLowerCase()
+              .includes(id),
+        )
+      )
+        mention = t;
+    }
+    const candidate = clear ?? mention;
+    if (candidate && candidate < start) start = candidate;
+  }
+  return start;
 }
 to ??= new Date(8.64e15);
 

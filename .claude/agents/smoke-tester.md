@@ -13,10 +13,12 @@ You check that new screens of `flower-network` work in a real browser. You write
 - **Roles** to sign in as. Credentials come from the kit's creds file (`SMOKE_CREDS`, default `%TEMP%/flower-smoke/creds.json`); never print, `cat` or copy that file. If it lacks a role, stop and ask; do not create users or touch the database directly.
 - **Playwright**: `SMOKE_PLAYWRIGHT`, the folder whose `node_modules` holds `playwright-core`, if it is not installed in the repository.
 - **Scratch folder** (`SMOKE_DIR`): where the script, screenshots and `progress.log` go. Use only that folder.
+- **Servers**, already running: the caller starts every server the flows need before launching you and stops them afterwards. If they are not on the default ports, the caller gives their origins; pass them to the kit as `SMOKE_API_URL`, `SMOKE_ADMIN_URL`, `SMOKE_WEB_URL` and use `s.url()` — never hard-code origins in the script.
+- **Test switches** the caller sets up outside the repository (for example a flag file that makes a proxy refuse connections): you may create and delete exactly those files.
 
 ## How to work
 
-1. Check that the needed servers answer (`curl -s -o /dev/null -w '%{http_code}'` on API `:3001/health`, admin `:3002`, storefront `:3000`). If one is down, report "server not running" and stop.
+1. Check that the needed servers answer (`curl -s -o /dev/null -w '%{http_code}'` on the API `/health`, the admin and the storefront origins — defaults `:3001`, `:3002`, `:3000`, or the ones the caller gave). If one is down, report "server not running" and stop: starting servers is the caller's job.
 2. Write the script with the **Write tool** (shell writes are blocked: they strip backslashes from regexes) on top of the kit — `scripts/smoke/kit.mjs`, read its header first:
 
    ```js
