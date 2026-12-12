@@ -7,6 +7,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  text,
   timestamp,
   uniqueIndex,
   uuid,
@@ -16,7 +17,9 @@ import { v7 as uuidv7 } from 'uuid';
 import { productVariants } from '../catalog/catalog.schema.js';
 import { customers } from '../customers/customers.schema.js';
 import { shipments } from '../fulfillment/fulfillment.schema.js';
+import { users } from '../identity/identity.schema.js';
 import { locations } from '../locations/locations.schema.js';
+import { RETURN_DECISIONS } from './return-plan.js';
 
 /** Where the order was taken: the storefront or the shop's POS (POS-01). */
 export const orderChannel = pgEnum('order_channel', ['online', 'pos']);
@@ -34,6 +37,7 @@ export const orderState = pgEnum('order_state', [
   'completed',
   'cancelled',
   'pickup_expired',
+  'returned',
 ]);
 
 /** Payment state, independent of `state`; ORD-01 only writes `pending`. */
@@ -57,6 +61,7 @@ export const orderShipmentState = pgEnum('order_shipment_state', [
   'shipped',
   'delivered',
   'cancelled',
+  'returned',
 ]);
 
 /** Where an adjustment comes from; the same values as the pricing `AdjustmentSource`. */
@@ -374,6 +379,124 @@ export const orderAdjustments = pgTable(
     ),
   ],
 );
+
+/** Lifecycle of a return authorization (ORD-04): `received` and `cancelled` are final. */
+export const returnAuthorizationState = pgEnum('return_authorization_state', [
+  'authorized',
+  'received',
+  'cancelled',
+]);
+
+/** Why the goods came back; `other` needs the return's note. */
+export const returnReason = pgEnum('return_reason', [
+  'quality',
+  'damaged',
+  'wrong_item',
+  'delivery_failed',
+  'changed_mind',
+  'other',
+]);
+
+/** What happens to returned pieces; the values live with the pure planner. */
+export const returnDecision = pgEnum('return_decision', RETURN_DECISIONS);
+
+/**
+ * A return authorization (ORD-04, `RA-<n>`): what comes back from one order
+ * and why. Created `authorized`; receiving it posts the stock movements
+ * (`source = return/<id>`) and fixes the costs. `location_id` is copied from
+ * the order, whose location never changes (ADR-2). Written only by
+ * `ReturnsService`.
+ */
+export const returnAuthorizations = pgTable(
+  'return_authorizations',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    /** Human-readable number, shown as `RA-<n>`. */
+    number: integer('number').notNull().generatedAlwaysAsIdentity(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    state: returnAuthorizationState('state').notNull().default('authorized'),
+    reason: returnReason('reason').notNull(),
+    /** Required when the reason is `other`. */
+    note: text('note'),
+    /** Cost of the returned pieces, minor units; set when received. */
+    totalCost: bigint('total_cost', { mode: 'bigint' }),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    receivedBy: uuid('received_by').references(() => users.id),
+    receivedAt: timestamp('received_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex('return_authorizations_number_unique').on(t.number),
+    index('return_authorizations_order_id_idx').on(t.orderId, t.id),
+    index('return_authorizations_location_id_idx').on(t.locationId, t.id),
+    index('return_authorizations_state_id_idx').on(t.state, t.id),
+    check('return_authorizations_total_cost', sql`${t.totalCost} >= 0`),
+    check(
+      'return_authorizations_received_fields',
+      sql`(${t.state} = 'received') = (${t.totalCost} is not null) and (${t.state} = 'received') = (${t.receivedAt} is not null) and (${t.state} = 'received') = (${t.receivedBy} is not null)`,
+    ),
+    check(
+      'return_authorizations_cancelled_at',
+      sql`(${t.state} = 'cancelled') = (${t.cancelledAt} is not null)`,
+    ),
+  ],
+);
+
+/**
+ * One line of a return: an order line, a quantity and a decision. `cost` is
+ * set when the return is received (null for `not_returned`).
+ */
+export const returnItems = pgTable(
+  'return_items',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    returnAuthorizationId: uuid('return_authorization_id')
+      .notNull()
+      .references(() => returnAuthorizations.id, { onDelete: 'cascade' }),
+    /** Order of the line on the document. */
+    position: integer('position').notNull(),
+    orderItemId: uuid('order_item_id')
+      .notNull()
+      .references(() => orderItems.id),
+    qty: integer('qty').notNull(),
+    decision: returnDecision('decision').notNull(),
+    cost: bigint('cost', { mode: 'bigint' }),
+  },
+  (t) => [
+    uniqueIndex('return_items_line_decision_unique').on(
+      t.returnAuthorizationId,
+      t.orderItemId,
+      t.decision,
+    ),
+    index('return_items_order_item_id_idx').on(t.orderItemId),
+    check('return_items_qty', sql`${t.qty} > 0`),
+    check('return_items_cost', sql`${t.cost} >= 0`),
+  ],
+);
+
+export type ReturnAuthorizationRow = typeof returnAuthorizations.$inferSelect;
+export type ReturnItemRow = typeof returnItems.$inferSelect;
+export type ReturnAuthorizationState =
+  (typeof returnAuthorizationState.enumValues)[number];
+export type ReturnReason = (typeof returnReason.enumValues)[number];
 
 export type OrderRow = typeof orders.$inferSelect;
 export type OrderItemRow = typeof orderItems.$inferSelect;

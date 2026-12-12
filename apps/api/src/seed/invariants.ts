@@ -118,7 +118,7 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'movement_source_state',
     description:
-      'every movement of a known document type has the matching movement type and comes from a document that moved stock (posted, shipped, received, closed)',
+      'every movement of a known document type has the matching movement type and comes from a document that moved stock (posted, shipped, received, closed; a return: received)',
     query: sql`
       select m.id, m.type, m.source_type, m.source_id
       from stock_movements m
@@ -147,6 +147,10 @@ export const INVARIANTS: readonly Invariant[] = [
               and d.from_location_id = m.location_id)
             or (m.type in ('transfer_in', 'transfer_loss') and d.status in ('received', 'closed')
               and d.to_location_id = m.location_id)))
+        when 'return' then m.type not in ('return', 'write_off') or not exists (
+          select 1 from return_authorizations d
+          where d.id = m.source_id and d.state = 'received'
+            and d.location_id = m.location_id)
         else false
       end
     `,
@@ -440,7 +444,7 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'ledger_times_match_documents',
     description:
-      'a movement is stamped at the step of its document that moved stock (posted_at; shipped_at for transfer_out; received_at for transfer_in and transfer_loss), and its batch and consumptions at the movement time',
+      'a movement is stamped at the step of its document that moved stock (posted_at; shipped_at for transfer_out; received_at for transfer_in, transfer_loss and a return), and its batch and consumptions at the movement time',
     query: sql`
       select 'movement' as row, m.id, m.type, m.created_at, d.step_at
       from stock_movements m
@@ -458,6 +462,8 @@ export const INVARIANTS: readonly Invariant[] = [
         select 'stock_transfer', id, shipped_at, 'out' from stock_transfers
         union all
         select 'stock_transfer', id, received_at, 'in' from stock_transfers
+        union all
+        select 'return', id, received_at, null from return_authorizations
       ) d on d.source_type = m.source_type::text and d.id = m.source_id
         and (d.phase is null
           or d.phase = case when m.type = 'transfer_out' then 'out' else 'in' end)
@@ -492,7 +498,7 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'document_times_ordered',
     description:
-      'document steps happen in order: created → (counted) → posted / shipped → received → closed; cancelled after created; goods are received before the receipt is posted',
+      'document steps happen in order: created → (counted) → posted / shipped → received → closed; cancelled after created; a return is received after it was created; goods are received before the receipt is posted',
     query: sql`
       select 'goods_receipt' as document, id, status::text as status
       from goods_receipts
@@ -516,6 +522,10 @@ export const INVARIANTS: readonly Invariant[] = [
         or received_at < shipped_at - ${SKEW}
         or closed_at < received_at - ${SKEW}
         or cancelled_at < created_at - ${SKEW}
+      union all
+      select 'return', id, state::text from return_authorizations
+      where received_at < created_at - ${SKEW}
+        or cancelled_at < created_at - ${SKEW}
     `,
   },
   {
@@ -536,7 +546,7 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'order_state_matches_shipment',
     description:
-      'the order state fits the shipment method and state: ready_for_pickup only for a ready pickup, in_delivery only for a shipped courier, completed ⇔ delivered, cancelled / pickup_expired ⇔ cancelled, earlier states ⇔ pending',
+      'the order state fits the shipment method and state: ready_for_pickup only for a ready pickup, in_delivery only for a shipped courier, completed ⇔ delivered, cancelled / pickup_expired ⇔ cancelled, returned ⇔ returned, earlier states ⇔ pending',
     query: sql`
       select o.id as order_id, o.state, s.method, s.state as shipment_state
       from orders o
@@ -549,7 +559,8 @@ export const INVARIANTS: readonly Invariant[] = [
         ('in_delivery', 'courier', 'shipped'),
         ('completed', 'pickup', 'delivered'), ('completed', 'courier', 'delivered'),
         ('cancelled', 'pickup', 'cancelled'), ('cancelled', 'courier', 'cancelled'),
-        ('pickup_expired', 'pickup', 'cancelled')
+        ('pickup_expired', 'pickup', 'cancelled'),
+        ('returned', 'pickup', 'returned'), ('returned', 'courier', 'returned')
       )
     `,
   },
@@ -652,13 +663,13 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'no_active_reservation_of_closed_order',
     description:
-      'no active reservation belongs to an order that is completed, cancelled, expired or already with the courier',
+      'no active reservation belongs to an order that is completed, returned, cancelled, expired or already with the courier',
     query: sql`
       select r.id, r.source_id, o.state
       from stock_reservations r
       join orders o on o.id = r.source_id
       where r.source_type = 'order' and r.state = 'active'
-        and o.state in ('completed', 'cancelled', 'pickup_expired', 'in_delivery')
+        and o.state in ('completed', 'cancelled', 'pickup_expired', 'in_delivery', 'returned')
     `,
   },
   {
@@ -694,7 +705,7 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'state_changes_match_current',
     description:
-      'every order (state, payment_state), payment and shipment has state history and its latest next_state equals the current column (ORD-05)',
+      'every order (state, payment_state), payment, shipment and return has state history and its latest next_state equals the current column (ORD-05)',
     query: sql`
       with current as (
         select 'order' as entity_type, id as entity_id, 'state' as field, state::text as state from orders
@@ -704,6 +715,8 @@ export const INVARIANTS: readonly Invariant[] = [
         select 'payment', id, 'state', state::text from payments
         union all
         select 'shipment', id, 'state', state::text from shipments
+        union all
+        select 'return', id, 'state', state::text from return_authorizations
       ),
       latest as (
         select distinct on (entity_type, entity_id, field)
@@ -775,12 +788,12 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'pos_orders_are_completed_sales',
     description:
-      'a pos order is completed and paid in full by a pos payment, has its sale key and no contact (POS-01)',
+      'a pos order is completed (or returned later) and paid in full by a pos payment, has its sale key and no contact (POS-01)',
     query: sql`
       select o.id as order_id, o.state, o.payment_state, o.payment_total, o.total
       from orders o
       where o.channel = 'pos' and (
-        o.state <> 'completed' or o.payment_state <> 'paid'
+        o.state::text not in ('completed', 'returned') or o.payment_state <> 'paid'
         or o.payment_total <> o.total or o.pos_sale_key is null
         or o.contact_name is not null or o.contact_phone is not null
         or o.contact_email is not null
@@ -852,7 +865,7 @@ export const INVARIANTS: readonly Invariant[] = [
         select i.id, i.order_id, i.qty
         from order_items i
         join orders o on o.id = i.order_id
-        where i.kind = 'custom_bouquet' and o.state::text = 'completed'
+        where i.kind = 'custom_bouquet' and o.state::text in ('completed', 'returned')
       ),
       expected_line as (
         select b.order_id, b.id as line_id, c.variant_id, b.qty::bigint * c.qty as qty
@@ -926,11 +939,11 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'completed_orders_are_paid',
     description:
-      'a completed order has payment_state = paid and payment_total >= total: the goods leave only for a paid order (POS-05)',
+      'a completed or returned order has payment_state = paid and payment_total >= total: the goods leave only for a paid order (POS-05)',
     query: sql`
       select id, number, payment_state, payment_total, total
       from orders
-      where state = 'completed'
+      where state::text in ('completed', 'returned')
         and (payment_state <> 'paid' or payment_total < total)
     `,
   },
@@ -1088,6 +1101,111 @@ export const INVARIANTS: readonly Invariant[] = [
       where o.state = 'pickup_expired'
         and (s.id is null or o.pickup_expires_at is null
           or s.created_at < o.pickup_expires_at - ${SKEW})
+    `,
+  },
+  {
+    name: 'return_qty_within_order_line',
+    description:
+      'the items of the authorized and received returns of an order line add up to at most the line quantity, and an item points at a line of its own return order (ORD-04)',
+    query: sql`
+      select i.order_item_id, l.order_id, l.qty as line_qty,
+        sum(i.qty)::int as returned_qty
+      from return_items i
+      join return_authorizations r on r.id = i.return_authorization_id
+      join order_items l on l.id = i.order_item_id
+      where r.state in ('authorized', 'received')
+      group by i.order_item_id, l.order_id, l.qty
+      having sum(i.qty) > l.qty
+      union all
+      select i.order_item_id, l.order_id, l.qty, i.qty
+      from return_items i
+      join return_authorizations r on r.id = i.return_authorization_id
+      join order_items l on l.id = i.order_item_id
+      where l.order_id <> r.order_id
+    `,
+  },
+  {
+    name: 'returns_only_of_sold_orders',
+    description:
+      'every return belongs to an order that is in_delivery, completed or returned, at the location of the order (ORD-04)',
+    query: sql`
+      select r.id as return_id, r.order_id, o.state, r.location_id,
+        o.location_id as order_location_id
+      from return_authorizations r
+      join orders o on o.id = r.order_id
+      where o.state::text not in ('in_delivery', 'completed', 'returned')
+        or r.location_id <> o.location_id
+    `,
+  },
+  {
+    name: 'return_movements_only_when_received',
+    description:
+      'movements with source_type return belong to a received return and are return or write_off; a received return costs the sum of its return batches (qty x unit cost), equal to its items costs; its write_off movements consume only batches its own return movements created; items of a return that is not received have no cost (ORD-04)',
+    query: sql`
+      select m.id as id, m.type::text as detail,
+        'movement of a return that is not received' as problem
+      from stock_movements m
+      where m.source_type::text = 'return' and (
+        m.type::text not in ('return', 'write_off')
+        or not exists (
+          select 1 from return_authorizations r
+          where r.id = m.source_id and r.state = 'received'
+            and r.location_id = m.location_id))
+      union all
+      select r.id, r.total_cost::text,
+        'total_cost differs from the cost of the return batches'
+      from return_authorizations r
+      where r.state = 'received' and r.total_cost <> coalesce((
+        select sum(b.qty_received * b.unit_cost)
+        from stock_movements m
+        join stock_batches b on b.movement_id = m.id
+        where m.source_type::text = 'return' and m.source_id = r.id
+          and m.type::text = 'return'), 0)
+      union all
+      select r.id, r.total_cost::text, 'total_cost differs from the item costs'
+      from return_authorizations r
+      where r.state = 'received' and r.total_cost <> coalesce((
+        select sum(i.cost) from return_items i
+        where i.return_authorization_id = r.id), 0)
+      union all
+      select m.id, m.type::text, 'write_off took a batch of another document'
+      from stock_movements m
+      join stock_batch_consumptions c on c.movement_id = m.id
+      join stock_batches b on b.id = c.batch_id
+      join stock_movements made on made.id = b.movement_id
+      where m.source_type::text = 'return' and m.type::text = 'write_off'
+        and (made.source_type::text <> 'return' or made.source_id <> m.source_id
+          or made.type::text <> 'return')
+      union all
+      select i.id, r.state::text, 'item of a return that is not received has a cost'
+      from return_items i
+      join return_authorizations r on r.id = i.return_authorization_id
+      where r.state <> 'received' and i.cost is not null
+    `,
+  },
+  {
+    name: 'returned_orders_fully_returned',
+    description:
+      'an order is returned exactly when the restock and write_off items of its received returns cover every line quantity (ORD-04)',
+    query: sql`
+      select order_id, state, covered
+      from (
+        select o.id as order_id, o.state::text as state,
+          bool_and(coalesce(b.qty, 0) >= l.qty) as covered
+        from orders o
+        join order_items l on l.order_id = o.id
+        left join (
+          select i.order_item_id,
+            sum(i.qty) filter (where i.decision <> 'not_returned') as qty
+          from return_items i
+          join return_authorizations r on r.id = i.return_authorization_id
+          where r.state = 'received'
+          group by i.order_item_id
+        ) b on b.order_item_id = l.id
+        where o.state::text in ('in_delivery', 'completed', 'returned')
+        group by o.id, o.state
+      ) t
+      where (state = 'returned') <> covered
     `,
   },
   {

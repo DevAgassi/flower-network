@@ -10,11 +10,12 @@ import { v7 as uuidv7 } from 'uuid';
 import { users } from '../identity/identity.schema.js';
 import { orders } from '../orders/orders.schema.js';
 
-/** The entities whose state machines are recorded; `return` joins with ORD-04. */
+/** The entities whose state machines are recorded. */
 export const stateChangeEntity = pgEnum('state_change_entity', [
   'order',
   'payment',
   'shipment',
+  'return',
 ]);
 
 /** Which machine of the entity moved; `payment_state` exists only for orders. */

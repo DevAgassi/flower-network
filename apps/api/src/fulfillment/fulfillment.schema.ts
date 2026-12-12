@@ -26,8 +26,8 @@ export const shipmentMethod = pgEnum('shipment_method', ['pickup', 'courier']);
 
 /**
  * State of a shipment (docs/modules/fulfillment/shipments.md). `ready` is a pickup waiting at the
- * store, `shipped` a courier delivery on its way; `delivered` and `cancelled`
- * are terminal. Changed only through the shipment machine.
+ * store, `shipped` a courier delivery on its way; `delivered` only leads to
+ * `returned` (ORD-04); `cancelled` and `returned` are terminal. Changed only through the shipment machine.
  */
 export const shipmentState = pgEnum('shipment_state', [
   'pending',
@@ -35,6 +35,7 @@ export const shipmentState = pgEnum('shipment_state', [
   'shipped',
   'delivered',
   'cancelled',
+  'returned',
 ]);
 
 /**

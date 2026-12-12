@@ -216,7 +216,8 @@
       "in_delivery": "В дорозі",
       "completed": "Виконано",
       "cancelled": "Скасовано",
-      "pickup_expired": "Строк самовивозу минув"
+      "pickup_expired": "Строк самовивозу минув",
+      "returned": "Повернено"
     },
     "methods": {
       "pickup": "Самовивіз з магазину",

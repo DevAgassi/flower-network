@@ -33,6 +33,7 @@ import {
   ONLINE_MAX_LINES,
   ONLINE_STOCKED_KIT_SHARE,
 } from './demand.js';
+import { DELIVERY_FAIL_SHARE, failDelivery } from './returns.js';
 import { drawQuantity, type Sellable, type TimelineEvent } from './sales.js';
 import { readLocationAvailable } from './state.js';
 
@@ -384,6 +385,8 @@ export interface OrderFlow {
   /** Courier only. */
   dispatchAt: Date | null;
   completeAt: Date | null;
+  /** Courier only: nobody accepts the delivery, the bouquet comes back (ORD-04). */
+  deliveryFails: boolean;
 }
 
 /**
@@ -397,6 +400,8 @@ export function planFlow(
     paymentMethod: 'online' | 'in_store';
     slot: { startsAt: Date; endsAt: Date } | null;
     localAt: (hour: number, minute: number) => Date;
+    /** The delivery fails; decided by the caller from its own fork of the random. */
+    deliveryFails?: boolean;
   },
   random: Random,
 ): OrderFlow {
@@ -423,6 +428,7 @@ export function planFlow(
           DELIVERY_MARGIN_MS +
           random.int(0, Math.floor(room)) * SECOND_MS,
       ),
+      deliveryFails: input.deliveryFails ?? false,
     };
   }
   const collected = !random.chance(UNCOLLECTED_SHARE);
@@ -440,6 +446,7 @@ export function planFlow(
         : null,
     dispatchAt: null,
     completeAt: null,
+    deliveryFails: false,
   };
 }
 
@@ -796,6 +803,10 @@ async function placeOne(
         slot: window,
         localAt: (hour, minute) =>
           localTime(ctx.timeZone, day.date, hour, minute),
+        // Its own fork: a new stream of decisions shifts no other data.
+        deliveryFails:
+          Boolean(window) &&
+          random.fork(`failed-delivery:${n}`).chance(DELIVERY_FAIL_SHARE),
       },
       random,
     ),
@@ -920,9 +931,11 @@ export function onlineTimeline(
     events.push({
       at: flow.completeAt!,
       run: () =>
-        step(ctx, order.orderId, flow.completeAt!, 'transition', () =>
-          services.orders.transition(florist, order.number, 'complete'),
-        ),
+        flow.deliveryFails
+          ? failDelivery(ctx, florist, order, flow.completeAt!)
+          : step(ctx, order.orderId, flow.completeAt!, 'transition', () =>
+              services.orders.transition(florist, order.number, 'complete'),
+            ),
     });
   }
   return events;

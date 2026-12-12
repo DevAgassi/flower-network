@@ -32,14 +32,20 @@ export const apiErrorSchema = z
           locationId: z.uuid().optional(),
           variantId: z.uuid().optional(),
           batchId: z.uuid().optional(),
-          available: z.number().int(),
+          orderItemId: z.uuid().optional(),
+          available: z.number().int().optional(),
+          returnable: z.number().int().optional(),
           requested: z.number().int(),
         }),
       )
       .optional()
       .meta({
         description:
-          'Lines that are short, set by insufficient_stock and insufficient_batch_stock conflicts',
+          'Lines that are short: `available` for insufficient_stock and insufficient_batch_stock conflicts; `orderItemId` and `returnable` (pieces still open for a return) for return_qty_exceeded',
       }),
+    orderItemIds: z.array(z.uuid()).optional().meta({
+      description:
+        'Order lines that cannot be restocked, set by the not_restockable error',
+    }),
   })
   .meta({ id: 'ApiError' });

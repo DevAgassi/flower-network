@@ -1691,6 +1691,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Returns, newest first
+         * @description Cursor page without items (`itemCount`, `totalCost`); limited to the locations the user works with.
+         */
+        get: operations["Returns_list"];
+        put?: never;
+        /**
+         * Authorize a return of an order
+         * @description Moves no stock; receive the return when the goods are back. The order must be `in_delivery` or `completed`.
+         */
+        post: operations["Returns_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/returns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One return with its items */
+        get: operations["Returns_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change an authorized return
+         * @description `items` replaces the whole list of items. Set `note` to `null` to clear it.
+         */
+        patch: operations["Returns_update"];
+        trace?: never;
+    };
+    "/returns/{id}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive a return: the goods are back
+         * @description Posts the stock movements, fixes the costs and moves the order to `returned` when every piece is back. Receiving a received return returns it unchanged.
+         */
+        post: operations["Returns_receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/returns/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an authorized return
+         * @description Cancelling a cancelled return returns it unchanged.
+         */
+        post: operations["Returns_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications/test": {
         parameters: {
             query?: never;
@@ -2186,7 +2271,7 @@ export interface components {
          */
         StaffRole: "owner" | "admin" | "florist" | "courier";
         /** @enum {string} */
-        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "orders:fulfil" | "orders:cancel" | "pos:sell" | "pos:shifts" | "settings:manage" | "promotions:manage";
+        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "orders:fulfil" | "orders:cancel" | "orders:return" | "pos:sell" | "pos:shifts" | "settings:manage" | "promotions:manage";
         ApiError: {
             /** @example 401 */
             statusCode: number;
@@ -2208,7 +2293,7 @@ export interface components {
             shiftId?: string;
             /** @description The expected cash in the drawer in minor units, set by the insufficient_cash conflict */
             expectedCash?: string;
-            /** @description Lines that are short, set by insufficient_stock and insufficient_batch_stock conflicts */
+            /** @description Lines that are short: `available` for insufficient_stock and insufficient_batch_stock conflicts; `orderItemId` and `returnable` (pieces still open for a return) for return_qty_exceeded */
             items?: {
                 /** Format: uuid */
                 locationId?: string;
@@ -2216,9 +2301,14 @@ export interface components {
                 variantId?: string;
                 /** Format: uuid */
                 batchId?: string;
-                available: number;
+                /** Format: uuid */
+                orderItemId?: string;
+                available?: number;
+                returnable?: number;
                 requested: number;
             }[];
+            /** @description Order lines that cannot be restocked, set by the not_restockable error */
+            orderItemIds?: string[];
         };
         UpdateMeRequest: {
             /** @description One of the configured locales (LOCALES), compared case-insensitively; null clears the choice */
@@ -4256,7 +4346,7 @@ export interface components {
          * @description Fulfilment state; a new order is `placed`
          * @enum {string}
          */
-        OrderState: "placed" | "confirmed" | "assembling" | "ready_for_pickup" | "in_delivery" | "completed" | "cancelled" | "pickup_expired";
+        OrderState: "placed" | "confirmed" | "assembling" | "ready_for_pickup" | "in_delivery" | "completed" | "cancelled" | "pickup_expired" | "returned";
         /**
          * @description Payment state; a new order is `pending`
          * @enum {string}
@@ -4266,7 +4356,7 @@ export interface components {
          * @description Shipment state; a new order is `pending`, a pickup becomes `ready`, a courier delivery `shipped`, both end `delivered` or `cancelled`
          * @enum {string}
          */
-        OrderShipmentState: "pending" | "ready" | "shipped" | "delivered" | "cancelled";
+        OrderShipmentState: "pending" | "ready" | "shipped" | "delivered" | "cancelled" | "returned";
         OrderAdjustment: {
             /**
              * Format: uuid
@@ -4529,7 +4619,7 @@ export interface components {
          * @description The entity that changed state
          * @enum {string}
          */
-        StateChangeEntity: "order" | "payment" | "shipment";
+        StateChangeEntity: "order" | "payment" | "shipment" | "return";
         /**
          * @description Which state machine of the entity moved; `payment_state` only for `order`
          * @enum {string}
@@ -4543,6 +4633,115 @@ export interface components {
          * @enum {string}
          */
         StaffOrderEvent: "confirm" | "start_assembly" | "mark_ready" | "dispatch" | "complete";
+        /**
+         * @description authorized: recorded, editable, no stock moved; received: goods are back, stock and costs posted, final; cancelled: dropped before the goods came
+         * @enum {string}
+         */
+        ReturnAuthorizationState: "authorized" | "received" | "cancelled";
+        ReturnAuthorizationPage: {
+            items: components["schemas"]["ReturnAuthorizationSummary"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        ReturnAuthorizationSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @example RA-42 */
+            number: string;
+            state: components["schemas"]["ReturnAuthorizationState"];
+            /** @example R123456789 */
+            orderNumber: string;
+            /** Format: uuid */
+            locationId: string;
+            reason: components["schemas"]["ReturnReason"];
+            note: string | null;
+            totalCost: components["schemas"]["MoneyAmount"] | null;
+            /** Format: uuid */
+            createdBy: string;
+            /** Format: uuid */
+            receivedBy: string | null;
+            /** Format: date-time */
+            receivedAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            itemCount: number;
+        };
+        /**
+         * @description quality: wilted or poor flowers; damaged: broken in delivery; wrong_item: not what was ordered; delivery_failed: nobody took the courier delivery; changed_mind: the customer does not want it; other: anything else, needs the note
+         * @enum {string}
+         */
+        ReturnReason: "quality" | "damaged" | "wrong_item" | "delivery_failed" | "changed_mind" | "other";
+        ReturnAuthorization: {
+            /** Format: uuid */
+            id: string;
+            /** @example RA-42 */
+            number: string;
+            state: components["schemas"]["ReturnAuthorizationState"];
+            /** @example R123456789 */
+            orderNumber: string;
+            /** Format: uuid */
+            locationId: string;
+            reason: components["schemas"]["ReturnReason"];
+            note: string | null;
+            totalCost: components["schemas"]["MoneyAmount"] | null;
+            /** Format: uuid */
+            createdBy: string;
+            /** Format: uuid */
+            receivedBy: string | null;
+            /** Format: date-time */
+            receivedAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            items: components["schemas"]["ReturnItem"][];
+        };
+        ReturnItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            orderItemId: string;
+            /** @enum {string} */
+            kind: "variant" | "custom_bouquet";
+            productName: string;
+            sku: string | null;
+            qty: number;
+            decision: components["schemas"]["ReturnDecision"];
+            cost: components["schemas"]["MoneyAmount"] | null;
+        };
+        /**
+         * @description restock: back on the shelf at the sale cost; write_off: back, then thrown away (the waste is booked with its cost); not_returned: the customer keeps or discards the goods, no stock moves
+         * @enum {string}
+         */
+        ReturnDecision: "restock" | "write_off" | "not_returned";
+        CreateReturnRequest: {
+            /** @example R123456789 */
+            orderNumber: string;
+            reason: components["schemas"]["ReturnReason"];
+            note?: string;
+            items: components["schemas"]["ReturnItemInput"][];
+        };
+        ReturnItemInput: {
+            /** Format: uuid */
+            orderItemId: string;
+            qty: number;
+            decision: components["schemas"]["ReturnDecision"];
+        };
+        /** @description `items` replaces the whole list of items */
+        UpdateReturnRequest: {
+            reason?: components["schemas"]["ReturnReason"];
+            note?: string | null;
+            items?: components["schemas"]["ReturnItemInput"][];
+        };
         SendTestEmail: {
             /**
              * Format: email
@@ -11161,7 +11360,7 @@ export interface operations {
                 /** @description Only orders of this store */
                 locationId?: string;
                 /** @description Only orders in this state */
-                state?: "placed" | "confirmed" | "assembling" | "ready_for_pickup" | "in_delivery" | "completed" | "cancelled" | "pickup_expired";
+                state?: "placed" | "confirmed" | "assembling" | "ready_for_pickup" | "in_delivery" | "completed" | "cancelled" | "pickup_expired" | "returned";
             };
             header?: never;
             path?: never;
@@ -11568,6 +11767,371 @@ export interface operations {
                 };
             };
             /** @description The order can no longer be cancelled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Returns_list: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+                /** @description Only returns in this state */
+                state?: "authorized" | "received" | "cancelled";
+                /** @description Only returns of this location */
+                locationId?: string;
+                /** @description Only returns of this order, e.g. `R123456789` */
+                orderNumber?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnAuthorizationPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description The location is not one of the user
+             *
+             *     Requires the `orders:read` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Returns_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReturnRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnAuthorization"];
+                };
+            };
+            /** @description Invalid body, unknown order, archived location, a line that is not of the order, restock of a kit or custom bouquet (not_restockable), reason other without a note */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:return` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The order is not returnable (order_not_returnable), a line has no sale record (no_sale_record), or more pieces than are open (return_qty_exceeded) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Returns_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnAuthorization"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Returns_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateReturnRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnAuthorization"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:return` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The return is not authorized, the order is not returnable, a line has no sale record (no_sale_record), or more pieces than are open */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Returns_receive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnAuthorization"];
+                };
+            };
+            /** @description The order location is archived, or an item is not valid any more */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:return` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The return is cancelled, the order is not returnable, a line has no sale record (no_sale_record), or another return took the pieces */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Returns_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnAuthorization"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:return` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The return is received */
             409: {
                 headers: {
                     [name: string]: unknown;

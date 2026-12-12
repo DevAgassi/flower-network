@@ -9,6 +9,16 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+## 2026-12-12 · A return could not tell which sale movement belonged to which order line (ORD-04)
+
+**Symptom.** To book returned pieces at their sale cost, a return needs the batches each order line consumed. A kit line and a single-rose line of the same order both consume roses, and nothing said which pieces went to which line.
+
+**Cause.** Sale movements carry only `source = order/<id>`; `consume` maps movements to reservation rows by position in memory and keeps only the line total (`order_items.cost`). The movement-to-line link is never stored.
+
+**Fix.** `StockReservations.saleBasis` takes the variants and pieces per line from the order's `consumed` reservations (they keep `source_line_id`) and the cost per variant as the average over the order's sale movements, with the earliest batch date ([Returns](returns.md#sale-basis)). No backfill that would guess the link by id order. A line whose basis is missing is refused at create (`409 no_sale_record`) instead of failing at receive.
+
+**Lesson.** When a later document must reverse a movement per line, the link has to come from a row that stores the line (here the reservation); averaging per variant inside one document is exact enough and stable across several returns.
+
 ## 2026-12-12 · The spec described a BullMQ worker for the online-payment hold (PLT-14)
 
 **Symptom.** The design document said an unpaid online order loses its 15-minute reserve through a BullMQ worker, and also that PAY-01 built it as a cron sweep. The two lines disagreed.

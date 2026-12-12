@@ -15,6 +15,7 @@ import {
   QUEUE_GROUPS,
   type QueueEvent,
   groupQueue,
+  leftQueue,
   nextAction,
   slotOverdue,
 } from '#/pos/queue';
@@ -122,8 +123,8 @@ export function OrderQueue({ storeId }: { storeId: string }) {
             number={selected}
             storeId={storeId}
             onMoved={(order) => {
-              // The order left the queue states (completed): nothing to show.
-              if (order.state === 'completed') setSelected(null);
+              // The order left the queue states (completed, returned): nothing to show.
+              if (leftQueue(order.state)) setSelected(null);
             }}
           />
         )}

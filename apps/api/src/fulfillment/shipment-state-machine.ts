@@ -29,6 +29,12 @@ export const SHIPMENT_STATE_MACHINE = {
     to: 'cancelled',
     methods: ['pickup', 'courier'],
   },
+  // The goods came back to the shop (ORD-04): a failed delivery or a return.
+  return: {
+    from: ['shipped', 'delivered'],
+    to: 'returned',
+    methods: ['pickup', 'courier'],
+  },
 } as const satisfies Readonly<Record<string, ShipmentTransition>>;
 
 export type ShipmentEvent = keyof typeof SHIPMENT_STATE_MACHINE;

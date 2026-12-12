@@ -20,7 +20,7 @@ Issue: [#41](https://github.com/DevAgassi/flower-network/issues/41). Batches add
 **`stock_movements`** — the ledger, immutable (never updated or deleted): `id` (UUIDv7), `location_id`, `variant_id`, `type`, `qty` (signed, never 0), `qty_after` (physical quantity right after the movement), `source_type`, `source_id`, `reason` (up to 500 characters, optional), `user_id` (null for system jobs), `created_at`.
 
 - CHECK: `qty_after >= 0`, and the sign of `qty` follows the type.
-- `source_id` has no foreign key: it points to different document tables, and each document feature checks its own ids. Documents so far: the [goods receipt](../procurement/goods-receipts.md) (`goods_receipt`) the [write-off](write-offs.md) (`write_off`), the [stock transfer](transfers.md) (`stock_transfer`) and the [stock count](counts.md) (`stock_count`) and the [assembly](assemblies.md) (`assembly`).
+- `source_id` has no foreign key: it points to different document tables, and each document feature checks its own ids. Documents so far: the [goods receipt](../procurement/goods-receipts.md) (`goods_receipt`) the [write-off](write-offs.md) (`write_off`), the [stock transfer](transfers.md) (`stock_transfer`) and the [stock count](counts.md) (`stock_count`) and the [assembly](assemblies.md) (`assembly`), and the [return](../orders/returns.md) (`return`: a `return` movement and, for a thrown-away piece, a `write_off` movement from the batch it created).
 - No uniqueness on `(source, variant)`: one document may hold the same variant twice.
 
 ### Movement types
@@ -85,5 +85,5 @@ Both answer `400`, `401`, `403`, `404` (unknown location). Both use cursor pagin
 
 - No write endpoint; tests and the seed generator (PLT-08) call the service.
 - No outbox event: there is no consumer yet. INV-07 ([availability](availability.md)) is a pull API and adds none; the first consumer adds `inventory.stock_changed`.
-- No reconciliation. Planned: INV-08 ([#79](https://github.com/DevAgassi/flower-network/issues/79)), nightly check of `location_stocks` against the ledger. Planned: ORD-04 ([#74](https://github.com/DevAgassi/flower-network/issues/74)), `return` movements. Reservations: [Reservations](reservations.md). Batches and FIFO: [Stock batches](batches.md).
+- No reconciliation. Planned: INV-08 ([#79](https://github.com/DevAgassi/flower-network/issues/79)), nightly check of `location_stocks` against the ledger. `return` movements are done (ORD-04, [Returns](../orders/returns.md#decisions-per-item)). Reservations: [Reservations](reservations.md). Batches and FIFO: [Stock batches](batches.md).
 - No metrics: a counter inside the caller's transaction would count rolled-back movements.

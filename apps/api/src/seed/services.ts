@@ -8,6 +8,7 @@ import { DeliverySlotsService } from '../fulfillment/delivery-slots.service.js';
 import { DeliveryZonesService } from '../fulfillment/delivery-zones.service.js';
 import { OrderTransitions } from '../orders/order-transitions.service.js';
 import { OrdersService } from '../orders/orders.service.js';
+import { ReturnsService } from '../orders/returns.service.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import { CashShifts } from '../pos/cash-shifts.service.js';
 import { PosHandovers } from '../pos/pos-handovers.service.js';
@@ -18,6 +19,7 @@ import { ContentLocales } from '../i18n/content-locales.js';
 import { AssembliesService } from '../inventory/assemblies.service.js';
 import { StockCountsService } from '../inventory/stock-counts.service.js';
 import { StockTransfersService } from '../inventory/stock-transfers.service.js';
+import { StockReservations } from '../inventory/stock-reservations.service.js';
 import { WriteOffsService } from '../inventory/write-offs.service.js';
 import { LocationsService } from '../locations/locations.service.js';
 import { GoodsReceiptsService } from '../procurement/goods-receipts.service.js';
@@ -48,6 +50,8 @@ export interface SeedServices {
   payments: PaymentsService;
   orderTransitions: OrderTransitions;
   posHandovers: PosHandovers;
+  returns: ReturnsService;
+  reservations: StockReservations;
 }
 
 /** Some modules do not export their services, hence the non-strict lookup. */
@@ -78,5 +82,7 @@ export function resolveServices(app: INestApplicationContext): SeedServices {
     payments: get(PaymentsService),
     orderTransitions: get(OrderTransitions),
     posHandovers: get(PosHandovers),
+    returns: get(ReturnsService),
+    reservations: get(StockReservations),
   };
 }

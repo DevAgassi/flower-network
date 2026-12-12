@@ -11,6 +11,7 @@ import {
   Package,
   PackageMinus,
   PackagePlus,
+  Undo2,
   Settings,
   ShoppingCart,
   Store,
@@ -37,6 +38,7 @@ export interface NavItem {
     | '/stock-transfers'
     | '/stock-counts'
     | '/write-offs'
+    | '/returns'
     | '/assemblies'
     | '/goods-receipts'
     | '/suppliers'
@@ -57,6 +59,7 @@ export interface NavItem {
     | 'stockTransfers'
     | 'stockCounts'
     | 'writeOffs'
+    | 'returns'
     | 'assemblies'
     | 'goodsReceipts'
     | 'suppliers'
@@ -76,6 +79,7 @@ export interface NavItem {
     | 'descriptions.stockTransfers'
     | 'descriptions.stockCounts'
     | 'descriptions.writeOffs'
+    | 'descriptions.returns'
     | 'descriptions.assemblies'
     | 'descriptions.goodsReceipts'
     | 'descriptions.suppliers'
@@ -181,6 +185,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: PackageMinus,
     permission: 'inventory:read',
     guide: 'modules/inventory/guides/write-offs',
+  },
+  {
+    to: '/returns',
+    labelKey: 'returns',
+    descriptionKey: 'descriptions.returns',
+    icon: Undo2,
+    permission: 'orders:read',
+    guide: 'modules/orders/guides/returns',
   },
   {
     to: '/assemblies',
