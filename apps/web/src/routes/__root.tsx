@@ -3,12 +3,14 @@ import {
   Scripts,
   createRootRouteWithContext,
   useMatch,
+  useParams,
 } from '@tanstack/react-router';
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
 import { TanStackDevtools } from '@tanstack/react-devtools';
 import { I18nProvider } from '@flower/i18n/react';
 import '../i18n/messages';
 
+import { errorLocale } from '../components/error-page';
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools';
 
 import appCss from '../styles.css?url';
@@ -60,8 +62,10 @@ function RootDocument({ children }: { children: React.ReactNode }) {
     shouldThrow: false,
     select: (match) => match.loaderData,
   });
+  // When the layout failed (error page), the URL's locale names the language.
+  const { locale: param } = useParams({ strict: false });
   return (
-    <html lang={i18n?.locale ?? 'en'}>
+    <html lang={i18n?.locale ?? errorLocale(param)}>
       <head>
         <HeadContent />
       </head>

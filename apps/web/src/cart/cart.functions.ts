@@ -1,4 +1,5 @@
-import { type ApiSchemas, createApiClient } from '@flower/api-client';
+import type { ApiSchemas } from '@flower/api-client';
+import { apiClient } from '#/lib/api.server';
 import { createServerFn } from '@tanstack/react-start';
 import {
   deleteCookie,
@@ -35,7 +36,7 @@ export type {
 } from './cart-logic';
 export type StoreLocation = ApiSchemas['StorefrontLocation'];
 
-const api = () => createApiClient(getServerEnv().API_URL);
+const api = () => apiClient();
 
 const localeInput = z.object({ locale: z.string().max(35) });
 const variantInput = localeInput.extend({ variantId: z.uuid() });

@@ -1,7 +1,7 @@
-import { type ApiSchemas, createApiClient } from '@flower/api-client';
+import type { ApiSchemas } from '@flower/api-client';
+import { apiClient } from '#/lib/api.server';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { getServerEnv } from '#/env.server';
 import { moneyFormatter } from '#/i18n/money.server';
 
 // Server functions over the public storefront API (STF-01): the API address
@@ -27,7 +27,7 @@ export type Product = Omit<ApiProduct, 'variants'> & {
   variants: (ApiProduct['variants'][number] & { priceText: string })[];
 };
 
-const api = () => createApiClient(getServerEnv().API_URL);
+const api = () => apiClient();
 
 function failed(path: string, status: number): Error {
   return new Error(`API ${path} responded ${status}`);

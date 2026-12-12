@@ -9,6 +9,22 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### The API read timeout never fired
+
+- **When:** 2026-12-12 · STF-04 (#193)
+- **Symptom:** a GET to a hung API did not fail after 10 s, so the page stayed loading instead of showing the outage page.
+- **Cause:** the timeout was `AbortSignal.timeout` combined with the request signal by `AbortSignal.any`. A timeout signal that only other signals refer to can be garbage-collected before it fires.
+- **Fix:** one `AbortController` kept reachable by an `unref`'d `setTimeout`, which forwards the request signal ([`api.server.ts`](../../../apps/web/src/lib/api.server.ts)).
+- **Lesson:** keep a timeout signal reachable from a timer you own. Review then found the same timeout did not cover the body: openapi-fetch reads it outside its error handling, so a body stalling after the headers surfaced as a bare `AbortError` (a `500`). The middleware now reads the body itself under the timer and clears the timer after it.
+
+### Try again threw before the page came back
+
+- **When:** 2026-12-12 · STF-04 (#193)
+- **Symptom:** on the outage page, **Try again** with the API back logged `Cannot destructure property 'page' of 'Route.useLoaderData(...)' as it is undefined`, then the page rendered.
+- **Cause:** the button called the error boundary's `reset()` and then `router.invalidate()`. `reset()` re-rendered the route at once, before the loaders had new data.
+- **Fix:** only `router.invalidate()`: it reruns the loaders and resets the boundary when they finish ([`error-page.tsx`](../../../apps/web/src/components/error-page.tsx)).
+- **Lesson:** in a TanStack Router `errorComponent`, retry with `router.invalidate()` alone.
+
 ### Exporting a helper from a server-functions file broke the client build
 
 - **When:** 2026-12-03 · STF-03 (#60)
