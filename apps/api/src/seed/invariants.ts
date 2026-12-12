@@ -411,7 +411,8 @@ export const INVARIANTS: readonly Invariant[] = [
   },
   {
     name: 'no_future_timestamps',
-    description: 'documents and movements are not dated in the future',
+    description:
+      'documents, movements, orders, state changes, payments and notifications are not dated in the future',
     query: sql`
       select 'stock_movements' as source, id, created_at as at
       from stock_movements where created_at > now()
@@ -421,6 +422,19 @@ export const INVARIANTS: readonly Invariant[] = [
       union all
       select 'goods_receipts', id, coalesce(received_at, created_at)
       from goods_receipts where coalesce(received_at, created_at) > now()
+      union all
+      select 'orders', id, placed_at from orders where placed_at > now()
+      union all
+      select 'state_changes', id, created_at
+      from state_changes where created_at > now()
+      union all
+      select 'payments', id, greatest(created_at, coalesce(settled_at, created_at))
+      from payments
+      where greatest(created_at, coalesce(settled_at, created_at)) > now()
+      union all
+      select 'notifications', id, greatest(created_at, coalesce(sent_at, created_at))
+      from notifications
+      where greatest(created_at, coalesce(sent_at, created_at)) > now()
     `,
   },
   {
@@ -1042,6 +1056,62 @@ export const INVARIANTS: readonly Invariant[] = [
       join orders o on o.id = r.order_id
       where (r.released_at is not null)
         <> (o.state::text in ('cancelled', 'pickup_expired'))
+    `,
+  },
+  {
+    name: 'state_change_times_follow_order',
+    description:
+      'within an order, state_changes.created_at does not go backwards in id order, and the first row is at placed_at (PLT-21)',
+    query: sql`
+      select order_id, id, created_at, previous_at, placed_at, n
+      from (
+        select s.order_id, s.id, s.created_at, o.placed_at,
+          lag(s.created_at) over (partition by s.order_id order by s.id) as previous_at,
+          row_number() over (partition by s.order_id order by s.id) as n
+        from state_changes s
+        join orders o on o.id = s.order_id
+      ) t
+      where extract(epoch from previous_at - created_at) > ${CLOCK_SKEW_SECONDS}
+        or (n = 1 and abs(extract(epoch from created_at - placed_at)) > ${CLOCK_SKEW_SECONDS})
+    `,
+  },
+  {
+    name: 'pickup_expired_after_deadline',
+    description:
+      'a pickup_expired order has a pickup deadline and its expire_pickup row is at or after it (ORD-03)',
+    query: sql`
+      select o.id as order_id, o.pickup_expires_at, s.created_at as expired_at
+      from orders o
+      left join state_changes s
+        on s.order_id = o.id and s.entity_type = 'order'
+          and s.field = 'state' and s.event = 'expire_pickup'
+      where o.state = 'pickup_expired'
+        and (s.id is null or o.pickup_expires_at is null
+          or s.created_at < o.pickup_expires_at - ${SKEW})
+    `,
+  },
+  {
+    name: 'courier_slot_holds_delivery',
+    description:
+      'a courier order with a booked slot is dispatched before the slot ends and, once completed, delivered inside the slot (FUL-03)',
+    query: sql`
+      select o.id as order_id, o.state, sh.slot_start, sh.slot_end,
+        d.created_at as dispatched_at, c.created_at as completed_at
+      from orders o
+      join shipments sh on sh.order_id = o.id
+      left join state_changes d
+        on d.order_id = o.id and d.entity_type = 'order'
+          and d.field = 'state' and d.event = 'dispatch'
+      left join state_changes c
+        on c.order_id = o.id and c.entity_type = 'order'
+          and c.field = 'state' and c.event = 'complete'
+      where sh.method = 'courier' and sh.slot_start is not null
+        and o.state in ('in_delivery', 'completed')
+        and (d.id is null
+          or d.created_at > sh.slot_end + ${SKEW}
+          or (o.state = 'completed' and (c.id is null
+            or c.created_at < sh.slot_start - ${SKEW}
+            or c.created_at > sh.slot_end + ${SKEW})))
     `,
   },
 ];

@@ -81,6 +81,59 @@ describe('Seed generator (e2e)', () => {
     expect(first.batches).toBeGreaterThan(0);
   });
 
+  it('simulates online orders through checkout (PLT-21)', async () => {
+    const online = first.onlineOrders;
+    expect(online.completed).toBeGreaterThan(0);
+    expect(online.cancelled).toBeGreaterThan(0);
+    const rows = async (query: SQL): Promise<Record<string, string>[]> =>
+      (await db.execute<Record<string, string>>(query)).rows;
+    const methods = await rows(sql`
+      select p.method::text as key, count(*) as n from payments p
+      join orders o on o.id = p.order_id where o.channel = 'online'
+      group by 1
+    `);
+    const byMethod = Object.fromEntries(methods.map((r) => [r.key, +r.n]));
+    expect(byMethod.online_card).toBeGreaterThan(0);
+    expect(byMethod.pos_cash ?? 0).toBeGreaterThan(0);
+    expect(byMethod.pos_card ?? 0).toBeGreaterThan(0);
+    const finished = await rows(sql`
+      select sh.method::text || ':' || o.state::text as key, count(*) as n
+      from orders o join shipments sh on sh.order_id = o.id
+      where o.channel = 'online' group by 1
+    `);
+    const byFinish = Object.fromEntries(finished.map((r) => [r.key, +r.n]));
+    expect(byFinish['pickup:completed'] ?? 0).toBeGreaterThan(0);
+    expect(byFinish['courier:completed'] ?? 0).toBeGreaterThan(0);
+    // Courier orders hold slots of past days (moved from an upcoming slot).
+    const [slots] = await rows(sql`
+      select count(*) as n from delivery_slots
+      where booked > 0 and starts_at < now()
+    `);
+    expect(+slots.n).toBeGreaterThan(0);
+    const [upcoming] = await rows(sql`
+      select count(*) as n from delivery_slots where starts_at >= now()
+    `);
+    expect(+upcoming.n).toBe(0);
+    // The history sent its mail: no notification waits, and the seed left no outbox message.
+    const notes = await rows(sql`
+      select status::text as key, count(*) as n from notifications group by 1
+    `);
+    expect(notes.length).toBeGreaterThan(0);
+    expect(notes.map((r) => r.key)).toEqual(['sent']);
+    const tables = await rows(sql`
+      select table_name as key from information_schema.tables
+      where table_schema = 'nest_outbox' and table_type = 'BASE TABLE'
+        and table_name <> 'migrations'
+    `);
+    expect(tables.length).toBeGreaterThan(0);
+    for (const { key } of tables) {
+      const [count] = await rows(
+        sql`select count(*) as n from nest_outbox.${sql.identifier(key)}`,
+      );
+      expect(+count.n, `nest_outbox.${key}`).toBe(0);
+    }
+  });
+
   it('refuses a second run without a reset (the CLI guard)', async () => {
     expect((await nonEmptyTables(db)).length).toBeGreaterThan(0);
   });
@@ -241,6 +294,40 @@ describe('Seed generator (e2e)', () => {
           limit 1
         `),
       ).toContain('prices_only_on_sellable');
+    });
+
+    it('a state change dated before the order step that preceded it', async () => {
+      expect(
+        await violatedBy(sql`
+          update state_changes set created_at = created_at - interval '2 days'
+          where id = (
+            select s.id from state_changes s join orders o on o.id = s.order_id
+            where o.channel = 'online' and s.event = 'mark_ready' limit 1
+          )
+        `),
+      ).toContain('state_change_times_follow_order');
+    });
+
+    it('a pickup expired before its deadline', async () => {
+      expect(
+        await violatedBy(sql`
+          update orders set pickup_expires_at = pickup_expires_at + interval '3 days'
+          where id = (select id from orders where state = 'pickup_expired' limit 1)
+        `),
+      ).toContain('pickup_expired_after_deadline');
+    });
+
+    it('a courier order delivered outside its slot', async () => {
+      expect(
+        await violatedBy(sql`
+          update state_changes set created_at = created_at + interval '1 day'
+          where id = (
+            select s.id from state_changes s join orders o on o.id = s.order_id
+            join shipments sh on sh.order_id = o.id
+            where sh.method = 'courier' and s.event = 'complete' limit 1
+          )
+        `),
+      ).toContain('courier_slot_holds_delivery');
     });
 
     it('leaves the data valid after the rollbacks', async () => {

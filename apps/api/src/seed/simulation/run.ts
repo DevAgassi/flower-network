@@ -7,6 +7,12 @@ import type { SeedServices } from '../services.js';
 import { addDays, isoWeekday, utcDay } from './clock.js';
 import type { DayInfo, SimContext } from './context.js';
 import { readStockedKits, runAssemblies } from './assemblies.js';
+import {
+  createOnlineState,
+  onlineTimeline,
+  runOnlinePlacements,
+  runOnlinePreparation,
+} from './online-orders.js';
 import { readSellable, runSales } from './sales.js';
 import { runCounts } from './counts.js';
 import { receiptGroups, runReceipts } from './receipts.js';
@@ -27,7 +33,10 @@ export interface SimulationOptions {
 
 /**
  * Plays the history day by day, from `today - days` to yesterday, in
- * chronological order. Every day starts from the stock the database holds;
+ * chronological order. A day: pending transfers close (08:00), receipts, transfers,
+ * online placements (11:00-14:45), assemblies (15:00), online preparation
+ * (15:05-15:26), counter sales with online handovers and courier events
+ * (15:30-19:30), write-offs (20:00), counts. Every day starts from the stock the database holds;
  * documents go through the services and are moved to their business time
  * right after each step (see `backdateStep`). Returns the number of
  * documents created.
@@ -68,6 +77,7 @@ export async function simulateHistory(
     shelfLifeOf: kitShelfLifeLookup(variantById, stockedKits),
     ...targets,
     pendingCloses: [],
+    online: await createOnlineState(services, db),
     documents: 0,
   };
   const locationIds = [
@@ -92,8 +102,17 @@ export async function simulateHistory(
       stocks = await readStocks(db, locationIds);
     }
     await runTransfers(ctx, day, stocks);
+    // Online orders reserve stock from 11:00; every step that moves stock
+    // runs in the order of its business time (the ledger must stay in time
+    // order): placements, assemblies, preparation, then the sales window
+    // with the handovers and courier events, then write-offs and counts.
+    await runOnlinePlacements(ctx, day, sellable);
     await runAssemblies(ctx, day, kits);
-    await runSales(ctx, day, sellable);
+    await runOnlinePreparation(ctx, day);
+    await runSales(ctx, day, sellable, (store) =>
+      onlineTimeline(ctx, day, store),
+    );
+    ctx.online.active.clear();
     await runWriteOffs(ctx, day);
     await runCounts(ctx, day);
     if ((index + 1) % PROGRESS_EVERY_DAYS === 0 || day.daysLeft === 0) {

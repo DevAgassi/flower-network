@@ -1,11 +1,16 @@
 import type { INestApplicationContext } from '@nestjs/common';
+import { CartService } from '../cart/cart.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { ProductMediaService } from '../catalog/media.service.js';
 import { OptionTypeService } from '../catalog/option-types.service.js';
 import { TaxonomyService } from '../catalog/taxonomy.service.js';
 import { DeliverySlotsService } from '../fulfillment/delivery-slots.service.js';
 import { DeliveryZonesService } from '../fulfillment/delivery-zones.service.js';
+import { OrderTransitions } from '../orders/order-transitions.service.js';
+import { OrdersService } from '../orders/orders.service.js';
+import { PaymentsService } from '../payments/payments.service.js';
 import { CashShifts } from '../pos/cash-shifts.service.js';
+import { PosHandovers } from '../pos/pos-handovers.service.js';
 import { PosSales } from '../pos/pos-sales.service.js';
 import { PromotionsAdmin } from '../pricing/promotions-admin.service.js';
 import { UsersService } from '../identity/users.service.js';
@@ -38,6 +43,11 @@ export interface SeedServices {
   promotions: PromotionsAdmin;
   posSales: PosSales;
   cashShifts: CashShifts;
+  carts: CartService;
+  orders: OrdersService;
+  payments: PaymentsService;
+  orderTransitions: OrderTransitions;
+  posHandovers: PosHandovers;
 }
 
 /** Some modules do not export their services, hence the non-strict lookup. */
@@ -63,5 +73,10 @@ export function resolveServices(app: INestApplicationContext): SeedServices {
     promotions: get(PromotionsAdmin),
     posSales: get(PosSales),
     cashShifts: get(CashShifts),
+    carts: get(CartService),
+    orders: get(OrdersService),
+    payments: get(PaymentsService),
+    orderTransitions: get(OrderTransitions),
+    posHandovers: get(PosHandovers),
   };
 }

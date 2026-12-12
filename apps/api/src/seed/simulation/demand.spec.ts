@@ -5,6 +5,9 @@ import {
   kitDailyDemand,
   kitTypesPerStore,
   KIT_TYPES_DAYS,
+  ONLINE_KIT_LINE_SHARE,
+  ONLINE_MAX_LINES,
+  ONLINE_STOCKED_KIT_SHARE,
   totalKitDaily,
 } from './demand.js';
 import {
@@ -14,7 +17,14 @@ import {
   meanQuantityCapped,
 } from './sales.js';
 
-const profile = { salesPerStoreDay: { min: 6, max: 8 } };
+const profile = {
+  salesPerStoreDay: { min: 6, max: 8 },
+  onlineOrdersPerStoreDay: { min: 0, max: 0 },
+};
+const withOnline = {
+  ...profile,
+  onlineOrdersPerStoreDay: { min: 2, max: 4 },
+};
 const rose = {
   id: 'rose',
   popularity: 3,
@@ -69,6 +79,21 @@ describe('dailyDemand', () => {
     );
   });
 
+  it('adds the plain lines of online orders to the counter demand', () => {
+    const d = dailyDemand({
+      carried: [rose, fern],
+      sellableIds: new Set(['rose', 'fern']),
+      kits: [],
+      profile: withOnline,
+    });
+    const counter = 7 * ((1 + MAX_LINES) / 2) * (1 - KIT_CHANCE_PER_LINE);
+    const online =
+      3 * ((1 + ONLINE_MAX_LINES) / 2) * (1 - ONLINE_KIT_LINE_SHARE);
+    expect(d.get('rose')).toBeCloseTo(
+      (counter + online) * 0.75 * meanQuantity('flowers'),
+    );
+  });
+
   it('gives zero to a carried variant that nothing uses', () => {
     const d = dailyDemand({
       carried: [wrap],
@@ -98,6 +123,20 @@ describe('cappedDemand', () => {
     expect(d).toBeLessThan(meanQuantity('flowers'));
     const level = Math.ceil(d * 2.5);
     expect(d).toBeCloseTo(meanQuantityCapped('flowers', level), 0);
+  });
+});
+
+describe('totalKitDaily', () => {
+  it('adds the stocked-kit lines of online orders to the counter bouquets', () => {
+    const online =
+      3 *
+      ((1 + ONLINE_MAX_LINES) / 2) *
+      ONLINE_KIT_LINE_SHARE *
+      ONLINE_STOCKED_KIT_SHARE *
+      meanQuantity('kit');
+    expect(totalKitDaily(withOnline)).toBeCloseTo(
+      totalKitDaily(profile) + online,
+    );
   });
 });
 

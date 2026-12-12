@@ -8,6 +8,19 @@ import {
   meanQuantityCapped,
 } from './sales.js';
 
+/** An online order has 1 to this many lines (`online-orders.ts`). */
+export const ONLINE_MAX_LINES = 3;
+/** Share of online order lines that are bouquets (stocked or made to order). */
+export const ONLINE_KIT_LINE_SHARE = 0.5;
+/** Share of bouquet lines that are stocked kits when both kinds are on offer. */
+export const ONLINE_STOCKED_KIT_SHARE = 0.7;
+
+/** What the demand model reads from a profile. */
+export type DemandProfile = Pick<
+  SeedProfile,
+  'salesPerStoreDay' | 'onlineOrdersPerStoreDay'
+>;
+
 /**
  * Days of demand a store holds of a perishable variant: transfers run Monday
  * to Saturday, so Saturday's delivery covers Sunday, plus a margin.
@@ -68,7 +81,7 @@ export interface DemandInput {
   sellableIds: ReadonlySet<string>;
   /** The store's own stocked kits (their components are carried). */
   kits: readonly StockedKit[];
-  profile: Pick<SeedProfile, 'salesPerStoreDay'>;
+  profile: DemandProfile;
 }
 
 /** Mean of the integers 1..n. */
@@ -85,15 +98,21 @@ export const KIT_TYPES_DAYS = 2;
 export const KIT_COVER_DAYS = 1.5;
 
 /** Bouquets a store sells per day, all types together. */
-export function totalKitDaily(
-  profile: Pick<SeedProfile, 'salesPerStoreDay'>,
-): number {
-  return (
+export function totalKitDaily(profile: DemandProfile): number {
+  const counter =
     meanTickets(profile) *
     meanUpTo(MAX_LINES) *
     KIT_CHANCE_PER_LINE *
-    meanQuantity('kit')
-  );
+    meanQuantity('kit');
+  // Online bouquet lines: a made-to-order kit takes its components at
+  // handover, which the model leaves out (they are ordinary variants).
+  const online =
+    meanOnlineOrders(profile) *
+    meanUpTo(ONLINE_MAX_LINES) *
+    ONLINE_KIT_LINE_SHARE *
+    ONLINE_STOCKED_KIT_SHARE *
+    meanQuantity('kit');
+  return counter + online;
 }
 
 /**
@@ -102,7 +121,7 @@ export function totalKitDaily(
  */
 export function kitTypesPerStore(
   availableKits: number,
-  profile: Pick<SeedProfile, 'salesPerStoreDay'>,
+  profile: DemandProfile,
 ): number {
   if (availableKits <= 0) return 0;
   return Math.max(
@@ -117,14 +136,29 @@ export function kitTypesPerStore(
 /** Pieces of one bouquet type sold per day when the store keeps `kitCount` types. */
 export function kitDailyDemand(
   kitCount: number,
-  profile: Pick<SeedProfile, 'salesPerStoreDay'>,
+  profile: DemandProfile,
 ): number {
   return kitCount <= 0 ? 0 : totalKitDaily(profile) / kitCount;
 }
 
-const meanTickets = (profile: Pick<SeedProfile, 'salesPerStoreDay'>): number =>
+const meanTickets = (profile: DemandProfile): number =>
   (profile.salesPerStoreDay.min + profile.salesPerStoreDay.max) / 2;
 
+/** Online orders a store receives per day, on average. */
+const meanOnlineOrders = (profile: DemandProfile): number =>
+  (profile.onlineOrdersPerStoreDay.min + profile.onlineOrdersPerStoreDay.max) /
+  2;
+
+/** Plain-variant lines per day: counter tickets and online orders. */
+function plainLinesPerDay(profile: DemandProfile): number {
+  const counter =
+    meanTickets(profile) * meanUpTo(MAX_LINES) * (1 - KIT_CHANCE_PER_LINE);
+  const online =
+    meanOnlineOrders(profile) *
+    meanUpTo(ONLINE_MAX_LINES) *
+    (1 - ONLINE_KIT_LINE_SHARE);
+  return counter + online;
+}
 /**
  * Expected pieces per day of each carried variant in one store:
  * - counter sales: tickets per day x plain lines per ticket x the variant's
@@ -137,8 +171,7 @@ const meanTickets = (profile: Pick<SeedProfile, 'salesPerStoreDay'>): number =>
 export function dailyDemand(input: DemandInput): Map<string, number> {
   const { carried, sellableIds, kits, profile } = input;
   const demand = new Map<string, number>(carried.map((v) => [v.id, 0]));
-  const plainLines =
-    meanTickets(profile) * meanUpTo(MAX_LINES) * (1 - KIT_CHANCE_PER_LINE);
+  const plainLines = plainLinesPerDay(profile);
   const sold = carried.filter((v) => sellableIds.has(v.id));
   const popularity = sold.reduce((sum, v) => sum + v.popularity, 0);
   for (const v of sold) {

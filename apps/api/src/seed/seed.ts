@@ -69,6 +69,8 @@ function printSummary(summary: SeedSummary): void {
     ],
     ['assemblies', byStatus(summary.assemblies)],
     ['stock counts', byStatus(summary.counts)],
+    ['orders', byStatus(summary.orders)],
+    ['online orders', byStatus(summary.onlineOrders)],
     ['movements', byStatus(summary.movements)],
     ['batches', String(summary.batches)],
     ['elapsed', `${(summary.elapsedMs / 1000).toFixed(1)} s`],

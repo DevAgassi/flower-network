@@ -58,6 +58,10 @@ export interface SeedSummary {
   writeOffs: Record<string, number>;
   assemblies: Record<string, number>;
   counts: Record<string, number>;
+  /** Orders by state (counter sales and online orders). */
+  orders: Record<string, number>;
+  /** Online orders by state. */
+  onlineOrders: Record<string, number>;
   /** Transfers that arrived short (`loss_cost > 0`). */
   transfersWithLoss: number;
   /** Write-off lines for wilted flowers pinned to a batch. */
@@ -192,6 +196,15 @@ export async function summarize(
     writeOffs: await countBy(db, 'write_offs', 'status'),
     assemblies: await countBy(db, 'assemblies', 'status'),
     counts: await countBy(db, 'stock_counts', 'status'),
+    orders: await countBy(db, 'orders', 'state'),
+    onlineOrders: Object.fromEntries(
+      (
+        await db.execute<{ key: string; n: string }>(
+          sql`select state::text as key, count(*) as n from orders
+              where channel = 'online' group by 1 order by 1`,
+        )
+      ).rows.map((r) => [r.key, Number(r.n)]),
+    ),
     transfersWithLoss: await countOne(
       db,
       sql`select count(*) as n from stock_transfers where loss_cost > 0`,

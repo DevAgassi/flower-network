@@ -1,6 +1,8 @@
 import { sql, type SQL } from 'drizzle-orm';
-import type { Database } from '../database/database.module.js';
+import { v7 as uuidv7 } from 'uuid';
+import type { Database, Transaction } from '../database/database.module.js';
 import type { StockMovement } from '../inventory/inventory.schema.js';
+import { ONLINE_PAYMENT_HOLD_MINUTES } from '../orders/payment-expiry.service.js';
 
 /** Documents whose service calls the seed moves back to a simulated time. */
 const DOCUMENT_TABLES = {
@@ -90,6 +92,8 @@ function moveMovements(
   sourceId: string,
   movementTypes: readonly StockMovement['type'][],
   at: Date,
+  /** Only movements with an id above it (a UUIDv7 mark taken before the step). */
+  afterId?: string,
 ): SQL {
   const types = sql.join(
     movementTypes.map((t) => sql`${t}`),
@@ -102,6 +106,7 @@ function moveMovements(
       update stock_movements set created_at = ${at}
       where source_type = ${sourceType} and source_id = ${sourceId}
         and type in (${types})
+        ${afterId ? sql`and id > ${afterId}::uuid` : sql``}
       returning id
     ),
     consumed as (
@@ -168,6 +173,212 @@ export async function backdateSale(
     `);
     await tx.execute(moveMovements('order', orderId, ['sale_pos'], at));
   });
+}
+
+/** What a step of an online order did (see `backdateOrderStep`). */
+export type OrderStepKind =
+  /** `placeFromCart`, and the payment right after it when both share the mark. */
+  | 'place'
+  /** `PaymentsService.start` / `settle`: the payment and the automatic confirm. */
+  | 'pay'
+  /** A transition that moves no stock and no deadline (`start_assembly`, `complete` of a courier order). */
+  | 'transition'
+  /** `mark_ready`: sets the pickup deadline. */
+  | 'mark_ready'
+  /** `dispatch` and the pickup handover: reservations consumed into `sale_online`. */
+  | 'consume'
+  /** `cancel`, `expire_pickup`: reservations released. */
+  | 'release'
+  /** The pickup handover: `consume`, and the counter payment with its cash operation. */
+  | 'handover';
+
+export interface OrderStepOptions {
+  /** The delivery window the courier order is booked into (kind `place`). */
+  slot?: { startsAt: Date; endsAt: Date };
+  /** Hours the store holds a ready pickup (kind `mark_ready`). */
+  pickupHoldHours?: number;
+}
+
+/**
+ * Moves the rows one step of an online order wrote (services stamp the real
+ * time) to the simulated business time `at`. `mark` is a UUIDv7 taken in Node
+ * just before the step: row ids are UUIDv7 from Node, so `id > mark` selects
+ * exactly the rows the step created (state changes, notifications, payments,
+ * cash operations, movements), with no clock skew between Node and PostgreSQL
+ * and no comparison of timestamps.
+ *
+ * Always: `orders.updated_at`, `shipments.updated_at`, the order's
+ * `state_changes` and `notifications` of the step (a notification is written
+ * as sent at `at`: the history sent its mail, the seed has no outbox),
+ * payments and cash operations of the step.
+ *
+ * `place` also moves `placed_at`, `created_at`, the payment deadline, items,
+ * adjustments, the shipment with its rates, the reservations and, for a
+ * courier order, the slot booking. `mark_ready` sets the pickup deadline.
+ * `consume` and `handover` close the reservations at `at` and move the
+ * order's `sale_online` movements of the step; `release` closes them and
+ * touches the slot the cancelled shipment gave back.
+ */
+export async function backdateOrderStep(
+  db: Database,
+  orderId: string,
+  mark: string,
+  at: Date,
+  kind: OrderStepKind,
+  options: OrderStepOptions = {},
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`update orders set updated_at = ${at} where id = ${orderId}`,
+    );
+    await tx.execute(
+      sql`update shipments set updated_at = ${at} where order_id = ${orderId}`,
+    );
+    await tx.execute(sql`
+      update state_changes set created_at = ${at}
+      where order_id = ${orderId} and id > ${mark}::uuid
+    `);
+    await tx.execute(sql`
+      update notifications
+      set status = 'sent', sent_at = ${at}, created_at = ${at}, updated_at = ${at}
+      where order_id = ${orderId} and id > ${mark}::uuid
+    `);
+    await tx.execute(sql`
+      update payments
+      set created_at = ${at}, updated_at = ${at},
+        settled_at = case when settled_at is not null then ${at}::timestamptz end
+      where order_id = ${orderId} and id > ${mark}::uuid
+    `);
+    await tx.execute(sql`
+      update cash_operations set created_at = ${at}
+      where order_id = ${orderId} and id > ${mark}::uuid
+    `);
+    if (kind === 'place') {
+      const deadline = new Date(
+        at.getTime() + ONLINE_PAYMENT_HOLD_MINUTES * 60_000,
+      );
+      await tx.execute(sql`
+        update orders
+        set placed_at = ${at}, created_at = ${at},
+          payment_expires_at = case
+            when payment_method = 'online' and payment_state <> 'paid'
+              then ${deadline}::timestamptz end
+        where id = ${orderId}
+      `);
+      await tx.execute(
+        sql`update order_items set created_at = ${at} where order_id = ${orderId}`,
+      );
+      await tx.execute(sql`
+        update order_adjustments set created_at = ${at}
+        where order_id = ${orderId}
+      `);
+      await tx.execute(sql`
+        update shipping_rates set created_at = ${at}
+        where shipment_id in (select id from shipments where order_id = ${orderId})
+      `);
+      await tx.execute(
+        sql`update shipments set created_at = ${at} where order_id = ${orderId}`,
+      );
+      await tx.execute(sql`
+        update stock_reservations set created_at = ${at}
+        where source_type = 'order' and source_id = ${orderId}
+      `);
+      if (options.slot) await moveSlotBooking(tx, orderId, options.slot, at);
+    } else if (kind === 'mark_ready') {
+      const expires = new Date(
+        at.getTime() + (options.pickupHoldHours ?? 0) * 3_600_000,
+      );
+      await tx.execute(sql`
+        update orders set pickup_expires_at = ${expires}::timestamptz
+        where id = ${orderId}
+      `);
+    } else if (kind === 'consume' || kind === 'handover') {
+      await closeReservations(tx, orderId, at);
+      await tx.execute(
+        moveMovements('order', orderId, ['sale_online'], at, mark),
+      );
+    } else if (kind === 'release') {
+      await closeReservations(tx, orderId, at);
+      // The cancelled courier shipment gave its place back: `release` stamped
+      // the slot row with the real time.
+      await tx.execute(sql`
+        update delivery_slots set updated_at = ${at}
+        where id in (select delivery_slot_id from shipments where order_id = ${orderId})
+      `);
+    }
+  });
+}
+
+/**
+ * Closes the reservations of an order that a step consumed or released: the
+ * order has one closing step, so every reservation that is no longer active
+ * was closed by it.
+ */
+async function closeReservations(
+  tx: Transaction,
+  orderId: string,
+  at: Date,
+): Promise<void> {
+  await tx.execute(sql`
+    update stock_reservations set closed_at = ${at}
+    where source_type = 'order' and source_id = ${orderId} and state <> 'active'
+  `);
+}
+
+/**
+ * Moves the delivery slot booking of a courier order from the upcoming slot
+ * `placeFromCart` could book (it refuses a slot that has started) to the
+ * simulated one: `booked - 1` on the upcoming row, `booked + 1` on the row of
+ * the simulated slot (inserted when missing), and the shipment's slot
+ * reference and times. An upcoming row left empty is deleted.
+ */
+async function moveSlotBooking(
+  tx: Transaction,
+  orderId: string,
+  slot: { startsAt: Date; endsAt: Date },
+  at: Date,
+): Promise<void> {
+  const found = await tx.execute<{
+    upcoming_id: string;
+    location_id: string;
+  }>(sql`
+    select delivery_slot_id as upcoming_id, location_id
+    from shipments where order_id = ${orderId} and delivery_slot_id is not null
+  `);
+  const row = found.rows[0];
+  if (!row) throw new Error(`Order ${orderId} holds no delivery slot to move`);
+  await tx.execute(sql`
+    insert into delivery_slots
+      (id, location_id, starts_at, ends_at, created_at, updated_at)
+    values (${uuidv7()}, ${row.location_id}, ${slot.startsAt}, ${slot.endsAt}, ${at}, ${at})
+    on conflict (location_id, starts_at) do nothing
+  `);
+  const simulated = await tx.execute<{ id: string }>(sql`
+    select id from delivery_slots
+    where location_id = ${row.location_id} and starts_at = ${slot.startsAt}
+  `);
+  const simulatedId = simulated.rows[0]!.id;
+  await tx.execute(sql`
+    update delivery_slots set booked = booked - 1, updated_at = ${at}
+    where id = ${row.upcoming_id}
+  `);
+  await tx.execute(sql`
+    update delivery_slots set booked = booked + 1, updated_at = ${at}
+    where id = ${simulatedId}
+  `);
+  await tx.execute(sql`
+    update shipments
+    set delivery_slot_id = ${simulatedId}, slot_start = ${slot.startsAt},
+      slot_end = ${slot.endsAt}
+    where order_id = ${orderId}
+  `);
+  await tx.execute(sql`
+    delete from delivery_slots
+    where id = ${row.upcoming_id} and booked = 0 and capacity is null
+      and not exists (
+        select 1 from shipments where delivery_slot_id = ${row.upcoming_id}
+      )
+  `);
 }
 
 /** Moves a shift opened by `CashShifts.open` to its simulated opening time. */
