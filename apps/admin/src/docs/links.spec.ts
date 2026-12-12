@@ -37,10 +37,13 @@ describe('resolveDocLink', () => {
       href: `${REPOSITORY_URL}/blob/main/apps/admin/src/router.tsx`,
     });
     expect(
-      resolveDocLink('modules/platform/README', '../../../init.md#adr-14'),
+      resolveDocLink(
+        'modules/platform/README',
+        '../../../ROADMAP.md#3-feature-registry',
+      ),
     ).toEqual({
       kind: 'external',
-      href: `${REPOSITORY_URL}/blob/main/init.md#adr-14`,
+      href: `${REPOSITORY_URL}/blob/main/ROADMAP.md#3-feature-registry`,
     });
     expect(resolveDocLink(FROM, '/ROADMAP.md')).toEqual({
       kind: 'external',

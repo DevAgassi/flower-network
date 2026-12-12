@@ -7,7 +7,7 @@ audience: [developer]
 
 # Events between modules (transactional outbox)
 
-Modules never call each other to react to a change; they publish an event through the transactional outbox ([`@nestjs/outbox`](https://docs.nestjs.com/reliability/outbox), ADR-12 in [init.md](../../../init.md)). The event is saved **in the same transaction** as the business change, so it is delivered if and only if the change committed — even if the process crashes right after the commit.
+Modules never call each other to react to a change; they publish an event through the transactional outbox ([`@nestjs/outbox`](https://docs.nestjs.com/reliability/outbox), [ADR-12](../../decisions/ADR-012-transactional-outbox.md)). The event is saved **in the same transaction** as the business change, so it is delivered if and only if the change committed — even if the process crashes right after the commit.
 
 Code: [`apps/api/src/outbox/`](../../../apps/api/src/outbox/) · Tests: [`apps/api/test/outbox.e2e-spec.ts`](../../../apps/api/test/outbox.e2e-spec.ts) · Issue: [#26](https://github.com/DevAgassi/flower-network/issues/26)
 

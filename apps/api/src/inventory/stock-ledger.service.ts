@@ -27,7 +27,7 @@ export interface AppliedMovement extends StockMovement {
 }
 
 /**
- * The only writer of physical stock (init.md §2.5, §8.3). Document services
+ * The only writer of physical stock (docs/architecture.md, stock ledger; CLAUDE.md). Document services
  * (receipts, transfers, counts, sales…) call it inside their own transaction;
  * the stock rows, the ledger and the document commit or roll back together.
  */

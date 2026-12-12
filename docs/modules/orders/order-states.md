@@ -95,14 +95,14 @@ Payments reach the order only through three more methods (PAY-01), all in the ca
 
 ## `OrderUpdater`
 
-[`order-updater.service.ts`](../../../apps/api/src/orders/order-updater.service.ts), exported from `OrdersModule`, is the only writer of the order's amounts after placement (ORD-06, [#86](https://github.com/DevAgassi/flower-network/issues/86), rule §8.8, init.md §4.5.5), as `OrderTransitions` is the only writer of the states. Placement still writes the initial totals from the checkout quote.
+[`order-updater.service.ts`](../../../apps/api/src/orders/order-updater.service.ts), exported from `OrdersModule`, is the only writer of the order's amounts after placement (ORD-06, [#86](https://github.com/DevAgassi/flower-network/issues/86), rule §8.8 in [CLAUDE.md](../../../CLAUDE.md)), as `OrderTransitions` is the only writer of the states. Placement still writes the initial totals from the checkout quote.
 
 `update(tx, orderId)` runs in the caller's transaction, under the order's row lock (`404` for an unknown order):
 
 1. Read the order's items and adjustments (both by `id`, which is the order the adjustments were applied in).
 2. `recalculateOrder` ([`order-totals.ts`](../../../apps/api/src/orders/order-totals.ts), pure) feeds `calculatePrice` with the snapshot `unit_price` of each item (never the current catalog price) and each adjustment's `requested_amount`. A discount clamped earlier grows back when its base grows.
 3. Write only what changed: item `amount`, `adjustment_total`, `total`; adjustment applied `amount`; the order's `item_total`, `adjustment_total`, `promo_total`, `shipment_total`, `total` and `payment_total`. Nothing changed → no `UPDATE` of the order.
-4. `payment_total` = sum of the order's completed payments, read through `OrderPaymentTotals` ([`order-payment-totals.ts`](../../../apps/api/src/orders/order-payment-totals.ts)). Orders may not query `payments` and `payments` imports `orders`, so `PaymentsService` registers the reader at start-up (the pattern of `OnlinePaymentGate`); nothing registered throws.
+4. `payment_total` = sum of the order's completed payments (`payment_total < total` means the order is underpaid), read through `OrderPaymentTotals` ([`order-payment-totals.ts`](../../../apps/api/src/orders/order-payment-totals.ts)). Orders may not query `payments` and `payments` imports `orders`, so `PaymentsService` registers the reader at start-up (the pattern of `OnlinePaymentGate`); nothing registered throws.
 
 It is idempotent and never touches the states. `OrderTransitions` depends on it (`recordPayment` calls it), not the other way round. Because the stored amounts can always be recomputed from the rows, `pnpm db:verify` checks `order_totals_match_rows` ([Seed data](../platform/seed-data.md)).
 
@@ -110,7 +110,7 @@ Not done: a staff endpoint that adds a discount or a charge to a placed order (n
 
 ## State history
 
-Every change of `orders.state`, `orders.payment_state`, `payments.state` and `shipments.state` writes one row to `state_changes` (ORD-05, [#85](https://github.com/DevAgassi/flower-network/issues/85), init.md §4.1), in the transaction of the change. A refused transition writes nothing. The code is the small module [`state-changes/`](../../../apps/api/src/state-changes/): its docs live here because `state-changes` is not a roadmap module and the history is read through the order.
+Every change of `orders.state`, `orders.payment_state`, `payments.state` and `shipments.state` writes one row to `state_changes` (ORD-05, [#85](https://github.com/DevAgassi/flower-network/issues/85)), in the transaction of the change. A refused transition writes nothing. The code is the small module [`state-changes/`](../../../apps/api/src/state-changes/): its docs live here because `state-changes` is not a roadmap module and the history is read through the order.
 
 | Column                         | Meaning                                                                       |
 | ------------------------------ | ----------------------------------------------------------------------------- |
@@ -150,15 +150,15 @@ Migration `0030_state_changes.sql` writes one creation row per existing order (`
 
 ### Decisions (ORD-05)
 
-| Decision                                      | Why                                                                                     |
-| --------------------------------------------- | --------------------------------------------------------------------------------------- |
-| One table for all entities, in a small module | init.md §4.1; `fulfillment` cannot import `orders`, so the writer lives below both      |
-| `order_id` on every row                       | the timeline (order, payments, shipment) is one read; `orders` may not query `payments` |
-| `field` column                                | the order has two machines (`state`, `payment_state`)                                   |
-| Creation rows (`previous_state` null)         | the timeline starts at placement; the chain invariant becomes checkable                 |
-| Text states, enum entity type                 | states come from four different enums                                                   |
-| No pagination                                 | bounded per order                                                                       |
-| Backfill instead of tolerant invariants       | no entity without history, the invariants stay strict                                   |
+| Decision                                      | Why                                                                                                                               |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| One table for all entities, in a small module | [Database conventions](../platform/database.md#conventions); `fulfillment` cannot import `orders`, so the writer lives below both |
+| `order_id` on every row                       | the timeline (order, payments, shipment) is one read; `orders` may not query `payments`                                           |
+| `field` column                                | the order has two machines (`state`, `payment_state`)                                                                             |
+| Creation rows (`previous_state` null)         | the timeline starts at placement; the chain invariant becomes checkable                                                           |
+| Text states, enum entity type                 | states come from four different enums                                                                                             |
+| No pagination                                 | bounded per order                                                                                                                 |
+| Backfill instead of tolerant invariants       | no entity without history, the invariants stay strict                                                                             |
 
 Not done: an admin screen for the history (proposed ADM-08), the `return` entity (ORD-04), a reason text, a customer actor (IAM-03).
 
@@ -176,7 +176,7 @@ A ready pickup order waits for the customer for the store's `pickup_hold_hours` 
 
 ## Payment expiry
 
-An online order holds its stock for 15 minutes while it waits for its payment (init.md §4.5.7): `orders.payment_expires_at` = `placed_at` + `ONLINE_PAYMENT_HOLD_MINUTES` (15, a constant in [`payment-expiry.service.ts`](../../../apps/api/src/orders/payment-expiry.service.ts), not a setting). Paying clears it.
+An online order holds its stock for 15 minutes while it waits for its payment: `orders.payment_expires_at` = `placed_at` + `ONLINE_PAYMENT_HOLD_MINUTES` (15, a constant in [`payment-expiry.service.ts`](../../../apps/api/src/orders/payment-expiry.service.ts), not a setting). Paying clears it.
 
 [`PaymentExpiry`](../../../apps/api/src/orders/payment-expiry.service.ts) is a cron job (`@nestjs/schedule`, every minute, name `order-payment-expiry`) that runs where `OUTBOX_RELAY` is not `off`, the same pattern as [`PickupExpiry`](#pickup-expiry):
 

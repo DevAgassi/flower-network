@@ -9,7 +9,11 @@ audience: [developer]
 
 How an order gets paid. The customer chooses a payment method at checkout; an online order is paid through a payment provider that sits behind the `PaymentProvider` interface (ADR-4), an in-store order is paid at the counter later. Each attempt to take money is one row in `payments`; the order learns about it only through `OrderTransitions`.
 
-Roadmap: PAY-01 ([#63](https://github.com/DevAgassi/flower-network/issues/63)), PAY-02 ([#64](https://github.com/DevAgassi/flower-network/issues/64)) in [ROADMAP.md](../../../ROADMAP.md) · [Journal](journal.md) · Spec: [init.md §4.5.3, §4.5.7, §4.6, ADR-4](../../../init.md)
+Roadmap: PAY-01 ([#63](https://github.com/DevAgassi/flower-network/issues/63)), PAY-02 ([#64](https://github.com/DevAgassi/flower-network/issues/64)) in [ROADMAP.md](../../../ROADMAP.md) · [Journal](journal.md) · Decision: [ADR-4](../../decisions/ADR-004-payment-providers.md)
+
+## Data model
+
+`payments`: one row per attempt to take money (order, method, provider, amount, `pending` / `completed` / `failed`, the provider's reference). `payment_events`: the log of verified provider webhooks, unique per `(provider, event_key)`. Columns: [Payments](payments.md#the-payments-table), [events](payments.md#the-payment_events-table). Refunds: Planned: PAY-03 ([#75](https://github.com/DevAgassi/flower-network/issues/75)).
 
 ## Pieces
 

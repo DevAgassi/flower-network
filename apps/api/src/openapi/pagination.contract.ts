@@ -3,7 +3,7 @@ import { z, type ZodType } from 'zod';
 /**
  * Cursor pagination, the convention for every list that can grow large:
  * `?limit=50&cursor=<id>` → `{ items, nextCursor }`, newest first by UUIDv7
- * id. No OFFSET scans and no COUNT(*) (init.md §5).
+ * id. No OFFSET scans and no COUNT(*) (docs/modules/platform/api-contract.md).
  */
 export const DEFAULT_PAGE_SIZE = 50;
 export const MAX_PAGE_SIZE = 200;

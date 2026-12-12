@@ -28,7 +28,7 @@ export interface Quote<
 }
 
 /**
- * The only service that computes sums (init.md §4.5.2, rule §8.8): `cart`
+ * The only service that computes sums (docs/modules/pricing/calculator.md): `cart`
  * calls it to show a total, `orders` (`OrderUpdater`) to fix one. Prices come
  * from the catalog; adjustments (promotions, delivery cost, manual) are given
  * by the caller.

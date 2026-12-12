@@ -13,10 +13,10 @@ The payment model, the provider interface and the online payment flow. Overview:
 
 Do not mix them up:
 
-| Column                  | Values                                | Meaning                                                 |
-| ----------------------- | ------------------------------------- | ------------------------------------------------------- |
-| `orders.payment_method` | `online`, `in_store`                  | what the customer chose at checkout                     |
-| `payments.method`       | `online_card`, `pos_cash`, `pos_card` | how one payment record was actually made (init.md §4.6) |
+| Column                  | Values                                | Meaning                                  |
+| ----------------------- | ------------------------------------- | ---------------------------------------- |
+| `orders.payment_method` | `online`, `in_store`                  | what the customer chose at checkout      |
+| `payments.method`       | `online_card`, `pos_cash`, `pos_card` | how one payment record was actually made |
 
 `in_store` is only for pickup: a courier order must be paid online, because the recipient is usually not the buyer. `online_card` payments are made by a provider; `pos_cash` and `pos_card` are [counter payments](#counter-payments) (POS-01); the [pickup handover](../pos/pickup-handover.md) (POS-05) takes `in_store` payments with them.
 

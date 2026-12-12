@@ -9,6 +9,16 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+## 2026-12-12 · The spec described a BullMQ worker for the online-payment hold (PLT-14)
+
+**Symptom.** The design document said an unpaid online order loses its 15-minute reserve through a BullMQ worker, and also that PAY-01 built it as a cron sweep. The two lines disagreed.
+
+**Cause.** The first line was written before PAY-01; the second was added after, and the first was never corrected.
+
+**Fix.** The code is the cron sweep `PaymentExpiry` over `orders.payment_expires_at`. [States and transitions](order-states.md#payment-expiry) describes only that.
+
+**Lesson.** When an implementation replaces a design, rewrite the old line in the same change, not only add a note after it.
+
 ## 2026-12-04 · PostgreSQL 17 has no `uuidv7()`, so the history backfill needed its own ids (ORD-05)
 
 **Symptom.** The migration that backfills `state_changes` for existing orders had no way to make ids that sort like the ones the application creates.

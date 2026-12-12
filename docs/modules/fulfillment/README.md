@@ -9,7 +9,19 @@ audience: [developer]
 
 How an order reaches the customer: picked up at the store or taken by a courier. Each order has exactly one shipment (ADR-2), made at checkout from the cart's store. The shipment has its own state machine, driven only by order events.
 
-Roadmap: FUL-01 ([#56](https://github.com/DevAgassi/flower-network/issues/56)), FUL-02 ([#57](https://github.com/DevAgassi/flower-network/issues/57)), FUL-03 ([#58](https://github.com/DevAgassi/flower-network/issues/58)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §4.5.3, §4.7, ADR-2, ADR-8](../../../init.md)
+Roadmap: FUL-01 ([#56](https://github.com/DevAgassi/flower-network/issues/56)), FUL-02 ([#57](https://github.com/DevAgassi/flower-network/issues/57)), FUL-03 ([#58](https://github.com/DevAgassi/flower-network/issues/58)) in [ROADMAP.md](../../../ROADMAP.md) · Decisions: [ADR-2](../../decisions/ADR-002-one-location-per-order.md), [ADR-8](../../decisions/ADR-008-delivery-zones.md)
+
+## Data model
+
+| Table               | Holds                                                                                     |
+| ------------------- | ----------------------------------------------------------------------------------------- |
+| `shipments`         | one per order: method, state, address and point, slot, recipient and card                 |
+| `delivery_zones`    | radius bands around a store with a cost and a minimum order total                         |
+| `shipping_rates`    | the rate of each available method, computed at placement; the chosen one is `is_selected` |
+| `delivery_schedule` | the weekly delivery windows of a store, with capacity                                     |
+| `delivery_slots`    | one window on one date: booked count and optional capacity override                       |
+
+Details: [Shipments](shipments.md#table), [Zones](delivery-zones.md), [Slots](delivery-slots.md).
 
 ## Pieces
 
@@ -73,6 +85,6 @@ The dependency points one way: `OrdersModule` imports `FulfillmentModule`, never
 - Changing the method or address after placement.
 - Staff and courier screens, card printing, notifications that honour `isAnonymous`, editing after placement.
 - Pickup time slots: ORD-03. Configurable lead time and horizon (now constants), one-off extra windows for a single date.
-- Courier role permissions and a courier app; history of state changes (ORD-05); outbox events (NTF-02).
+- Courier role permissions and a courier app; outbox events (NTF-02).
 
 See also: [Journal](journal.md), [Orders](../orders/README.md).

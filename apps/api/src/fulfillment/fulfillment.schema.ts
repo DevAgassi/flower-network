@@ -25,7 +25,7 @@ import { orders } from '../orders/orders.schema.js';
 export const shipmentMethod = pgEnum('shipment_method', ['pickup', 'courier']);
 
 /**
- * State of a shipment (init.md §4.7). `ready` is a pickup waiting at the
+ * State of a shipment (docs/modules/fulfillment/shipments.md). `ready` is a pickup waiting at the
  * store, `shipped` a courier delivery on its way; `delivered` and `cancelled`
  * are terminal. Changed only through the shipment machine.
  */
@@ -165,7 +165,7 @@ export const deliveryZones = pgTable(
 );
 
 /**
- * A delivery option computed at checkout (FUL-02, init.md §4.7): one per
+ * A delivery option computed at checkout (FUL-02, docs/modules/fulfillment/delivery-zones.md): one per
  * available method, the chosen one selected. The cost is frozen here, so
  * changing zones never changes a placed order.
  */

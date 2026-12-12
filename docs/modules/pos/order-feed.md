@@ -92,7 +92,7 @@ The steps reuse `POST /orders/{number}/transitions` (`orders:fulfil`: owner, adm
 
 ### The proxy route
 
-`GET /api/pos/feed?store=<id>` ([`api.pos.feed.ts`](../../../apps/admin/src/routes/api.pos.feed.ts)). `EventSource` cannot send a Bearer header and the session token lives in an HttpOnly cookie ([ADR-14](../../../init.md)), so the browser opens this route; the admin server reads the cookie, opens the API stream through `@flower/api-client` (`parseAs: 'stream'`) and pipes the body back. It aborts the upstream request when the browser goes away.
+`GET /api/pos/feed?store=<id>` ([`api.pos.feed.ts`](../../../apps/admin/src/routes/api.pos.feed.ts)). `EventSource` cannot send a Bearer header and the session token lives in an HttpOnly cookie ([ADR-14](../../decisions/ADR-014-admin-app.md)), so the browser opens this route; the admin server reads the cookie, opens the API stream through `@flower/api-client` (`parseAs: 'stream'`) and pipes the body back. It aborts the upstream request when the browser goes away.
 
 - No session cookie: `401`. A `store` that is not a UUID: `400`.
 - The API answers `401`, `403` or `404`: the same status goes to the browser, and `EventSource` stops retrying.

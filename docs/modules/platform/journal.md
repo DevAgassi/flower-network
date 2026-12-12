@@ -238,5 +238,5 @@ Problems we hit, why they happened and how we solved them. Newest first. Entries
 - **When:** 2026-11-15 · PLT-01 (#23)
 - **Symptom:** `minio/minio` could not be pulled from Docker Hub.
 - **Cause:** MinIO stopped publishing community images.
-- **Fix:** RustFS, an S3-compatible server under Apache 2.0 (ADR-11 in [init.md](../../../init.md)); the bucket is created by an AWS CLI one-off service.
+- **Fix:** RustFS, an S3-compatible server under Apache 2.0 ([ADR-11](../../decisions/ADR-011-rustfs-local-s3.md)); the bucket is created by an AWS CLI one-off service.
 - **Lesson:** depend on the S3 API, not on a specific server; any S3-compatible storage can replace it.

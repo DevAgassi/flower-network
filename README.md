@@ -6,13 +6,13 @@ Omnichannel e-commerce platform for a city network of flower shops: online store
 
 Built as a modular monolith (NestJS) with a TanStack Start frontend, in a pnpm + Turborepo monorepo.
 
-| Document                                                        | Purpose                                                                                       |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| [docs/](docs/README.md)                                         | How every module and process works, its problems and solutions, guides per role               |
-| [init.md](init.md)                                              | Architecture specification: domain, database design, decisions (ADR), rules for AI assistants |
-| [ROADMAP.md](ROADMAP.md)                                        | Module map, epics, feature registry with links to GitHub issues                               |
-| [GitHub Project](https://github.com/users/DevAgassi/projects/1) | Board with the current status of every feature                                                |
-| [CLAUDE.md](CLAUDE.md)                                          | Short guide for AI assistants: commands, code rules, workflow                                 |
+| Document                                                        | Purpose                                                                                        |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| [docs/](docs/README.md)                                         | How every module and process works, its problems and solutions, guides per role                |
+| [docs/architecture.md](docs/architecture.md)                    | Architecture, tech stack, module map; decisions in [docs/decisions/](docs/decisions/README.md) |
+| [ROADMAP.md](ROADMAP.md)                                        | Module map, epics, feature registry with links to GitHub issues                                |
+| [GitHub Project](https://github.com/users/DevAgassi/projects/1) | Board with the current status of every feature                                                 |
+| [CLAUDE.md](CLAUDE.md)                                          | Short guide for AI assistants: commands, code rules, workflow                                  |
 
 ## Repository layout
 

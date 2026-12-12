@@ -13,7 +13,7 @@ Issue: [#44](https://github.com/DevAgassi/flower-network/issues/44). A write-off
 
 **`write_offs`** — `id` (UUIDv7), `number`, `status`, `location_id`, `note`, `total_cost`, `created_by`, `posted_by`, `posted_at`, `cancelled_at`, `created_at`, `updated_at`.
 
-- `number` is an identity column (`generated always`, unique). The API shows it as `WO-<n>` (init.md §4.1). Numbers may have gaps.
+- `number` is an identity column (`generated always`, unique). The API shows it as `WO-<n>` ([database conventions](../platform/database.md#conventions)). Numbers may have gaps.
 - `status`: `draft`, `posted`, `cancelled`.
 - `note` is optional, 1…2000 characters after trimming; required when any line has reason `other`.
 - `total_cost` (minor units, `bigint`) is null until posted, then the sum of the line costs.
@@ -91,7 +91,7 @@ Changes and cancellation take the same row lock, so they never interleave with a
 
 ### Idempotency
 
-Posting a posted write-off answers `200` with the same document and writes nothing. The draft id is the idempotency key (init.md §8.7), so no `Idempotency-Key` header is needed, and two parallel posts write the movements once. **Cancelling a cancelled write-off is also a `200` no-op.** A duplicate draft is harmless: it moves no stock.
+Posting a posted write-off answers `200` with the same document and writes nothing. The draft id is the idempotency key ([CLAUDE.md](../../../CLAUDE.md)), so no `Idempotency-Key` header is needed, and two parallel posts write the movements once. **Cancelling a cancelled write-off is also a `200` no-op.** A duplicate draft is harmless: it moves no stock.
 
 ## API
 

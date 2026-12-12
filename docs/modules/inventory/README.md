@@ -9,7 +9,7 @@ audience: [developer]
 
 How many pieces of each variant every location holds, and why that number changed. The **ledger** (`stock_movements`) is the source of truth; `location_stocks.physical_qty` is a cache updated in the same transaction as the movement.
 
-Roadmap: INV-01 ([#41](https://github.com/DevAgassi/flower-network/issues/41)), INV-02 ([#42](https://github.com/DevAgassi/flower-network/issues/42)), INV-03 ([#44](https://github.com/DevAgassi/flower-network/issues/44)), INV-04 ([#45](https://github.com/DevAgassi/flower-network/issues/45)), INV-05 ([#46](https://github.com/DevAgassi/flower-network/issues/46)), INV-06 ([#47](https://github.com/DevAgassi/flower-network/issues/47)), INV-07 ([#51](https://github.com/DevAgassi/flower-network/issues/51)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §2.5, §4.3, §8.3](../../../init.md)
+Roadmap: INV-01 ([#41](https://github.com/DevAgassi/flower-network/issues/41)), INV-02 ([#42](https://github.com/DevAgassi/flower-network/issues/42)), INV-03 ([#44](https://github.com/DevAgassi/flower-network/issues/44)), INV-04 ([#45](https://github.com/DevAgassi/flower-network/issues/45)), INV-05 ([#46](https://github.com/DevAgassi/flower-network/issues/46)), INV-06 ([#47](https://github.com/DevAgassi/flower-network/issues/47)), INV-07 ([#51](https://github.com/DevAgassi/flower-network/issues/51)) in [ROADMAP.md](../../../ROADMAP.md) · Design: [stock ledger as the source of truth](../../architecture.md#stock-ledger-as-the-source-of-truth)
 
 ## Pieces
 
@@ -41,6 +41,19 @@ flowchart LR
 - There is no free-form write endpoint: every movement comes from a document. The first is the [goods receipt](../procurement/goods-receipts.md) (adds stock); the first inventory document is the [write-off](write-offs.md) (removes it). A [transfer](transfers.md) does both: it ships stock out of one location, keeps it in transit, and receives it into another with the original batch dates and costs. A [stock count](counts.md) adds or removes the difference between the shelf and the system, and is the only document that may add pieces nobody received. An [assembly](assemblies.md) consumes components and produces bouquets of a stocked kit in one call; the bouquet batch costs what its flowers cost.
 - Availability: what a store can sell now, computed from `location_stocks` on request, including `made_to_order` kits: [Availability](availability.md).
 - Events: none yet. Availability is a pull API with no cache, so nothing consumes a change. The storefront store filter (STF-02) is a pull too (`availableVariantIds`, no projection). The first consumer (storefront cache invalidation, or a projection once one store holds tens of thousands of in-stock variants) adds `inventory.stock_changed`.
+
+## Data model
+
+| Table                                                 | Holds                                                               | Details                          |
+| ----------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------- |
+| `location_stocks`                                     | physical and reserved pieces per location and variant               | [Ledger](ledger.md#data)         |
+| `stock_movements`                                     | immutable ledger of every physical change, with its source document | [Ledger](ledger.md#data)         |
+| `stock_reservations`                                  | pieces held for orders, with their own states                       | [Reservations](reservations.md)  |
+| `stock_batches`, `stock_batch_consumptions`           | FIFO batches (age, unit cost) and what each movement took           | [Batches](batches.md#data)       |
+| `write_offs`, `write_off_items`                       | write-off documents                                                 | [Write-offs](write-offs.md#data) |
+| `stock_transfers`, `stock_transfer_items`             | transfers between locations                                         | [Transfers](transfers.md#data)   |
+| `stock_counts`, `stock_count_items`                   | stock counts                                                        | [Counts](counts.md#data)         |
+| `assemblies`, `assembly_items`, `assembly_components` | bouquet assemblies and the recipe snapshot                          | [Assemblies](assemblies.md#data) |
 
 ## Planned
 

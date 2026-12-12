@@ -7,7 +7,7 @@ audience: [developer]
 
 # Monorepo and build
 
-pnpm 12 workspaces with Turborepo 2 (ADR-10 in [init.md](../../../init.md)). Every app is built and deployed independently; shared code lives in packages.
+pnpm 12 workspaces with Turborepo 2 ([ADR-10](../../decisions/ADR-010-monorepo.md)). Every app is built and deployed independently; shared code lives in packages.
 
 ## Layout
 
@@ -73,5 +73,5 @@ The pnpm version is pinned in `package.json` → `packageManager`.
 
 ## Formatting and linting
 
-- Prettier formats everything except files listed in [.prettierignore](../../../.prettierignore): `ROADMAP.md` and `init.md` (their tables are parsed by `gh roadmap`) and generated Drizzle metadata.
+- Prettier formats everything except files listed in [.prettierignore](../../../.prettierignore): `ROADMAP.md` (its tables are parsed by `gh roadmap`) and generated Drizzle metadata.
 - oxlint runs type-aware in the API. It prints **nothing** when there are no problems.

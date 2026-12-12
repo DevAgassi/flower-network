@@ -75,7 +75,7 @@ The produced batch gets `received_at` = posting time: assembled bouquets are as 
 
 ### Idempotency
 
-Posting a posted assembly answers `200` with the same document and writes nothing. The draft id is the idempotency key (init.md §8.7), so no `Idempotency-Key` header is needed, and two parallel posts write the movements once. **Cancelling a cancelled assembly is also a `200` no-op.** A duplicate draft is harmless: it moves no stock.
+Posting a posted assembly answers `200` with the same document and writes nothing. The draft id is the idempotency key ([CLAUDE.md](../../../CLAUDE.md)), so no `Idempotency-Key` header is needed, and two parallel posts write the movements once. **Cancelling a cancelled assembly is also a `200` no-op.** A duplicate draft is harmless: it moves no stock.
 
 ## Cost of a bouquet
 

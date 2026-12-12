@@ -9,7 +9,7 @@ audience: [developer]
 
 The optional storefront account (ADR-3). A customer can still order as a guest with a phone number; an account adds one place to see their orders and a prefilled checkout. Sign-in is passwordless: a one-time link sent by email. A customer is never a staff user (those are `users`, see [Identity](../identity/README.md)).
 
-Roadmap: IAM-03 ([#67](https://github.com/DevAgassi/flower-network/issues/67)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md ADR-3](../../../init.md)
+Roadmap: IAM-03 ([#67](https://github.com/DevAgassi/flower-network/issues/67)) in [ROADMAP.md](../../../ROADMAP.md) · Decision: [ADR-3](../../decisions/ADR-003-guest-orders-and-customer-accounts.md)
 
 ## Pieces
 

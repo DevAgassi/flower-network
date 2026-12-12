@@ -305,12 +305,14 @@ export function searchDocs(
 
 /** Module order on the documentation page: staff work first, technical areas last; unknown modules after, by name. */
 export const MODULE_ORDER = [
+  'product',
   'admin-ui',
   'catalog',
   'locations',
   'inventory',
   'procurement',
   'identity',
+  'architecture',
   'platform',
   'apps',
   'process',

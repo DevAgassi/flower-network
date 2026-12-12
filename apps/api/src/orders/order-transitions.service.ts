@@ -93,7 +93,7 @@ export class OrderTransitions {
       order.paymentMethod === 'online' &&
       order.paymentState !== 'paid'
     ) {
-      // init.md §4.5.3: an online order is confirmed only once paid.
+      // docs/modules/orders/order-states.md: an online order is confirmed only once paid.
       throw new ConflictException(
         'Cannot confirm an order that awaits its online payment',
       );

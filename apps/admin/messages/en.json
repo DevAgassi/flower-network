@@ -1312,12 +1312,14 @@
       "process": "Process"
     },
     "modules": {
+      "product": "Product",
       "admin-ui": "Admin",
       "catalog": "Catalog",
       "locations": "Locations",
       "inventory": "Inventory",
       "procurement": "Procurement",
       "identity": "Staff and access",
+      "architecture": "Architecture",
       "platform": "Platform",
       "apps": "Applications",
       "process": "How we work",

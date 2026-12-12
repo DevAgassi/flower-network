@@ -39,7 +39,7 @@ The `repo-recipes` skill is loaded: open the recipe the brief names (`.claude/sk
 - Controller or contract change → `pnpm api:generate` (updates `apps/api/openapi.json` and `packages/api-client/src/schema.ts`).
 - Tests: unit tests for pure logic; e2e tests for every acceptance criterion, as in the `e2e-tests` recipe (own users and sessions, per-run tag, cleanup in `afterAll`, permission lists from `permissionsOf()`).
 - Write and change files with the Write and Edit tools only. Shell writes of source files are blocked by a hook (they strip backslashes from regexes); a format hook runs Prettier on every file you write.
-- Never read local environment files or credentials. Do not touch `docs/`, `ROADMAP.md`, `init.md` or `CLAUDE.md` — documentation is another agent's job.
+- Never read local environment files or credentials. Do not touch `docs/`, `ROADMAP.md` or `CLAUDE.md` — documentation is another agent's job.
 - Never commit, push, or change git branches.
 
 ## Before reporting

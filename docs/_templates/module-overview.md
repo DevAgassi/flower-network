@@ -9,7 +9,7 @@ audience: [developer]
 
 <One paragraph: what the module is responsible for and what it is not.>
 
-Roadmap: <feature IDs with issue links> · Spec: [init.md §<n>](../../../init.md)
+Roadmap: <feature IDs with issue links> · Architecture: [architecture.md](../../architecture.md)
 
 ## Pieces
 

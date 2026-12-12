@@ -1,7 +1,8 @@
 // Prints what the start of a feature needs, compactly, in one call:
 // the ROADMAP row and its dependencies, the GitHub issue, the module's
 // documents with sizes, the lessons of the module journal, the titles of the
-// platform journal and the sections of init.md with line ranges. Read only.
+// platform journal, the decisions (ADR) and the sections of docs/architecture.md
+// with line ranges. Read only.
 //
 //   node scripts/agents/feature-context.mjs STF-04 [--no-issue]
 import { execFileSync } from 'node:child_process';
@@ -138,14 +139,38 @@ if (module !== 'platform') {
   journal('docs/modules/platform/journal.md', false);
 }
 
+heading('Decisions (docs/decisions)');
+const decisionsDir = join(ROOT, 'docs', 'decisions');
+const adrs = existsSync(decisionsDir)
+  ? readdirSync(decisionsDir)
+      .filter((name) => /^ADR-.*\.md$/.test(name))
+      .sort()
+  : [];
+if (!adrs.length) console.log('(none yet)');
+for (const name of adrs) {
+  const text = readFileSync(join(decisionsDir, name), 'utf8');
+  const title = text.match(/^title:\s*(.+)$/m)?.[1] ?? '';
+  const status =
+    text.match(/^status:\s*(.+)$/m)?.[1] ??
+    text.match(/\*\*Status:\*\*\s*(.+)/)?.[1] ??
+    'unknown';
+  console.log(`- ${name}: ${title} [${status.trim()}]`);
+}
+
 heading(
-  'init.md sections (read only the ones you need: sed -n START,ENDp init.md)',
+  'docs/architecture.md sections (sed -n START,ENDp docs/architecture.md)',
 );
-const init = read('init.md').split('\n');
-const marks = init.flatMap((line, i) =>
-  /^#{2,3} /.test(line) ? [[i + 1, line]] : [],
-);
-marks.forEach(([start, line], i) => {
-  const end = (marks[i + 1]?.[0] ?? init.length + 1) - 1;
-  console.log(`${String(start).padStart(4)}-${String(end).padEnd(4)} ${line}`);
-});
+if (!existsSync(join(ROOT, 'docs', 'architecture.md')))
+  console.log('(none yet)');
+else {
+  const lines = read('docs/architecture.md').split('\n');
+  const marks = lines.flatMap((line, i) =>
+    /^## /.test(line) ? [[i + 1, line]] : [],
+  );
+  marks.forEach(([start, line], i) => {
+    const end = (marks[i + 1]?.[0] ?? lines.length + 1) - 1;
+    console.log(
+      `${String(start).padStart(4)}-${String(end).padEnd(4)} ${line}`,
+    );
+  });
+}

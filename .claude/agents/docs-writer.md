@@ -27,7 +27,7 @@ git status --short          # untracked files are part of the change
 4. **ROADMAP.md**: set the feature's status to `done` only if the caller says the feature is complete.
 5. **CLAUDE.md**: only the repository map, and only when a new top-level folder or module appears. Keep each line short; do not add rules — rules are the caller's decision.
 6. **Journal** (`docs/modules/<module>/journal.md`): only from the facts the caller gives (symptom, cause, fix, lesson). Never invent an entry.
-7. **init.md** is the Ukrainian specification: do not edit it unless the caller asks, and then only the named section.
+7. **ADRs** (`docs/decisions/`): a decision changes → a new ADR with status `accepted`, and the old one becomes `superseded` with a link. Never rewrite an accepted ADR; a changed design goes into the module's reference doc.
 
 Write and edit with the Write and Edit tools (a hook formats the file and normalises line endings). Then run `pnpm docs:check`; fix broken links or anchors you introduced. A reference doc above about 25 KB gets split by topic, with links updated (see `orders.md` / `order-states.md`).
 

@@ -121,7 +121,7 @@ The database enforces the first and the last: CHECK `orders_pos_sale_key` (`chan
 
 ## Decisions
 
-- **The sale is an order** (init.md §4.5.8), not a separate table: one place for revenue, cost and stock.
+- **The sale is an order** ([Orders](../orders/orders.md#counter-sales-pos)), not a separate table: one place for revenue, cost and stock.
 - **No contact needed:** a walk-in customer is anonymous, so `contact_name` and `contact_phone` are nullable for channel `pos` only.
 - **`sell` is a system event of the order machine,** not a staff one (not in `STAFF_ORDER_EVENTS`): only the POS creates such orders.
 - **Same catalog as the storefront:** one rule for what is sold.

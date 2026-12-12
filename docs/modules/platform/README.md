@@ -9,7 +9,7 @@ audience: [developer]
 
 The technical foundation every business module stands on: repository and build, configuration, database access, events between modules and local infrastructure. It holds no business logic.
 
-Roadmap: PLT-01…PLT-18 in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md §2–3](../../../init.md)
+Roadmap: PLT-01…PLT-18 in [ROADMAP.md](../../../ROADMAP.md) · Architecture: [architecture.md](../../architecture.md)
 
 ## Pieces
 

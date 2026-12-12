@@ -13,12 +13,12 @@ Goal: a decided design and a published issue in about 20 main calls, with the co
 node scripts/agents/feature-context.mjs <FEATURE-ID>
 ```
 
-It prints the ROADMAP row with dependency statuses, the issue body, the module's documents with sizes, the module journal's lessons, the platform journal's titles and the `init.md` sections with line ranges. Read the handoff memory first (it says where the last session stopped), then this output. Do not re-read the ROADMAP, the docs index or whole journals.
+It prints the ROADMAP row with dependency statuses, the issue body, the module's documents with sizes, the module journal's lessons, the platform journal's titles and the ADR index and the `docs/architecture.md` sections with line ranges. Read the handoff memory first (it says where the last session stopped), then this output. Do not re-read the ROADMAP, the docs index or whole journals.
 
 Then read only what the design needs:
 
 - the module's reference doc sections: `grep -n '^## ' <doc>`, then `sed -n` the section;
-- `init.md` sections by the printed line ranges;
+- ADRs and `docs/architecture.md` sections printed by the script;
 - code: signatures and the lines that matter (`grep -n`), never whole large files — except L3 code and the design itself, which are read in full;
 - a question that spans more than about three files goes to the `Explore` agent, which returns the answer, not the files.
 

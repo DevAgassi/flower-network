@@ -12,7 +12,7 @@ import {
 
 /**
  * The only writer of the order's denormalized amounts after placement (rule
- * §8.8, init.md §4.5.5): the totals of the order, the amounts of its items
+ * CLAUDE.md, docs/modules/orders/orders.md): the totals of the order, the amounts of its items
  * and the applied amounts of its adjustments. Placement writes the initial
  * snapshot from the checkout quote. `update` recomputes everything from the
  * rows (`recalculateOrder`, snapshot prices, requested adjustment amounts)

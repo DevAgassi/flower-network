@@ -102,7 +102,7 @@ A Redis implementation could replace it (ADR-9); `lock` and `delete` take the ca
 
 - `carts`: `id` (UUIDv7), `token_hash` (unique), `location_id` → `locations` (nullable), `coupon_code_id` → `coupon_codes` (nullable, on delete set null), `expires_at` (indexed), `created_at`, `updated_at`.
 - `cart_items`: `id` (UUIDv7), `cart_id` → `carts` on delete cascade, `variant_id` → `product_variants`, `qty` (`CHECK 1–99`), timestamps; unique `(cart_id, variant_id)`.
-- No price and no money column: nothing to register in `MoneySourceRegistry`. No customer column until IAM-03.
+- No price and no money column: nothing to register in `MoneySourceRegistry`. No customer column: the cart belongs to the browser; the order takes the customer at placement (IAM-03).
 
 ## Checkout (for orders)
 

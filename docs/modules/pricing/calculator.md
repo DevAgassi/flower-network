@@ -27,7 +27,7 @@ How `PriceCalculator` and the pure `calculatePrice` turn lines and adjustments i
 | `shipping`  | amount `≥ 0` (the delivery cost) | `shipment` only |
 | `manual`    | amount `≠ 0`                     | any             |
 
-The sources match `order_adjustments.source_type` (init.md §4.5.6).
+The sources match `order_adjustments.source_type` ([Orders](../orders/orders.md#tables)).
 
 ## Totals
 

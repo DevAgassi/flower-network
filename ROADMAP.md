@@ -1,7 +1,7 @@
 # Roadmap & Feature Map
 
 Single source of truth for modules, epics and features of the Omnichannel Flower Network.
-Architecture details live in [init.md](init.md).
+Architecture: [docs/architecture.md](docs/architecture.md); decisions: [docs/decisions/](docs/decisions/README.md).
 
 ## How this file maps to the issue tracker
 
@@ -133,7 +133,7 @@ flowchart TB
     E_PLT_S4["PLT · Load tests, deploy, setup"]
     E_ADM_S4["ADM · Docs editing"]
     E_IAM_S4["IAM · Customer accounts, more"]
-    E_NTF_S4["NTF · SMS & Viber"]
+    E_NTF_S4["NTF · SMS, Viber, reminders"]
     E_STF_S4["STF · Storefront resilience"]
     E_AI_S4["AI · Assistant"]
   end
@@ -182,7 +182,7 @@ flowchart TB
 | E_PLT_S4 | Load tests, deploy, setup | [#22](https://github.com/DevAgassi/flower-network/issues/22) |
 | E_ADM_S4 | Docs editing | [#110](https://github.com/DevAgassi/flower-network/issues/110) |
 | E_IAM_S4 | Customer accounts, more | [#179](https://github.com/DevAgassi/flower-network/issues/179) |
-| E_NTF_S4 | SMS & Viber | [#180](https://github.com/DevAgassi/flower-network/issues/180) |
+| E_NTF_S4 | SMS, Viber, reminders | [#180](https://github.com/DevAgassi/flower-network/issues/180) |
 | E_STF_S4 | Storefront resilience | [#192](https://github.com/DevAgassi/flower-network/issues/192) |
 | E_AI_S4 | Assistant | [#111](https://github.com/DevAgassi/flower-network/issues/111) |
 <!-- epics:end -->
@@ -287,7 +287,7 @@ The `Issue` column is filled in once the issue is created.
 | PLT-09 | E_PLT_S4 | k6 load tests incl. concurrent POS + online sale of the last item; cart storage benchmark (PostgreSQL vs Redis) | POS-01, ORD-03 | todo | [#80](https://github.com/DevAgassi/flower-network/issues/80) |
 | PLT-10 | E_PLT_S4 | ADR-7: deployment target, PostgreSQL backups | — | todo | [#81](https://github.com/DevAgassi/flower-network/issues/81) |
 | PLT-13 | E_PLT_S4 | NestJS spans: add `@opentelemetry/instrumentation-nestjs-core` once it supports Nest 12 (blocked upstream) | PLT-05 | todo | [#98](https://github.com/DevAgassi/flower-network/issues/98) |
-| PLT-14 | E_PLT_S4 | Retire `init.md`: migrate spec, rules and ADRs into `docs/` and `CLAUDE.md`, then delete it | — | todo | [#99](https://github.com/DevAgassi/flower-network/issues/99) |
+| PLT-14 | E_PLT_S4 | Retire `init.md`: migrate spec, rules and ADRs into `docs/` and `CLAUDE.md`, then delete it | — | done | [#99](https://github.com/DevAgassi/flower-network/issues/99) |
 | PLT-18 | E_PLT_S4 | First-run setup wizard: network settings, first owner, optional demo data | PLT-17, PLT-10 | todo | [#144](https://github.com/DevAgassi/flower-network/issues/144) |
 | PLT-19 | E_PLT_S4 | Base currency change in a maintenance window | PLT-17, ORD-06, PAY-02 | todo | [#147](https://github.com/DevAgassi/flower-network/issues/147) |
 | PLT-20 | E_PLT_S4 | Seed: stock targets from simulated demand | PLT-08, POS-01 | done | [#190](https://github.com/DevAgassi/flower-network/issues/190) |
@@ -299,6 +299,7 @@ The `Issue` column is filled in once the issue is created.
 | AI-04 | E_AI_S4 | Staff assistant in the admin: answers from `docs/` filtered by the user's role, with links | AI-01, ADM-04 | todo | [#118](https://github.com/DevAgassi/flower-network/issues/118) |
 | IAM-04 | E_IAM_S4 | Captcha on customer sign-in (Cloudflare Turnstile or Google reCAPTCHA) | IAM-03 | todo | [#181](https://github.com/DevAgassi/flower-network/issues/181) |
 | NTF-03 | E_NTF_S4 | SMS / Viber notification channel | NTF-01 | todo | [#182](https://github.com/DevAgassi/flower-network/issues/182) |
+| NTF-04 | E_NTF_S4 | "Pickup hold expires soon" reminder | NTF-02, ORD-03 | todo | [#203](https://github.com/DevAgassi/flower-network/issues/203) |
 | IAM-05 | E_IAM_S4 | Customer sign-in by phone: one-time link by SMS / Viber | IAM-03, NTF-03 | todo | [#183](https://github.com/DevAgassi/flower-network/issues/183) |
 | IAM-06 | E_IAM_S4 | Saved delivery addresses and recipients in the customer account | IAM-03, FUL-04 | todo | [#184](https://github.com/DevAgassi/flower-network/issues/184) |
 | IAM-07 | E_IAM_S4 | Cart tied to the customer account (across devices) | IAM-03, CRT-01 | todo | [#185](https://github.com/DevAgassi/flower-network/issues/185) |

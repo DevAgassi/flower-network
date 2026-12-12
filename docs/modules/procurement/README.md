@@ -9,7 +9,7 @@ audience: [developer]
 
 Buying goods from suppliers. The module holds the **supplier directory** and **goods receipts**. Posting a receipt creates `receipt` stock movements and stock batches in [inventory](../inventory/README.md), so every batch carries what it cost.
 
-Roadmap: PRC-01 ([#40](https://github.com/DevAgassi/flower-network/issues/40)), PRC-02 ([#43](https://github.com/DevAgassi/flower-network/issues/43)) in [ROADMAP.md](../../../ROADMAP.md) · Spec: [init.md](../../../init.md)
+Roadmap: PRC-01 ([#40](https://github.com/DevAgassi/flower-network/issues/40)), PRC-02 ([#43](https://github.com/DevAgassi/flower-network/issues/43)) in [ROADMAP.md](../../../ROADMAP.md)
 
 ## Pieces
 
@@ -37,6 +37,13 @@ flowchart LR
 
 - Data: `suppliers`, `goods_receipts`, `goods_receipt_items`. Only this module reads or writes them.
 - Events: none yet.
+
+## Data model
+
+| Table                                   | Holds                                                           | Details                                  |
+| --------------------------------------- | --------------------------------------------------------------- | ---------------------------------------- |
+| `suppliers`                             | supplier directory                                              | [Suppliers](suppliers.md#data)           |
+| `goods_receipts`, `goods_receipt_items` | receipt documents: supplier, location, variants, purchase price | [Goods receipts](goods-receipts.md#data) |
 
 ## Guides
 

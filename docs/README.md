@@ -11,7 +11,7 @@ Project documentation lives here, next to the code, and changes in the same pull
 
 What is **not** here:
 
-- the architecture specification and ADRs — [init.md](../init.md);
+- the architecture and its decisions live here too: [Architecture](architecture.md), [Decisions](decisions/README.md) (not a separate spec);
 - the plan and feature registry — [ROADMAP.md](../ROADMAP.md);
 - setup in five commands — [README.md](../README.md).
 
@@ -29,6 +29,9 @@ Agreed with the project owner (2026-11-21):
 ```
 docs/
   README.md                this file
+  architecture.md          architecture, tech stack, module map
+  product/                 what the product is for
+  decisions/               ADRs: one file per architecture decision, with an index
   _templates/              starting points; copy, never link
   modules/<module>/        one folder per roadmap module (platform, inventory, orders, …)
     README.md              overview: purpose, pieces, how they fit, links
@@ -43,6 +46,9 @@ A module folder is created by the first feature of that module. Folder names are
 
 ## Index
 
+- **Product:** [Overview](product/overview.md)
+- **Architecture:** [Architecture](architecture.md)
+- **Decisions:** [ADR index](decisions/README.md) · [ADR-1](decisions/ADR-001-orm-drizzle.md) · [ADR-2](decisions/ADR-002-one-location-per-order.md) · [ADR-3](decisions/ADR-003-guest-orders-and-customer-accounts.md) · [ADR-4](decisions/ADR-004-payment-providers.md) · [ADR-5](decisions/ADR-005-notification-channels.md) · [ADR-6](decisions/ADR-006-pickup-hold.md) · [ADR-7](decisions/ADR-007-deployment-target.md) · [ADR-8](decisions/ADR-008-delivery-zones.md) · [ADR-9](decisions/ADR-009-cart-module.md) · [ADR-10](decisions/ADR-010-monorepo.md) · [ADR-11](decisions/ADR-011-rustfs-local-s3.md) · [ADR-12](decisions/ADR-012-transactional-outbox.md) · [ADR-13](decisions/ADR-013-content-translations.md) · [ADR-14](decisions/ADR-014-admin-app.md)
 - **Platform:** [Overview](modules/platform/README.md) · [Monorepo](modules/platform/monorepo.md) · [Configuration](modules/platform/configuration.md) · [Localization](modules/platform/localization.md) · [Database](modules/platform/database.md) · [Outbox](modules/platform/outbox.md) · [API contract](modules/platform/api-contract.md) · [Observability](modules/platform/observability.md) · [Local infrastructure](modules/platform/local-infrastructure.md) · [Seed data](modules/platform/seed-data.md) · [Seed invariants](modules/platform/seed-invariants.md) · [Network settings](modules/platform/settings.md) · [Journal](modules/platform/journal.md)
 - **Identity:** [Overview](modules/identity/README.md) · [Sign-in and sessions](modules/identity/sessions.md) · [Roles, permissions and locations](modules/identity/roles.md) · [Journal](modules/identity/journal.md)
 - **Admin UI:** [Overview](modules/admin-ui/README.md) · [Sign in and out](modules/admin-ui/guides/sign-in.md) · [Read the documentation](modules/admin-ui/guides/docs.md) · [Manage staff](modules/admin-ui/guides/staff.md) · [Manage products](modules/catalog/guides/products.md) · [Manage categories](modules/catalog/guides/categories.md) · [Manage options](modules/catalog/guides/options.md) · [Set up bouquets](modules/catalog/guides/bouquets.md) · [Set prices](modules/catalog/guides/prices.md) · [Manage product photos](modules/catalog/guides/photos.md) · [Manage locations](modules/locations/guides/locations.md) · [Set up delivery zones](modules/fulfillment/guides/delivery-zones.md) · [Set up delivery slots](modules/fulfillment/guides/delivery-slots.md) · [See the stock](modules/inventory/guides/stock.md) · [Manage suppliers](modules/procurement/guides/suppliers.md) · [Receive goods](modules/procurement/guides/goods-receipts.md) · [Move goods between locations](modules/inventory/guides/transfers.md) · [Count the stock](modules/inventory/guides/counts.md) · [Write off goods](modules/inventory/guides/write-offs.md) · [Assemble bouquets](modules/inventory/guides/assemblies.md) · [Set the network settings](modules/platform/guides/owner-settings.md) · [Sell at the counter](modules/pos/guides/quick-sale.md) · [Cash shifts guide](modules/pos/guides/cash-shifts.md) · [Hand over a pickup order](modules/pos/guides/pickup-handover.md) · [Work the order queue](modules/pos/guides/order-queue.md) · [Journal](modules/admin-ui/journal.md)
@@ -83,7 +89,7 @@ audience: [developer] # roles the document is meant for
 | `journal`   | Problems: symptom, cause, fix, lesson                                | Append only — entries stay as written |
 | `process`   | How the team works                                                   | Yes                                   |
 
-`audience` values: `developer`, `owner`, `admin`, `florist`, `courier`, `customer` (roles from init.md §4.8 plus `developer` for technical documents). In the admin, the `owner` sees every document; any other role (`admin`, `florist`, `courier`) sees only documents that list it, so a document for administrators lists `admin` explicitly. `developer` documents are shown to the owner only. Invalid frontmatter (missing field, unknown `kind` or `audience` value) fails `pnpm docs:check`, the admin's unit tests and its build.
+`audience` values: `developer`, `owner`, `admin`, `florist`, `courier`, `customer` (staff roles from [Roles](modules/identity/roles.md) plus `developer` for technical documents). In the admin, the `owner` sees every document; any other role (`admin`, `florist`, `courier`) sees only documents that list it, so a document for administrators lists `admin` explicitly. `developer` documents are shown to the owner only. Invalid frontmatter (missing field, unknown `kind` or `audience` value) fails `pnpm docs:check`, the admin's unit tests and its build.
 
 > The repository is public. `audience` decides what is **shown** to whom, not what is secret. Never put secrets, credentials of real systems or personal data in `docs/`.
 
@@ -101,18 +107,19 @@ A journal is the memory of the project: it answers "why is this line here?" and 
 - **Lesson:** the rule that prevents it next time
 ```
 
-When a lesson becomes a rule for all code, also add it to the rules in [CLAUDE.md](../CLAUDE.md) or [init.md §8](../init.md).
+When a lesson becomes a rule for all code, also add it to the rules in [CLAUDE.md](../CLAUDE.md).
 
 ## When to write what
 
-| Change in a pull request                     | Documentation in the same pull request              |
-| -------------------------------------------- | --------------------------------------------------- |
-| New module                                   | `modules/<module>/README.md` and `journal.md`       |
-| New or changed behaviour, API, config, table | Update the module's reference                       |
-| New screen or procedure for staff            | `guides/<task>.md` for each role that performs it   |
-| Non-obvious problem solved                   | Journal entry                                       |
-| New environment variable                     | [Configuration](modules/platform/configuration.md)  |
-| New command or process                       | [CLAUDE.md](../CLAUDE.md) and the related reference |
+| Change in a pull request                     | Documentation in the same pull request                             |
+| -------------------------------------------- | ------------------------------------------------------------------ |
+| New module                                   | `modules/<module>/README.md` and `journal.md`                      |
+| New or changed behaviour, API, config, table | Update the module's reference                                      |
+| New screen or procedure for staff            | `guides/<task>.md` for each role that performs it                  |
+| Non-obvious problem solved                   | Journal entry                                                      |
+| New environment variable                     | [Configuration](modules/platform/configuration.md)                 |
+| New command or process                       | [CLAUDE.md](../CLAUDE.md) and the related reference                |
+| An architecture decision changes             | A new [ADR](decisions/README.md); the old one becomes `superseded` |
 
 ## Style
 
