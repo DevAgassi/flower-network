@@ -8,6 +8,7 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { DATABASE, type Database } from '../src/database/database.module.js';
 import { type StaffRole, users } from '../src/identity/identity.schema.js';
+import { permissionsOf } from '../src/identity/permissions.js';
 import { SessionStore } from '../src/identity/session.store.js';
 import { locations } from '../src/locations/locations.schema.js';
 import { LocationsService } from '../src/locations/locations.service.js';
@@ -127,27 +128,7 @@ describe('Roles, permissions and staff management (e2e)', () => {
       .expect(({ body }) =>
         expect(body).toMatchObject({
           role: 'admin',
-          permissions: [
-            'staff:read',
-            'staff:manage',
-            'locations:manage',
-            'catalog:manage',
-            'inventory:read',
-            'inventory:costs',
-            'inventory:write_off',
-            'inventory:assemble',
-            'inventory:count',
-            'inventory:transfer',
-            'inventory:transfer_close',
-            'procurement:read',
-            'procurement:manage',
-            'orders:read',
-            'orders:fulfil',
-            'orders:cancel',
-            'pos:sell',
-            'pos:shifts',
-            'promotions:manage',
-          ],
+          permissions: [...permissionsOf('admin')],
           locations: 'all',
         }),
       );
@@ -157,7 +138,7 @@ describe('Roles, permissions and staff management (e2e)', () => {
       .expect(({ body }) =>
         expect(body).toMatchObject({
           role: 'courier',
-          permissions: [],
+          permissions: [...permissionsOf('courier')],
           locations: [SHOP_A, SHOP_B].sort(),
         }),
       );

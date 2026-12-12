@@ -92,6 +92,7 @@ export class ProductsController {
     name: 'status',
     required: false,
     enum: productStatusSchema.options,
+    description: 'Only products in this status',
   })
   @ApiQuery({
     name: 'taxonId',

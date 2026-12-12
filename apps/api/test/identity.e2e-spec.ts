@@ -9,6 +9,7 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { DATABASE, type Database } from '../src/database/database.module.js';
 import { users } from '../src/identity/identity.schema.js';
+import { permissionsOf } from '../src/identity/permissions.js';
 import {
   SESSION_ABSOLUTE_TTL_SECONDS,
   SessionStore,
@@ -98,17 +99,7 @@ describe('Staff authentication (e2e)', () => {
       email: email.toLowerCase(),
       name: 'E2E Florist',
       role: 'florist',
-      permissions: [
-        'inventory:read',
-        'inventory:write_off',
-        'inventory:assemble',
-        'inventory:count',
-        'inventory:transfer',
-        'orders:read',
-        'orders:fulfil',
-        'pos:sell',
-        'pos:shifts',
-      ],
+      permissions: [...permissionsOf('florist')],
       locations: [],
       locale: null,
     });

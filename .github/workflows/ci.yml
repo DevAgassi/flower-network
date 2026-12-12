@@ -49,6 +49,9 @@ jobs:
       - name: Docs (links, frontmatter)
         run: pnpm docs:check
 
+      - name: Code rules (scripts/check-rules.mjs)
+        run: pnpm rules:check
+
       - name: Roadmap is valid
         env:
           GH_TOKEN: ${{ github.token }}

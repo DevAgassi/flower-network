@@ -57,7 +57,7 @@ sequenceDiagram
 
 ## `complete` needs a paid order
 
-`OrderTransitions.changeState` refuses `complete` of an order whose `payment_state` is not `paid` with `409` code `payment_required` (constant `PAYMENT_REQUIRED`). The check runs after the state machine check, so a wrong state is still `Cannot apply complete …`. It applies to every caller, also `POST /orders/{number}/transitions` ([Orders](../orders/orders.md#ordertransitions)). Before POS-05 an unpaid pickup order could be completed with no payment and stayed `pending` forever. Courier orders are always paid online before they are confirmed, so they are not affected.
+`OrderTransitions.changeState` refuses `complete` of an order whose `payment_state` is not `paid` with `409` code `payment_required` (constant `PAYMENT_REQUIRED`). The check runs after the state machine check, so a wrong state is still `Cannot apply complete …`. It applies to every caller, also `POST /orders/{number}/transitions` ([Orders](../orders/order-states.md#ordertransitions)). Before POS-05 an unpaid pickup order could be completed with no payment and stayed `pending` forever. Courier orders are always paid online before they are confirmed, so they are not affected.
 
 ## Idempotency
 
