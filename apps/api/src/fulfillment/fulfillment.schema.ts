@@ -248,7 +248,8 @@ export const deliverySchedule = pgTable(
 /**
  * A concrete delivery window of a store on a date (FUL-03). A row exists only
  * once the window is first booked or its capacity overridden; listing
- * computes the rest from the schedule. Never deleted.
+ * computes the rest from the schedule. Never deleted by the API (the seed
+ * removes the upcoming row it emptied when it backdates a booking).
  */
 export const deliverySlots = pgTable(
   'delivery_slots',

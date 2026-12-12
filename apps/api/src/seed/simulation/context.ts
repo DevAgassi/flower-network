@@ -3,6 +3,7 @@ import type { SeedProfile } from '../profiles.js';
 import type { Random } from '../random.js';
 import type { MasterData, StockableVariant } from '../seed-types.js';
 import type { SeedServices } from '../services.js';
+import type { OnlineState } from './online-orders.js';
 
 /** One simulated day. */
 export interface DayInfo {
@@ -39,6 +40,8 @@ export interface SimContext {
   /** Warehouse -> variant -> level it keeps (the served stores' levels x 1.5). */
   warehouseTargets: Map<string, Map<string, number>>;
   pendingCloses: PendingClose[];
+  /** Online orders of the run that are not finished yet (`online-orders.ts`). */
+  online: OnlineState;
   /** Documents created so far, for the progress line. */
   documents: number;
 }

@@ -5,12 +5,13 @@ import type { Database } from '../../database/database.module.js';
 import { posSaleRequestSchema } from '../../pos/pos.contract.js';
 import { backdateSale } from '../backdate.js';
 import type { StockGroup } from '../network-data.js';
+import type { SeedStore } from '../seed-types.js';
 import type { Random } from '../random.js';
 import type { SeedServices } from '../services.js';
 import { localTime, spread } from './clock.js';
 import type { DayInfo, SimContext } from './context.js';
 import { closeStoreShift, openStoreShift } from './shifts.js';
-import { readLocationStock } from './state.js';
+import { readLocationAvailable } from './state.js';
 
 const MINUTE_MS = 60_000;
 export const MAX_LINES = 3;
@@ -254,19 +255,38 @@ export function planSale(
   return lines.length || bouquets.length ? { lines, bouquets } : null;
 }
 
+/** One thing that happens at a store inside the sales window, at its business time. */
+export interface TimelineEvent {
+  at: Date;
+  run: () => Promise<void>;
+}
+
+/**
+ * Events other than counter sales that fall into a store's sales window
+ * (pickup handovers, courier dispatches and deliveries of online orders,
+ * `online-orders.ts`). Called after the store's shift is open.
+ */
+export type ExtraEvents = (store: SeedStore) => TimelineEvent[];
+
 /**
  * Counter sales (POS-01): each store makes `profile.salesPerStoreDay` sales
- * between 15:30 and 19:30 network time, planned from the stock in the
- * database, inside the store's cash shift (opened 08:30, closed 20:00, see
- * `shifts.ts`). Every sale goes through `PosSales.sell` as a florist of the
- * store (the same code as the HTTP route, one transaction: order, counter
+ * between 15:30 and 19:30 network time, planned from the available stock
+ * (`physical - reserved`, because online orders reserve stock from 11:00) in
+ * the database, inside the store's cash shift (opened 08:30, closed 20:00,
+ * see `shifts.ts`). Every sale goes through `PosSales.sell` as a florist of
+ * the store (the same code as the HTTP route, one transaction: order, counter
  * payment, `sell`), paid in cash or by card about 60/40, then backdated to
  * its sale time with `backdateSale`.
+ *
+ * A store's window is one timeline: the sales and the `extra` events are
+ * executed in the order of their business time, because the ledger of a stock
+ * key must stay in time order (a dispatch consumes stock like a sale does).
  */
 export async function runSales(
   ctx: SimContext,
   day: DayInfo,
   sellable: Sellable,
+  extra: ExtraEvents = () => [],
 ): Promise<void> {
   const random = ctx.random.fork(`day${day.index}:sales`);
   const { db, master, services, profile } = ctx;
@@ -279,58 +299,77 @@ export async function runSales(
   for (const [storeIndex, store] of master.stores.entries()) {
     // Every sale needs the store's open shift (POS-02): open at 08:30.
     const shift = await openStoreShift(ctx, day, store);
-    const stock = new Map(await readLocationStock(db, store.id));
+    const stock = await readLocationAvailable(db, store.id);
     const count = random.int(
       profile.salesPerStoreDay.min,
       profile.salesPerStoreDay.max,
     );
-    for (let n = 0; n < count; n++) {
-      const sale = planSale(
-        stock,
-        sellable,
-        (id) => ctx.variantById.get(id)?.popularity ?? 1,
-        (id) => ctx.variantById.get(id)?.group ?? 'flowers',
-        random,
-      );
-      if (!sale) break;
-      const price = (variantId: string) => sellable.prices.get(variantId)!;
-      const total =
-        sale.lines.reduce(
-          (sum, l) => sum + price(l.variantId) * BigInt(l.qty),
-          0n,
-        ) +
-        sale.bouquets.reduce(
-          (sum, b) =>
-            sum +
-            BigInt(b.qty) *
-              b.components.reduce(
-                (inner, c) => inner + price(c.variantId) * BigInt(c.qty),
-                0n,
-              ),
-          0n,
+    // Times first (spread over the window, with a random minute so ticks do
+    // not align), the plan of a sale when its turn comes.
+    const times = Array.from(
+      { length: count },
+      (_, n) =>
+        new Date(
+          spread(start, SALES_WINDOW_MS, n, count).getTime() +
+            random.int(0, 4) * MINUTE_MS +
+            n * 1000,
+        ),
+    );
+    let shelfEmpty = false;
+    const sales: TimelineEvent[] = times.map((at, n) => ({
+      at,
+      run: async () => {
+        if (shelfEmpty) return;
+        const sale = planSale(
+          stock,
+          sellable,
+          (id) => ctx.variantById.get(id)?.popularity ?? 1,
+          (id) => ctx.variantById.get(id)?.group ?? 'flowers',
+          random,
         );
-      const body = posSaleRequestSchema.parse({
-        locationId: store.id,
-        lines: sale.lines,
-        bouquets: sale.bouquets,
-        paymentMethod: random.chance(CASH_SHARE) ? 'pos_cash' : 'pos_card',
-        expectedTotal: total.toString(),
-      });
-      const cashier = store.florists[(day.index + n) % store.florists.length];
-      const { view } = await services.posSales.sell(
-        cashier,
-        randomUUID(),
-        body,
-      );
-      // Spread over the window, with a random minute so ticks do not align.
-      const at = new Date(
-        spread(start, SALES_WINDOW_MS, n, count).getTime() +
-          random.int(0, 4) * MINUTE_MS +
-          n * 1000,
-      );
-      await backdateSale(db, view.order.id, at);
-      ctx.documents++;
-    }
+        if (!sale) {
+          // A sale that ends early (the shelf is empty) is not made.
+          shelfEmpty = true;
+          return;
+        }
+        const price = (variantId: string) => sellable.prices.get(variantId)!;
+        const total =
+          sale.lines.reduce(
+            (sum, l) => sum + price(l.variantId) * BigInt(l.qty),
+            0n,
+          ) +
+          sale.bouquets.reduce(
+            (sum, b) =>
+              sum +
+              BigInt(b.qty) *
+                b.components.reduce(
+                  (inner, c) => inner + price(c.variantId) * BigInt(c.qty),
+                  0n,
+                ),
+            0n,
+          );
+        const body = posSaleRequestSchema.parse({
+          locationId: store.id,
+          lines: sale.lines,
+          bouquets: sale.bouquets,
+          paymentMethod: random.chance(CASH_SHARE) ? 'pos_cash' : 'pos_card',
+          expectedTotal: total.toString(),
+        });
+        const cashier = store.florists[(day.index + n) % store.florists.length];
+        const { view } = await services.posSales.sell(
+          cashier,
+          randomUUID(),
+          body,
+        );
+        await backdateSale(db, view.order.id, at);
+        ctx.documents++;
+      },
+    }));
+    // Array.prototype.sort is stable: events at the same instant keep their order.
+    const timeline = [...sales, ...extra(store)].sort(
+      (a, b) => a.at.getTime() - b.at.getTime(),
+    );
+    for (const event of timeline) await event.run();
     await closeStoreShift(
       ctx,
       day,

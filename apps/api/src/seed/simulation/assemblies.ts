@@ -8,7 +8,7 @@ import { createAssemblyRequestSchema } from '../../inventory/assemblies.contract
 import { backdateStep } from '../backdate.js';
 import { localTime } from './clock.js';
 import type { DayInfo, SimContext } from './context.js';
-import { readLocationStock } from './state.js';
+import { readLocationAvailable } from './state.js';
 
 const SECOND_MS = 1000;
 
@@ -105,7 +105,7 @@ export async function runAssemblies(
   const at = localTime(ctx.timeZone, day.date, 15);
   let sequence = 0;
   for (const store of master.stores) {
-    const stock = new Map(await readLocationStock(db, store.id));
+    const stock = await readLocationAvailable(db, store.id);
     const items = planAssembly(
       kits,
       ctx.kitTargets.get(store.id) ?? new Map(),

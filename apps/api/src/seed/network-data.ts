@@ -46,7 +46,7 @@ const WAREHOUSE_NAMES = [
   'Склад Південний',
 ];
 
-const STREETS = [
+export const STREETS = [
   'вул. Хрещатик',
   'вул. Саксаганського',
   'просп. Перемоги',

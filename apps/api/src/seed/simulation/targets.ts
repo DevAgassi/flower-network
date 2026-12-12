@@ -4,6 +4,7 @@ import type { MasterData, StockableVariant } from '../seed-types.js';
 import type { StockedKit } from './assemblies.js';
 import { DURABLE_GROUPS, DURABLE_PERIOD_DAYS } from './receipts.js';
 import {
+  type DemandProfile,
   dailyDemand,
   KIT_COVER_DAYS,
   kitDailyDemand,
@@ -25,10 +26,7 @@ export { STORE_COVER_DAYS, storeLevel };
 const MAX_PRUNE_ROUNDS = 10;
 
 /** Bouquets of one type a store keeps assembled: demand x `KIT_COVER_DAYS`. */
-export function kitTarget(
-  kitCount: number,
-  profile: Pick<SeedProfile, 'salesPerStoreDay'>,
-): number {
+export function kitTarget(kitCount: number, profile: DemandProfile): number {
   return Math.max(
     1,
     Math.ceil(kitDailyDemand(kitCount, profile) * KIT_COVER_DAYS),

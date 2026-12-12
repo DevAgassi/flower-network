@@ -44,6 +44,7 @@ const master = {
 const profile = {
   storeAssortment: { min: 3, max: 3 },
   salesPerStoreDay: { min: 10, max: 10 },
+  onlineOrdersPerStoreDay: { min: 0, max: 0 },
 } as SeedProfile;
 // 'hidden' has no price; 'comp' is not sellable but a kit component.
 const sellable = {
@@ -146,6 +147,25 @@ describe('buildTargets', () => {
     expect(t.warehouseTargets.get('w1')!.get('ribbon')!).toBeGreaterThan(
       Math.ceil(sum * 1.5),
     );
+  });
+});
+
+describe('online demand', () => {
+  const online = {
+    ...profile,
+    onlineOrdersPerStoreDay: { min: 4, max: 4 },
+  } as SeedProfile;
+
+  it('raises store levels and bouquet targets above the counter-only ones', () => {
+    const base = buildTargets(master, profile, new Random(1), sellable, kits);
+    const more = buildTargets(master, online, new Random(1), sellable, kits);
+    const sum = (t: typeof base) =>
+      [...t.storeTargets.values()].reduce(
+        (acc, levels) => acc + [...levels.values()].reduce((a, v) => a + v, 0),
+        0,
+      );
+    expect(sum(more)).toBeGreaterThan(sum(base));
+    expect(kitTarget(1, online)).toBeGreaterThanOrEqual(kitTarget(1, profile));
   });
 });
 

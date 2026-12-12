@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, lte } from 'drizzle-orm';
+import { and, eq, gt, inArray, lte, sql } from 'drizzle-orm';
 import type { Database } from '../../database/database.module.js';
 import {
   locationStocks,
@@ -37,6 +37,36 @@ export async function readStocks(
     byLocation.get(row.locationId)?.set(row.variantId, row.physicalQty);
   }
   return byLocation;
+}
+
+/**
+ * Variant -> available quantity (`physical - reserved`) of one location, rows
+ * with something available. Online orders reserve stock from 11:00 on:
+ * assemblies and counter sales plan from this, or they would take pieces a
+ * later handover or dispatch needs (`409 insufficient_stock`). A key can be
+ * reserved beyond its physical stock (a write-off of reserved pieces), hence
+ * only positive differences count.
+ */
+export async function readLocationAvailable(
+  db: Database,
+  locationId: string,
+): Promise<Map<string, number>> {
+  const rows = await db
+    .select({
+      variantId: locationStocks.variantId,
+      available: sql<number>`${locationStocks.physicalQty} - ${locationStocks.reservedQty}`,
+    })
+    .from(locationStocks)
+    .where(
+      and(
+        eq(locationStocks.locationId, locationId),
+        gt(
+          sql`${locationStocks.physicalQty} - ${locationStocks.reservedQty}`,
+          0,
+        ),
+      ),
+    );
+  return new Map(rows.map((r) => [r.variantId, r.available]));
 }
 
 /** Variant -> physical quantity of one location (rows with stock). */

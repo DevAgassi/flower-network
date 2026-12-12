@@ -9,6 +9,7 @@ import { Outbox } from '@nestjs/outbox';
 import { Registry } from '@prometheus-io/client';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
+import { CartModule } from '../cart/cart.module.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { FulfillmentModule } from '../fulfillment/fulfillment.module.js';
 import { AppConfigModule } from '../config/app-config.module.js';
@@ -21,6 +22,10 @@ import { SessionStore } from '../identity/session.store.js';
 import { UsersService } from '../identity/users.service.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { LocationsModule } from '../locations/locations.module.js';
+import { NOTIFICATIONS_REQUESTED_TOPIC } from '../notifications/notification-channel.js';
+import { ORDER_STATE_CHANGED_TOPIC } from '../orders/order-events.js';
+import { OrdersModule } from '../orders/orders.module.js';
+import { PaymentsModule } from '../payments/payments.module.js';
 import { PricingModule } from '../pricing/pricing.module.js';
 import { PosModule } from '../pos/pos.module.js';
 import { ProcurementModule } from '../procurement/procurement.module.js';
@@ -59,9 +64,22 @@ class SeedDatabaseModule implements OnApplicationShutdown {
 }
 
 /**
+ * Topics of the messages the seed discards: a simulated history must not send
+ * mail or push to the live POS feed. The order step that queues a mail has its
+ * notification rows written as sent (`backdateOrderStep`), which is what the
+ * history would show.
+ */
+const DISCARDED_TOPICS: ReadonlySet<string> = new Set([
+  ORDER_STATE_CHANGED_TOPIC,
+  NOTIFICATIONS_REQUESTED_TOPIC,
+]);
+
+/**
  * The seed has no outbox, but business modules inject `Outbox` (it is global
- * in the API). Only the photo delete path adds messages, and the seed never
- * deletes a photo (reset removes objects directly), so `add` throws.
+ * in the API). Online orders add `orders.state-changed` and notification
+ * messages: those two topics are discarded. Any other topic (the photo delete
+ * path, which the seed never takes) means an unexpected caller, so `add`
+ * throws.
  */
 @Global()
 @Module({
@@ -69,8 +87,11 @@ class SeedDatabaseModule implements OnApplicationShutdown {
     {
       provide: Outbox,
       useValue: {
-        add: () => {
-          throw new Error('The seed has no outbox');
+        add: (_tx: unknown, message: { topic: string }) => {
+          if (DISCARDED_TOPICS.has(message.topic)) return Promise.resolve();
+          throw new Error(
+            `The seed has no outbox (topic ${message.topic} was added)`,
+          );
         },
         notify: () => undefined,
       },
@@ -115,6 +136,9 @@ export class SeedModule {
         InventoryModule,
         ProcurementModule,
         PricingModule,
+        CartModule,
+        OrdersModule,
+        PaymentsModule,
         PosModule,
         SettingsModule,
       ],
