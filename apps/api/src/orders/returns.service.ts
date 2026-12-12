@@ -6,7 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
 import {
   DATABASE,
   type Database,
@@ -22,6 +22,7 @@ import { StateChanges } from '../state-changes/state-changes.service.js';
 import { OrderTransitions } from './order-transitions.service.js';
 import {
   type OrderRow,
+  orderAdjustments,
   orderItems,
   orders,
   type ReturnAuthorizationRow,
@@ -40,6 +41,7 @@ import {
   type ReturnOrderLine,
 } from './return-plan.js';
 import { nextReturnState } from './return-state-machine.js';
+import { returnedValue } from './returned-value.js';
 
 /** Code of the `409` for an order that has not been sold yet (or is closed). */
 export const ORDER_NOT_RETURNABLE = 'order_not_returnable';
@@ -418,6 +420,97 @@ export class ReturnsService {
       this.logger.log(`Return ${id} (RA-${ret.number}) cancelled`);
     }
     return this.view(this.db, ret);
+  }
+
+  /**
+   * What the customer paid for the goods of every received return of the
+   * order (PAY-03): the upper bound of `return` refunds. Runs in the caller's
+   * transaction, under the order's row lock. Counts the pieces of all
+   * decisions (`not_returned` too) and shares the order-level adjustments;
+   * see `returnedValue`.
+   */
+  async returnedValue(tx: Transaction, orderId: string): Promise<bigint> {
+    const lines = await tx
+      .select({
+        id: orderItems.id,
+        qty: orderItems.qty,
+        total: orderItems.total,
+      })
+      .from(orderItems)
+      .where(eq(orderItems.orderId, orderId))
+      .orderBy(asc(orderItems.id));
+    const [shared] = await tx
+      .select({
+        total: sql<string>`coalesce(sum(${orderAdjustments.amount}), 0)::text`,
+      })
+      .from(orderAdjustments)
+      .where(
+        and(
+          eq(orderAdjustments.orderId, orderId),
+          isNull(orderAdjustments.orderItemId),
+          isNull(orderAdjustments.shipmentId),
+        ),
+      );
+    const back = await tx
+      .select({
+        orderItemId: returnItems.orderItemId,
+        qty: sql<number>`sum(${returnItems.qty})::int`,
+      })
+      .from(returnItems)
+      .innerJoin(
+        returnAuthorizations,
+        eq(returnAuthorizations.id, returnItems.returnAuthorizationId),
+      )
+      .where(
+        and(
+          eq(returnAuthorizations.orderId, orderId),
+          eq(returnAuthorizations.state, 'received'),
+        ),
+      )
+      .groupBy(returnItems.orderItemId);
+    return returnedValue(
+      lines,
+      BigInt(shared!.total),
+      new Map(back.map((r) => [r.orderItemId, r.qty])),
+    );
+  }
+
+  /** Return numbers (`RA-<n>`'s `n`) by return id, for refund views (PAY-03). */
+  async numbersByIds(ids: readonly string[]): Promise<Map<string, number>> {
+    if (!ids.length) return new Map();
+    const rows = await this.db
+      .select({
+        id: returnAuthorizations.id,
+        number: returnAuthorizations.number,
+      })
+      .from(returnAuthorizations)
+      .where(inArray(returnAuthorizations.id, [...ids]));
+    return new Map(rows.map((r) => [r.id, r.number]));
+  }
+
+  /**
+   * The return a refund names (PAY-03), read in the caller's transaction:
+   * `null` when it does not exist. The caller checks the order and the state.
+   */
+  async findForRefund(
+    tx: Transaction,
+    returnId: string,
+  ): Promise<{
+    id: string;
+    number: number;
+    orderId: string;
+    state: ReturnAuthorizationState;
+  } | null> {
+    const [ret] = await tx
+      .select({
+        id: returnAuthorizations.id,
+        number: returnAuthorizations.number,
+        orderId: returnAuthorizations.orderId,
+        state: returnAuthorizations.state,
+      })
+      .from(returnAuthorizations)
+      .where(eq(returnAuthorizations.id, returnId));
+    return ret ?? null;
   }
 
   /**

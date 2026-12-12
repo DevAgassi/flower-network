@@ -45,7 +45,7 @@ Constraints and indexes:
 - `payments_settled`: `(state = 'pending') = (settled_at is null)`.
 - `payments_order_id_idx` on `order_id`.
 
-A settled payment is never changed again. Refunds will be separate rows (PAY-03). Any payment locks the network currency (`MoneySourceRegistry`, source `payments`).
+A settled payment is never changed again. Refunds are separate rows ([Refunds](refunds.md)). Any payment locks the network currency (`MoneySourceRegistry`, source `payments`).
 
 ## `PaymentProvider`
 
@@ -70,12 +70,14 @@ interface PaymentProvider {
   >;
   parseWebhook(request: { headers; body }): ParsedWebhook; // throws InvalidWebhookError
   fetchStatus?(paymentId: string): Promise<ProviderStatus>; // optional
+  refund?(input: RefundInput): Promise<ProviderRefundResult>; // optional (PAY-03)
 }
 ```
 
 - `ParsedWebhook`: `eventKey` (unique with the provider name), `paymentId` (null when unknown), the raw `status`, `outcome` (`completed`, `failed`, `pending` or `ignored`), `providerRef`, `amount`, `currency`, `reason?`, `payload` (stored as is).
 - `fetchStatus` is for reconciliation and is absent when the provider settles at once. It answers `completed` (with the `amount` and `currency` taken), `failed`, `pending` or `not_found`, and throws when the provider cannot be reached.
 - `expiresAt` is the order's payment deadline, so a provider session does not outlive the hold.
+- `refund` sends money back for a completed payment. `RefundInput`: `refundId`, `paymentId`, `providerRef`, `amount`, `currency`. It answers `completed` (with `providerRef`) or `failed` (with `reason`); **throwing means the outcome is unknown**, and the refund stays `pending`. It is absent when the provider cannot refund (`409 refund_unavailable`). See [Refunds](refunds.md#flows).
 
 ### Providers and the registry
 
@@ -145,13 +147,13 @@ The amount is the whole outstanding amount (the order total for a sale or an unp
 - `completed`: `OrderTransitions.recordPayment` (the payment is already stored as completed) has `OrderUpdater` recompute `payment_total`, applies `pay` once covered and confirms the order ([Orders](../orders/order-states.md#ordertransitions));
 - `failed`: logs the reason (`warn`) and `OrderTransitions.recordPaymentFailure` marks the order's payment `failed`.
 
-**One exception.** `completed` after `failed` is recorded, with a warning: the money was taken. It happens when the customer retried on LiqPay's page after a declined card, or when an attempt failed as `abandoned` was paid after all. `failed` never overrides `completed`. The order side allows `failed` → `paid`. A possible double charge (the customer also paid a newer attempt) shows as an overpayment; the refund is PAY-03.
+**One exception.** `completed` after `failed` is recorded, with a warning: the money was taken. It happens when the customer retried on LiqPay's page after a declined card, or when an attempt failed as `abandoned` was paid after all. `failed` never overrides `completed`. The order side allows `failed` → `paid`. A possible double charge (the customer also paid a newer attempt) shows as an overpayment, refunded with reason `overpayment` ([Refunds](refunds.md#reasons-and-limits)).
 
 **Why no deadlock.** `start` locks the order, then inserts a payment row; it never waits for an existing payment row lock. `settle` locks the payment row, then the order. Because `start` takes no payment-row lock, the two orders of locking cannot form a cycle.
 
 ### Late payment on a cancelled order
 
-If the provider completes a payment after the order was cancelled or expired, the payment is still recorded: the money was taken. `payment_total` grows, the order shows `cancelled` with `payment_state = paid`, and a warning is logged. The refund is PAY-03.
+If the provider completes a payment after the order was cancelled or expired, the payment is still recorded: the money was taken. `payment_total` grows, the order shows `cancelled` with `payment_state = paid`, and a warning is logged. The order appears in `GET /orders?refundDue=true` and is refunded with reason `order_cancelled` ([Refunds](refunds.md)).
 
 ## Webhooks
 
@@ -222,7 +224,7 @@ Tag `payments`. Code: [`payments.controller.ts`](../../../apps/api/src/payments/
 | One completion path, `settle`                      | locks the payment row and is idempotent; the webhook calls the same method (`settleIn`)                                                                                                                                                            |
 | The orders module writes the order                 | payments never update `orders`; `OrderTransitions.recordPayment` / `recordPaymentFailure`; `payment_total` is written by `OrderUpdater` (ORD-06), which reads the completed payments through `OrderPaymentTotals`, registered by `PaymentsService` |
 | The 15-minute hold is a DB deadline swept by cron  | `orders.payment_expires_at` + `PaymentExpiry`, same as `PickupExpiry`: no BullMQ yet, a lost queue cannot strand an expiry; the hold is a constant                                                                                                 |
-| A payment after cancellation is still recorded     | the money was taken: `cancelled` + `paid`, warning logged, refund in PAY-03; the provider session gets `expiresAt` = the deadline to keep this rare                                                                                                |
+| A payment after cancellation is still recorded     | the money was taken: `cancelled` + `paid`, warning logged, refunded later (PAY-03); the provider session gets `expiresAt` = the deadline to keep this rare                                                                                         |
 | Provider error → payment `failed`, `502`           | the customer can try again                                                                                                                                                                                                                         |
 | No new permission                                  | staff read payments with `orders:read` and location access                                                                                                                                                                                         |
 
@@ -247,5 +249,5 @@ The guest order token is part of LiqPay's `result_url`, so LiqPay sees it. The t
 ## Not done yet
 
 - monobank: PAY-04. WayForPay: PAY-05.
-- Refunds: PAY-03 ([#75](https://github.com/DevAgassi/flower-network/issues/75)). POS payments and payment at pickup: POS-01 / POS-05 (done).
+- Refunds by monobank and WayForPay: PAY-04, PAY-05. Other gaps: [Refunds](refunds.md#not-done-yet). POS payments and payment at pickup: POS-01 / POS-05 (done).
 - An admin screen for orders and payments; choosing the provider per location or in the admin.

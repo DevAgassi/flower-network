@@ -9,13 +9,14 @@ import { Outbox } from '@nestjs/outbox';
 import { eq } from 'drizzle-orm';
 import { StockReservations } from '../inventory/stock-reservations.service.js';
 import { LocationsService } from '../locations/locations.service.js';
-import type { Transaction } from '../database/database.module.js';
+import type { Database, Transaction } from '../database/database.module.js';
 import { ShipmentsService } from '../fulfillment/shipments.service.js';
 import {
   nextOrderState,
   nextPaymentState,
   type OrderEvent,
   type PaymentEvent,
+  refundEvent,
   SHIPMENT_EVENT_OF,
 } from './order-state-machine.js';
 import type { AppOutbox } from '../outbox/outbox.module.js';
@@ -107,8 +108,14 @@ export class OrderTransitions {
         'Only a paid counter sale can be sold at the counter',
       );
     }
-    if (event === 'complete' && order.paymentState !== 'paid') {
-      // POS-05: goods leave the store only for a paid order.
+    if (
+      event === 'complete' &&
+      order.paymentState !== 'paid' &&
+      order.paymentState !== 'partially_refunded'
+    ) {
+      // POS-05: goods leave the store only for a paid order. A partly
+      // refunded one (a return refund while it was still in delivery, PAY-03)
+      // was paid, too.
       throw new ConflictException({
         statusCode: 409,
         error: 'Conflict',
@@ -297,6 +304,68 @@ export class OrderTransitions {
   }
 
   /**
+   * Records money paid back for the order (PAY-03), in the caller's
+   * transaction, under the order's row lock: the refund must already be
+   * stored as completed. `OrderUpdater` recomputes `refund_total`; the net
+   * paid then decides the payment event (`refundEvent`): `refund`,
+   * `refund_partially` or none (a surplus went back, the order stays
+   * `paid`). Returns the order as it is after.
+   */
+  async recordRefund(
+    tx: Transaction,
+    orderId: string,
+    actor: TransitionActor,
+  ): Promise<OrderRow> {
+    const order = await this.lock(tx, orderId);
+    const updated = await this.updater.update(tx, orderId);
+    const event = refundEvent(updated);
+    if (!event) return updated;
+    const to = nextPaymentState(order.paymentState, event)!;
+    const [moved] = await tx
+      .update(orders)
+      .set({ paymentState: to })
+      .where(eq(orders.id, orderId))
+      .returning();
+    await this.record(
+      tx,
+      order,
+      'payment_state',
+      order.paymentState,
+      to,
+      event,
+      actor,
+    );
+    return moved!;
+  }
+
+  /**
+   * Locks the order with this number `FOR UPDATE` for a refund (PAY-03) and
+   * returns its row; `404` for an unknown number.
+   */
+  async lockForRefund(tx: Transaction, number: string): Promise<OrderRow> {
+    const [order] = await tx
+      .select()
+      .from(orders)
+      .where(eq(orders.number, number))
+      .for('update');
+    if (!order) throw new NotFoundException('Order not found');
+    return order;
+  }
+
+  /** The order with this number, read without a lock; `404` for an unknown number. */
+  async findByNumber(
+    db: Database | Transaction,
+    number: string,
+  ): Promise<OrderRow> {
+    const [order] = await db
+      .select()
+      .from(orders)
+      .where(eq(orders.number, number));
+    if (!order) throw new NotFoundException('Order not found');
+    return order;
+  }
+
+  /**
    * Locks the guest's order for starting an online payment (PAY-01) and
    * returns what is still owed. Concurrent starts of one order serialize on
    * this lock. `404` unknown token; `409` when the order does not await an
@@ -427,6 +496,7 @@ export class OrderTransitions {
 /** Fulfilment states nothing leaves; a payment there needs a refund. */
 const TERMINAL_STATES: ReadonlySet<OrderRow['state']> = new Set([
   'completed',
+  'returned',
   'cancelled',
   'pickup_expired',
 ]);

@@ -918,6 +918,8 @@ export class OrdersService implements OnModuleInit {
       cursor?: string;
       locationId?: string;
       state?: OrderState;
+      /** Only orders that still owe the customer money (PAY-03). */
+      refundDue?: boolean;
     },
   ): Promise<{ items: OrderRow[]; nextCursor: string | null }> {
     if (query.locationId) assertLocationAccess(user, query.locationId);
@@ -932,6 +934,20 @@ export class OrdersService implements OnModuleInit {
           query.state ? eq(orders.state, query.state) : undefined,
           query.locationId
             ? eq(orders.locationId, query.locationId)
+            : undefined,
+          // Cancelled or expired orders whose payment has not gone back in
+          // full, and any order paid for more than it costs net of refunds.
+          query.refundDue
+            ? or(
+                and(
+                  inArray(orders.state, ['cancelled', 'pickup_expired']),
+                  gt(orders.paymentTotal, orders.refundTotal),
+                ),
+                gt(
+                  sql`${orders.paymentTotal} - ${orders.refundTotal}`,
+                  orders.total,
+                ),
+              )
             : undefined,
           scope === 'all' ? undefined : inArray(orders.locationId, [...scope]),
           query.cursor ? lt(orders.id, query.cursor) : undefined,

@@ -9,6 +9,16 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+## 2026-12-12 · LiqPay refunds cannot be retried or checked (PAY-03)
+
+**Symptom.** A refund request to LiqPay that timed out left no way to tell whether the customer got the money. Asking again could pay twice, and marking it `failed` could make staff pay a second time.
+
+**Cause.** LiqPay's refund call has no idempotency key, and its status API does not report refunded amounts, so neither a retry nor a check can settle the question. Only an explicit error answer is a refusal; a timeout, an HTTP error, an unreadable body or an in-progress status says nothing.
+
+**Fix.** `LiqPayProvider.refund` throws on anything but a clear answer, and `RefundsService` leaves that refund `pending` (it counts against every limit) and answers `502 refund_outcome_unknown` with the refund id. A person checks the provider's merchant cabinet and resolves it once as completed or failed. There is no automatic retry and no automatic `failed`.
+
+**Lesson.** When an outside call that moves money can be neither repeated nor read back, an unknown outcome is its own state: keep the record, count it against the limits and hand the decision to a person. Never map "no answer" to success or to failure.
+
 ## 2026-12-12 · The spec named a single provider variable, a `refunds` table and `P…` numbers (PLT-14)
 
 **Symptom.** The design document described one `PAYMENT_PROVIDER` variable, a `refunds` table and a human-readable `P…` number for each payment. None of these exist in the code.

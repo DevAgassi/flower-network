@@ -26,6 +26,14 @@ export const apiErrorSchema = z
       description:
         'The expected cash in the drawer in minor units, set by the insufficient_cash conflict',
     }),
+    refundable: z.string().optional().meta({
+      description:
+        'What can still be refunded for the reason, in minor units, set by the refund_limit_exceeded conflict',
+    }),
+    refundId: z.uuid().optional().meta({
+      description:
+        'The refund left pending, set by the refund_outcome_unknown error: resolve it once the provider is checked',
+    }),
     items: z
       .array(
         z.object({

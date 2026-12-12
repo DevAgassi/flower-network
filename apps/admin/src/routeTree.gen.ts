@@ -22,6 +22,7 @@ import { Route as AppAuthedOptionTypesRouteImport } from './routes/_app/_authed/
 import { Route as AppAuthedPosRouteImport } from './routes/_app/_authed/pos'
 import { Route as AppAuthedProductsRouteImport } from './routes/_app/_authed/products'
 import { Route as AppAuthedPromotionsRouteImport } from './routes/_app/_authed/promotions'
+import { Route as AppAuthedRefundsRouteImport } from './routes/_app/_authed/refunds'
 import { Route as AppAuthedReturnsRouteImport } from './routes/_app/_authed/returns'
 import { Route as AppAuthedSettingsRouteImport } from './routes/_app/_authed/settings'
 import { Route as AppAuthedStaffRouteImport } from './routes/_app/_authed/staff'
@@ -51,6 +52,9 @@ import { Route as AppAuthedProductsNewRouteImport } from './routes/_app/_authed/
 import { Route as AppAuthedPromotionsIndexRouteImport } from './routes/_app/_authed/promotions/index'
 import { Route as AppAuthedPromotionsIdRouteImport } from './routes/_app/_authed/promotions/$id'
 import { Route as AppAuthedPromotionsNewRouteImport } from './routes/_app/_authed/promotions/new'
+import { Route as AppAuthedRefundsIndexRouteImport } from './routes/_app/_authed/refunds/index'
+import { Route as AppAuthedRefundsIdRouteImport } from './routes/_app/_authed/refunds/$id'
+import { Route as AppAuthedRefundsNewRouteImport } from './routes/_app/_authed/refunds/new'
 import { Route as AppAuthedReturnsIndexRouteImport } from './routes/_app/_authed/returns/index'
 import { Route as AppAuthedReturnsIdRouteImport } from './routes/_app/_authed/returns/$id'
 import { Route as AppAuthedReturnsNewRouteImport } from './routes/_app/_authed/returns/new'
@@ -136,6 +140,11 @@ const AppAuthedProductsRoute = AppAuthedProductsRouteImport.update({
 const AppAuthedPromotionsRoute = AppAuthedPromotionsRouteImport.update({
   id: '/promotions',
   path: '/promotions',
+  getParentRoute: () => AppAuthedRoute,
+} as any)
+const AppAuthedRefundsRoute = AppAuthedRefundsRouteImport.update({
+  id: '/refunds',
+  path: '/refunds',
   getParentRoute: () => AppAuthedRoute,
 } as any)
 const AppAuthedReturnsRoute = AppAuthedReturnsRouteImport.update({
@@ -288,6 +297,21 @@ const AppAuthedPromotionsNewRoute = AppAuthedPromotionsNewRouteImport.update({
   path: '/new',
   getParentRoute: () => AppAuthedPromotionsRoute,
 } as any)
+const AppAuthedRefundsIndexRoute = AppAuthedRefundsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppAuthedRefundsRoute,
+} as any)
+const AppAuthedRefundsIdRoute = AppAuthedRefundsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AppAuthedRefundsRoute,
+} as any)
+const AppAuthedRefundsNewRoute = AppAuthedRefundsNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppAuthedRefundsRoute,
+} as any)
 const AppAuthedReturnsIndexRoute = AppAuthedReturnsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -421,6 +445,7 @@ export interface FileRoutesByFullPath {
   '/pos': typeof AppAuthedPosRouteWithChildren
   '/products': typeof AppAuthedProductsRouteWithChildren
   '/promotions': typeof AppAuthedPromotionsRouteWithChildren
+  '/refunds': typeof AppAuthedRefundsRouteWithChildren
   '/returns': typeof AppAuthedReturnsRouteWithChildren
   '/settings': typeof AppAuthedSettingsRoute
   '/staff': typeof AppAuthedStaffRouteWithChildren
@@ -443,6 +468,8 @@ export interface FileRoutesByFullPath {
   '/products/new': typeof AppAuthedProductsNewRoute
   '/promotions/$id': typeof AppAuthedPromotionsIdRoute
   '/promotions/new': typeof AppAuthedPromotionsNewRoute
+  '/refunds/$id': typeof AppAuthedRefundsIdRoute
+  '/refunds/new': typeof AppAuthedRefundsNewRoute
   '/returns/$id': typeof AppAuthedReturnsIdRoute
   '/returns/new': typeof AppAuthedReturnsNewRoute
   '/staff/$id': typeof AppAuthedStaffIdRoute
@@ -463,6 +490,7 @@ export interface FileRoutesByFullPath {
   '/pos/': typeof AppAuthedPosIndexRoute
   '/products/': typeof AppAuthedProductsIndexRoute
   '/promotions/': typeof AppAuthedPromotionsIndexRoute
+  '/refunds/': typeof AppAuthedRefundsIndexRoute
   '/returns/': typeof AppAuthedReturnsIndexRoute
   '/staff/': typeof AppAuthedStaffIndexRoute
   '/stock-counts/': typeof AppAuthedStockCountsIndexRoute
@@ -492,6 +520,8 @@ export interface FileRoutesByTo {
   '/products/new': typeof AppAuthedProductsNewRoute
   '/promotions/$id': typeof AppAuthedPromotionsIdRoute
   '/promotions/new': typeof AppAuthedPromotionsNewRoute
+  '/refunds/$id': typeof AppAuthedRefundsIdRoute
+  '/refunds/new': typeof AppAuthedRefundsNewRoute
   '/returns/$id': typeof AppAuthedReturnsIdRoute
   '/returns/new': typeof AppAuthedReturnsNewRoute
   '/staff/$id': typeof AppAuthedStaffIdRoute
@@ -512,6 +542,7 @@ export interface FileRoutesByTo {
   '/pos': typeof AppAuthedPosIndexRoute
   '/products': typeof AppAuthedProductsIndexRoute
   '/promotions': typeof AppAuthedPromotionsIndexRoute
+  '/refunds': typeof AppAuthedRefundsIndexRoute
   '/returns': typeof AppAuthedReturnsIndexRoute
   '/staff': typeof AppAuthedStaffIndexRoute
   '/stock-counts': typeof AppAuthedStockCountsIndexRoute
@@ -537,6 +568,7 @@ export interface FileRoutesById {
   '/_app/_authed/pos': typeof AppAuthedPosRouteWithChildren
   '/_app/_authed/products': typeof AppAuthedProductsRouteWithChildren
   '/_app/_authed/promotions': typeof AppAuthedPromotionsRouteWithChildren
+  '/_app/_authed/refunds': typeof AppAuthedRefundsRouteWithChildren
   '/_app/_authed/returns': typeof AppAuthedReturnsRouteWithChildren
   '/_app/_authed/settings': typeof AppAuthedSettingsRoute
   '/_app/_authed/staff': typeof AppAuthedStaffRouteWithChildren
@@ -560,6 +592,8 @@ export interface FileRoutesById {
   '/_app/_authed/products/new': typeof AppAuthedProductsNewRoute
   '/_app/_authed/promotions/$id': typeof AppAuthedPromotionsIdRoute
   '/_app/_authed/promotions/new': typeof AppAuthedPromotionsNewRoute
+  '/_app/_authed/refunds/$id': typeof AppAuthedRefundsIdRoute
+  '/_app/_authed/refunds/new': typeof AppAuthedRefundsNewRoute
   '/_app/_authed/returns/$id': typeof AppAuthedReturnsIdRoute
   '/_app/_authed/returns/new': typeof AppAuthedReturnsNewRoute
   '/_app/_authed/staff/$id': typeof AppAuthedStaffIdRoute
@@ -580,6 +614,7 @@ export interface FileRoutesById {
   '/_app/_authed/pos/': typeof AppAuthedPosIndexRoute
   '/_app/_authed/products/': typeof AppAuthedProductsIndexRoute
   '/_app/_authed/promotions/': typeof AppAuthedPromotionsIndexRoute
+  '/_app/_authed/refunds/': typeof AppAuthedRefundsIndexRoute
   '/_app/_authed/returns/': typeof AppAuthedReturnsIndexRoute
   '/_app/_authed/staff/': typeof AppAuthedStaffIndexRoute
   '/_app/_authed/stock-counts/': typeof AppAuthedStockCountsIndexRoute
@@ -605,6 +640,7 @@ export interface FileRouteTypes {
     | '/pos'
     | '/products'
     | '/promotions'
+    | '/refunds'
     | '/returns'
     | '/settings'
     | '/staff'
@@ -627,6 +663,8 @@ export interface FileRouteTypes {
     | '/products/new'
     | '/promotions/$id'
     | '/promotions/new'
+    | '/refunds/$id'
+    | '/refunds/new'
     | '/returns/$id'
     | '/returns/new'
     | '/staff/$id'
@@ -647,6 +685,7 @@ export interface FileRouteTypes {
     | '/pos/'
     | '/products/'
     | '/promotions/'
+    | '/refunds/'
     | '/returns/'
     | '/staff/'
     | '/stock-counts/'
@@ -676,6 +715,8 @@ export interface FileRouteTypes {
     | '/products/new'
     | '/promotions/$id'
     | '/promotions/new'
+    | '/refunds/$id'
+    | '/refunds/new'
     | '/returns/$id'
     | '/returns/new'
     | '/staff/$id'
@@ -696,6 +737,7 @@ export interface FileRouteTypes {
     | '/pos'
     | '/products'
     | '/promotions'
+    | '/refunds'
     | '/returns'
     | '/staff'
     | '/stock-counts'
@@ -720,6 +762,7 @@ export interface FileRouteTypes {
     | '/_app/_authed/pos'
     | '/_app/_authed/products'
     | '/_app/_authed/promotions'
+    | '/_app/_authed/refunds'
     | '/_app/_authed/returns'
     | '/_app/_authed/settings'
     | '/_app/_authed/staff'
@@ -743,6 +786,8 @@ export interface FileRouteTypes {
     | '/_app/_authed/products/new'
     | '/_app/_authed/promotions/$id'
     | '/_app/_authed/promotions/new'
+    | '/_app/_authed/refunds/$id'
+    | '/_app/_authed/refunds/new'
     | '/_app/_authed/returns/$id'
     | '/_app/_authed/returns/new'
     | '/_app/_authed/staff/$id'
@@ -763,6 +808,7 @@ export interface FileRouteTypes {
     | '/_app/_authed/pos/'
     | '/_app/_authed/products/'
     | '/_app/_authed/promotions/'
+    | '/_app/_authed/refunds/'
     | '/_app/_authed/returns/'
     | '/_app/_authed/staff/'
     | '/_app/_authed/stock-counts/'
@@ -871,6 +917,13 @@ declare module '@tanstack/react-router' {
       path: '/promotions'
       fullPath: '/promotions'
       preLoaderRoute: typeof AppAuthedPromotionsRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
+    '/_app/_authed/refunds': {
+      id: '/_app/_authed/refunds'
+      path: '/refunds'
+      fullPath: '/refunds'
+      preLoaderRoute: typeof AppAuthedRefundsRouteImport
       parentRoute: typeof AppAuthedRoute
     }
     '/_app/_authed/returns': {
@@ -1075,6 +1128,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/promotions/new'
       preLoaderRoute: typeof AppAuthedPromotionsNewRouteImport
       parentRoute: typeof AppAuthedPromotionsRoute
+    }
+    '/_app/_authed/refunds/': {
+      id: '/_app/_authed/refunds/'
+      path: '/'
+      fullPath: '/refunds/'
+      preLoaderRoute: typeof AppAuthedRefundsIndexRouteImport
+      parentRoute: typeof AppAuthedRefundsRoute
+    }
+    '/_app/_authed/refunds/$id': {
+      id: '/_app/_authed/refunds/$id'
+      path: '/$id'
+      fullPath: '/refunds/$id'
+      preLoaderRoute: typeof AppAuthedRefundsIdRouteImport
+      parentRoute: typeof AppAuthedRefundsRoute
+    }
+    '/_app/_authed/refunds/new': {
+      id: '/_app/_authed/refunds/new'
+      path: '/new'
+      fullPath: '/refunds/new'
+      preLoaderRoute: typeof AppAuthedRefundsNewRouteImport
+      parentRoute: typeof AppAuthedRefundsRoute
     }
     '/_app/_authed/returns/': {
       id: '/_app/_authed/returns/'
@@ -1359,6 +1433,21 @@ const AppAuthedPromotionsRouteChildren: AppAuthedPromotionsRouteChildren = {
 const AppAuthedPromotionsRouteWithChildren =
   AppAuthedPromotionsRoute._addFileChildren(AppAuthedPromotionsRouteChildren)
 
+interface AppAuthedRefundsRouteChildren {
+  AppAuthedRefundsIdRoute: typeof AppAuthedRefundsIdRoute
+  AppAuthedRefundsNewRoute: typeof AppAuthedRefundsNewRoute
+  AppAuthedRefundsIndexRoute: typeof AppAuthedRefundsIndexRoute
+}
+
+const AppAuthedRefundsRouteChildren: AppAuthedRefundsRouteChildren = {
+  AppAuthedRefundsIdRoute: AppAuthedRefundsIdRoute,
+  AppAuthedRefundsNewRoute: AppAuthedRefundsNewRoute,
+  AppAuthedRefundsIndexRoute: AppAuthedRefundsIndexRoute,
+}
+
+const AppAuthedRefundsRouteWithChildren =
+  AppAuthedRefundsRoute._addFileChildren(AppAuthedRefundsRouteChildren)
+
 interface AppAuthedReturnsRouteChildren {
   AppAuthedReturnsIdRoute: typeof AppAuthedReturnsIdRoute
   AppAuthedReturnsNewRoute: typeof AppAuthedReturnsNewRoute
@@ -1488,6 +1577,7 @@ interface AppAuthedRouteChildren {
   AppAuthedPosRoute: typeof AppAuthedPosRouteWithChildren
   AppAuthedProductsRoute: typeof AppAuthedProductsRouteWithChildren
   AppAuthedPromotionsRoute: typeof AppAuthedPromotionsRouteWithChildren
+  AppAuthedRefundsRoute: typeof AppAuthedRefundsRouteWithChildren
   AppAuthedReturnsRoute: typeof AppAuthedReturnsRouteWithChildren
   AppAuthedSettingsRoute: typeof AppAuthedSettingsRoute
   AppAuthedStaffRoute: typeof AppAuthedStaffRouteWithChildren
@@ -1510,6 +1600,7 @@ const AppAuthedRouteChildren: AppAuthedRouteChildren = {
   AppAuthedPosRoute: AppAuthedPosRouteWithChildren,
   AppAuthedProductsRoute: AppAuthedProductsRouteWithChildren,
   AppAuthedPromotionsRoute: AppAuthedPromotionsRouteWithChildren,
+  AppAuthedRefundsRoute: AppAuthedRefundsRouteWithChildren,
   AppAuthedReturnsRoute: AppAuthedReturnsRouteWithChildren,
   AppAuthedSettingsRoute: AppAuthedSettingsRoute,
   AppAuthedStaffRoute: AppAuthedStaffRouteWithChildren,

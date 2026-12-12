@@ -6,6 +6,8 @@ import {
   useRouter,
 } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
+import { useQuery } from '@tanstack/react-query';
+import { useFormatMoney } from '@flower/i18n/react';
 import { useTranslations } from 'use-intl';
 import { ConfirmDialog } from '#/components/confirm-dialog';
 import {
@@ -15,11 +17,22 @@ import {
 } from '#/components/return-error';
 import { ReturnForm, type ReturnFormValues } from '#/components/return-form';
 import { ReturnStateBadge } from '#/components/return-state-badge';
+import { RefundStateBadge } from '#/components/refund-state-badge';
 import { ReturnView } from '#/components/return-view';
 import { Button } from '#/components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '#/components/ui/table';
+import { useCurrency } from '#/documents/currency';
 import { canAccessLocation } from '#/locations/accessible';
 import type { Failure } from '#/server/failure';
 import { listLocations } from '#/server/locations.functions';
+import { listRefunds } from '#/server/refunds.functions';
 import {
   cancelReturn,
   getOrderForReturn,
@@ -174,6 +187,16 @@ function ReturnDetail() {
       ) : (
         <ReturnView ret={ret} locationName={locationName} />
       )}
+      {ret.state === 'received' && (
+        <ReturnRefunds
+          returnId={ret.id}
+          orderNumber={ret.orderNumber}
+          canRefund={
+            me.permissions.includes('payments:refund') &&
+            canAccessLocation(me.locations, ret.locationId)
+          }
+        />
+      )}
       <ConfirmDialog
         open={confirm === 'receive'}
         onOpenChange={(open) => !open && setConfirm(null)}
@@ -194,5 +217,83 @@ function ReturnDetail() {
         onConfirm={() => void onConfirm('cancel')}
       />
     </div>
+  );
+}
+
+/** The refunds of a received return and the way to a new one (payments:refund). */
+function ReturnRefunds({
+  returnId,
+  orderNumber,
+  canRefund,
+}: {
+  returnId: string;
+  orderNumber: string;
+  canRefund: boolean;
+}) {
+  const t = useTranslations('returns.refunds');
+  const columns = useTranslations('refunds.columns');
+  const formatMoney = useFormatMoney();
+  const currency = useCurrency();
+  const list = useServerFn(listRefunds);
+  const refunds = useQuery({
+    queryKey: ['return-refunds', returnId],
+    queryFn: () => list({ data: { returnId, limit: 200 } }),
+  });
+  const items = refunds.data?.items ?? [];
+
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="return-refunds">
+      <div className="flex items-center gap-4">
+        <h2 id="return-refunds" className="text-lg font-medium">
+          {t('title')}
+        </h2>
+        {canRefund && (
+          <Button asChild variant="outline" size="sm">
+            <Link
+              to="/refunds/new"
+              search={{ order: orderNumber, return: returnId }}
+            >
+              {t('refund')}
+            </Link>
+          </Button>
+        )}
+      </div>
+      {refunds.isError ? (
+        <p className="text-destructive">{t('loadFailed')}</p>
+      ) : refunds.isPending ? null : items.length === 0 ? (
+        <p className="text-muted-foreground">{t('empty')}</p>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{columns('number')}</TableHead>
+              <TableHead className="text-right">{columns('amount')}</TableHead>
+              <TableHead>{columns('state')}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((refund) => (
+              <TableRow key={refund.id}>
+                <TableCell className="font-medium">
+                  <Link
+                    to="/refunds/$id"
+                    params={{ id: refund.id }}
+                    className="underline-offset-4 hover:underline"
+                  >
+                    {refund.number}
+                  </Link>
+                </TableCell>
+                <TableCell className="text-right">
+                  {formatMoney(refund.amount, currency)}
+                </TableCell>
+                <TableCell>
+                  <RefundStateBadge state={refund.state} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </section>
   );
 }

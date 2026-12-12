@@ -36,6 +36,7 @@
     "stockCounts": "Stock counts",
     "writeOffs": "Write-offs",
     "returns": "Returns",
+    "refunds": "Refunds",
     "pos": "POS",
     "posShifts": "Shifts",
     "assemblies": "Bouquet assembly",
@@ -75,6 +76,7 @@
       "stockCounts": "Count the shelf and bring the stock back in line.",
       "writeOffs": "Take wilted, damaged or lost pieces off stock with a reason.",
       "returns": "Goods that come back from an order: record them, then put them on the shelf or write them off.",
+      "refunds": "Money sent back to customers: refunds of returns, cancelled orders, double payments and complaints.",
       "pos": "Sell at the counter: build a ticket, take cash or card payment.",
       "posShifts": "Cash shifts of the stores: open, close, history and differences.",
       "assemblies": "Turn components into ready bouquets of a stocked kit.",
@@ -185,7 +187,15 @@
     "orderNotReturnable": "Only an order that is with the courier or completed can take a return.",
     "returnQtyExceeded": "More pieces than are still open for a return. The open quantity is shown on each line.",
     "notRestockable": "These lines cannot be put back on the shelf: only a stocked product can be restocked, not a kit or a custom bouquet.",
-    "noSaleRecord": "The sale of this order left no stock record for some lines, so they cannot be returned. Tell the owner: the data needs checking."
+    "noSaleRecord": "The sale of this order left no stock record for some lines, so they cannot be returned. Tell the owner: the data needs checking.",
+    "refundLimitExceeded": "The amount is above what can be refunded for this reason.",
+    "orderNotRefundable": "This order cannot be refunded now: it must be paid, and the reason must fit the order state.",
+    "paymentNotRefundable": "This payment cannot be refunded: it is not completed.",
+    "returnNotReceived": "The return is not received yet, or it belongs to another order.",
+    "refundUnavailable": "The provider of this payment cannot refund. Refund it in the provider's cabinet.",
+    "refundNotPending": "This refund is no longer pending: someone resolved it meanwhile.",
+    "refundKeyReused": "This request was already used for another refund. Fill the form again.",
+    "refundOutcomeUnknown": "The provider did not answer. The refund is pending: check it in the provider's cabinet, then resolve it here."
   },
   "products": {
     "title": "Products",
@@ -1206,6 +1216,146 @@
       "rejected": "The write-off was rejected. Check that the location is active, every product can hold stock and the chosen batches belong to the location."
     }
   },
+  "refunds": {
+    "title": "Refunds",
+    "add": "New refund",
+    "loadFailed": "The refunds could not be loaded.",
+    "empty": "No refunds yet.",
+    "emptyFiltered": "No refunds match these filters.",
+    "views": {
+      "all": "Refunds",
+      "due": "Refund due"
+    },
+    "filters": {
+      "state": "State",
+      "anyState": "Any state",
+      "location": "Location",
+      "anyLocation": "Any location",
+      "orderNumber": "Order number",
+      "orderNumberPlaceholder": "R123456789",
+      "orderNumberInvalid": "An order number is the letter R and nine digits.",
+      "apply": "Apply",
+      "clear": "Clear filters"
+    },
+    "columns": {
+      "number": "Number",
+      "order": "Order",
+      "amount": "Amount",
+      "reason": "Reason",
+      "method": "Method",
+      "state": "State",
+      "createdAt": "Created",
+      "orderState": "Order state",
+      "paymentState": "Payment state",
+      "paid": "Paid",
+      "refunded": "Refunded",
+      "total": "Total"
+    },
+    "states": {
+      "pending": "Pending",
+      "completed": "Completed",
+      "failed": "Failed"
+    },
+    "reasons": {
+      "return": "Returned goods",
+      "order_cancelled": "Order cancelled",
+      "overpayment": "Overpayment",
+      "compensation": "Compensation"
+    },
+    "methods": {
+      "online_card": "Online card",
+      "pos_cash": "Counter cash",
+      "pos_card": "Counter card"
+    },
+    "paymentStates": {
+      "pending": "Awaiting payment",
+      "paid": "Paid",
+      "failed": "Payment failed",
+      "refunded": "Refunded",
+      "partially_refunded": "Partially refunded"
+    },
+    "due": {
+      "empty": "No order is waiting for a refund.",
+      "loadFailed": "The orders could not be loaded.",
+      "refund": "Refund"
+    },
+    "error": {
+      "refundable": "At most {amount} can be refunded.",
+      "openPending": "Open the pending refund"
+    },
+    "amountProblems": {
+      "invalid": "Enter an amount as a number, for example 120.50.",
+      "tooLarge": "This amount is too large.",
+      "zero": "The amount must be more than zero.",
+      "overLimit": "The amount is above what can be refunded for this reason."
+    },
+    "create": {
+      "title": "New refund",
+      "description": "Enter the number of the order, pick the payment to pay back and the reason. The money goes back the way it came.",
+      "orderNumber": "Order number",
+      "orderNumberPlaceholder": "R123456789",
+      "find": "Find order",
+      "invalid": "An order number is the letter R and nine digits.",
+      "unknown": "There is no order with this number.",
+      "loadFailed": "The order could not be loaded.",
+      "noPayments": "This order has no payments.",
+      "nothingToRefund": "Nothing is left to refund on this order.",
+      "payments": {
+        "method": "Method",
+        "provider": "Provider",
+        "amount": "Paid",
+        "refunded": "Refunded",
+        "refundable": "Can be refunded"
+      },
+      "payment": "Payment",
+      "paymentOption": "{method}, {provider}: {refundable} left",
+      "hints": {
+        "pos_cash": "Cash leaves the drawer of the store's open shift.",
+        "pos_card": "Refund on the shop's card terminal.",
+        "online_card": "The money goes back to the customer's card through {provider}."
+      },
+      "reason": "Reason",
+      "noReason": "No reason allows a refund of this payment now.",
+      "return": "Received return",
+      "returnPlaceholder": "Choose a return",
+      "noReturns": "This order has no received return.",
+      "amount": "Amount",
+      "atMost": "At most {amount}",
+      "note": "Note",
+      "noteRequired": "Note (required for compensation)",
+      "problems": {
+        "return": "Choose the received return.",
+        "note": "Write a note of up to 500 characters: compensation needs one."
+      },
+      "lost": "The answer was lost. Press the button again: the same request is sent and the money cannot go back twice.",
+      "submit": "Refund",
+      "sending": "Refunding..."
+    },
+    "detail": {
+      "location": "Store",
+      "return": "Return",
+      "note": "Note",
+      "failureReason": "Failure reason",
+      "resolutionNote": "Resolution note",
+      "createdBy": "Created by",
+      "resolvedBy": "Resolved by",
+      "settledAt": "Settled",
+      "pendingHint": "The provider did not answer, so the money may or may not have gone back. This refund counts against the limits until it is resolved."
+    },
+    "resolve": {
+      "title": "Resolve the refund",
+      "hint": "Check the refund in the provider's cabinet first, then record what you found. This works once.",
+      "outcome": "What the provider did",
+      "outcomes": {
+        "completed": "The money went back",
+        "failed": "The money did not go back"
+      },
+      "note": "Note",
+      "noteMissing": "Write a note: say what you checked.",
+      "providerRef": "Provider reference (optional)",
+      "submit": "Resolve"
+    }
+  },
   "returns": {
     "title": "Returns",
     "add": "New return",
@@ -1298,6 +1448,12 @@
       "cancelTitle": "Cancel {number}?",
       "cancelDescription": "The return is dropped and no stock moves.",
       "saveBeforeReceive": "Save the changes before receiving."
+    },
+    "refunds": {
+      "title": "Refunds",
+      "refund": "Refund",
+      "empty": "No refunds for this return yet.",
+      "loadFailed": "The refunds could not be loaded."
     },
     "view": {
       "order": "Order",
@@ -1641,7 +1797,8 @@
     "kinds": {
       "payment": "Payment",
       "cash_in": "Cash in",
-      "cash_out": "Cash out"
+      "cash_out": "Cash out",
+      "refund": "Refund"
     },
     "methods": {
       "cash": "Cash",
@@ -1667,7 +1824,10 @@
       "short": "shortage",
       "surplus": "surplus",
       "even": "no difference",
-      "note": "Note"
+      "note": "Note",
+      "cashRefunds": "Cash refunds",
+      "cardRefunds": "Card refunds",
+      "refunds": "{count, plural, one {# refund} other {# refunds}}"
     },
     "bar": {
       "title": "Cash shift",

@@ -400,6 +400,139 @@ describe('Seed generator (e2e)', () => {
       ).toContain('returns_only_of_sold_orders');
     });
 
+    it('a refund larger than its payment', async () => {
+      expect(
+        await violatedBy(sql`
+          update refunds set amount = amount + (
+            select p.amount from payments p where p.id = refunds.payment_id)
+          where id = (select id from refunds where state = 'completed' limit 1)
+        `),
+      ).toContain('refunds_within_payment');
+    });
+
+    it('an order whose refund_total forgot a refund', async () => {
+      expect(
+        await violatedBy(sql`
+          update orders set refund_total = 0
+          where id = (select order_id from refunds where state = 'completed' limit 1)
+        `),
+      ).toContain('order_refund_total_matches');
+    });
+
+    it('a partly refunded order marked refunded', async () => {
+      expect(
+        await violatedBy(sql`
+          update orders set payment_state = 'refunded'
+          where id = (select id from orders
+            where payment_state = 'partially_refunded' limit 1)
+        `),
+      ).toContain('payment_state_matches_refunds');
+    });
+
+    it('a return refund above the value of the returned goods', async () => {
+      expect(
+        await violatedBy(sql`
+          update refunds set amount = amount * 1000
+          where id = (select id from refunds where reason = 'return' limit 1)
+        `),
+      ).toContain('return_refunds_within_returned_value');
+    });
+
+    it('a counter refund without its cash operation', async () => {
+      expect(
+        await violatedBy(sql`
+          delete from cash_operations
+          where id = (select id from cash_operations where kind::text = 'refund' limit 1)
+        `),
+      ).toContain('pos_refunds_have_cash_operation');
+    });
+
+    it('a refund operation with another amount than its refund', async () => {
+      expect(
+        await violatedBy(sql`
+          update cash_operations set amount = amount + 1
+          where id = (select id from cash_operations where kind::text = 'refund' limit 1)
+        `),
+      ).toContain('pos_refunds_have_cash_operation');
+    });
+
+    it('a refund operation with another method than its payment', async () => {
+      expect(
+        await violatedBy(sql`
+          update cash_operations set method = 'card'
+          where id = (
+            select id from cash_operations
+            where kind::text = 'refund' and method = 'cash' limit 1)
+        `),
+      ).toContain('pos_refunds_have_cash_operation');
+    });
+
+    it('a refund operation of an order of another store', async () => {
+      expect(
+        await violatedBy(sql`
+          update cash_operations set order_id = (
+            select o2.id from orders o2
+            where o2.location_id <> (
+              select o1.location_id from orders o1 where o1.id = cash_operations.order_id)
+            limit 1)
+          where id = (select id from cash_operations where kind::text = 'refund' limit 1)
+        `),
+      ).toContain('pos_refunds_have_cash_operation');
+    });
+
+    it('a refund operation in a shift of another store', async () => {
+      expect(
+        await violatedBy(sql`
+          update cash_operations set shift_id = (
+            select s2.id from cash_shifts s2
+            where s2.location_id <> (
+              select s1.location_id from cash_shifts s1 where s1.id = cash_operations.shift_id)
+            limit 1)
+          where id = (select id from cash_operations where kind::text = 'refund' limit 1)
+        `),
+      ).toContain('pos_refunds_have_cash_operation');
+    });
+
+    it('a cash refund that takes the expected cash of a shift below zero', async () => {
+      expect(
+        await violatedBy(sql`
+          update cash_operations set amount = amount + 1000000000
+          where id = (
+            select id from cash_operations
+            where kind::text = 'refund' and method = 'cash' limit 1)
+        `),
+      ).toContain('shift_expected_cash_never_negative');
+    });
+
+    it('a refunded cancelled order with a late payment on top is not a violation', async () => {
+      const violated = await violatedBy(sql`
+        update orders set state = 'cancelled', payment_total = payment_total + 500
+        where id = (select id from orders where payment_state = 'refunded' limit 1)
+      `);
+      expect(violated).not.toContain('payment_state_matches_refunds');
+    });
+
+    it('a refunded completed order paid more than it got back', async () => {
+      expect(
+        await violatedBy(sql`
+          update orders set state = 'completed', payment_total = payment_total + 500
+          where id = (select id from orders where payment_state = 'refunded' limit 1)
+        `),
+      ).toContain('payment_state_matches_refunds');
+    });
+
+    it('a closed shift that ignores a cash refund', async () => {
+      expect(
+        await violatedBy(sql`
+          update cash_operations set amount = amount + 1
+          where id = (select c.id from cash_operations c
+            join cash_shifts s on s.id = c.shift_id
+            where c.kind::text = 'refund' and c.method = 'cash'
+              and s.closed_at is not null limit 1)
+        `),
+      ).toContain('closed_shift_expected_cash_adds_up');
+    });
+
     it('leaves the data valid after the rollbacks', async () => {
       const failed = (await checkInvariants(db)).filter(
         (r) => r.violations > 0,

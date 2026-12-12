@@ -105,3 +105,30 @@ export const nextPaymentState = (
     current,
     event,
   );
+
+/**
+ * The payment event a completed refund leads to (PAY-03), from the order's
+ * amounts after `OrderUpdater` recomputed them. Net paid = `paymentTotal -
+ * refundTotal`:
+ * - nothing left (`<= 0`): `refund`;
+ * - less than the order costs: `refund_partially` (goods returned,
+ *   compensation, part of a cancelled order's money);
+ * - still covering the total: `null`, the order stays `paid` (a surplus
+ *   was returned).
+ *
+ * `null` too when the event would not move the state (already
+ * `partially_refunded`) or is not allowed from it.
+ */
+export function refundEvent(order: {
+  paymentState: OrderPaymentState;
+  total: bigint;
+  paymentTotal: bigint;
+  refundTotal: bigint;
+}): PaymentEvent | null {
+  const net = order.paymentTotal - order.refundTotal;
+  const event: PaymentEvent | null =
+    net <= 0n ? 'refund' : net < order.total ? 'refund_partially' : null;
+  if (!event) return null;
+  const to = nextPaymentState(order.paymentState, event);
+  return to && to !== order.paymentState ? event : null;
+}

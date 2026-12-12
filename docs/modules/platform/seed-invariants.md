@@ -42,26 +42,31 @@ The time checks tolerate 60 seconds of clock skew: PostgreSQL's `now()` and Node
 - `reserved_qty_matches_reservations` — `location_stocks.reserved_qty` equals the sum of the active reservations of its key
 - `no_active_reservation_of_closed_order` — no active reservation belongs to an order that is completed, returned, cancelled, expired or already with the courier
 - `order_payment_total_matches_payments` — `orders.payment_total` equals the sum of the order's completed payments
-- `online_orders_past_placed_are_paid` — an online order that is not `placed`, `cancelled` or `pickup_expired` has `payment_state = paid`
-- `pos_orders_are_completed_sales` — a `pos` order is `completed` (or `returned` later) and `paid` in full by a `pos` payment, has its sale key and no contact (POS-01)
+- `online_orders_past_placed_are_paid` — an online order that is not `placed`, `cancelled` or `pickup_expired` has `payment_state = paid`, or `partially_refunded` / `refunded` after a refund (PAY-01, PAY-03)
+- `pos_orders_are_completed_sales` — a `pos` order is `completed` (or `returned` later) and `paid` in full by a `pos` payment, has its sale key and no contact (POS-01); a refund may have moved its payment state to `partially_refunded` or `refunded`
 - `sale_movements_match_order_channel` — a `sale_pos` movement comes from a `pos` order and a `sale_online` one from an `online` order (POS-01)
 - `custom_bouquet_lines_match_components` — a `custom_bouquet` line has at least one component and `unit_price` equal to the sum of component `unit_price x qty`; a `variant` line has none (POS-04)
 - `custom_bouquets_only_at_pos` — `custom_bouquet` lines belong to `pos` orders only (POS-04)
 - `custom_bouquet_movements_match_components` — a sold bouquet line consumed its components x line qty per variant, and the `sale_pos` movements of its order equal the consumed reservations (POS-04)
 - `pos_payments_have_cash_operation` — every counter payment has exactly one `payment` operation of its amount and method in a shift of the order's store, and every payment operation has such a payment (POS-02)
 - `cash_operations_inside_shift` — a cash operation lies between the open and the close of its shift (POS-02)
-- `closed_shift_expected_cash_adds_up` — a closed shift's `expected_cash` is opening cash + cash payments + cash in - cash out (POS-02)
-- `shift_expected_cash_never_negative` — the running expected cash of a shift never goes below zero (POS-02)
-- `completed_orders_are_paid` — a `completed` or `returned` order has `payment_state = paid` and `payment_total >= total` (POS-05)
+- `closed_shift_expected_cash_adds_up` — a closed shift's `expected_cash` is opening cash + cash payments + cash in - cash out - cash refunds (POS-02, PAY-03)
+- `shift_expected_cash_never_negative` — the running expected cash of a shift never goes below zero; a cash refund counts as money out (POS-02, PAY-03)
+- `completed_orders_are_paid` — a `completed` or `returned` order was paid (`payment_state` is `paid`, or `partially_refunded` / `refunded` after a refund) and has `payment_total >= total`: the goods leave only for a paid order (POS-05, PAY-03)
 - `counter_payments_on_in_store_orders` — a `pos_cash` / `pos_card` payment belongs to an `in_store` order, a counter sale or an in-store pickup (POS-05)
 - `online_orders_have_contact` — an `online` order has the name and phone of its buyer (POS-01)
 - `payment_deadline_only_while_awaiting_payment` — `orders.payment_expires_at` is set exactly for online orders whose payment is `pending` or `failed`
 - `order_payment_method_fits_shipment` — a courier order is paid online, and an `in_store` order has no `online_card` payment
+- `refunds_within_payment` — a refund belongs to a completed payment of its own order, store and provider, and the pending and completed refunds of a payment add up to at most its amount (PAY-03)
+- `order_refund_total_matches` — `orders.refund_total` equals the sum of the order's completed refunds (PAY-03)
+- `payment_state_matches_refunds` — `refunded` when the completed refunds equal everything paid, `partially_refunded` while some of it is refunded and some is not; a refunded cancelled or expired order may hold a late payment on top, listed by `GET /orders?refundDue=true` (PAY-03)
+- `return_refunds_within_returned_value` — the pending and completed `return` refunds of an order add up to at most the value of the goods in its received returns (as `returnedValue` computes it), and each points at a received return of the same order (PAY-03)
+- `pos_refunds_have_cash_operation` — a completed refund of a counter payment has exactly one `refund` operation of its amount and method in a shift of the order's store, and every refund operation has such a refund (PAY-03)
 - `order_totals_match_rows` — order totals equal the sums of the order items and adjustments, and an item's `adjustment_total` equals the sum of its own adjustments (ORD-06)
 - `active_redemption_has_promotion_adjustment` — every redemption not released has an order with a `promotion` adjustment whose `source_id` is its promotion
 - `promotion_adjustments_have_one_redemption` — an order with `promotion` adjustments has exactly one redemption of that promotion
 - `redemption_released_with_order` — a redemption is released exactly when its order is cancelled or expired
-- `state_changes_match_current` — every order (`state`, `payment_state`), payment, shipment and return has history, and its latest `next_state` equals the current column
+- `state_changes_match_current` — every order (`state`, `payment_state`), payment, shipment, return and refund has history, and its latest `next_state` equals the current column
 - `state_changes_chain_continuous` — the first row of each entity and field has `previous_state` null; every next row's `previous_state` equals the prior `next_state`
 - `settings_single_row` — exactly one `settings` row exists
 - `settings_valid` — the currency and country are well-formed and the time zone is known to PostgreSQL

@@ -1,6 +1,7 @@
 import type { ApiSchemas } from '@flower/api-client';
 import {
   ArrowLeftRight,
+  Banknote,
   BookOpen,
   Boxes,
   ClipboardCheck,
@@ -39,6 +40,7 @@ export interface NavItem {
     | '/stock-counts'
     | '/write-offs'
     | '/returns'
+    | '/refunds'
     | '/assemblies'
     | '/goods-receipts'
     | '/suppliers'
@@ -60,6 +62,7 @@ export interface NavItem {
     | 'stockCounts'
     | 'writeOffs'
     | 'returns'
+    | 'refunds'
     | 'assemblies'
     | 'goodsReceipts'
     | 'suppliers'
@@ -80,6 +83,7 @@ export interface NavItem {
     | 'descriptions.stockCounts'
     | 'descriptions.writeOffs'
     | 'descriptions.returns'
+    | 'descriptions.refunds'
     | 'descriptions.assemblies'
     | 'descriptions.goodsReceipts'
     | 'descriptions.suppliers'
@@ -193,6 +197,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: Undo2,
     permission: 'orders:read',
     guide: 'modules/orders/guides/returns',
+  },
+  {
+    to: '/refunds',
+    labelKey: 'refunds',
+    descriptionKey: 'descriptions.refunds',
+    icon: Banknote,
+    permission: 'orders:read',
+    guide: 'modules/payments/guides/refunds',
   },
   {
     to: '/assemblies',

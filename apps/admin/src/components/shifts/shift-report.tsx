@@ -31,6 +31,16 @@ export function ShiftReport({ shift }: { shift: CashShift }) {
       />
       <Row label={t('cashIn')} value={money(summary.cashIn)} />
       <Row label={t('cashOut')} value={money(summary.cashOut)} />
+      <Row
+        label={t('cashRefunds')}
+        detail={t('refunds', { count: summary.cashRefunds.count })}
+        value={money(summary.cashRefunds.amount)}
+      />
+      <Row
+        label={t('cardRefunds')}
+        detail={t('refunds', { count: summary.cardRefunds.count })}
+        value={money(summary.cardRefunds.amount)}
+      />
       <Row label={t('expected')} value={money(summary.expectedCash)} strong />
       {shift.countedCash !== null && (
         <Row label={t('counted')} value={money(shift.countedCash)} strong />
