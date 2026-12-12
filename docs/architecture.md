@@ -103,7 +103,7 @@ Each module is a folder in `apps/api/src/` with its docs in `docs/modules/<modul
 | `fiscal`        | tax-register interface and a stub. Planned: FSC-01 ([#73](https://github.com/DevAgassi/flower-network/issues/73))                                                                                                                                                        |
 | `analytics`     | materialized views, rollup tables, owner dashboard. Planned: ANL-01 to ANL-03 ([#76](https://github.com/DevAgassi/flower-network/issues/76), [#77](https://github.com/DevAgassi/flower-network/issues/77), [#78](https://github.com/DevAgassi/flower-network/issues/78)) |
 
-Supporting folders in `apps/api/src/` that are not business modules: `settings` ([docs](modules/platform/settings.md)), `i18n` ([docs](modules/platform/localization.md)), `state-changes` (history of order, payment and shipment transitions), `storage` (S3), `storefront` ([docs](modules/storefront/README.md)), `observability`, `openapi`, `health`, `database`, `outbox`, `redis` and `config`. Refunds and returns are planned (PAY-03 [#75](https://github.com/DevAgassi/flower-network/issues/75), ORD-04 [#74](https://github.com/DevAgassi/flower-network/issues/74)); customer addresses are planned in IAM-06 ([#184](https://github.com/DevAgassi/flower-network/issues/184)).
+Supporting folders in `apps/api/src/` that are not business modules: `settings` ([docs](modules/platform/settings.md)), `i18n` ([docs](modules/platform/localization.md)), `state-changes` (history of order, payment, shipment and return transitions), `storage` (S3), `storefront` ([docs](modules/storefront/README.md)), `observability`, `openapi`, `health`, `database`, `outbox`, `redis` and `config`. Returns are built ([Returns](modules/orders/returns.md)), refunds are planned (PAY-03 [#75](https://github.com/DevAgassi/flower-network/issues/75)); customer addresses are planned in IAM-06 ([#184](https://github.com/DevAgassi/flower-network/issues/184)).
 
 ## Analytics
 
@@ -130,7 +130,7 @@ The relational model takes the architecture of **Spree Commerce**, an industry s
 | `promotions`, rules, actions, codes                                         | [Promotions](modules/pricing/promotions.md)                                                                |
 | `shipments` with a shipping location, `shipping_rates` with a selected rate | [Shipments](modules/fulfillment/shipments.md)                                                              |
 | `payments`, `refunds`, provider response log                                | [Payments](modules/payments/payments.md); refunds planned, PAY-03                                          |
-| Returns: `return_authorizations`, `return_items`, `refunds`, reason lists   | Planned: ORD-04 ([#74](https://github.com/DevAgassi/flower-network/issues/74))                             |
+| Returns: `return_authorizations`, `return_items`, `refunds`, reason lists   | [Returns](modules/orders/returns.md); refunds planned, PAY-03                                              |
 | `deleted_at` (soft delete), `public_metadata` / `private_metadata`          | [Conventions](modules/platform/database.md#conventions)                                                    |
 
 **Not taken**

@@ -146,5 +146,5 @@ All routes also answer `401` without a session. Owner, admin and florist hold `i
 - POS screens. The admin screen is done (ADM-07, [guide](guides/write-offs.md)).
 - Reversing a posted write-off, approval workflow, per-role limits.
 - Photos of spoiled flowers; automatic write-offs of expired batches.
-- Write-offs from returns (ORD-04 writes `write_off` movements with `source = return` itself).
+- Write-offs from returns are done: a `write_off` item of a [return](../orders/returns.md#decisions-per-item) posts a `write_off` movement with `source = return` itself, not a write-off document.
 - Waste analytics (ANL-01).

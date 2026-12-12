@@ -18,13 +18,15 @@ import { OrdersController } from './orders.controller.js';
 import { OrdersService } from './orders.service.js';
 import { PaymentExpiry } from './payment-expiry.service.js';
 import { PickupExpiry } from './pickup-expiry.service.js';
+import { ReturnsController } from './returns.controller.js';
+import { ReturnsService } from './returns.service.js';
 
 /**
  * Orders: placing a cart as an order with a snapshot, the guest view and
  * staff reads (ORD-01); state machines and `OrderTransitions` (ORD-02), which
  * also move the order's shipment (FUL-01); the delivery cost of the
  * shipment's zone (FUL-02); stock reservations and the pickup expiry
- * sweep (ORD-03); the payment deadline sweep (PAY-01). `OrderUpdater` (ORD-06) recomputes the order's amounts.
+ * sweep (ORD-03); the payment deadline sweep (PAY-01); returns (ORD-04). `OrderUpdater` (ORD-06) recomputes the order's amounts.
  */
 @Module({
   imports: [
@@ -39,7 +41,7 @@ import { PickupExpiry } from './pickup-expiry.service.js';
     PricingModule,
     StateChangesModule,
   ],
-  controllers: [OrdersController],
+  controllers: [OrdersController, ReturnsController],
   providers: [
     OrdersService,
     OrderTransitions,
@@ -49,9 +51,11 @@ import { PickupExpiry } from './pickup-expiry.service.js';
     OrderUpdater,
     PaymentExpiry,
     PickupExpiry,
+    ReturnsService,
   ],
   exports: [
     OrdersService,
+    ReturnsService,
     OrderTransitions,
     OnlinePaymentGate,
     OrderPaymentTotals,

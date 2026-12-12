@@ -44,6 +44,8 @@ export interface SimContext {
   online: OnlineState;
   /** Documents created so far, for the progress line. */
   documents: number;
+  /** Returns received so far (ORD-04): the last days force one when there is none. */
+  returnsReceived: number;
 }
 
 export function chunk<T>(items: readonly T[], size: number): T[][] {

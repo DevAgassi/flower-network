@@ -30,7 +30,11 @@ export type ApiError =
   | 'shiftAlreadyOpen'
   | 'shiftClosed'
   | 'insufficientCash'
-  | 'idempotencyKeyReused';
+  | 'idempotencyKeyReused'
+  | 'orderNotReturnable'
+  | 'returnQtyExceeded'
+  | 'notRestockable'
+  | 'noSaleRecord';
 
 /** Errors a 409 can map to. */
 export type ConflictError = Exclude<
@@ -42,6 +46,9 @@ export type ConflictError = Exclude<
   | 'unsupportedImage'
   | 'imageTooLarge'
   | 'mediaLimitReached'
+  | 'returnQtyExceeded'
+  | 'notRestockable'
+  | 'noSaleRecord'
 >;
 
 /**
@@ -61,6 +68,10 @@ export type Failure = {
   error: ApiError;
   /** Set with `insufficientStock`: the lines that are short. */
   shortages?: Shortage[];
+  /** Set with `returnQtyExceeded`: the order lines and the pieces still open for a return. */
+  returnable?: { orderItemId: string; returnable: number; requested: number }[];
+  /** Set with `notRestockable`: the order lines that cannot be restocked. */
+  orderItemIds?: string[];
 };
 
 /**
@@ -91,7 +102,7 @@ type ShortageBody = {
   items?: {
     variantId?: string;
     batchId?: string;
-    available: number;
+    available?: number;
     requested: number;
   }[];
 };
@@ -117,7 +128,7 @@ export function stockFailure(
         {
           ...(item.variantId ? { variantId: item.variantId } : {}),
           ...(item.batchId ? { batchId: item.batchId } : {}),
-          available: item.available,
+          available: item.available ?? 0,
           requested: item.requested,
         },
       ];
@@ -147,4 +158,53 @@ export function mediaFailure(
       : undefined;
   if (mapped) return { ok: false, error: mapped };
   return failure(response);
+}
+
+/** The part of an API error body that the return calls read. */
+type ReturnErrorBody = {
+  code?: string;
+  items?: { orderItemId?: string; returnable?: number; requested: number }[];
+  orderItemIds?: string[];
+};
+
+/**
+ * Like `failure`, for the return calls: `order_not_returnable` (409),
+ * `return_qty_exceeded` with the open pieces per line (409) and
+ * `not_restockable` with the lines (400) and `no_sale_record` (409, broken
+ * sale data) get their own messages; any other
+ * 409 means `conflict`.
+ */
+export function returnFailure(
+  response: Response,
+  error: ReturnErrorBody | undefined,
+  conflict: ConflictError,
+): Failure {
+  if (response.status === 409 && error?.code === 'order_not_returnable') {
+    return { ok: false, error: 'orderNotReturnable' };
+  }
+  if (response.status === 409 && error?.code === 'return_qty_exceeded') {
+    const returnable = (error.items ?? []).flatMap((item) =>
+      item.orderItemId
+        ? [
+            {
+              orderItemId: item.orderItemId,
+              returnable: item.returnable ?? 0,
+              requested: item.requested,
+            },
+          ]
+        : [],
+    );
+    return { ok: false, error: 'returnQtyExceeded', returnable };
+  }
+  if (response.status === 409 && error?.code === 'no_sale_record') {
+    return { ok: false, error: 'noSaleRecord' };
+  }
+  if (response.status === 400 && error?.code === 'not_restockable') {
+    return {
+      ok: false,
+      error: 'notRestockable',
+      orderItemIds: error.orderItemIds ?? [],
+    };
+  }
+  return failure(response, conflict);
 }

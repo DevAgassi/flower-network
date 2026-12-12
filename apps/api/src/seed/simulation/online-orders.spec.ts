@@ -371,7 +371,30 @@ describe('planFlow', () => {
       expect(flow.dispatchAt!.getTime()).toBeGreaterThan(
         localAt(15, 30).getTime(),
       );
+      expect(flow.deliveryFails).toBe(false);
     }
+  });
+
+  it('carries the failed-delivery decision of the caller, never for a pickup', () => {
+    const courier = (deliveryFails: boolean) =>
+      planFlow(
+        {
+          method: 'courier',
+          paymentMethod: 'online',
+          slot,
+          localAt,
+          deliveryFails,
+        },
+        new Random(3),
+      );
+    expect(courier(true).deliveryFails).toBe(true);
+    expect(courier(false).deliveryFails).toBe(false);
+    expect(
+      planFlow(
+        { method: 'pickup', paymentMethod: 'online', slot: null, localAt },
+        new Random(3),
+      ).deliveryFails,
+    ).toBe(false);
   });
 
   it('refuses a courier order without a slot', () => {

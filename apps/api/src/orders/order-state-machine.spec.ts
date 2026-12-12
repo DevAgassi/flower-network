@@ -39,7 +39,8 @@ const ORDER_ALLOWED: Partial<
     cancel: 'cancelled',
     expire_pickup: 'pickup_expired',
   },
-  in_delivery: { complete: 'completed' },
+  in_delivery: { complete: 'completed', return: 'returned' },
+  completed: { return: 'returned' },
 };
 
 const PAYMENT_ALLOWED: Partial<
@@ -66,7 +67,7 @@ describe('order state machine', () => {
   });
 
   it('has no way out of a terminal state', () => {
-    for (const state of ['completed', 'cancelled', 'pickup_expired'] as const) {
+    for (const state of ['cancelled', 'pickup_expired', 'returned'] as const) {
       expect(ORDER_EVENTS.map((e) => nextOrderState(state, e))).toEqual(
         ORDER_EVENTS.map(() => null),
       );
@@ -91,6 +92,7 @@ const SHIPMENT_STATE_OF: Record<
     completed: 'delivered',
     cancelled: 'cancelled',
     pickup_expired: 'cancelled',
+    returned: 'returned',
   },
   courier: {
     placed: 'pending',
@@ -101,6 +103,7 @@ const SHIPMENT_STATE_OF: Record<
     completed: 'delivered',
     cancelled: 'cancelled',
     pickup_expired: null,
+    returned: 'returned',
   },
 };
 
@@ -150,6 +153,16 @@ describe('order events moving the shipment', () => {
     ).toBeNull();
     expect(nextOrderState('placed', 'sell')).toBe('completed');
     expect(nextOrderState('confirmed', 'sell')).toBeNull();
+  });
+
+  it('returns only what left the store: in_delivery and completed', () => {
+    expect(nextOrderState('in_delivery', 'return')).toBe('returned');
+    expect(nextOrderState('completed', 'return')).toBe('returned');
+    expect(nextOrderState('ready_for_pickup', 'return')).toBeNull();
+    const ret = SHIPMENT_EVENT_OF.return;
+    expect(nextShipmentState('shipped', 'courier', ret)).toBe('returned');
+    expect(nextShipmentState('delivered', 'pickup', ret)).toBe('returned');
+    expect(nextShipmentState('ready', 'pickup', ret)).toBeNull();
   });
 
   it('keeps the order-level shipment states equal to the shipment states', () => {

@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { CatalogService } from '../catalog/catalog.service.js';
-import type { Transaction } from '../database/database.module.js';
+import type { Database, Transaction } from '../database/database.module.js';
+import { loadShares } from './batch-shares.js';
+import { buildSaleBasis, type SaleComponent } from './sale-basis.js';
 import {
   findShortages,
   planReservation,
@@ -10,6 +12,7 @@ import {
 } from './reservation-plan.js';
 import {
   locationStocks,
+  stockMovements,
   type StockReservation,
   stockReservations,
 } from './inventory.schema.js';
@@ -136,6 +139,55 @@ export class StockReservations {
     await this.decrement(tx, rows);
     await this.close(tx, source, 'consumed');
     return costs;
+  }
+
+  /**
+   * What each line of a sold source took from the shelf, with the cost basis
+   * a return books it at (ORD-04): the consumed reservations give the
+   * variants per line, the source's sale movements their average unit cost
+   * and earliest batch date. Lines that consumed nothing are absent.
+   */
+  async saleBasis(
+    db: Database | Transaction,
+    source: StockSource,
+  ): Promise<Map<string, SaleComponent[]>> {
+    const reservations = await db
+      .select({
+        sourceLineId: stockReservations.sourceLineId,
+        variantId: stockReservations.variantId,
+        qty: stockReservations.qty,
+      })
+      .from(stockReservations)
+      .where(
+        and(
+          eq(stockReservations.sourceType, source.type),
+          eq(stockReservations.sourceId, source.id),
+          eq(stockReservations.state, 'consumed'),
+        ),
+      )
+      .orderBy(asc(stockReservations.id));
+    if (!reservations.length) return new Map();
+    const movements = await db
+      .select({ id: stockMovements.id, variantId: stockMovements.variantId })
+      .from(stockMovements)
+      .where(
+        and(
+          eq(stockMovements.sourceType, source.type),
+          eq(stockMovements.sourceId, source.id),
+          inArray(stockMovements.type, ['sale_online', 'sale_pos']),
+        ),
+      );
+    const shares = await loadShares(
+      db,
+      movements.map((m) => m.id),
+    );
+    return buildSaleBasis(
+      reservations,
+      movements.map((m) => ({
+        variantId: m.variantId,
+        shares: shares.get(m.id) ?? [],
+      })),
+    );
   }
 
   private active(tx: Transaction, source: StockSource) {

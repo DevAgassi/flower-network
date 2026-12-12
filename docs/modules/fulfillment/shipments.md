@@ -19,7 +19,7 @@ The shipment of an order: its method, state, address and delivery point. Overvie
 | `order_id`                                | the order; unique, so one shipment per order (ADR-2)                                                   |
 | `location_id`                             | the store that assembles and hands over the order (= the order's store)                                |
 | `method`                                  | enum `shipment_method`: `pickup`, `courier`                                                            |
-| `state`                                   | enum `shipment_state`: `pending` (default), `ready`, `shipped`, `delivered`, `cancelled`               |
+| `state`                                   | enum `shipment_state`: `pending` (default), `ready`, `shipped`, `delivered`, `cancelled`, `returned`   |
 | `delivery_address`                        | `varchar(500)`; required for `courier`, null for `pickup`                                              |
 | `delivery_latitude`, `delivery_longitude` | the delivery point; courier only; null on courier shipments placed before FUL-02                       |
 | `recipient_name`, `recipient_phone`       | `varchar(200)`, `varchar(32)`; who receives the order; both null (the contact receives it) or both set |
@@ -52,17 +52,20 @@ stateDiagram-v2
   pending --> delivered: hand_over (pickup, counter sale)
   pending --> cancelled: cancel
   ready --> cancelled: cancel
+  shipped --> returned: return
+  delivered --> returned: return
 ```
 
-| Event       | From               | To          | Method    |
-| ----------- | ------------------ | ----------- | --------- |
-| `ready`     | `pending`          | `ready`     | `pickup`  |
-| `ship`      | `pending`          | `shipped`   | `courier` |
-| `deliver`   | `ready`, `shipped` | `delivered` | any       |
-| `hand_over` | `pending`          | `delivered` | `pickup`  |
-| `cancel`    | `pending`, `ready` | `cancelled` | any       |
+| Event       | From                   | To          | Method    |
+| ----------- | ---------------------- | ----------- | --------- |
+| `ready`     | `pending`              | `ready`     | `pickup`  |
+| `ship`      | `pending`              | `shipped`   | `courier` |
+| `deliver`   | `ready`, `shipped`     | `delivered` | any       |
+| `hand_over` | `pending`              | `delivered` | `pickup`  |
+| `cancel`    | `pending`, `ready`     | `cancelled` | any       |
+| `return`    | `shipped`, `delivered` | `returned`  | any       |
 
-`delivered` and `cancelled` are terminal. `hand_over` is for a counter sale ([POS](../pos/quick-sale.md)): the goods leave with the customer at once, so a pickup shipment goes `pending` to `delivered` without `ready`.
+`cancelled` and `returned` are terminal; `delivered` only leads to `returned`. `return` is applied when every piece of the order is back ([Returns](../orders/returns.md#the-order)). `hand_over` is for a counter sale ([POS](../pos/quick-sale.md)): the goods leave with the customer at once, so a pickup shipment goes `pending` to `delivered` without `ready`.
 
 ## `ShipmentsService`
 
@@ -86,6 +89,7 @@ stateDiagram-v2
 | `complete`                  | `deliver`      |
 | `cancel`, `expire_pickup`   | `cancel`       |
 | `sell`                      | `hand_over`    |
+| `return`                    | `return`       |
 
 `OrderTransitions.changeState` locks the order, checks the order machine, applies the shipment event in the same transaction, then writes `orders.state` and `orders.shipment_state` together. If the shipment refuses (wrong method), the order is not changed and the API answers `409`:
 

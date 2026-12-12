@@ -175,6 +175,61 @@ export async function backdateSale(
   });
 }
 
+/**
+ * Moves one return authorization (ORD-04) written by `ReturnsService` to the
+ * simulated time `at`: the return row (created, and received or cancelled
+ * when it got that far), its `return` and `write_off` movements with batches
+ * and consumptions, and the `state_changes` rows of the step (found by the
+ * UUIDv7 `mark` taken just before it). When the step also moved the order (the
+ * last pieces came back), the order and its shipment get `updated_at = at`;
+ * that is found by the order's own `state_changes` rows past the mark, never
+ * by comparing timestamps.
+ */
+export async function backdateReturn(
+  db: Database,
+  step: {
+    returnId: string;
+    orderId: string;
+    mark: string;
+    at: Date;
+    state: 'authorized' | 'received' | 'cancelled';
+  },
+): Promise<void> {
+  const { returnId, orderId, mark, at, state } = step;
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`
+      update return_authorizations
+      set created_at = ${at}, updated_at = ${at},
+        received_at = case when state = 'received' then ${at}::timestamptz end,
+        cancelled_at = case when state = 'cancelled' then ${at}::timestamptz end
+      where id = ${returnId} and state::text = ${state}
+    `);
+    await tx.execute(sql`
+      update state_changes set created_at = ${at}
+      where order_id = ${orderId} and id > ${mark}::uuid
+    `);
+    await tx.execute(sql`
+      update orders set updated_at = ${at}
+      where id = ${orderId} and exists (
+        select 1 from state_changes
+        where order_id = ${orderId} and id > ${mark}::uuid
+          and entity_type = 'order')
+    `);
+    await tx.execute(sql`
+      update shipments set updated_at = ${at}
+      where order_id = ${orderId} and exists (
+        select 1 from state_changes
+        where order_id = ${orderId} and id > ${mark}::uuid
+          and entity_type = 'shipment')
+    `);
+    if (state === 'received') {
+      await tx.execute(
+        moveMovements('return', returnId, ['return', 'write_off'], at),
+      );
+    }
+  });
+}
+
 /** What a step of an online order did (see `backdateOrderStep`). */
 export type OrderStepKind =
   /** `placeFromCart`, and the payment right after it when both share the mark. */

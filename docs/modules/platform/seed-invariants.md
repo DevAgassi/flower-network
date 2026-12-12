@@ -19,7 +19,7 @@ The time checks tolerate 60 seconds of clock skew: PostgreSQL's `now()` and Node
 - `batch_remaining_equals_consumptions` — `qty_remaining` equals `qty_received` minus the batch's consumptions
 - `movements_match_batches` — an adding movement creates one batch of its qty; a removing one consumes exactly its qty
 - `batch_location_matches_movement` — a batch and its consumptions share location and variant with their movements
-- `movement_source_state` — a movement has the matching type and comes from a document that moved stock (assemblies included)
+- `movement_source_state` — a movement has the matching type and comes from a document that moved stock (assemblies included; a return: received)
 - `document_lines_match_movements` — lines of posted, shipped or received documents point to a movement of their variant and qty; draft and cancelled ones to none
 - `transfer_received_balances` — per line, `transfer_in` is `qty_sent` and `transfer_loss` is the shortfall; a shipped transfer has neither
 - `assembly_movements_match_lines` — every `assembly_consume` / `assembly_produce` movement belongs to exactly one component / item row of a posted assembly, and every such row has its movement (variant, quantity, location); drafts and cancelled assemblies have none
@@ -34,16 +34,16 @@ The time checks tolerate 60 seconds of clock skew: PostgreSQL's `now()` and Node
 - `media_storage_key_format` — a photo object key is `media/products/<product_id>/<file>`
 - `translations_not_empty` — a translation row has at least one field and no blank one (repeats the CHECK constraints, catches a dropped one)
 - `orders_have_their_shipment` — every order has its one shipment at the order's store, and `orders.shipment_state` equals the shipment state
-- `order_state_matches_shipment` — the order state fits the shipment method and state (allowed triples of order state, method and shipment state)
+- `order_state_matches_shipment` — the order state fits the shipment method and state (allowed triples of order state, method and shipment state; `returned` goes with a `returned` shipment)
 - `shipments_have_their_selected_rate` — every shipment has exactly one selected rate, of its own method
 - `order_shipping_matches_rate` — `orders.shipment_total` equals the selected rate's cost and the sum of the order's `shipping` adjustments; shipment-level adjustments belong to the order's own shipment
 - `delivery_slots_booked_matches_shipments` — `delivery_slots.booked` equals the number of non-cancelled shipments holding the slot
 - `shipment_slot_matches_slot_row` — a shipment's `slot_start` / `slot_end` and store equal its slot row's
 - `reserved_qty_matches_reservations` — `location_stocks.reserved_qty` equals the sum of the active reservations of its key
-- `no_active_reservation_of_closed_order` — no active reservation belongs to an order that is completed, cancelled, expired or already with the courier
+- `no_active_reservation_of_closed_order` — no active reservation belongs to an order that is completed, returned, cancelled, expired or already with the courier
 - `order_payment_total_matches_payments` — `orders.payment_total` equals the sum of the order's completed payments
 - `online_orders_past_placed_are_paid` — an online order that is not `placed`, `cancelled` or `pickup_expired` has `payment_state = paid`
-- `pos_orders_are_completed_sales` — a `pos` order is `completed` and `paid` in full by a `pos` payment, has its sale key and no contact (POS-01)
+- `pos_orders_are_completed_sales` — a `pos` order is `completed` (or `returned` later) and `paid` in full by a `pos` payment, has its sale key and no contact (POS-01)
 - `sale_movements_match_order_channel` — a `sale_pos` movement comes from a `pos` order and a `sale_online` one from an `online` order (POS-01)
 - `custom_bouquet_lines_match_components` — a `custom_bouquet` line has at least one component and `unit_price` equal to the sum of component `unit_price x qty`; a `variant` line has none (POS-04)
 - `custom_bouquets_only_at_pos` — `custom_bouquet` lines belong to `pos` orders only (POS-04)
@@ -52,7 +52,7 @@ The time checks tolerate 60 seconds of clock skew: PostgreSQL's `now()` and Node
 - `cash_operations_inside_shift` — a cash operation lies between the open and the close of its shift (POS-02)
 - `closed_shift_expected_cash_adds_up` — a closed shift's `expected_cash` is opening cash + cash payments + cash in - cash out (POS-02)
 - `shift_expected_cash_never_negative` — the running expected cash of a shift never goes below zero (POS-02)
-- `completed_orders_are_paid` — a `completed` order has `payment_state = paid` and `payment_total >= total` (POS-05)
+- `completed_orders_are_paid` — a `completed` or `returned` order has `payment_state = paid` and `payment_total >= total` (POS-05)
 - `counter_payments_on_in_store_orders` — a `pos_cash` / `pos_card` payment belongs to an `in_store` order, a counter sale or an in-store pickup (POS-05)
 - `online_orders_have_contact` — an `online` order has the name and phone of its buyer (POS-01)
 - `payment_deadline_only_while_awaiting_payment` — `orders.payment_expires_at` is set exactly for online orders whose payment is `pending` or `failed`
@@ -61,14 +61,18 @@ The time checks tolerate 60 seconds of clock skew: PostgreSQL's `now()` and Node
 - `active_redemption_has_promotion_adjustment` — every redemption not released has an order with a `promotion` adjustment whose `source_id` is its promotion
 - `promotion_adjustments_have_one_redemption` — an order with `promotion` adjustments has exactly one redemption of that promotion
 - `redemption_released_with_order` — a redemption is released exactly when its order is cancelled or expired
-- `state_changes_match_current` — every order (`state`, `payment_state`), payment and shipment has history, and its latest `next_state` equals the current column
+- `state_changes_match_current` — every order (`state`, `payment_state`), payment, shipment and return has history, and its latest `next_state` equals the current column
 - `state_changes_chain_continuous` — the first row of each entity and field has `previous_state` null; every next row's `previous_state` equals the prior `next_state`
 - `settings_single_row` — exactly one `settings` row exists
 - `settings_valid` — the currency and country are well-formed and the time zone is known to PostgreSQL
 - `no_future_timestamps` — documents, movements, orders, state changes, payments and notifications are not dated in the future
-- `ledger_times_match_documents` — a movement is stamped at the step of its document (assemblies: posted); its batch and consumptions at the movement time
+- `ledger_times_match_documents` — a movement is stamped at the step of its document (assemblies: posted; a return: received); its batch and consumptions at the movement time
 - `ledger_time_follows_order` — within a stock key, movement time does not go backwards in id order
-- `document_times_ordered` — document steps happen in order: created, counted, posted or shipped, received, closed
+- `document_times_ordered` — document steps happen in order: created, counted, posted or shipped, received, closed; a return is received after it was created
 - `state_change_times_follow_order` — within an order, `state_changes.created_at` does not go backwards in id order, and the first row is at `placed_at` (PLT-21)
 - `pickup_expired_after_deadline` — a `pickup_expired` order has a pickup deadline and its `expire_pickup` row is at or after it (PLT-21)
+- `return_qty_within_order_line` — the items of the `authorized` and `received` returns of an order line add up to at most the line quantity, and an item points at a line of its own return's order (ORD-04)
+- `returns_only_of_sold_orders` — every return belongs to an order that is `in_delivery`, `completed` or `returned`, at the order's location (ORD-04)
+- `return_movements_only_when_received` — movements with source `return` are `return` or `write_off` movements of a received return at its location; a received return's `total_cost` equals the cost of its return batches and of its items; a return `write_off` consumes only batches its own return created; items of a return that is not received have no cost (ORD-04)
+- `returned_orders_fully_returned` — an order is `returned` exactly when the `restock` and `write_off` items of its received returns cover every line quantity (ORD-04)
 - `courier_slot_holds_delivery` — a courier order with a slot is dispatched before the slot ends and, once completed, delivered inside it (PLT-21)

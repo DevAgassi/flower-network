@@ -134,6 +134,25 @@ describe('Seed generator (e2e)', () => {
     }
   });
 
+  it('simulates returns of the sold orders (ORD-04)', async () => {
+    const rows = async (query: SQL): Promise<Record<string, string>[]> =>
+      (await db.execute<Record<string, string>>(query)).rows;
+    const states = await rows(sql`
+      select state::text as key, count(*) as n from return_authorizations
+      group by 1
+    `);
+    const byState = Object.fromEntries(states.map((r) => [r.key, +r.n]));
+    expect(byState.received ?? 0).toBeGreaterThan(0);
+    expect(byState.authorized ?? 0).toBeGreaterThan(0);
+    expect(byState.cancelled ?? 0).toBeGreaterThan(0);
+    // A received return posted its movements at the order's store.
+    const [moved] = await rows(sql`
+      select count(*) as n from stock_movements
+      where source_type = 'return' and type = 'return'
+    `);
+    expect(+moved.n).toBeGreaterThan(0);
+  });
+
   it('refuses a second run without a reset (the CLI guard)', async () => {
     expect((await nonEmptyTables(db)).length).toBeGreaterThan(0);
   });
@@ -328,6 +347,57 @@ describe('Seed generator (e2e)', () => {
           )
         `),
       ).toContain('courier_slot_holds_delivery');
+    });
+
+    it('more pieces returned than the order line holds', async () => {
+      expect(
+        await violatedBy(sql`
+          update return_items set qty = qty + 1000
+          where id = (select id from return_items limit 1)
+        `),
+      ).toContain('return_qty_within_order_line');
+    });
+
+    it('a received return whose cost differs from its batches', async () => {
+      expect(
+        await violatedBy(sql`
+          update return_authorizations set total_cost = total_cost + 1
+          where id = (
+            select id from return_authorizations
+            where state = 'received' and total_cost > 0 limit 1)
+        `),
+      ).toContain('return_movements_only_when_received');
+    });
+
+    it('a return movement of a return that is not received', async () => {
+      expect(
+        await violatedBy(sql`
+          update return_authorizations
+          set state = 'cancelled', cancelled_at = now(), total_cost = null,
+            received_at = null, received_by = null
+          where id = (
+            select source_id from stock_movements
+            where source_type = 'return' limit 1)
+        `),
+      ).toContain('return_movements_only_when_received');
+    });
+
+    it('an order marked returned that is not fully back', async () => {
+      expect(
+        await violatedBy(sql`
+          update orders set state = 'returned'
+          where id = (select id from orders where state = 'completed' limit 1)
+        `),
+      ).toContain('returned_orders_fully_returned');
+    });
+
+    it('a return of an order that was never sold', async () => {
+      expect(
+        await violatedBy(sql`
+          update orders set state = 'cancelled'
+          where id = (select order_id from return_authorizations limit 1)
+        `),
+      ).toContain('returns_only_of_sold_orders');
     });
 
     it('leaves the data valid after the rollbacks', async () => {

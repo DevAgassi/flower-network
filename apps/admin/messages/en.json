@@ -35,6 +35,7 @@
     "stockTransfers": "Transfers",
     "stockCounts": "Stock counts",
     "writeOffs": "Write-offs",
+    "returns": "Returns",
     "pos": "POS",
     "posShifts": "Shifts",
     "assemblies": "Bouquet assembly",
@@ -73,6 +74,7 @@
       "stockTransfers": "Move goods between locations and review shortfalls.",
       "stockCounts": "Count the shelf and bring the stock back in line.",
       "writeOffs": "Take wilted, damaged or lost pieces off stock with a reason.",
+      "returns": "Goods that come back from an order: record them, then put them on the shelf or write them off.",
       "pos": "Sell at the counter: build a ticket, take cash or card payment.",
       "posShifts": "Cash shifts of the stores: open, close, history and differences.",
       "assemblies": "Turn components into ready bouquets of a stocked kit.",
@@ -179,7 +181,11 @@
     "shiftAlreadyOpen": "A shift is already open at this store.",
     "shiftClosed": "This shift is already closed.",
     "insufficientCash": "There is not enough cash in the drawer for this.",
-    "idempotencyKeyReused": "This request was already used for another shift. Close the form and try again."
+    "idempotencyKeyReused": "This request was already used for another shift. Close the form and try again.",
+    "orderNotReturnable": "Only an order that is with the courier or completed can take a return.",
+    "returnQtyExceeded": "More pieces than are still open for a return. The open quantity is shown on each line.",
+    "notRestockable": "These lines cannot be put back on the shelf: only a stocked product can be restocked, not a kit or a custom bouquet.",
+    "noSaleRecord": "The sale of this order left no stock record for some lines, so they cannot be returned. Tell the owner: the data needs checking."
   },
   "products": {
     "title": "Products",
@@ -1200,6 +1206,110 @@
       "rejected": "The write-off was rejected. Check that the location is active, every product can hold stock and the chosen batches belong to the location."
     }
   },
+  "returns": {
+    "title": "Returns",
+    "add": "New return",
+    "loadFailed": "The returns could not be loaded.",
+    "empty": "No returns yet.",
+    "emptyFiltered": "No returns match these filters.",
+    "filters": {
+      "state": "State",
+      "anyState": "Any state",
+      "location": "Location",
+      "anyLocation": "Any location",
+      "orderNumber": "Order number",
+      "orderNumberPlaceholder": "R123456789",
+      "orderNumberInvalid": "An order number is the letter R and nine digits.",
+      "apply": "Apply",
+      "clear": "Clear filters"
+    },
+    "columns": {
+      "number": "Number",
+      "order": "Order",
+      "state": "State",
+      "reason": "Reason",
+      "items": "Items",
+      "totalCost": "Cost",
+      "createdAt": "Created"
+    },
+    "states": {
+      "authorized": "Authorized",
+      "received": "Received",
+      "cancelled": "Cancelled"
+    },
+    "reasons": {
+      "quality": "Poor quality",
+      "damaged": "Damaged",
+      "wrong_item": "Wrong item",
+      "delivery_failed": "Delivery failed",
+      "changed_mind": "Changed mind",
+      "other": "Other"
+    },
+    "decisions": {
+      "restock": "Back on the shelf",
+      "write_off": "Write off",
+      "not_returned": "Customer keeps it"
+    },
+    "create": {
+      "title": "New return",
+      "description": "Enter the number of the order the goods come from, then say what comes back and what happens to it.",
+      "orderNumber": "Order number",
+      "orderNumberPlaceholder": "R123456789",
+      "find": "Find order",
+      "lookup": {
+        "invalid": "An order number is the letter R and nine digits.",
+        "unknown": "There is no order with this number."
+      },
+      "orderFound": "Order {number} ({state}), {lines, plural, one {# line} other {# lines}}.",
+      "submit": "Create return"
+    },
+    "form": {
+      "reason": "Reason",
+      "note": "Note",
+      "noteRequired": "Note (required for the reason \"Other\")",
+      "lines": "Order lines",
+      "columns": {
+        "product": "Product",
+        "sold": "Sold",
+        "qty": "Returned",
+        "decision": "What happens"
+      },
+      "qtyOf": "Returned pieces of {product}",
+      "decisionOf": "Decision for {product}",
+      "decisionsHint": "Lines with 0 pieces are left out. Kits and custom bouquets cannot be put back on the shelf.",
+      "returnable": "Only {count, plural, one {# piece is} other {# pieces are}} still open for a return.",
+      "notRestockable": "This line cannot be put back on the shelf.",
+      "saving": "Saving...",
+      "problems": {
+        "noteRequired": "Write a note: the reason \"Other\" needs one.",
+        "nothing": "Enter the returned pieces of at least one line.",
+        "qtyInvalid": "Enter a whole number of pieces, 0 or more.",
+        "qtyTooHigh": "{product}: more pieces than were sold.",
+        "restockNotAllowed": "{product}: this line cannot be put back on the shelf.",
+        "duplicate": "{product}: the same decision is on two rows."
+      }
+    },
+    "detail": {
+      "saved": "Saved.",
+      "receive": "Receive",
+      "cancel": "Cancel return",
+      "receiveTitle": "Receive {number}?",
+      "receiveDescription": "The goods are back in the shop: stock is posted, costs are fixed and the return can no longer be changed.",
+      "cancelTitle": "Cancel {number}?",
+      "cancelDescription": "The return is dropped and no stock moves.",
+      "saveBeforeReceive": "Save the changes before receiving."
+    },
+    "view": {
+      "order": "Order",
+      "location": "Location",
+      "createdAt": "Created",
+      "receivedAt": "Received",
+      "cancelledAt": "Cancelled",
+      "sku": "SKU",
+      "cost": "Cost",
+      "total": "Total cost"
+    }
+  },
   "assemblies": {
     "title": "Bouquet assembly",
     "add": "New assembly",
@@ -1426,7 +1536,8 @@
         "in_delivery": "With courier",
         "completed": "Completed",
         "cancelled": "Cancelled",
-        "pickup_expired": "Pickup expired"
+        "pickup_expired": "Pickup expired",
+        "returned": "Returned"
       },
       "actions": {
         "startAssembly": "Start assembly",

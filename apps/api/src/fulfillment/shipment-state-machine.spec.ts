@@ -18,17 +18,19 @@ const ALLOWED: Record<
   pickup: {
     pending: { ready: 'ready', hand_over: 'delivered', cancel: 'cancelled' },
     ready: { deliver: 'delivered', cancel: 'cancelled' },
+    delivered: { return: 'returned' },
   },
   courier: {
     pending: { ship: 'shipped', cancel: 'cancelled' },
-    shipped: { deliver: 'delivered' },
+    shipped: { deliver: 'delivered', return: 'returned' },
+    delivered: { return: 'returned' },
   },
 };
 
 /** States a shipment of each method can be in; the others never occur. */
 const REACHABLE: Record<ShipmentMethod, readonly ShipmentState[]> = {
-  pickup: ['pending', 'ready', 'delivered', 'cancelled'],
-  courier: ['pending', 'shipped', 'delivered', 'cancelled'],
+  pickup: ['pending', 'ready', 'delivered', 'cancelled', 'returned'],
+  courier: ['pending', 'shipped', 'delivered', 'cancelled', 'returned'],
 };
 
 describe('shipment state machine', () => {
@@ -46,7 +48,7 @@ describe('shipment state machine', () => {
 
   it('has no way out of a terminal state', () => {
     for (const method of shipmentMethod.enumValues) {
-      for (const state of ['delivered', 'cancelled'] as const) {
+      for (const state of ['cancelled', 'returned'] as const) {
         expect(
           SHIPMENT_EVENTS.map((e) => nextShipmentState(state, method, e)),
         ).toEqual(SHIPMENT_EVENTS.map(() => null));

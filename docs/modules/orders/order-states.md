@@ -29,23 +29,27 @@ stateDiagram-v2
   confirmed --> cancelled: cancel
   assembling --> cancelled: cancel
   ready_for_pickup --> cancelled: cancel
+  in_delivery --> returned: return
+  completed --> returned: return
 ```
 
-| Event            | From                                                    | To                 | Who                    |
-| ---------------- | ------------------------------------------------------- | ------------------ | ---------------------- |
-| `confirm`        | `placed`                                                | `confirmed`        | staff, `orders:fulfil` |
-| `start_assembly` | `confirmed`                                             | `assembling`       | staff, `orders:fulfil` |
-| `mark_ready`     | `assembling`                                            | `ready_for_pickup` | staff, `orders:fulfil` |
-| `dispatch`       | `assembling`                                            | `in_delivery`      | staff, `orders:fulfil` |
-| `complete`       | `ready_for_pickup`, `in_delivery`                       | `completed`        | staff, `orders:fulfil` |
-| `cancel`         | `placed`, `confirmed`, `assembling`, `ready_for_pickup` | `cancelled`        | staff, `orders:cancel` |
-| `expire_pickup`  | `ready_for_pickup`                                      | `pickup_expired`   | system (PickupExpiry)  |
-| `sell`           | `placed`                                                | `completed`        | system (POS sale)      |
+| Event            | From                                                    | To                 | Who                               |
+| ---------------- | ------------------------------------------------------- | ------------------ | --------------------------------- |
+| `confirm`        | `placed`                                                | `confirmed`        | staff, `orders:fulfil`            |
+| `start_assembly` | `confirmed`                                             | `assembling`       | staff, `orders:fulfil`            |
+| `mark_ready`     | `assembling`                                            | `ready_for_pickup` | staff, `orders:fulfil`            |
+| `dispatch`       | `assembling`                                            | `in_delivery`      | staff, `orders:fulfil`            |
+| `complete`       | `ready_for_pickup`, `in_delivery`                       | `completed`        | staff, `orders:fulfil`            |
+| `cancel`         | `placed`, `confirmed`, `assembling`, `ready_for_pickup` | `cancelled`        | staff, `orders:cancel`            |
+| `expire_pickup`  | `ready_for_pickup`                                      | `pickup_expired`   | system (PickupExpiry)             |
+| `sell`           | `placed`                                                | `completed`        | system (POS sale)                 |
+| `return`         | `in_delivery`, `completed`                              | `returned`         | system (`ReturnsService.receive`) |
 
-- `completed`, `cancelled`, `pickup_expired` are terminal.
+- `cancelled`, `pickup_expired` and `returned` are terminal; `completed` only leads to `returned`.
+- **`return` is system only** (ORD-04): `ReturnsService.receive` applies it when every piece of the order is back, i.e. the `restock` and `write_off` items of its received returns cover every line. It is not a staff event, moves no stock itself (the return's movements are posted by the receive) and moves the shipment to `returned`. A partial return leaves the state. See [Returns](returns.md#the-order).
 - **`sell` is for the `pos` channel only** (POS-01): a counter sale goes `placed` to `completed` at once. It is not a staff event (not in `STAFF_ORDER_EVENTS`) and the notifier sends nothing for it. Guard: the order must be of channel `pos` and `paid`, else `409`. See [Counter sales](orders.md#counter-sales-pos).
 - **`complete` needs a paid order** (POS-05): `OrderTransitions` refuses it while `payment_state` is not `paid` with `409` code `payment_required`, for every caller. An `in_store` pickup order is paid at the counter by the [handover](../pos/pickup-handover.md); courier orders are paid online before they are confirmed.
-- An order with the courier is not cancelled: a failed delivery is a return (ORD-04).
+- An order with the courier is not cancelled: a failed delivery is a [return](returns.md): the courier brings the goods back, staff record a return with reason `delivery_failed`, and receiving it moves the order to `returned`.
 - **`confirm` is guarded and normally automatic** (PAY-01). The guard: an `online` order that is not `paid` cannot be confirmed (`409`, also for staff). The automatic confirm: an `in_store` order at placement, an `online` order when it is paid (`OrderTransitions.recordPayment`). Staff `confirm` stays for an order that is still `placed` and allowed by the guard.
 - **`mark_ready` and `dispatch` are both allowed from `assembling` by the order machine.** The shipment's method is the guard: `mark_ready` only for pickup, `dispatch` only for courier (`409` otherwise, see [`OrderTransitions`](#ordertransitions)).
 
@@ -62,9 +66,9 @@ System only: payments ([PAY-01](../payments/payments.md), PAY-02) and the POS ha
 
 ### Shipment (`shipment_state`)
 
-`orders.shipment_state` (enum `order_shipment_state`: `pending`, `ready`, `shipped`, `delivered`, `cancelled`) is the order-level summary of its shipments, like Spree's `order.shipment_state`. With one shipment it equals the shipment's state; split shipments would add values such as `partial`. Only `OrderTransitions` writes it.
+`orders.shipment_state` (enum `order_shipment_state`: `pending`, `ready`, `shipped`, `delivered`, `cancelled`, `returned`) is the order-level summary of its shipments, like Spree's `order.shipment_state`. With one shipment it equals the shipment's state; split shipments would add values such as `partial`. Only `OrderTransitions` writes it.
 
-The machine lives with the shipment, in [Fulfillment](../fulfillment/shipments.md#states). Order events drive it, not the other way round: `SHIPMENT_EVENT_OF` in `order-state-machine.ts` maps `mark_ready` to `ready`, `dispatch` to `ship`, `complete` to `deliver`, `cancel` and `expire_pickup` to `cancel`, `sell` to `hand_over`; `confirm` and `start_assembly` touch no shipment. See [how order events drive the shipment](../fulfillment/shipments.md#how-order-events-drive-the-shipment).
+The machine lives with the shipment, in [Fulfillment](../fulfillment/shipments.md#states). Order events drive it, not the other way round: `SHIPMENT_EVENT_OF` in `order-state-machine.ts` maps `mark_ready` to `ready`, `dispatch` to `ship`, `complete` to `deliver`, `cancel` and `expire_pickup` to `cancel`, `sell` to `hand_over`, `return` to `return`; `confirm` and `start_assembly` touch no shipment. See [how order events drive the shipment](../fulfillment/shipments.md#how-order-events-drive-the-shipment).
 
 ### `OrderTransitions`
 
@@ -110,31 +114,32 @@ Not done: a staff endpoint that adds a discount or a charge to a placed order (n
 
 ## State history
 
-Every change of `orders.state`, `orders.payment_state`, `payments.state` and `shipments.state` writes one row to `state_changes` (ORD-05, [#85](https://github.com/DevAgassi/flower-network/issues/85)), in the transaction of the change. A refused transition writes nothing. The code is the small module [`state-changes/`](../../../apps/api/src/state-changes/): its docs live here because `state-changes` is not a roadmap module and the history is read through the order.
+Every change of `orders.state`, `orders.payment_state`, `payments.state`, `shipments.state` and `return_authorizations.state` writes one row to `state_changes` (ORD-05, [#85](https://github.com/DevAgassi/flower-network/issues/85)), in the transaction of the change. A refused transition writes nothing. The code is the small module [`state-changes/`](../../../apps/api/src/state-changes/): its docs live here because `state-changes` is not a roadmap module and the history is read through the order.
 
-| Column                         | Meaning                                                                       |
-| ------------------------------ | ----------------------------------------------------------------------------- |
-| `id`                           | UUIDv7; the timeline sorts by it                                              |
-| `order_id`                     | FK to `orders`, `on delete cascade`: the order the entity belongs to          |
-| `entity_type`                  | enum `state_change_entity`: `order`, `payment`, `shipment` (`return`: ORD-04) |
-| `entity_id`                    | id of the order, payment or shipment (no FK: polymorphic)                     |
-| `field`                        | `state` or `payment_state` (the latter only for `order`)                      |
-| `previous_state`, `next_state` | text; `previous_state` is `null` when the entity was created in `next_state`  |
-| `event`                        | the machine event (`confirm`, `cancel`, `pay`, `ship` …); `null` at creation  |
-| `user_id`                      | FK to `users`: the staff member; `null` = the system or a webhook             |
-| `created_at`                   | `timestamptz`                                                                 |
+| Column                         | Meaning                                                                      |
+| ------------------------------ | ---------------------------------------------------------------------------- |
+| `id`                           | UUIDv7; the timeline sorts by it                                             |
+| `order_id`                     | FK to `orders`, `on delete cascade`: the order the entity belongs to         |
+| `entity_type`                  | enum `state_change_entity`: `order`, `payment`, `shipment`, `return`         |
+| `entity_id`                    | id of the order, payment or shipment (no FK: polymorphic)                    |
+| `field`                        | `state` or `payment_state` (the latter only for `order`)                     |
+| `previous_state`, `next_state` | text; `previous_state` is `null` when the entity was created in `next_state` |
+| `event`                        | the machine event (`confirm`, `cancel`, `pay`, `ship` …); `null` at creation |
+| `user_id`                      | FK to `users`: the staff member; `null` = the system or a webhook            |
+| `created_at`                   | `timestamptz`                                                                |
 
 Index `(order_id, id)`. `StateChanges.record(tx, change)` inserts one row in the caller's transaction; `forOrder(db, orderId)` reads the order's rows by `id`. `StateChangesModule` exports the service; it sits below `orders`, `payments` and `fulfillment`, so all three can write.
 
 ### Writers
 
-| Writer                                                        | Rows                                                                                                                                                   |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `OrdersService` placement                                     | `order/state` `null → placed`, `order/payment_state` `null → pending`                                                                                  |
-| `OrderTransitions.changeState`                                | `order/state` with the event and actor (the in-store auto `confirm` and both expiry sweeps too, actor `null`)                                          |
-| `changePaymentState`, `recordPayment`, `recordPaymentFailure` | `order/payment_state` with the caller's actor (`pay` from a settled payment: `null`); `fail` always `null`                                             |
-| `ShipmentsService.create` / `apply`                           | `shipment/state` `null → pending`; then the shipment event (`ready`, `ship`, `deliver`, `cancel`) with the actor passed down from the order transition |
-| `PaymentsService` start / `settleIn`                          | `payment/state` `null → pending`; then the outcome (`completed` or `failed`) as the event, actor `null`                                                |
+| Writer                                                        | Rows                                                                                                                                                                      |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OrdersService` placement                                     | `order/state` `null → placed`, `order/payment_state` `null → pending`                                                                                                     |
+| `OrderTransitions.changeState`                                | `order/state` with the event and actor (the in-store auto `confirm` and both expiry sweeps too, actor `null`)                                                             |
+| `changePaymentState`, `recordPayment`, `recordPaymentFailure` | `order/payment_state` with the caller's actor (`pay` from a settled payment: `null`); `fail` always `null`                                                                |
+| `ShipmentsService.create` / `apply`                           | `shipment/state` `null → pending`; then the shipment event (`ready`, `ship`, `deliver`, `cancel`) with the actor passed down from the order transition                    |
+| `ReturnsService` create / `receive` / `cancel`                | `return/state` `null → authorized`; then `receive` or `cancel` with the actor. A receive that returns the order also writes `order/state` (`return`) and `shipment/state` |
+| `PaymentsService` start / `settleIn`                          | `payment/state` `null → pending`; then the outcome (`completed` or `failed`) as the event, actor `null`                                                                   |
 
 `ShipmentsService.apply` is written before the order row in one transition, so in one transaction the shipment row comes first. `orders.shipment_state` gets no rows: it summarises the shipment, whose rows are its history.
 
@@ -160,7 +165,7 @@ Migration `0030_state_changes.sql` writes one creation row per existing order (`
 | No pagination                                 | bounded per order                                                                                                                 |
 | Backfill instead of tolerant invariants       | no entity without history, the invariants stay strict                                                                             |
 
-Not done: an admin screen for the history (proposed ADM-08), the `return` entity (ORD-04), a reason text, a customer actor (IAM-03).
+Not done: an admin screen for the history (proposed ADM-08), a reason text, a customer actor (IAM-03).
 
 ## Pickup expiry
 

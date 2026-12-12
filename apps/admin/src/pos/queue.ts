@@ -6,6 +6,18 @@ export type ShipmentMethod = ApiSchemas['ShipmentMethod'];
 export type QueueEvent =
   'start_assembly' | 'mark_ready' | 'dispatch' | 'complete';
 
+/** The states the queue shows; an order in any other state (completed, cancelled, returned, ...) has left it. */
+const QUEUE_STATES: readonly string[] = [
+  'confirmed',
+  'assembling',
+  'in_delivery',
+];
+
+/** The order is no longer in the queue: nothing to show on its card. */
+export function leftQueue(state: string): boolean {
+  return !QUEUE_STATES.includes(state);
+}
+
 /** The queue groups, in screen order. */
 export const QUEUE_GROUPS = ['new', 'assembling', 'withCourier'] as const;
 export type QueueGroup = (typeof QUEUE_GROUPS)[number];

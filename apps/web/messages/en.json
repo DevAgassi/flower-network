@@ -216,7 +216,8 @@
       "in_delivery": "On the way",
       "completed": "Completed",
       "cancelled": "Cancelled",
-      "pickup_expired": "Pickup expired"
+      "pickup_expired": "Pickup expired",
+      "returned": "Returned"
     },
     "methods": {
       "pickup": "Pickup from the store",

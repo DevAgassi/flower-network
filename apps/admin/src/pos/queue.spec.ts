@@ -3,6 +3,7 @@ import {
   countLabel,
   groupQueue,
   isNewOrderEvent,
+  leftQueue,
   nextAction,
   parseFeedEvent,
   slotOverdue,
@@ -101,5 +102,33 @@ describe('countLabel', () => {
   it('marks a full page with a plus', () => {
     expect(countLabel(3, false)).toBe('3');
     expect(countLabel(200, true)).toBe('200+');
+  });
+});
+
+describe('leftQueue', () => {
+  it('keeps the states the queue shows', () => {
+    expect(leftQueue('confirmed')).toBe(false);
+    expect(leftQueue('assembling')).toBe(false);
+    expect(leftQueue('in_delivery')).toBe(false);
+  });
+
+  it('drops a completed or returned order', () => {
+    expect(leftQueue('completed')).toBe(true);
+    expect(leftQueue('returned')).toBe(true);
+  });
+
+  it('does not announce a returned order as new', () => {
+    const event = parseFeedEvent(
+      JSON.stringify({
+        number: 'R123456789',
+        event: 'return',
+        previousState: 'in_delivery',
+        state: 'returned',
+        shipmentMethod: 'courier',
+        occurredAt: '2026-05-01T12:00:00Z',
+      }),
+    );
+    expect(event?.state).toBe('returned');
+    expect(event && isNewOrderEvent(event)).toBe(false);
   });
 });

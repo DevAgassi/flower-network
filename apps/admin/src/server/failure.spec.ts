@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('./api', () => ({ onUnauthorized: vi.fn() }));
 
-const { failure, mediaFailure, stockFailure } = await import('./failure');
+const { failure, mediaFailure, returnFailure, stockFailure } =
+  await import('./failure');
 
 const variantId = '0198a0b0-0000-7000-8000-000000000001';
 const status = (code: number) => new Response(null, { status: code });
@@ -100,6 +101,73 @@ describe('mediaFailure', () => {
     expect(mediaFailure(status(404), { code: 'unsupported_image' })).toEqual({
       ok: false,
       error: 'notFound',
+    });
+  });
+});
+
+describe('returnFailure', () => {
+  const orderItemId = '0198a0b0-0000-7000-8000-0000000000c1';
+
+  it('maps an order that cannot take returns', () => {
+    expect(
+      returnFailure(
+        status(409),
+        { code: 'order_not_returnable' },
+        'documentStatusChanged',
+      ),
+    ).toEqual({ ok: false, error: 'orderNotReturnable' });
+  });
+
+  it('keeps the open pieces of each line', () => {
+    expect(
+      returnFailure(
+        status(409),
+        {
+          code: 'return_qty_exceeded',
+          items: [
+            { orderItemId, returnable: 1, requested: 3 },
+            { requested: 1 },
+          ],
+        },
+        'documentStatusChanged',
+      ),
+    ).toEqual({
+      ok: false,
+      error: 'returnQtyExceeded',
+      returnable: [{ orderItemId, returnable: 1, requested: 3 }],
+    });
+  });
+
+  it('names the lines that cannot be restocked', () => {
+    expect(
+      returnFailure(
+        status(400),
+        { code: 'not_restockable', orderItemIds: [orderItemId] },
+        'documentStatusChanged',
+      ),
+    ).toEqual({
+      ok: false,
+      error: 'notRestockable',
+      orderItemIds: [orderItemId],
+    });
+  });
+
+  it('reports lines without a sale record', () => {
+    expect(
+      returnFailure(
+        status(409),
+        { code: 'no_sale_record', orderItemIds: [orderItemId] },
+        'documentStatusChanged',
+      ),
+    ).toEqual({ ok: false, error: 'noSaleRecord' });
+  });
+
+  it('treats any other 409 as the given conflict', () => {
+    expect(
+      returnFailure(status(409), undefined, 'documentStatusChanged'),
+    ).toEqual({
+      ok: false,
+      error: 'documentStatusChanged',
     });
   });
 });

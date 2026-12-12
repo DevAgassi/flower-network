@@ -56,6 +56,7 @@ pnpm db:verify [--database <name>]
   - [counter sales](../pos/quick-sale.md) at stores between 15:30 and 19:30 network time, after the day's assemblies and before the 20:00 write-offs (the ledger of a stock key must stay in time order): each store makes `salesPerStoreDay` sales (`tiny` 15-25, `demo` 5-9, `volume` 3-6 a day), each a ticket of 1-3 distinct variants (about 1 sale in 8 also carries a [custom bouquet](../pos/quick-sale.md#custom-bouquet): 1-3 flower variants of 3-11 stems and, when in stock, one packaging item; `planBouquet` in [`sales.ts`](../../../apps/api/src/seed/simulation/sales.ts)) from the store's shelf (mostly plain variants weighted by popularity; each line is a stocked bouquet with 15% chance while one is on the shelf), paid with cash or by card about 60/40. A sale goes through `PosSales.sell` as a florist of the store (the same code as `POST /pos/sales`: order of channel `pos`, counter payment, `sell`, FIFO costs, `state_changes`); the seed picks only what the counter sells (storefront-visible variants with a price) and passes the computed total as `expectedTotal`. The quantity of a line follows how the goods are bought (`QUANTITY_TABLES` in `sales.ts`), capped by what the shelf holds: flowers by the stem in bunches of 1, 3, 5, 7, 9, 11 or 15 (small bunches most often), greenery 1-3, packaging, gifts and plants 1-2, a bouquet 1 (80%) or 2. A sale that ends early (the shelf is empty) is simply not made;
   - [cash shifts](../pos/cash-shifts.md) at every store, every day: opened at 08:30 with the last counted cash (the first day with a float of 100000 minor units), closed at 20:00. The sales above fall inside it. At 19:50 a `cash_out` "Collection" takes the cash above the float; at close the count equals the expected cash, except about one shift in twenty, short by 100 to 5000 minor units with a note. The opener and the closer are different florists when the store has two. All shifts and operations are backdated like the sales ([`shifts.ts`](../../../apps/api/src/seed/simulation/shifts.ts), draws from `random.fork('day<i>:shifts:<storeIndex>')`). The sales go through `PosSales`, so each payment gets its operation;
   - [online orders](#online-orders) through cart, checkout, payment and the staff transitions: placed 11:00-14:30, prepared at 15:05-15:25, handed over or delivered in the afternoon;
+  - [returns](#returns) at 20:10 network time, after the write-offs and before the counts, and failed courier deliveries inside the online orders;
   - weekly counts at stores and monthly counts at warehouses;
   - some drafts and cancelled documents.
 
@@ -86,6 +87,14 @@ Each store receives `onlineOrdersPerStoreDay` online orders a day (`tiny` 3-5, `
 **Courier windows.** Courier orders use only windows that start at 16:00 or later (Monday to Saturday 16-18 and 18-20; Sunday has none, so Sunday's orders are pickups). Earlier windows would need the whole day executed as one timeline. `DeliverySlotsService.book` refuses a slot that has started, so the order is placed into an upcoming slot and the backdating moves the booking: `booked - 1` on the upcoming row (deleted when empty), `booked + 1` on the row of the simulated window (inserted when missing), and the shipment's slot reference and times. The seed counts its own bookings per window and never exceeds the schedule capacity.
 
 **Outbox and mail.** The seed has no outbox. Its `Outbox` stub discards the two topics online orders add (`orders.state-changed`, `notifications.requested`, so nothing reaches the POS feed or a mail server) and still throws for any other topic. The notification rows of an order step are written as already `sent` at the step time.
+
+## Returns
+
+[`returns.ts`](../../../apps/api/src/seed/simulation/returns.ts) books returns through `ReturnsService` as a florist of the store, then backdates them (`backdateReturn` in [`backdate.ts`](../../../apps/api/src/seed/backdate.ts)). See [Returns](../orders/returns.md).
+
+- **Complaints and unused items** (`runReturns`, 20:10 network time): about 2% (`RETURN_SHARE`) of the completed orders of a store from the last 36 hours that have no return yet come back, one piece of one line. About a quarter of them (`RESTOCK_SHARE`), when a line can be restocked, are an unused item put back on the shelf (`changed_mind`, `restock`); the rest are quality complaints thrown away (`quality`, `write_off`). Every one is received.
+- **Failed deliveries** (`failDelivery`): about 1% (`DELIVERY_FAIL_SHARE`) of the courier deliveries are not accepted. The whole order comes back with reason `delivery_failed`, every line `write_off`, in place of the order's `complete`; the receive moves the order to `returned`.
+- **Left open:** the second-to-last day leaves one return `cancelled`, the last day one `authorized`. A run with no received return by its last days (`tiny`) forces one.
 
 ## Stock targets
 
@@ -121,7 +130,7 @@ Code: [`guards.ts`](../../../apps/api/src/seed/guards.ts), [`reset.ts`](../../..
 
 ## Limitations
 
-Counter sales and online orders happen in the afternoon only (sales 15:30-19:30, online placements 11:00-14:45), after the day's transfers and assemblies; courier orders use the windows from 16:00, so the morning and midday slots stay empty. The history ends yesterday: no order is in progress "today" (apart from yesterday's uncollected pickups). Seeded online orders carry no promo code, no return or refund, and no failed card payment. A sale costs about 0.1 s and an online order takes several service calls (about 0.2 s of the run each on `demo`), so `demo` and `volume` use few of them per store a day to keep the run time; the stock targets follow that demand instead.
+Counter sales and online orders happen in the afternoon only (sales 15:30-19:30, online placements 11:00-14:45), after the day's transfers and assemblies; courier orders use the windows from 16:00, so the morning and midday slots stay empty. The history ends yesterday: no order is in progress "today" (apart from yesterday's uncollected pickups). Seeded online orders carry no promo code, no refund and no failed card payment (returns: see [Returns](#returns)). A sale costs about 0.1 s and an online order takes several service calls (about 0.2 s of the run each on `demo`), so `demo` and `volume` use few of them per store a day to keep the run time; the stock targets follow that demand instead.
 
 Measured on `demo` (seed 42, 90 days, PLT-21): warehouses received about 78,200 pieces; stores sold about 15,300 pieces at the counter and 2,700 online (890 online orders: 797 completed, 65 cancelled of which 19 by staff, 28 pickups expired) and used about 51,500 stems in 1,768 bouquets; about 6,000 pieces wilted (7.6%: 3,900 at stores, 2,100 at the warehouse). The run takes about 9.1 minutes (6.1 before PLT-21). PLT-20 alone (no online orders, counter sales planned from physical stock) received about 49,700 pieces and wilted 10.4%; before PLT-20, with fixed levels of 10-40 pieces per perishable variant, about 455,000 of 521,000 received pieces (87%) wilted. In `tiny` (14 days, 15-25 sales and 3-5 online orders a store a day) the run takes about 70 s.
 
@@ -129,7 +138,7 @@ The demand model is an estimate: it ignores stock-outs that move a buyer to anot
 
 ## Invariants (`pnpm db:verify`)
 
-`pnpm db:verify` runs 59 read-only checks of the data rules; the full list with the rule of each check is in [Seed invariants](seed-invariants.md). A new data rule gets its check in the same pull request (see [Extension rule](#extension-rule)).
+`pnpm db:verify` runs 63 read-only checks of the data rules; the full list with the rule of each check is in [Seed invariants](seed-invariants.md). A new data rule gets its check in the same pull request (see [Extension rule](#extension-rule)).
 
 ## Extension rule
 
