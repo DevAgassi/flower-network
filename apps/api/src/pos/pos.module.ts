@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CatalogModule } from '../catalog/catalog.module.js';
+import { FiscalModule } from '../fiscal/fiscal.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { LocationsModule } from '../locations/locations.module.js';
@@ -22,6 +23,7 @@ import { PosSales } from './pos-sales.service.js';
 @Module({
   imports: [
     CatalogModule,
+    FiscalModule,
     IdentityModule,
     InventoryModule,
     LocationsModule,

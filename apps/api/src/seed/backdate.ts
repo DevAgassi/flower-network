@@ -495,6 +495,37 @@ export async function backdateShiftClose(
   `);
 }
 
+/**
+ * Moves the fiscal documents of a shift to their simulated times (FSC-01):
+ * `shift_open` to the opening, `shift_close` to the close, every other
+ * document to the time of its cash operation. Registered documents are
+ * registered the moment they were made. Run after the shift's operations,
+ * open and close are backdated.
+ */
+export async function backdateFiscalDocuments(
+  db: Database,
+  shiftId: string,
+): Promise<void> {
+  await db.execute(sql`
+    update fiscal_documents d
+    set created_at = t.at, updated_at = t.at, next_attempt_at = t.at,
+      registered_at = case when d.registered_at is not null then t.at end
+    from (
+      select d2.id,
+        case d2.kind
+          when 'shift_open' then s.opened_at
+          when 'shift_close' then s.closed_at
+          else c.created_at
+        end as at
+      from fiscal_documents d2
+      join cash_shifts s on s.id = d2.cash_shift_id
+      left join cash_operations c on c.id = d2.cash_operation_id
+      where d2.cash_shift_id = ${shiftId}
+    ) t
+    where d.id = t.id
+  `);
+}
+
 /** Moves one cash in / out operation to its simulated time. */
 export async function backdateCashOperation(
   db: Database,

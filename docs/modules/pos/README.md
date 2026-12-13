@@ -49,7 +49,7 @@ The `pos` module composes: `orders` writes the order, `payments` takes the count
 - Fiscal shift, blind close, several drawers, auto-closing of shifts: see [Cash shifts](cash-shifts.md#not-done-yet).
 - Cancelling an order from the counter, sound alerts, a courier app: see [Order feed](order-feed.md#not-done-yet).
 - Seed handovers of online pickup orders: PLT-21, see [Pickup handover](pickup-handover.md#not-done-yet).
-- Discounts and promo codes at the counter, a florist fee or a manual bouquet price (proposed POS-06), a customer contact on a sale, split payment, offline mode, fiscal receipt (FSC-01, [#73](https://github.com/DevAgassi/flower-network/issues/73)), returns (ORD-04, PAY-03).
+- Discounts and promo codes at the counter, a florist fee or a manual bouquet price (proposed POS-06), a customer contact on a sale, split payment, offline mode, returns (ORD-04, PAY-03). Counter sales, refunds and cash movements are fiscalized by the [fiscal module](../fiscal/README.md) (FSC-01); a printed or QR receipt waits for the real provider (FSC-03).
 
 The [seed](../platform/seed-data.md) creates shifts and counter sales through `CashShifts` and `PosSales`.
 

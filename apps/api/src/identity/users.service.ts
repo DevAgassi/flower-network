@@ -1,6 +1,10 @@
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { DATABASE, type Database } from '../database/database.module.js';
+import {
+  DATABASE,
+  type Database,
+  type Transaction,
+} from '../database/database.module.js';
 import {
   type StaffRole,
   staffLocations,
@@ -56,10 +60,16 @@ export class UsersService {
     return user;
   }
 
-  /** Display names by user id; unknown ids are absent from the map. */
-  async namesByIds(ids: string[]): Promise<Map<string, string>> {
+  /**
+   * Display names by user id; unknown ids are absent from the map. On `tx`
+   * when given, so a caller holding locks needs no second pool connection.
+   */
+  async namesByIds(
+    ids: string[],
+    tx?: Transaction,
+  ): Promise<Map<string, string>> {
     if (!ids.length) return new Map();
-    const rows = await this.db
+    const rows = await (tx ?? this.db)
       .select({ id: users.id, name: users.name })
       .from(users)
       .where(inArray(users.id, ids));

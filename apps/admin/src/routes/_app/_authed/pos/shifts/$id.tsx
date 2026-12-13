@@ -39,6 +39,7 @@ export const Route = createFileRoute('/_app/_authed/pos/shifts/$id')({
 
 function ShiftDetail() {
   const { shift, storeName } = Route.useLoaderData();
+  const { me } = Route.useRouteContext();
   const t = useTranslations('shifts');
   const detail = useTranslations('shifts.detail');
   const report = useTranslations('shifts.report');
@@ -92,6 +93,15 @@ function ShiftDetail() {
           </p>
         ) : (
           <Badge className="self-start">{t('states.open')}</Badge>
+        )}
+        {me.permissions.includes('fiscal:read') && (
+          <Link
+            to="/fiscal"
+            search={{ cashShiftId: shift.id }}
+            className="text-sm underline underline-offset-4"
+          >
+            {detail('fiscalDocuments')}
+          </Link>
         )}
       </div>
 

@@ -61,6 +61,11 @@ The time checks tolerate 60 seconds of clock skew: PostgreSQL's `now()` and Node
 - `order_refund_total_matches` — `orders.refund_total` equals the sum of the order's completed refunds (PAY-03)
 - `payment_state_matches_refunds` — `refunded` when the completed refunds equal everything paid, `partially_refunded` while some of it is refunded and some is not; a refunded cancelled or expired order may hold a late payment on top, listed by `GET /orders?refundDue=true` (PAY-03)
 - `return_refunds_within_returned_value` — the pending and completed `return` refunds of an order add up to at most the value of the goods in its received returns (as `returnedValue` computes it), and each points at a received return of the same order (PAY-03)
+- `fiscal_shift_documents_complete` — in a cash shift with a `shift_open` document, every cash operation has exactly one fiscal document of its kind, amount and method (payment → `sale`, refund → `return`, `cash_in`, `cash_out`); a closed shift has exactly one `shift_close`; `shift_open` has the shift's lowest `seq`, `shift_close` the highest (FSC-01)
+- `fiscal_documents_same_store` — a fiscal document's store is its cash shift's store (FSC-01)
+- `fiscal_shift_registered_in_order` — within a cash shift, no document is registered before its `shift_open` or after its `shift_close`: the register saw them in order (FSC-01)
+- `fiscal_receipt_lines_add_up` — the lines of a `sale` or `return` document add up to its amount (FSC-01)
+- `fiscal_return_related_sale` — a return document's related document is the `sale` of the same payment (FSC-01)
 - `pos_refunds_have_cash_operation` — a completed refund of a counter payment has exactly one `refund` operation of its amount and method in a shift of the order's store, and every refund operation has such a refund (PAY-03)
 - `order_totals_match_rows` — order totals equal the sums of the order items and adjustments, and an item's `adjustment_total` equals the sum of its own adjustments (ORD-06)
 - `active_redemption_has_promotion_adjustment` — every redemption not released has an order with a `promotion` adjustment whose `source_id` is its promotion

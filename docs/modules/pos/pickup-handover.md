@@ -114,4 +114,4 @@ A dev database with pickups completed unpaid before POS-05 fails the first one: 
 
 - The seed places no online orders, so it hands nothing over: PLT-21 (Seed: online orders through checkout) will hand over in-store pickups through `PosHandovers`.
 - Re-opening a `pickup_expired` order, split or partial payment, a tip, discounts at the handover.
-- Fiscal receipt (FSC-01), refunds (PAY-03, ORD-04).
+- Refunds (PAY-03, ORD-04). A handover paid in the store gets a sale receipt through the [fiscal module](../fiscal/README.md) (FSC-01).

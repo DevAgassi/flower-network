@@ -76,6 +76,7 @@ export const refundSchema = z
   .object({
     id: z.uuid(),
     number: z.string().meta({ example: 'RF-42' }),
+    orderId: z.uuid(),
     orderNumber: orderNumberSchema,
     locationId: z.uuid().meta({ description: 'The store of the order' }),
     paymentId: z.uuid(),

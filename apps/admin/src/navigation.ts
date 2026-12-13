@@ -10,6 +10,7 @@ import {
   House,
   SlidersHorizontal,
   Package,
+  ReceiptText,
   PackageMinus,
   PackagePlus,
   Undo2,
@@ -30,6 +31,7 @@ export interface NavItem {
     | '/'
     | '/pos'
     | '/pos/shifts'
+    | '/fiscal'
     | '/products'
     | '/taxonomies'
     | '/option-types'
@@ -52,6 +54,7 @@ export interface NavItem {
     | 'home'
     | 'pos'
     | 'posShifts'
+    | 'fiscal'
     | 'products'
     | 'categories'
     | 'options'
@@ -73,6 +76,7 @@ export interface NavItem {
   descriptionKey?:
     | 'descriptions.pos'
     | 'descriptions.posShifts'
+    | 'descriptions.fiscal'
     | 'descriptions.products'
     | 'descriptions.categories'
     | 'descriptions.options'
@@ -117,6 +121,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: Vault,
     permission: 'pos:shifts',
     guide: 'modules/pos/guides/cash-shifts',
+  },
+  {
+    to: '/fiscal',
+    labelKey: 'fiscal',
+    descriptionKey: 'descriptions.fiscal',
+    icon: ReceiptText,
+    permission: 'fiscal:read',
+    guide: 'modules/fiscal/guides/fiscal-documents',
   },
   {
     to: '/products',

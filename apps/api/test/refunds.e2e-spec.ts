@@ -37,6 +37,7 @@ import {
 import { PaymentProviders } from '../src/payments/payment-providers.js';
 import { payments, refunds } from '../src/payments/payments.schema.js';
 import { PaymentsService } from '../src/payments/payments.service.js';
+import { fiscalDocuments } from '../src/fiscal/fiscal.schema.js';
 import { cashOperations, cashShifts } from '../src/pos/pos.schema.js';
 import {
   couponCodes,
@@ -430,6 +431,9 @@ describe('Refunds (e2e)', () => {
           .where(inArray(cashShifts.locationId, locationIds))
       ).map((x) => x.id);
       if (shiftIds.length) {
+        await db
+          .delete(fiscalDocuments)
+          .where(inArray(fiscalDocuments.cashShiftId, shiftIds));
         await db
           .delete(cashOperations)
           .where(inArray(cashOperations.shiftId, shiftIds));

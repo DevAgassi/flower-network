@@ -247,6 +247,7 @@ function toRefundDto({
   return {
     id: refund.id,
     number: formatRefundNumber(refund.number),
+    orderId: refund.orderId,
     orderNumber,
     locationId: refund.locationId,
     paymentId: refund.paymentId,

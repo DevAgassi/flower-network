@@ -52,4 +52,4 @@ You can resolve a refund once. If the money did not go back, the limit is free a
 
 The list shows the number (for example RF-42), the order, the amount, the reason, the method and the **State**: **Pending**, **Completed** or **Failed**. Narrow it by **State**, **Location** or order number. Staff who work at some stores only see the refunds of those stores.
 
-The customer is not notified by the app, and no fiscal receipt is made yet: tell the customer yourself.
+The customer is not notified by the app: tell the customer yourself. A refund at the counter gets a return receipt on the store's cash register ([Fiscal documents](../../fiscal/guides/fiscal-documents.md)); an online refund does not get one yet.

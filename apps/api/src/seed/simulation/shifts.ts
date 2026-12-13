@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from '../../identity/authenticated-user.js';
 import {
   backdateCashOperation,
+  backdateFiscalDocuments,
   backdateShiftClose,
   backdateShiftOpen,
 } from '../backdate.js';
@@ -54,6 +55,7 @@ export function planClose(expected: bigint, random: Random): ClosePlan {
 /** A store's day at the drawer: who opens, who closes, the shift id. */
 export interface StoreShift {
   shiftId: string;
+  locationId: string;
   closer: AuthenticatedUser;
 }
 
@@ -81,7 +83,7 @@ export async function openStoreShift(
     localTime(timeZone, day.date, OPEN_AT.hour, OPEN_AT.minute),
   );
   ctx.documents++;
-  return { shiftId: view.shift.id, closer };
+  return { shiftId: view.shift.id, locationId: store.id, closer };
 }
 
 /**
@@ -120,5 +122,38 @@ export async function closeStoreShift(
     db,
     shift.shiftId,
     localTime(timeZone, day.date, CLOSE_AT.hour, CLOSE_AT.minute),
+  );
+  await registerShiftDocuments(ctx, shift);
+}
+
+/** Registrar runs of one store's queue before the seed gives up (a bug, not a state). */
+const MAX_REGISTRAR_RUNS = 100;
+
+/**
+ * Registers the fiscal documents of the store's shift with the stub (FSC-01),
+ * as the registrar does in production, then moves them to their simulated
+ * times. The outbox wake-up is discarded in the seed, so this runs the queue.
+ */
+async function registerShiftDocuments(
+  ctx: SimContext,
+  shift: StoreShift,
+): Promise<void> {
+  const { db, services } = ctx;
+  for (let run = 0; run < MAX_REGISTRAR_RUNS; run += 1) {
+    const outcome = await services.fiscalRegistrar.processLocation(
+      shift.locationId,
+    );
+    if (outcome === 'empty') {
+      await backdateFiscalDocuments(db, shift.shiftId);
+      return;
+    }
+    if (outcome !== 'waiting') {
+      throw new Error(
+        `The fiscal queue of store ${shift.locationId} stopped: ${outcome}`,
+      );
+    }
+  }
+  throw new Error(
+    `The fiscal queue of store ${shift.locationId} did not empty`,
   );
 }

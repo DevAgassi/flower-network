@@ -22,6 +22,7 @@ import { SessionStore } from '../identity/session.store.js';
 import { UsersService } from '../identity/users.service.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { LocationsModule } from '../locations/locations.module.js';
+import { FISCAL_DOCUMENT_RECORDED_TOPIC } from '../fiscal/fiscal-provider.js';
 import { NOTIFICATIONS_REQUESTED_TOPIC } from '../notifications/notification-channel.js';
 import { ORDER_STATE_CHANGED_TOPIC } from '../orders/order-events.js';
 import { OrdersModule } from '../orders/orders.module.js';
@@ -67,11 +68,13 @@ class SeedDatabaseModule implements OnApplicationShutdown {
  * Topics of the messages the seed discards: a simulated history must not send
  * mail or push to the live POS feed. The order step that queues a mail has its
  * notification rows written as sent (`backdateOrderStep`), which is what the
- * history would show.
+ * history would show. Fiscal documents are registered by the seed itself, one
+ * store at a time (`registerShiftDocuments`), so their wake-up is not needed.
  */
 const DISCARDED_TOPICS: ReadonlySet<string> = new Set([
   ORDER_STATE_CHANGED_TOPIC,
   NOTIFICATIONS_REQUESTED_TOPIC,
+  FISCAL_DOCUMENT_RECORDED_TOPIC,
 ]);
 
 /**

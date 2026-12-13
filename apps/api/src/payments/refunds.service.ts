@@ -275,6 +275,8 @@ export class RefundsService implements OnModuleInit {
       await this.drawer.record(tx, {
         shiftId: shift.shiftId,
         refundId: row.id,
+        paymentId: payment.id,
+        returnAuthorizationId: row.returnAuthorizationId,
         orderId: locked.id,
         method: payment.method === 'pos_cash' ? 'cash' : 'card',
         amount: row.amount,

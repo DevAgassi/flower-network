@@ -39,6 +39,7 @@
     "refunds": "Refunds",
     "pos": "POS",
     "posShifts": "Shifts",
+    "fiscal": "Fiscal documents",
     "assemblies": "Bouquet assembly",
     "goodsReceipts": "Goods receipts",
     "suppliers": "Suppliers",
@@ -79,6 +80,7 @@
       "refunds": "Money sent back to customers: refunds of returns, cancelled orders, double payments and complaints.",
       "pos": "Sell at the counter: build a ticket, take cash or card payment.",
       "posShifts": "Cash shifts of the stores: open, close, history and differences.",
+      "fiscal": "Fiscal receipts and shift documents sent to the tax service: state, numbers and errors.",
       "assemblies": "Turn components into ready bouquets of a stocked kit.",
       "goodsReceipts": "Record deliveries from suppliers and put them on the shelf.",
       "suppliers": "The companies the network buys from.",
@@ -1340,6 +1342,7 @@
       "createdBy": "Created by",
       "resolvedBy": "Resolved by",
       "settledAt": "Settled",
+      "receipts": "Fiscal receipts of this order",
       "pendingHint": "The provider did not answer, so the money may or may not have gone back. This refund counts against the limits until it is resolved."
     },
     "resolve": {
@@ -1766,6 +1769,79 @@
       }
     }
   },
+  "fiscal": {
+    "title": "Fiscal documents",
+    "description": "Receipts and shift documents registered with the fiscal provider.",
+    "loadFailed": "The fiscal documents could not be loaded.",
+    "empty": "No fiscal documents yet.",
+    "emptyFiltered": "No fiscal documents match these filters.",
+    "attempts": "{count, plural, one {# attempt} other {# attempts}}",
+    "filters": {
+      "store": "Store",
+      "allStores": "All stores",
+      "archived": "archived",
+      "state": "State",
+      "anyState": "Any state",
+      "kind": "Kind",
+      "anyKind": "Any kind",
+      "activeShift": "Cash shift:",
+      "activeOrder": "Order:",
+      "clear": "Clear"
+    },
+    "kinds": {
+      "shift_open": "Shift opening",
+      "sale": "Sale receipt",
+      "return": "Return receipt",
+      "cash_in": "Cash in",
+      "cash_out": "Cash out",
+      "shift_close": "Shift close (Z-report)"
+    },
+    "states": {
+      "pending": "Pending",
+      "registered": "Registered",
+      "failed": "Failed"
+    },
+    "methods": {
+      "cash": "Cash",
+      "card": "Card"
+    },
+    "columns": {
+      "time": "Time",
+      "store": "Store",
+      "kind": "Kind",
+      "order": "Order",
+      "method": "Method",
+      "amount": "Amount",
+      "state": "State",
+      "fiscalNumber": "Fiscal number"
+    },
+    "detail": {
+      "openingCash": "Opening cash",
+      "provider": "Provider",
+      "providerRef": "Provider reference",
+      "receipt": "Receipt",
+      "openReceipt": "Open the receipt",
+      "cashShift": "Cash shift",
+      "openShift": "Open the shift",
+      "relatedDocument": "Sale document",
+      "openSale": "Open the sale receipt",
+      "user": "Registered by",
+      "seq": "Sequence number",
+      "attempts": "Attempts",
+      "lastError": "Last error",
+      "nextAttemptAt": "Next attempt",
+      "registeredAt": "Registered",
+      "lines": "Receipt lines",
+      "noLines": "No lines.",
+      "delivery": "Delivery",
+      "lineColumns": {
+        "name": "Name",
+        "sku": "SKU",
+        "quantity": "Quantity",
+        "amount": "Amount"
+      }
+    }
+  },
   "shifts": {
     "title": "Shifts",
     "description": "Cash shifts of the stores: opening cash, cash movements, closing count and the difference.",
@@ -1877,6 +1953,7 @@
     },
     "detail": {
       "back": "All shifts",
+      "fiscalDocuments": "Fiscal documents of this shift",
       "title": "Shift of {store}",
       "opened": "Opened {when} by {name}",
       "closed": "Closed {when} by {name}",

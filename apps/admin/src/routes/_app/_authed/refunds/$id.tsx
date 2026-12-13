@@ -106,6 +106,15 @@ function RefundDetail() {
           <h1 className="text-2xl font-semibold">{refund.number}</h1>
           <RefundStateBadge state={refund.state} />
         </div>
+        {me.permissions.includes('fiscal:read') && (
+          <Link
+            to="/fiscal"
+            search={{ orderId: refund.orderId }}
+            className="text-sm underline underline-offset-4"
+          >
+            {t('receipts')}
+          </Link>
+        )}
       </div>
       <dl className="grid max-w-3xl gap-x-6 gap-y-3 sm:grid-cols-2">
         {fields.map(([label, value]) => (
