@@ -1,8 +1,12 @@
 import { Module } from '@nestjs/common';
 import { AppConfigService } from '../config/app-config.module.js';
+import { LocationsModule } from '../locations/locations.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { OrdersModule } from '../orders/orders.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
+import { CheckboxClient } from './checkbox/checkbox-client.js';
+import { CheckboxStartupCheck } from './checkbox/checkbox-startup-check.js';
+import { CheckboxFiscalProvider } from './checkbox/checkbox.provider.js';
 import { FiscalDocumentsReader } from './fiscal-documents-reader.service.js';
 import { FiscalDocuments } from './fiscal-documents.service.js';
 import { FISCAL_PROVIDER, type FiscalProvider } from './fiscal-provider.js';
@@ -19,6 +23,19 @@ export function createFiscalProvider(
   switch (config.get('FISCAL_PROVIDER', { infer: true })) {
     case 'stub':
       return new StubFiscalProvider();
+    case 'checkbox': {
+      const registers = config.get('CHECKBOX_REGISTERS', { infer: true });
+      return new CheckboxFiscalProvider(
+        new CheckboxClient({
+          baseUrl: config.get('CHECKBOX_API_URL', { infer: true }),
+          registers,
+        }),
+        {
+          registers: new Set(Object.keys(registers)),
+          taxCodes: config.get('CHECKBOX_TAX_CODES', { infer: true }),
+        },
+      );
+    }
     case 'none':
       return null;
   }
@@ -34,7 +51,7 @@ export function createFiscalProvider(
  * (their tables only for foreign keys).
  */
 @Module({
-  imports: [IdentityModule, OrdersModule, SettingsModule],
+  imports: [IdentityModule, LocationsModule, OrdersModule, SettingsModule],
   controllers: [FiscalController],
   providers: [
     FiscalProviders,
@@ -42,6 +59,7 @@ export function createFiscalProvider(
     FiscalDocumentsReader,
     FiscalRegistrar,
     OnlineShiftCloser,
+    CheckboxStartupCheck,
     {
       provide: FISCAL_PROVIDER,
       useFactory: createFiscalProvider,

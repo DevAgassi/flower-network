@@ -32,7 +32,7 @@ Online (the online register):
 
 The online register has no cash drawer, so the app opens and closes its shifts itself. Its documents show **Online register** instead of a cash shift. A receipt is listed under the order's store; shift open and Z-report belong to no store, so only the owner and admins see them. When an online receipt is registered, the customer gets a copy by email, if the order has an email.
 
-Only shifts opened while fiscalization is on get counter documents; online documents are recorded only while fiscalization is on. Right now the register is a **test stand-in**: its numbers start with `STUB-` and are not real fiscal receipts.
+Only shifts opened while fiscalization is on get counter documents; online documents are recorded only while fiscalization is on. With the test stand-in provider the numbers start with `STUB-` and are not real fiscal receipts; with Checkbox they are real ([connect Checkbox](connecting-checkbox.md)).
 
 ## States
 

@@ -130,7 +130,7 @@ While a fiscal provider is enabled (`FISCAL_PROVIDER`), a cash shift is also the
 
 ## Not done yet
 
-- X-reports and a real PRRO provider (FSC-03). The fiscal shift itself is done: see below.
+- X-reports. The fiscal shift itself is done: see below.
 - Blind close (hiding the expected cash until the count).
 - Several drawers per store, a printed shift report.
 - Auto-closing forgotten shifts.

@@ -16,6 +16,11 @@ import type {
 export class StubFiscalProvider implements FiscalProvider {
   readonly name = 'stub';
 
+  /** Every store's counter and the online register. */
+  covers(): boolean {
+    return true;
+  }
+
   async register(document: FiscalDocumentInput): Promise<FiscalRegistration> {
     return {
       fiscalNumber: `STUB-${document.documentId}`,

@@ -43,8 +43,116 @@ export const PAYMENT_PROVIDER_NAMES = ['fake', 'liqpay'] as const;
 export type PaymentProviderName = (typeof PAYMENT_PROVIDER_NAMES)[number];
 
 /** Fiscal providers the API can run (FSC-01); `none` records nothing. */
-export const FISCAL_PROVIDER_NAMES = ['none', 'stub'] as const;
+export const FISCAL_PROVIDER_NAMES = ['none', 'stub', 'checkbox'] as const;
 export type FiscalProviderName = (typeof FISCAL_PROVIDER_NAMES)[number];
+
+/**
+ * Credentials of one Checkbox register (FSC-03): its licence key and its
+ * cashier's PIN code, or login and password.
+ */
+export type CheckboxRegisterConfig =
+  | { licenseKey: string; pinCode: string }
+  | { licenseKey: string; login: string; password: string };
+
+/** Key of the online register in `CHECKBOX_REGISTERS`. */
+export const CHECKBOX_ONLINE_KEY = 'online';
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const REGISTER_PROBLEM =
+  'needs licenseKey and pinCode, or licenseKey, login and password';
+
+/** The register's credentials when the entry is valid, else null. */
+function checkboxRegisterConfig(value: unknown): CheckboxRegisterConfig | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return null;
+  }
+  const entry = value as Record<string, unknown>;
+  const keys = Object.keys(entry).sort().join(',');
+  const text = (key: string): string | null => {
+    const v = entry[key];
+    return typeof v === 'string' && v.length > 0 ? v : null;
+  };
+  const licenseKey = text('licenseKey');
+  if (!licenseKey) return null;
+  if (keys === 'licenseKey,pinCode') {
+    const pinCode = text('pinCode');
+    return pinCode ? { licenseKey, pinCode } : null;
+  }
+  if (keys === 'licenseKey,login,password') {
+    const login = text('login');
+    const password = text('password');
+    return login && password ? { licenseKey, login, password } : null;
+  }
+  return null;
+}
+
+/**
+ * CHECKBOX_REGISTERS: JSON object, key `online` or a store id, value the
+ * register's credentials. Issues never repeat the value (it holds secrets).
+ */
+function parseCheckboxRegisters(
+  value: string | undefined,
+  ctx: z.RefinementCtx,
+): Record<string, CheckboxRegisterConfig> {
+  // Set but empty (compose, CI) counts as unset, like the other variables.
+  if (value === undefined || value.trim() === '') return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    ctx.addIssue({ code: 'custom', message: 'is not valid JSON' });
+    return z.NEVER;
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'must be a JSON object of register key to credentials',
+    });
+    return z.NEVER;
+  }
+  const registers: Record<string, CheckboxRegisterConfig> = {};
+  let valid = true;
+  for (const [rawKey, entry] of Object.entries(parsed)) {
+    const key = rawKey === CHECKBOX_ONLINE_KEY ? rawKey : rawKey.toLowerCase();
+    if (key !== CHECKBOX_ONLINE_KEY && !UUID_PATTERN.test(key)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'a key must be "online" or a store id (UUID)',
+      });
+      valid = false;
+      continue;
+    }
+    const config = checkboxRegisterConfig(entry);
+    if (!config) {
+      ctx.addIssue({ code: 'custom', path: [key], message: REGISTER_PROBLEM });
+      valid = false;
+      continue;
+    }
+    registers[key] = config;
+  }
+  return valid ? registers : z.NEVER;
+}
+
+/**
+ * CHECKBOX_TAX_CODES: at most two comma-separated tax codes of the receipt
+ * goods; digits only = a number, anything else stays text.
+ */
+function parseCheckboxTaxCodes(
+  value: string | undefined,
+  ctx: z.RefinementCtx,
+): (number | string)[] {
+  const items = (value ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (items.length > 2) {
+    ctx.addIssue({ code: 'custom', message: 'at most 2 codes are allowed' });
+    return z.NEVER;
+  }
+  return items.map((item) => (/^\d+$/.test(item) ? Number(item) : item));
+}
 
 /** Notification channels the API can run (ADR-5); email first. */
 export const NOTIFICATION_CHANNEL_NAMES = ['email'] as const;
@@ -214,6 +322,11 @@ export const envSchema = z
     // outside production and 'none' (nothing recorded) in production; 'stub'
     // is refused in production.
     FISCAL_PROVIDER: optional(z.enum(FISCAL_PROVIDER_NAMES)),
+    // Checkbox PRRO (FSC-03), used with FISCAL_PROVIDER=checkbox. The registers
+    // hold secrets: no issue message repeats the value.
+    CHECKBOX_API_URL: optional(z.url({ protocol: /^https?$/ })),
+    CHECKBOX_REGISTERS: z.string().optional().transform(parseCheckboxRegisters),
+    CHECKBOX_TAX_CODES: z.string().optional().transform(parseCheckboxTaxCodes),
     // Notification channels (ADR-5), comma-separated, the first is the default.
     // Default `email`; empty or 'none' = notifications off.
     NOTIFICATION_CHANNELS: z
@@ -293,6 +406,39 @@ export const envSchema = z
         }
       }
     }
+    if (
+      env.NODE_ENV === 'production' &&
+      env.CHECKBOX_API_URL?.startsWith('http:')
+    ) {
+      // The licence key and the cashier's token travel with every request.
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CHECKBOX_API_URL'],
+        message: 'must use https in production',
+      });
+    }
+    if (env.FISCAL_PROVIDER === 'checkbox') {
+      const paymentProviders =
+        env.PAYMENT_PROVIDERS ??
+        (env.NODE_ENV === 'production' ? [] : ['fake']);
+      if (Object.keys(env.CHECKBOX_REGISTERS).length === 0) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['CHECKBOX_REGISTERS'],
+          message:
+            'is required with FISCAL_PROVIDER=checkbox (at least one register)',
+        });
+      } else if (
+        paymentProviders.length > 0 &&
+        !(CHECKBOX_ONLINE_KEY in env.CHECKBOX_REGISTERS)
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['CHECKBOX_REGISTERS'],
+          message: `needs the "${CHECKBOX_ONLINE_KEY}" register when PAYMENT_PROVIDERS is not empty`,
+        });
+      }
+    }
     if (env.NODE_ENV !== 'production') return;
     if ((env.NOTIFICATION_CHANNELS ?? ['email']).includes('email')) {
       for (const key of ['SMTP_URL', 'MAIL_FROM', 'STOREFRONT_URL'] as const) {
@@ -364,6 +510,9 @@ export const envSchema = z
       SMTP_URL: env.SMTP_URL ?? DEVELOPMENT_SMTP_URL,
       MAIL_FROM: env.MAIL_FROM ?? DEVELOPMENT_MAIL_FROM,
       LIQPAY_SANDBOX: env.LIQPAY_SANDBOX === 'true',
+      CHECKBOX_API_URL: (
+        env.CHECKBOX_API_URL ?? 'https://api.checkbox.ua'
+      ).replace(/\/+$/, ''),
       API_PUBLIC_URL: (
         env.API_PUBLIC_URL ?? (dev ? 'http://localhost:3001' : '')
       ).replace(/\/+$/, ''),

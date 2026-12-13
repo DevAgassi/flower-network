@@ -19,6 +19,11 @@ import type { ReceiptLine } from './receipt-lines.js';
 export interface FiscalProvider {
   /** Stored in `fiscal_documents.provider`; stable, lowercase (`stub`). */
   readonly name: string;
+  /**
+   * Whether the provider has this register (FSC-03). A register it does not
+   * have is not fiscalized: nothing is recorded for it, as with `none`.
+   */
+  covers(register: FiscalRegisterRef): boolean;
   register(document: FiscalDocumentInput): Promise<FiscalRegistration>;
 }
 

@@ -12,22 +12,27 @@ Registration of money on a software cash register (PRRO), as Ukrainian law requi
 - **Counter** (FSC-01): every cash shift opened while fiscalization is on becomes a fiscal shift: its open, every counter sale and refund, every cash in and out and its close become **fiscal documents**.
 - **Online** (FSC-02): every completed online card payment and every completed online refund becomes a receipt of the online register, with an emailed copy for the customer. The register has no cash drawer, so the app opens and closes its fiscal shifts itself ([Online register](#online-register)).
 
-Documents are registered at the provider in order. The provider sits behind the `FiscalProvider` interface; today the only one is a stub that keeps the documents locally.
+Documents are registered at the provider in order. The provider sits behind the `FiscalProvider` interface. Two exist: `stub`, which keeps the documents locally (development and tests), and `checkbox`, the real PRRO provider (FSC-03).
 
-Roadmap: FSC-01 ([#73](https://github.com/DevAgassi/flower-network/issues/73)), FSC-02 ([#209](https://github.com/DevAgassi/flower-network/issues/209)) in [ROADMAP.md](../../../ROADMAP.md) · [Journal](journal.md) · Staff: [Fiscal documents](guides/fiscal-documents.md)
+Roadmap: FSC-01 ([#73](https://github.com/DevAgassi/flower-network/issues/73)), FSC-02 ([#209](https://github.com/DevAgassi/flower-network/issues/209)), FSC-03 ([#210](https://github.com/DevAgassi/flower-network/issues/210)) in [ROADMAP.md](../../../ROADMAP.md) · [Journal](journal.md) · Staff: [Fiscal documents](guides/fiscal-documents.md) · Owner: [Connect Checkbox](guides/connecting-checkbox.md)
 
 ## Pieces
 
-| Piece                                                                     | Code                                                                                                                                                         |
-| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `FiscalProvider` interface, `PermanentFiscalError`, topic, token          | [`fiscal-provider.ts`](../../../apps/api/src/fiscal/fiscal-provider.ts)                                                                                      |
-| `FiscalProviders` registry, `StubFiscalProvider`                          | [`fiscal-providers.ts`](../../../apps/api/src/fiscal/fiscal-providers.ts), [`stub-fiscal.provider.ts`](../../../apps/api/src/fiscal/stub-fiscal.provider.ts) |
-| Tables `fiscal_documents`, `fiscal_online_shifts`, enums                  | [`fiscal.schema.ts`](../../../apps/api/src/fiscal/fiscal.schema.ts)                                                                                          |
-| Receipt lines: `allocateReceiptLines`                                     | [`receipt-lines.ts`](../../../apps/api/src/fiscal/receipt-lines.ts)                                                                                          |
-| `FiscalDocuments`: the API for other modules                              | [`fiscal-documents.service.ts`](../../../apps/api/src/fiscal/fiscal-documents.service.ts)                                                                    |
-| `FiscalRegistrar`: outbox consumer `fiscal-registrar`, sweep every minute | [`fiscal-registrar.service.ts`](../../../apps/api/src/fiscal/fiscal-registrar.service.ts)                                                                    |
-| `OnlineShiftCloser`: cron `fiscal-online-shift-close`                     | [`online-shift-closer.service.ts`](../../../apps/api/src/fiscal/online-shift-closer.service.ts)                                                              |
-| `GET /fiscal/documents`, `GET /fiscal/documents/{id}`                     | [`fiscal.controller.ts`](../../../apps/api/src/fiscal/fiscal.controller.ts)                                                                                  |
+| Piece                                                                           | Code                                                                                                                                                         |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `FiscalProvider` interface, `PermanentFiscalError`, topic, token                | [`fiscal-provider.ts`](../../../apps/api/src/fiscal/fiscal-provider.ts)                                                                                      |
+| `FiscalProviders` registry, `StubFiscalProvider`                                | [`fiscal-providers.ts`](../../../apps/api/src/fiscal/fiscal-providers.ts), [`stub-fiscal.provider.ts`](../../../apps/api/src/fiscal/stub-fiscal.provider.ts) |
+| Tables `fiscal_documents`, `fiscal_online_shifts`, enums                        | [`fiscal.schema.ts`](../../../apps/api/src/fiscal/fiscal.schema.ts)                                                                                          |
+| Receipt lines: `allocateReceiptLines`                                           | [`receipt-lines.ts`](../../../apps/api/src/fiscal/receipt-lines.ts)                                                                                          |
+| `FiscalDocuments`: the API for other modules                                    | [`fiscal-documents.service.ts`](../../../apps/api/src/fiscal/fiscal-documents.service.ts)                                                                    |
+| `FiscalRegistrar`: outbox consumer `fiscal-registrar`, sweep every minute       | [`fiscal-registrar.service.ts`](../../../apps/api/src/fiscal/fiscal-registrar.service.ts)                                                                    |
+| `OnlineShiftCloser`: cron `fiscal-online-shift-close`                           | [`online-shift-closer.service.ts`](../../../apps/api/src/fiscal/online-shift-closer.service.ts)                                                              |
+| `CheckboxFiscalProvider`, `CheckboxPendingError`, register key, auto-close time | [`checkbox.provider.ts`](../../../apps/api/src/fiscal/checkbox/checkbox.provider.ts)                                                                         |
+| `CheckboxApi` port, `CheckboxRejectedError`                                     | [`checkbox-api.ts`](../../../apps/api/src/fiscal/checkbox/checkbox-api.ts)                                                                                   |
+| `CheckboxClient`: HTTP, sign-in, token per register                             | [`checkbox-client.ts`](../../../apps/api/src/fiscal/checkbox/checkbox-client.ts)                                                                             |
+| Receipt bodies and the line mapping (`toCheckboxGoods`)                         | [`checkbox-receipt.ts`](../../../apps/api/src/fiscal/checkbox/checkbox-receipt.ts)                                                                           |
+| `CheckboxStartupCheck`: currency and stores without a register                  | [`checkbox-startup-check.ts`](../../../apps/api/src/fiscal/checkbox/checkbox-startup-check.ts)                                                               |
+| `GET /fiscal/documents`, `GET /fiscal/documents/{id}`                           | [`fiscal.controller.ts`](../../../apps/api/src/fiscal/fiscal.controller.ts)                                                                                  |
 
 ## How it fits together
 
@@ -155,11 +160,41 @@ One software cash register for the whole network, next to the counter registers.
 
 ## Providers
 
-`FISCAL_PROVIDER` ([configuration](../platform/configuration.md)): `none` or `stub`. Default `stub` outside production, `none` in production; `stub` in production is refused at startup (its numbers look like fiscal numbers but are not). `none` records nothing and the counter works as before.
+`FISCAL_PROVIDER` ([configuration](../platform/configuration.md)): `none`, `stub` or `checkbox`. Default `stub` outside production, `none` in production; `stub` in production is refused at startup (its numbers look like fiscal numbers but are not). `none` records nothing and the counter works as before.
 
 `FiscalProvider.register(document)` gets a discriminated input (`shift_open` with the opening cash, `shift_close`, `cash_in` / `cash_out` with the amount, `sale` / `return` with method, amount, order number, lines and, for a return, the provider's reference of its sale), plus the register (`counter` with its `locationId`, or `online` with none), `shiftId` (the cash shift or the online shift), the cashier (null online), the time of the operation and the network currency. Online receipts also carry `paymentProvider` and `paymentRef`, the payment provider and its reference of the payment or refund; both are null at the counter. It must be idempotent by `documentId`, answer within 10 s, throw `PermanentFiscalError` only when retrying cannot help, and keep keys and personal data out of its error messages.
 
-`StubFiscalProvider` (`stub`) registers everything at once: `fiscal_number` = `STUB-<document id>`, `provider_ref` = the document id, no receipt URL. The `fiscal_documents` row is the stored receipt.
+`FiscalProvider.covers(register)` tells whether the provider serves a register. `FiscalProviders.current(register)` returns the provider only when it covers that register, so the recorders (`pos` for a store, `payments` for online) record nothing for an uncovered one: it is not fiscalized, exactly like `none`.
+
+`StubFiscalProvider` (`stub`) covers every register and registers everything at once: `fiscal_number` = `STUB-<document id>`, `provider_ref` = the document id, no receipt URL. The `fiscal_documents` row is the stored receipt.
+
+### Checkbox
+
+`CheckboxFiscalProvider` (`checkbox`, [checkbox.ua](https://checkbox.ua)). Nothing outside `apps/api/src/fiscal/checkbox/` knows the Checkbox API. Connecting it: [guide](guides/connecting-checkbox.md).
+
+- **Registers.** `CHECKBOX_REGISTERS` maps a register key to a Checkbox register's licence key and its cashier's credentials (PIN code, or login and password). The key is the store id for a store's counter, or `online` for the online register. Checkbox allows one active shift per cashier, so every register has its own cashier (a signing key stored on the Checkbox server).
+- **A store without an entry is not fiscalized** (`covers` is false): its cash shifts record no documents. `online` is required when online payment is on (config error otherwise).
+- **Cashier name.** The person at the till goes to `cashier_name`; the online register prints its own cashier's name.
+
+Documents become Checkbox calls:
+
+- `shift_open`: close an orphan shift still active at the register (its own Z-report), open a shift and wait until `OPENED`; opening cash above 0 adds a service receipt (cash in) with an id derived from the document.
+- `sale`, `return`: a sell receipt with `id` = the document id. A return has `is_return` goods and `related_receipt_id` = the Checkbox id of its sale. Payment `CASH` or `CASHLESS`; online it is labelled "Інтернет еквайринг", a card at the counter "Картка".
+- `cash_in`, `cash_out`: a service receipt with `id` = the document id, the amount negative for cash out.
+- `shift_close`: close the register's active shift, wait until `CLOSED`; the fiscal number is the Z-report's fiscal code. No active shift (closed already) answers with the last closed shift's Z-report; a register that never had a shift is a permanent error ("No shift to close").
+
+Rules:
+
+- **Read before write.** A receipt is looked up by its id first and created only when missing; a shift open checks the shift with its id and the register's active shift first. A lost answer is therefore repaired by the next attempt without a second receipt or shift.
+- **Polling.** Checkbox signs and delivers shifts and receipts in the background. The provider reads the status every 500 ms until `OPENED` / `CLOSED` / `DONE` within a 9 s budget (the contract says 10 s); out of budget it throws `CheckboxPendingError`, a transient error, and the registrar's retry finds the object by its id.
+- **24-hour limit.** Every shift is opened with `auto_close_at` = open + 23 h 30 min (`CHECKBOX_AUTO_CLOSE_MS`), so Checkbox closes a forgotten shift with a Z-report before the legal 24 hours. A receipt that finds no active shift opens a **continuation shift**; the cash shift's `shift_close` closes whatever is active. The Checkbox shift therefore follows the register, not exactly our shift.
+- **Orphan shift.** A shift still active when the next `shift_open` arrives (its close failed) is closed first, with its own Z-report, and a warning is logged.
+- **Fiscal number of a `shift_open`** = the Checkbox shift serial number; `provider_ref` = the Checkbox shift id.
+- **Lines.** Checkbox wants a price per piece in kopecks. A line whose amount does not divide by its quantity is split into two goods of the same name at `p` and `p + 1`, so the receipt adds up exactly. When the amount is below the quantity (`p` = 0) the line is one "set": one good at the whole amount, its name ending in the number of pieces. Lines worth 0 are left out (Checkbox refuses a zero price). A receipt whose goods do not add up to the document amount is never sent (a bug, not a Checkbox error).
+- **Texts.** Tax codes come from `CHECKBOX_TAX_CODES` (none for a non-VAT payer). Delivery is a good named "Доставка"; the footer is "Замовлення <order number>". Receipt texts are Ukrainian, as the law requires.
+- **Receipt link.** `receiptUrl` = the receipt's `tax_url` (the tax service's check page); the FSC-02 email shows it.
+- **Errors.** Permanent (the document is `failed`, the queue goes on): `422` from Checkbox, a receipt in `ERROR`, `CANCELLATION` or `CANCELLED`, and "No shift to close". Everything else is transient and the queue waits: network, `5xx`, `429`, wrong credentials, a still-processing receipt or shift, and a **refused shift open** (shifts are the register's state; the queue must wait until they work). A register removed from the configuration after its documents were recorded is transient too. An expired token is renewed once per call. Messages never carry tokens, keys, PINs, passwords or request bodies.
+- **Startup.** `CheckboxStartupCheck` stops the app when the network currency is not UAH (Checkbox registers UAH only) and logs a warning naming active stores without a register (`LocationsService.activeStoreNames`, which is why `fiscal` imports `locations`).
 
 ## API
 
@@ -190,8 +225,20 @@ Checked by `pnpm db:verify` ([seed data](../platform/seed-data.md#invariants-pnp
 - **Our own email,** not the provider's delivery: one notification channel, no personal data sent to the fiscal provider, and it works with the stub, which has no receipt URL.
 - **`none` records nothing online,** as at the counter.
 
+## Decisions (FSC-03)
+
+- **Credentials in the environment, not in the database.** Licence keys and cashier passwords are secrets like the payment provider keys: out of the database, its backups and the admin, no encryption key to manage. A new register is a contract with Checkbox anyway, so a config change with a restart is acceptable. The store id is a stable key.
+- **One cashier per register,** because Checkbox allows one active shift per cashier.
+- **The Checkbox shift follows the register,** not our shift 1:1: a continuation shift after an auto-close keeps sales legal when a till stays open past 24 hours.
+- **Our own receipt email stays** (FSC-02): no customer email goes to Checkbox.
+- **UAH only,** checked at startup.
+- **Tested against a fake server.** Unit tests for the mapping and flows; e2e against a local fake Checkbox server that keeps state and can lose answers or fail on request. A live run against the Checkbox test environment is pending a test account.
+
 ## Not done yet
 
-- A real PRRO provider (FSC-03): registers and cashiers per store, a per-store online register, the provider's own receipt delivery, tax codes, the 24-hour shift limit, offline mode, a printed or QR receipt on the POS, X-reports, manual retry of `failed` documents.
+- Offline mode of the PRRO (offline fiscal codes), X-reports, a printed or QR receipt on the POS, manual retry of `failed` documents.
+- A per-store online register, Checkbox's own email or SMS delivery of receipts, editing register credentials in the admin.
+- Cash rounding to 10 kopecks at the counter ([POS-07](https://github.com/DevAgassi/flower-network/issues/212)).
+- A live run against the Checkbox test environment (needs a test account).
 - A receipt link on the storefront order page.
 - Emailing counter receipts.

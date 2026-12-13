@@ -118,7 +118,10 @@ export class FiscalDocuments {
       userId: string;
     },
   ): Promise<string | null> {
-    const provider = this.providers.current();
+    const provider = this.providers.current({
+      register: 'counter',
+      locationId: input.locationId,
+    });
     if (!provider) return null;
     return this.insert(tx, {
       register: 'counter',
@@ -263,7 +266,10 @@ export class FiscalDocuments {
     if (input.returnAuthorizationId !== null && input.kind !== 'return') {
       throw new Error('Only a return receipt lists returned pieces');
     }
-    const current = this.providers.current();
+    const current = this.providers.current({
+      register: 'online',
+      locationId: null,
+    });
     if (!current) return null;
     const { orderNumber, locationId, sources } = input.returnAuthorizationId
       ? await this.receiptLines.forReturn(tx, input.returnAuthorizationId)
