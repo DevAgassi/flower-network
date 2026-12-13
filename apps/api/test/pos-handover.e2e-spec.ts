@@ -31,6 +31,7 @@ import {
   orders,
 } from '../src/orders/orders.schema.js';
 import { paymentEvents, payments } from '../src/payments/payments.schema.js';
+import { fiscalDocuments } from '../src/fiscal/fiscal.schema.js';
 import { cashOperations, cashShifts } from '../src/pos/pos.schema.js';
 import { INVARIANTS } from '../src/seed/invariants.js';
 import { payOrder } from './payment-helpers.js';
@@ -248,6 +249,9 @@ describe('POS pickup handover (e2e)', () => {
           .where(inArray(orders.locationId, locationIds))
       ).map((o) => o.id);
       if (shiftIds.length) {
+        await db
+          .delete(fiscalDocuments)
+          .where(inArray(fiscalDocuments.cashShiftId, shiftIds));
         await db
           .delete(cashOperations)
           .where(inArray(cashOperations.shiftId, shiftIds));

@@ -1367,6 +1367,120 @@ export const INVARIANTS: readonly Invariant[] = [
             or c.created_at > sh.slot_end + ${SKEW})))
     `,
   },
+  {
+    name: 'fiscal_shift_documents_complete',
+    description:
+      'in a cash shift with a fiscal shift_open: every cash operation has exactly one document of its kind (payment: sale, refund: return, cash in / out) with its amount and, for a receipt, its method; a closed shift has exactly one shift_close and an open one none; shift_open has the lowest seq and shift_close the highest (FSC-01)',
+    query: sql`
+      select c.shift_id, c.id as cash_operation_id,
+        'operation documents: ' || (
+          select count(*) from fiscal_documents d where d.cash_operation_id = c.id
+        ) as problem
+      from cash_operations c
+      where exists (
+          select 1 from fiscal_documents o
+          where o.cash_shift_id = c.shift_id and o.kind = 'shift_open')
+        and (select count(*) from fiscal_documents d where d.cash_operation_id = c.id) <> 1
+      union all
+      select d.cash_shift_id, d.cash_operation_id,
+        'document does not match its operation'
+      from fiscal_documents d
+      join cash_operations c on c.id = d.cash_operation_id
+      where d.cash_shift_id <> c.shift_id
+        or d.kind::text <> case c.kind::text
+          when 'payment' then 'sale'
+          when 'refund' then 'return'
+          else c.kind::text end
+        or d.amount <> c.amount
+        or (d.kind in ('sale', 'return') and d.method::text <> c.method::text)
+      union all
+      select s.id, null::uuid,
+        'shift_close documents: ' || (
+          select count(*) from fiscal_documents d
+          where d.cash_shift_id = s.id and d.kind = 'shift_close')
+      from cash_shifts s
+      where exists (
+          select 1 from fiscal_documents o
+          where o.cash_shift_id = s.id and o.kind = 'shift_open')
+        and (select count(*) from fiscal_documents d
+          where d.cash_shift_id = s.id and d.kind = 'shift_close')
+          <> case when s.closed_at is null then 0 else 1 end
+      union all
+      select s.id, null::uuid, 'shift_open is not first or shift_close is not last'
+      from cash_shifts s
+      where exists (
+          select 1 from fiscal_documents o
+          where o.cash_shift_id = s.id and o.kind = 'shift_open')
+        and (
+          exists (
+            select 1 from fiscal_documents d, fiscal_documents o
+            where d.cash_shift_id = s.id and o.cash_shift_id = s.id
+              and o.kind = 'shift_open' and d.kind <> 'shift_open' and d.seq < o.seq)
+          or exists (
+            select 1 from fiscal_documents d, fiscal_documents z
+            where d.cash_shift_id = s.id and z.cash_shift_id = s.id
+              and z.kind = 'shift_close' and d.kind <> 'shift_close' and d.seq > z.seq))
+    `,
+  },
+  {
+    name: 'fiscal_documents_same_store',
+    description:
+      'a fiscal document belongs to the store of its cash shift (FSC-01)',
+    query: sql`
+      select d.id as document_id, d.location_id, s.location_id as shift_location_id
+      from fiscal_documents d
+      join cash_shifts s on s.id = d.cash_shift_id
+      where d.location_id <> s.location_id
+    `,
+  },
+  {
+    name: 'fiscal_shift_registered_in_order',
+    description:
+      'within a cash shift, no document is registered before its shift_open or after its shift_close (FSC-01)',
+    query: sql`
+      select d.id as document_id, d.kind, d.registered_at,
+        o.registered_at as opened_at, c.registered_at as closed_at
+      from fiscal_documents d
+      join fiscal_documents o
+        on o.cash_shift_id = d.cash_shift_id and o.kind = 'shift_open'
+      left join fiscal_documents c
+        on c.cash_shift_id = d.cash_shift_id and c.kind = 'shift_close'
+      where d.state = 'registered'
+        and d.kind <> 'shift_open'
+        and (
+          o.registered_at is null
+          or d.registered_at < o.registered_at
+          or (d.kind <> 'shift_close' and c.registered_at < d.registered_at)
+        )
+    `,
+  },
+  {
+    name: 'fiscal_receipt_lines_add_up',
+    description:
+      'the line amounts of a sale or return document add up to its amount (FSC-01)',
+    query: sql`
+      select d.id as document_id, d.amount, t.lines_total
+      from fiscal_documents d
+      cross join lateral (
+        select coalesce(sum((l.line ->> 'amount')::bigint), 0) as lines_total
+        from jsonb_array_elements(coalesce(d.payload -> 'lines', '[]'::jsonb)) as l(line)
+      ) t
+      where d.kind in ('sale', 'return') and t.lines_total <> d.amount
+    `,
+  },
+  {
+    name: 'fiscal_return_related_sale',
+    description:
+      'the related document of a return is the sale document of the same payment, and null when that payment has none (FSC-01)',
+    query: sql`
+      select d.id as document_id, d.related_document_id
+      from fiscal_documents d
+      where d.kind = 'return'
+        and d.related_document_id is distinct from (
+          select s.id from fiscal_documents s
+          where s.kind = 'sale' and s.payment_id = d.payment_id)
+    `,
+  },
 ];
 
 export interface InvariantResult {

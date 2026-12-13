@@ -71,6 +71,6 @@ flowchart LR
 ## Not yet
 
 - monobank: PAY-04. WayForPay: PAY-05.
-- Refunds by monobank and WayForPay: PAY-04, PAY-05. Customer email, fiscal receipt (FSC-01), store credit and automatic reconciliation of pending refunds: [Refunds](refunds.md#not-done-yet).
+- Refunds by monobank and WayForPay: PAY-04, PAY-05. Customer email, a fiscal receipt of an online refund (FSC-02), store credit and automatic reconciliation of pending refunds: [Refunds](refunds.md#not-done-yet).
 - POS payments (`pos_cash`, `pos_card`) and payment at pickup: POS-01 / POS-05.
 - An admin screen for orders and payments; choosing the provider per location or in the admin.

@@ -288,6 +288,13 @@
       "when": 1797093464615,
       "tag": "0040_refunds",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797160672645,
+      "tag": "0041_fiscal_documents",
+      "breakpoints": true
     }
   ]
 }

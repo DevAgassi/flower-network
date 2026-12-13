@@ -9,7 +9,11 @@ import { configDefaults, defineConfig } from 'vitest/config';
  * These files run after every other spec has finished, each in a group of
  * its own: two of them in one group would run in parallel and race each other.
  */
-const ALONE = ['test/notifications.e2e-spec.ts', 'test/pos-orders.e2e-spec.ts'];
+const ALONE = [
+  'test/notifications.e2e-spec.ts',
+  'test/pos-orders.e2e-spec.ts',
+  'test/fiscal-registration.e2e-spec.ts',
+];
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },

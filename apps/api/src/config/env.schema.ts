@@ -42,6 +42,10 @@ const optional = <T extends z.ZodType>(schema: T) =>
 export const PAYMENT_PROVIDER_NAMES = ['fake', 'liqpay'] as const;
 export type PaymentProviderName = (typeof PAYMENT_PROVIDER_NAMES)[number];
 
+/** Fiscal providers the API can run (FSC-01); `none` records nothing. */
+export const FISCAL_PROVIDER_NAMES = ['none', 'stub'] as const;
+export type FiscalProviderName = (typeof FISCAL_PROVIDER_NAMES)[number];
+
 /** Notification channels the API can run (ADR-5); email first. */
 export const NOTIFICATION_CHANNEL_NAMES = ['email'] as const;
 export type NotificationChannelName =
@@ -206,6 +210,10 @@ export const envSchema = z
     LIQPAY_PRIVATE_KEY: optional(z.string().min(1)),
     // 'true' adds `sandbox: 1` to checkouts and counts the `sandbox` status as paid.
     LIQPAY_SANDBOX: optional(z.enum(['true', 'false'])),
+    // Fiscal provider of the counter's cash register (FSC-01). Default 'stub'
+    // outside production and 'none' (nothing recorded) in production; 'stub'
+    // is refused in production.
+    FISCAL_PROVIDER: optional(z.enum(FISCAL_PROVIDER_NAMES)),
     // Notification channels (ADR-5), comma-separated, the first is the default.
     // Default `email`; empty or 'none' = notifications off.
     NOTIFICATION_CHANNELS: z
@@ -305,6 +313,14 @@ export const envSchema = z
         message: '"fake" is not allowed in production',
       });
     }
+    if (env.FISCAL_PROVIDER === 'stub') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['FISCAL_PROVIDER'],
+        message:
+          '"stub" is not allowed in production: its numbers are not fiscal numbers',
+      });
+    }
     for (const key of [
       'DATABASE_URL',
       'REDIS_URL',
@@ -339,6 +355,9 @@ export const envSchema = z
       PAYMENT_PROVIDERS:
         env.PAYMENT_PROVIDERS ??
         (dev ? ['fake' as const] : ([] as PaymentProviderName[])),
+      FISCAL_PROVIDER:
+        env.FISCAL_PROVIDER ??
+        (dev ? ('stub' as const) : ('none' as FiscalProviderName)),
       NOTIFICATION_CHANNELS:
         env.NOTIFICATION_CHANNELS ?? (['email'] as NotificationChannelName[]),
       // Required in production (superRefine), so the fallbacks are development only.

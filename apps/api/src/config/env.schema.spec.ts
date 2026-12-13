@@ -32,6 +32,7 @@ describe('parseEnv', () => {
       SMTP_URL: DEVELOPMENT_SMTP_URL,
       MAIL_FROM: DEVELOPMENT_MAIL_FROM,
       PAYMENT_PROVIDERS: ['fake'],
+      FISCAL_PROVIDER: 'stub',
       LIQPAY_SANDBOX: false,
       API_PUBLIC_URL: 'http://localhost:3001',
       STOREFRONT_URL: 'http://localhost:3000',
@@ -96,6 +97,7 @@ describe('parseEnv', () => {
       SMTP_URL: 'smtp://mail.example.com:587',
       MAIL_FROM: 'Shop <no-reply@example.com>',
       PAYMENT_PROVIDERS: [],
+      FISCAL_PROVIDER: 'none',
       LIQPAY_SANDBOX: false,
       API_PUBLIC_URL: '',
       STOREFRONT_URL: 'https://shop.example.com',
@@ -181,6 +183,37 @@ describe('parseEnv', () => {
     it('rejects an SMTP_URL that is not smtp(s)', () => {
       expect(() => parseEnv({ SMTP_URL: 'http://mail:25' })).toThrow(
         /SMTP_URL/,
+      );
+    });
+  });
+
+  describe('FISCAL_PROVIDER', () => {
+    const production = {
+      NODE_ENV: 'production',
+      DATABASE_URL: DEVELOPMENT_DATABASE_URL,
+      REDIS_URL: DEVELOPMENT_REDIS_URL,
+      ...PRODUCTION_S3,
+    };
+
+    it('defaults to stub outside production and to none in production', () => {
+      expect(parseEnv({}).FISCAL_PROVIDER).toBe('stub');
+      expect(parseEnv({ NODE_ENV: 'test' }).FISCAL_PROVIDER).toBe('stub');
+      expect(parseEnv(production).FISCAL_PROVIDER).toBe('none');
+    });
+
+    it('accepts none and treats an empty value as not set', () => {
+      expect(parseEnv({ FISCAL_PROVIDER: 'none' }).FISCAL_PROVIDER).toBe(
+        'none',
+      );
+      expect(parseEnv({ FISCAL_PROVIDER: '' }).FISCAL_PROVIDER).toBe('stub');
+    });
+
+    it('refuses stub in production and unknown names', () => {
+      expect(() =>
+        parseEnv({ ...production, FISCAL_PROVIDER: 'stub' }),
+      ).toThrow(/FISCAL_PROVIDER: "stub" is not allowed in production/);
+      expect(() => parseEnv({ FISCAL_PROVIDER: 'checkbox' })).toThrow(
+        /FISCAL_PROVIDER/,
       );
     });
   });

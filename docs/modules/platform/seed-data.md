@@ -148,7 +148,7 @@ The demand model is an estimate: it ignores stock-outs that move a buyer to anot
 
 ## Invariants (`pnpm db:verify`)
 
-`pnpm db:verify` runs 63 read-only checks of the data rules; the full list with the rule of each check is in [Seed invariants](seed-invariants.md). A new data rule gets its check in the same pull request (see [Extension rule](#extension-rule)).
+`pnpm db:verify` runs 73 read-only checks of the data rules; the full list with the rule of each check is in [Seed invariants](seed-invariants.md). A new data rule gets its check in the same pull request (see [Extension rule](#extension-rule)).
 
 ## Extension rule
 

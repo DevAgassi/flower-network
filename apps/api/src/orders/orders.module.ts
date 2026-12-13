@@ -10,6 +10,7 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
 import { PricingModule } from '../pricing/pricing.module.js';
 import { StateChangesModule } from '../state-changes/state-changes.module.js';
 import { OnlinePaymentGate } from './online-payment-gate.js';
+import { OrderReceiptLines } from './order-receipt-lines.service.js';
 import { OrderNotifier } from './order-notifier.service.js';
 import { OrderPaymentTotals } from './order-payment-totals.js';
 import { OrderTransitions } from './order-transitions.service.js';
@@ -49,11 +50,13 @@ import { ReturnsService } from './returns.service.js';
     OnlinePaymentGate,
     OrderPaymentTotals,
     OrderUpdater,
+    OrderReceiptLines,
     PaymentExpiry,
     PickupExpiry,
     ReturnsService,
   ],
   exports: [
+    OrderReceiptLines,
     OrdersService,
     ReturnsService,
     OrderTransitions,

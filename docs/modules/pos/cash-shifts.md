@@ -116,6 +116,10 @@ Checked by `pnpm db:verify` ([`invariants.ts`](../../../apps/api/src/seed/invari
 
 A dev database with POS sales made before POS-02 fails the first one: reseed it.
 
+## Fiscal shift
+
+While a fiscal provider is enabled (`FISCAL_PROVIDER`), a cash shift is also the fiscal shift of the store's register (FSC-01, [Fiscal](../fiscal/README.md)). `CashShifts` records the fiscal documents through `FiscalDocuments` in its own transactions: `shift_open` with the insert of the shift, `shift_close` (Z-report) in the close, `cash_in` / `cash_out` with a new cash operation (not with a repeated key), a `sale` with every `payment` operation and a `return` with every `refund` operation. No new lock is taken. A shift opened while fiscalization was off stays without documents to its close. The provider is called later by `FiscalRegistrar`, so a down register never stops the counter.
+
 ## Decisions
 
 - **One drawer per store.** The simplest model that matches a small shop; the partial unique index enforces it.
@@ -126,7 +130,7 @@ A dev database with POS sales made before POS-02 fails the first one: reseed it.
 
 ## Not done yet
 
-- Fiscal shift on a software cash register (PRRO), X/Z fiscal reports: FSC-01 ([#73](https://github.com/DevAgassi/flower-network/issues/73)) will hook into open and close.
+- X-reports and a real PRRO provider (FSC-03). The fiscal shift itself is done: see below.
 - Blind close (hiding the expected cash until the count).
 - Several drawers per store, a printed shift report.
 - Auto-closing forgotten shifts.

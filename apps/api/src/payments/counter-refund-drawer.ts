@@ -21,6 +21,10 @@ export interface CounterRefundDrawerImpl {
     input: {
       shiftId: string;
       refundId: string;
+      /** The refunded payment: a fiscal return refers to its sale. */
+      paymentId: string;
+      /** Set for a refund with reason `return`: its pieces are the receipt lines. */
+      returnAuthorizationId: string | null;
       orderId: string;
       method: 'cash' | 'card';
       amount: bigint;

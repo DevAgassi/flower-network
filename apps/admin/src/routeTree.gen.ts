@@ -16,6 +16,7 @@ import { Route as AppAuthedIndexRouteImport } from './routes/_app/_authed/index'
 import { Route as AppAuthedSplatRouteImport } from './routes/_app/_authed/$'
 import { Route as AppAuthedAssembliesRouteImport } from './routes/_app/_authed/assemblies'
 import { Route as AppAuthedDocsRouteImport } from './routes/_app/_authed/docs'
+import { Route as AppAuthedFiscalRouteImport } from './routes/_app/_authed/fiscal'
 import { Route as AppAuthedGoodsReceiptsRouteImport } from './routes/_app/_authed/goods-receipts'
 import { Route as AppAuthedLocationsRouteImport } from './routes/_app/_authed/locations'
 import { Route as AppAuthedOptionTypesRouteImport } from './routes/_app/_authed/option-types'
@@ -38,6 +39,8 @@ import { Route as AppAuthedAssembliesIdRouteImport } from './routes/_app/_authed
 import { Route as AppAuthedAssembliesNewRouteImport } from './routes/_app/_authed/assemblies/new'
 import { Route as AppAuthedDocsIndexRouteImport } from './routes/_app/_authed/docs/index'
 import { Route as AppAuthedDocsSplatRouteImport } from './routes/_app/_authed/docs/$'
+import { Route as AppAuthedFiscalIndexRouteImport } from './routes/_app/_authed/fiscal/index'
+import { Route as AppAuthedFiscalIdRouteImport } from './routes/_app/_authed/fiscal/$id'
 import { Route as AppAuthedGoodsReceiptsIndexRouteImport } from './routes/_app/_authed/goods-receipts/index'
 import { Route as AppAuthedGoodsReceiptsIdRouteImport } from './routes/_app/_authed/goods-receipts/$id'
 import { Route as AppAuthedGoodsReceiptsNewRouteImport } from './routes/_app/_authed/goods-receipts/new'
@@ -110,6 +113,11 @@ const AppAuthedAssembliesRoute = AppAuthedAssembliesRouteImport.update({
 const AppAuthedDocsRoute = AppAuthedDocsRouteImport.update({
   id: '/docs',
   path: '/docs',
+  getParentRoute: () => AppAuthedRoute,
+} as any)
+const AppAuthedFiscalRoute = AppAuthedFiscalRouteImport.update({
+  id: '/fiscal',
+  path: '/fiscal',
   getParentRoute: () => AppAuthedRoute,
 } as any)
 const AppAuthedGoodsReceiptsRoute = AppAuthedGoodsReceiptsRouteImport.update({
@@ -222,6 +230,16 @@ const AppAuthedDocsSplatRoute = AppAuthedDocsSplatRouteImport.update({
   id: '/$',
   path: '/$',
   getParentRoute: () => AppAuthedDocsRoute,
+} as any)
+const AppAuthedFiscalIndexRoute = AppAuthedFiscalIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppAuthedFiscalRoute,
+} as any)
+const AppAuthedFiscalIdRoute = AppAuthedFiscalIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AppAuthedFiscalRoute,
 } as any)
 const AppAuthedGoodsReceiptsIndexRoute =
   AppAuthedGoodsReceiptsIndexRouteImport.update({
@@ -439,6 +457,7 @@ export interface FileRoutesByFullPath {
   '/$': typeof AppAuthedSplatRoute
   '/assemblies': typeof AppAuthedAssembliesRouteWithChildren
   '/docs': typeof AppAuthedDocsRouteWithChildren
+  '/fiscal': typeof AppAuthedFiscalRouteWithChildren
   '/goods-receipts': typeof AppAuthedGoodsReceiptsRouteWithChildren
   '/locations': typeof AppAuthedLocationsRouteWithChildren
   '/option-types': typeof AppAuthedOptionTypesRoute
@@ -459,6 +478,7 @@ export interface FileRoutesByFullPath {
   '/assemblies/$id': typeof AppAuthedAssembliesIdRoute
   '/assemblies/new': typeof AppAuthedAssembliesNewRoute
   '/docs/$': typeof AppAuthedDocsSplatRoute
+  '/fiscal/$id': typeof AppAuthedFiscalIdRoute
   '/goods-receipts/$id': typeof AppAuthedGoodsReceiptsIdRoute
   '/goods-receipts/new': typeof AppAuthedGoodsReceiptsNewRoute
   '/locations/$id': typeof AppAuthedLocationsIdRoute
@@ -485,6 +505,7 @@ export interface FileRoutesByFullPath {
   '/write-offs/new': typeof AppAuthedWriteOffsNewRoute
   '/assemblies/': typeof AppAuthedAssembliesIndexRoute
   '/docs/': typeof AppAuthedDocsIndexRoute
+  '/fiscal/': typeof AppAuthedFiscalIndexRoute
   '/goods-receipts/': typeof AppAuthedGoodsReceiptsIndexRoute
   '/locations/': typeof AppAuthedLocationsIndexRoute
   '/pos/': typeof AppAuthedPosIndexRoute
@@ -512,6 +533,7 @@ export interface FileRoutesByTo {
   '/assemblies/$id': typeof AppAuthedAssembliesIdRoute
   '/assemblies/new': typeof AppAuthedAssembliesNewRoute
   '/docs/$': typeof AppAuthedDocsSplatRoute
+  '/fiscal/$id': typeof AppAuthedFiscalIdRoute
   '/goods-receipts/$id': typeof AppAuthedGoodsReceiptsIdRoute
   '/goods-receipts/new': typeof AppAuthedGoodsReceiptsNewRoute
   '/locations/$id': typeof AppAuthedLocationsIdRoute
@@ -537,6 +559,7 @@ export interface FileRoutesByTo {
   '/write-offs/new': typeof AppAuthedWriteOffsNewRoute
   '/assemblies': typeof AppAuthedAssembliesIndexRoute
   '/docs': typeof AppAuthedDocsIndexRoute
+  '/fiscal': typeof AppAuthedFiscalIndexRoute
   '/goods-receipts': typeof AppAuthedGoodsReceiptsIndexRoute
   '/locations': typeof AppAuthedLocationsIndexRoute
   '/pos': typeof AppAuthedPosIndexRoute
@@ -562,6 +585,7 @@ export interface FileRoutesById {
   '/_app/_authed/$': typeof AppAuthedSplatRoute
   '/_app/_authed/assemblies': typeof AppAuthedAssembliesRouteWithChildren
   '/_app/_authed/docs': typeof AppAuthedDocsRouteWithChildren
+  '/_app/_authed/fiscal': typeof AppAuthedFiscalRouteWithChildren
   '/_app/_authed/goods-receipts': typeof AppAuthedGoodsReceiptsRouteWithChildren
   '/_app/_authed/locations': typeof AppAuthedLocationsRouteWithChildren
   '/_app/_authed/option-types': typeof AppAuthedOptionTypesRoute
@@ -583,6 +607,7 @@ export interface FileRoutesById {
   '/_app/_authed/assemblies/$id': typeof AppAuthedAssembliesIdRoute
   '/_app/_authed/assemblies/new': typeof AppAuthedAssembliesNewRoute
   '/_app/_authed/docs/$': typeof AppAuthedDocsSplatRoute
+  '/_app/_authed/fiscal/$id': typeof AppAuthedFiscalIdRoute
   '/_app/_authed/goods-receipts/$id': typeof AppAuthedGoodsReceiptsIdRoute
   '/_app/_authed/goods-receipts/new': typeof AppAuthedGoodsReceiptsNewRoute
   '/_app/_authed/locations/$id': typeof AppAuthedLocationsIdRoute
@@ -609,6 +634,7 @@ export interface FileRoutesById {
   '/_app/_authed/write-offs/new': typeof AppAuthedWriteOffsNewRoute
   '/_app/_authed/assemblies/': typeof AppAuthedAssembliesIndexRoute
   '/_app/_authed/docs/': typeof AppAuthedDocsIndexRoute
+  '/_app/_authed/fiscal/': typeof AppAuthedFiscalIndexRoute
   '/_app/_authed/goods-receipts/': typeof AppAuthedGoodsReceiptsIndexRoute
   '/_app/_authed/locations/': typeof AppAuthedLocationsIndexRoute
   '/_app/_authed/pos/': typeof AppAuthedPosIndexRoute
@@ -634,6 +660,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/assemblies'
     | '/docs'
+    | '/fiscal'
     | '/goods-receipts'
     | '/locations'
     | '/option-types'
@@ -654,6 +681,7 @@ export interface FileRouteTypes {
     | '/assemblies/$id'
     | '/assemblies/new'
     | '/docs/$'
+    | '/fiscal/$id'
     | '/goods-receipts/$id'
     | '/goods-receipts/new'
     | '/locations/$id'
@@ -680,6 +708,7 @@ export interface FileRouteTypes {
     | '/write-offs/new'
     | '/assemblies/'
     | '/docs/'
+    | '/fiscal/'
     | '/goods-receipts/'
     | '/locations/'
     | '/pos/'
@@ -707,6 +736,7 @@ export interface FileRouteTypes {
     | '/assemblies/$id'
     | '/assemblies/new'
     | '/docs/$'
+    | '/fiscal/$id'
     | '/goods-receipts/$id'
     | '/goods-receipts/new'
     | '/locations/$id'
@@ -732,6 +762,7 @@ export interface FileRouteTypes {
     | '/write-offs/new'
     | '/assemblies'
     | '/docs'
+    | '/fiscal'
     | '/goods-receipts'
     | '/locations'
     | '/pos'
@@ -756,6 +787,7 @@ export interface FileRouteTypes {
     | '/_app/_authed/$'
     | '/_app/_authed/assemblies'
     | '/_app/_authed/docs'
+    | '/_app/_authed/fiscal'
     | '/_app/_authed/goods-receipts'
     | '/_app/_authed/locations'
     | '/_app/_authed/option-types'
@@ -777,6 +809,7 @@ export interface FileRouteTypes {
     | '/_app/_authed/assemblies/$id'
     | '/_app/_authed/assemblies/new'
     | '/_app/_authed/docs/$'
+    | '/_app/_authed/fiscal/$id'
     | '/_app/_authed/goods-receipts/$id'
     | '/_app/_authed/goods-receipts/new'
     | '/_app/_authed/locations/$id'
@@ -803,6 +836,7 @@ export interface FileRouteTypes {
     | '/_app/_authed/write-offs/new'
     | '/_app/_authed/assemblies/'
     | '/_app/_authed/docs/'
+    | '/_app/_authed/fiscal/'
     | '/_app/_authed/goods-receipts/'
     | '/_app/_authed/locations/'
     | '/_app/_authed/pos/'
@@ -875,6 +909,13 @@ declare module '@tanstack/react-router' {
       path: '/docs'
       fullPath: '/docs'
       preLoaderRoute: typeof AppAuthedDocsRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
+    '/_app/_authed/fiscal': {
+      id: '/_app/_authed/fiscal'
+      path: '/fiscal'
+      fullPath: '/fiscal'
+      preLoaderRoute: typeof AppAuthedFiscalRouteImport
       parentRoute: typeof AppAuthedRoute
     }
     '/_app/_authed/goods-receipts': {
@@ -1030,6 +1071,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/docs/$'
       preLoaderRoute: typeof AppAuthedDocsSplatRouteImport
       parentRoute: typeof AppAuthedDocsRoute
+    }
+    '/_app/_authed/fiscal/': {
+      id: '/_app/_authed/fiscal/'
+      path: '/'
+      fullPath: '/fiscal/'
+      preLoaderRoute: typeof AppAuthedFiscalIndexRouteImport
+      parentRoute: typeof AppAuthedFiscalRoute
+    }
+    '/_app/_authed/fiscal/$id': {
+      id: '/_app/_authed/fiscal/$id'
+      path: '/$id'
+      fullPath: '/fiscal/$id'
+      preLoaderRoute: typeof AppAuthedFiscalIdRouteImport
+      parentRoute: typeof AppAuthedFiscalRoute
     }
     '/_app/_authed/goods-receipts/': {
       id: '/_app/_authed/goods-receipts/'
@@ -1343,6 +1398,20 @@ const AppAuthedDocsRouteWithChildren = AppAuthedDocsRoute._addFileChildren(
   AppAuthedDocsRouteChildren,
 )
 
+interface AppAuthedFiscalRouteChildren {
+  AppAuthedFiscalIdRoute: typeof AppAuthedFiscalIdRoute
+  AppAuthedFiscalIndexRoute: typeof AppAuthedFiscalIndexRoute
+}
+
+const AppAuthedFiscalRouteChildren: AppAuthedFiscalRouteChildren = {
+  AppAuthedFiscalIdRoute: AppAuthedFiscalIdRoute,
+  AppAuthedFiscalIndexRoute: AppAuthedFiscalIndexRoute,
+}
+
+const AppAuthedFiscalRouteWithChildren = AppAuthedFiscalRoute._addFileChildren(
+  AppAuthedFiscalRouteChildren,
+)
+
 interface AppAuthedGoodsReceiptsRouteChildren {
   AppAuthedGoodsReceiptsIdRoute: typeof AppAuthedGoodsReceiptsIdRoute
   AppAuthedGoodsReceiptsNewRoute: typeof AppAuthedGoodsReceiptsNewRoute
@@ -1571,6 +1640,7 @@ interface AppAuthedRouteChildren {
   AppAuthedSplatRoute: typeof AppAuthedSplatRoute
   AppAuthedAssembliesRoute: typeof AppAuthedAssembliesRouteWithChildren
   AppAuthedDocsRoute: typeof AppAuthedDocsRouteWithChildren
+  AppAuthedFiscalRoute: typeof AppAuthedFiscalRouteWithChildren
   AppAuthedGoodsReceiptsRoute: typeof AppAuthedGoodsReceiptsRouteWithChildren
   AppAuthedLocationsRoute: typeof AppAuthedLocationsRouteWithChildren
   AppAuthedOptionTypesRoute: typeof AppAuthedOptionTypesRoute
@@ -1594,6 +1664,7 @@ const AppAuthedRouteChildren: AppAuthedRouteChildren = {
   AppAuthedSplatRoute: AppAuthedSplatRoute,
   AppAuthedAssembliesRoute: AppAuthedAssembliesRouteWithChildren,
   AppAuthedDocsRoute: AppAuthedDocsRouteWithChildren,
+  AppAuthedFiscalRoute: AppAuthedFiscalRouteWithChildren,
   AppAuthedGoodsReceiptsRoute: AppAuthedGoodsReceiptsRouteWithChildren,
   AppAuthedLocationsRoute: AppAuthedLocationsRouteWithChildren,
   AppAuthedOptionTypesRoute: AppAuthedOptionTypesRoute,

@@ -23,8 +23,11 @@ import {
 import type { AuthenticatedUser } from '../identity/authenticated-user.js';
 import { assertLocationAccess } from '../identity/location-scope.js';
 import { UsersService } from '../identity/users.service.js';
+import { FiscalDocuments } from '../fiscal/fiscal-documents.service.js';
+import { allocateReceiptLines } from '../fiscal/receipt-lines.js';
 import { LocationsService } from '../locations/locations.service.js';
 import { toPage } from '../openapi/pagination.contract.js';
+import { OrderReceiptLines } from '../orders/order-receipt-lines.service.js';
 import { OrdersService } from '../orders/orders.service.js';
 import { CounterRefundDrawer } from '../payments/counter-refund-drawer.js';
 import { MoneySourceRegistry } from '../settings/money-source.registry.js';
@@ -129,6 +132,8 @@ export class CashShifts implements OnModuleInit {
     private readonly orders: OrdersService,
     private readonly moneySources: MoneySourceRegistry,
     private readonly refundDrawer: CounterRefundDrawer,
+    private readonly fiscal: FiscalDocuments,
+    private readonly receiptLines: OrderReceiptLines,
   ) {}
 
   onModuleInit(): void {
@@ -192,10 +197,19 @@ export class CashShifts implements OnModuleInit {
   ): Promise<ShiftView> {
     await this.assertActiveStore(user, locationId);
     try {
-      const [row] = await this.db
-        .insert(cashShifts)
-        .values({ locationId, openedBy: user.id, openingCash })
-        .returning();
+      const row = await this.db.transaction(async (tx) => {
+        const [created] = await tx
+          .insert(cashShifts)
+          .values({ locationId, openedBy: user.id, openingCash })
+          .returning();
+        await this.fiscal.openShift(tx, {
+          locationId,
+          cashShiftId: created.id,
+          openingCash,
+          userId: user.id,
+        });
+        return created;
+      });
       return (await this.views([row]))[0];
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
@@ -241,6 +255,7 @@ export class CashShifts implements OnModuleInit {
             'This idempotency key was used in another shift',
           );
         }
+        // A repeat of the key: its service receipt was recorded the first time.
         return existing;
       }
       if (shift.closedAt) {
@@ -274,6 +289,13 @@ export class CashShifts implements OnModuleInit {
             createdAt: sql`clock_timestamp()`,
           })
           .returning();
+        await this.fiscal.recordServiceOperation(tx, {
+          kind: input.kind,
+          cashShiftId: shift.id,
+          cashOperationId: created.id,
+          amount: input.amount,
+          userId: user.id,
+        });
         return created;
       } catch (error) {
         if (isUniqueViolation(error)) {
@@ -315,6 +337,10 @@ export class CashShifts implements OnModuleInit {
         })
         .where(eq(cashShifts.id, shift.id))
         .returning();
+      await this.fiscal.closeShift(tx, {
+        cashShiftId: shift.id,
+        userId: user.id,
+      });
       return row;
     });
     return (await this.views([closed]))[0];
@@ -429,15 +455,37 @@ export class CashShifts implements OnModuleInit {
       userId: string;
     },
   ): Promise<void> {
-    await tx.insert(cashOperations).values({
-      shiftId: input.shiftId,
-      kind: 'payment' satisfies CashOperationKind,
+    const [operation] = await tx
+      .insert(cashOperations)
+      .values({
+        shiftId: input.shiftId,
+        kind: 'payment' satisfies CashOperationKind,
+        method: input.method,
+        amount: input.amount,
+        paymentId: input.paymentId,
+        orderId: input.orderId,
+        userId: input.userId,
+        createdAt: sql`clock_timestamp()`,
+      })
+      .returning({ id: cashOperations.id });
+    // A shift opened without fiscalization records no receipts (FSC-01).
+    if (!(await this.fiscal.isFiscalShift(tx, input.shiftId))) return;
+    const { orderNumber, sources } = await this.receiptLines.forOrder(
+      tx,
+      input.orderId,
+    );
+    await this.fiscal.recordReceipt(tx, {
+      kind: 'sale',
+      cashShiftId: input.shiftId,
+      cashOperationId: operation.id,
+      orderId: input.orderId,
+      orderNumber,
+      paymentId: input.paymentId,
+      refundId: null,
       method: input.method,
       amount: input.amount,
-      paymentId: input.paymentId,
-      orderId: input.orderId,
+      lines: allocateReceiptLines(input.amount, sources),
       userId: input.userId,
-      createdAt: sql`clock_timestamp()`,
     });
   }
 
@@ -476,21 +524,44 @@ export class CashShifts implements OnModuleInit {
     input: {
       shiftId: string;
       refundId: string;
+      paymentId: string;
+      returnAuthorizationId: string | null;
       orderId: string;
       method: CashOperationMethod;
       amount: bigint;
       userId: string;
     },
   ): Promise<void> {
-    await tx.insert(cashOperations).values({
-      shiftId: input.shiftId,
-      kind: 'refund' satisfies CashOperationKind,
+    const [operation] = await tx
+      .insert(cashOperations)
+      .values({
+        shiftId: input.shiftId,
+        kind: 'refund' satisfies CashOperationKind,
+        method: input.method,
+        amount: input.amount,
+        refundId: input.refundId,
+        orderId: input.orderId,
+        userId: input.userId,
+        createdAt: sql`clock_timestamp()`,
+      })
+      .returning({ id: cashOperations.id });
+    if (!(await this.fiscal.isFiscalShift(tx, input.shiftId))) return;
+    // A refund for a return lists the returned pieces, any other the order.
+    const { orderNumber, sources } = input.returnAuthorizationId
+      ? await this.receiptLines.forReturn(tx, input.returnAuthorizationId)
+      : await this.receiptLines.forOrder(tx, input.orderId);
+    await this.fiscal.recordReceipt(tx, {
+      kind: 'return',
+      cashShiftId: input.shiftId,
+      cashOperationId: operation.id,
+      orderId: input.orderId,
+      orderNumber,
+      paymentId: input.paymentId,
+      refundId: input.refundId,
       method: input.method,
       amount: input.amount,
-      refundId: input.refundId,
-      orderId: input.orderId,
+      lines: allocateReceiptLines(input.amount, sources),
       userId: input.userId,
-      createdAt: sql`clock_timestamp()`,
     });
   }
 

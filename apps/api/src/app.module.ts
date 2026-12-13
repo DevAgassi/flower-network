@@ -6,6 +6,7 @@ import { CatalogModule } from './catalog/catalog.module.js';
 import { AppConfigModule } from './config/app-config.module.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { DatabaseModule } from './database/database.module.js';
+import { FiscalModule } from './fiscal/fiscal.module.js';
 import { HealthModule } from './health/health.module.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
@@ -52,6 +53,7 @@ import { StorefrontModule } from './storefront/storefront.module.js';
     OrdersModule,
     PaymentsModule,
     PosModule,
+    FiscalModule,
     NotificationsModule,
     SettingsModule,
     CustomersModule,

@@ -275,7 +275,9 @@ The `Issue` column is filled in once the issue is created.
 | POS-03 | E_POS_S4 | Real-time online order feed (SSE) and assembling workflow | ORD-02, PLT-04 | done | [#70](https://github.com/DevAgassi/flower-network/issues/70) |
 | POS-04 | E_POS_S4 | Custom bouquet at POS (components consumed from stock) | POS-01, INV-06 | done | [#71](https://github.com/DevAgassi/flower-network/issues/71) |
 | POS-05 | E_POS_S4 | Pickup handover with pay-on-pickup | POS-01, ORD-03 | done | [#72](https://github.com/DevAgassi/flower-network/issues/72) |
-| FSC-01 | E_FSC_S4 | `FiscalProvider` interface + stub implementation | PAY-01 | todo | [#73](https://github.com/DevAgassi/flower-network/issues/73) |
+| FSC-01 | E_FSC_S4 | `FiscalProvider` interface + stub implementation | PAY-01 | done | [#73](https://github.com/DevAgassi/flower-network/issues/73) |
+| FSC-02 | E_FSC_S4 | Fiscal receipts of online payments and refunds | FSC-01, PAY-03 | todo | |
+| FSC-03 | E_FSC_S4 | Real PRRO provider (Checkbox) | FSC-01 | todo | |
 | ORD-04 | E_ORD_S4 | Returns: authorizations, return items, reasons; restock or write-off | ORD-02, INV-03 | done | [#74](https://github.com/DevAgassi/flower-network/issues/74) |
 | PAY-03 | E_PAY_S4 | Refunds | PAY-02, ORD-04 | done | [#75](https://github.com/DevAgassi/flower-network/issues/75) |
 | PAY-04 | E_PAY_S4 | monobank (Plata by mono) payment provider | PAY-02 | todo | [#167](https://github.com/DevAgassi/flower-network/issues/167) |
