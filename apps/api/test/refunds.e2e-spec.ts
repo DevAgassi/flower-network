@@ -446,6 +446,9 @@ describe('Refunds (e2e)', () => {
           .where(inArray(orders.locationId, locationIds))
       ).map((o) => o.id);
       if (ours.length) {
+        await db
+          .delete(fiscalDocuments)
+          .where(inArray(fiscalDocuments.orderId, ours));
         await db.delete(refunds).where(inArray(refunds.orderId, ours));
         await db
           .delete(returnAuthorizations)

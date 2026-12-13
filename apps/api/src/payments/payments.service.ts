@@ -12,6 +12,7 @@ import {
 import { Counter, Registry } from '@prometheus-io/client';
 import { and, eq, sql } from 'drizzle-orm';
 import { AppConfigService } from '../config/app-config.module.js';
+import { FiscalDocuments } from '../fiscal/fiscal-documents.service.js';
 import {
   DATABASE,
   type Database,
@@ -92,6 +93,7 @@ export class PaymentsService implements OnModuleInit {
     private readonly onlinePayment: OnlinePaymentGate,
     private readonly paymentTotals: OrderPaymentTotals,
     private readonly stateChanges: StateChanges,
+    private readonly fiscal: FiscalDocuments,
     registry: Registry,
   ) {
     this.webhooks = new Counter({
@@ -532,6 +534,22 @@ export class PaymentsService implements OnModuleInit {
     });
     if (outcome.status === 'completed') {
       await this.transitions.recordPayment(tx, payment.orderId, null);
+      // Lock order: payment, order, online shift. Only provider payments
+      // reach here (counter payments use `recordCounterPayment`); the guard
+      // keeps a counter payment off the online register for good.
+      if (payment.provider !== COUNTER_PROVIDER) {
+        await this.fiscal.recordOnlineReceipt(tx, {
+          kind: 'sale',
+          orderId: payment.orderId,
+          paymentId: payment.id,
+          refundId: null,
+          returnAuthorizationId: null,
+          amount: payment.amount,
+          paymentProvider: payment.provider,
+          paymentRef: settled!.providerRef,
+          userId: null,
+        });
+      }
     } else {
       // The reason comes from the provider, not from the customer.
       this.logger.warn(`Payment ${payment.id} failed: ${outcome.reason}`);

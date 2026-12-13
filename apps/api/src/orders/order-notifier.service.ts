@@ -1,14 +1,19 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
 import { AppConfigService } from '../config/app-config.module.js';
 import type { Transaction } from '../database/database.module.js';
+import type { ReceiptLine } from '../fiscal/receipt-lines.js';
 import { ShipmentsService } from '../fulfillment/shipments.service.js';
 import { LocationsService } from '../locations/locations.service.js';
 import { Notifications } from '../notifications/notifications.service.js';
-import { InvalidNotificationError } from '../notifications/notification-templates.js';
+import {
+  InvalidNotificationError,
+  isHttpUrl,
+} from '../notifications/notification-templates.js';
 import { SettingsService } from '../settings/settings.service.js';
 import type { OrderEvent } from './order-state-machine.js';
 import type { TransitionActor } from './order-transitions.service.js';
-import type { OrderRow, OrderState } from './orders.schema.js';
+import { type OrderRow, type OrderState, orders } from './orders.schema.js';
 
 /** What the notifier needs to know about the transition besides the order. */
 export interface OrderNotifierContext {
@@ -68,6 +73,93 @@ export class OrderNotifier {
     }
   }
 
+  /**
+   * Queues the customer's copy of a registered online fiscal receipt (FSC-02),
+   * in the transaction that registers it: the mail exists exactly when the
+   * registration does. Nothing for an order without a contact email. The
+   * dedupe key is the document, so a repeated step queues one mail.
+   */
+  async fiscalReceipt(
+    tx: Transaction,
+    input: {
+      orderId: string;
+      documentId: string;
+      kind: 'sale' | 'return';
+      fiscalNumber: string;
+      receiptUrl: string | null;
+      registeredAt: Date;
+      amount: bigint;
+      lines: readonly ReceiptLine[];
+    },
+  ): Promise<void> {
+    const [order] = await tx
+      .select()
+      .from(orders)
+      .where(eq(orders.id, input.orderId));
+    if (!order?.contactEmail) return;
+    const template =
+      input.kind === 'sale'
+        ? 'order.fiscal_receipt'
+        : 'order.fiscal_return_receipt';
+    try {
+      const { locale, timeZone, currency, common } = await this.basics(
+        tx,
+        order,
+      );
+      await this.notifications.enqueue(tx, {
+        template,
+        locale,
+        variables: {
+          ...common,
+          fiscalNumber: input.fiscalNumber,
+          registeredAt: input.registeredAt.toISOString(),
+          total: input.amount.toString(),
+          currency,
+          lines: input.lines.map((line) => ({
+            name: line.name,
+            quantity: line.quantity,
+            amount: line.amount.toString(),
+          })),
+          // A link that is not http(s) is left out: the mail goes without it.
+          ...(input.receiptUrl && isHttpUrl(input.receiptUrl)
+            ? { receiptUrl: input.receiptUrl }
+            : {}),
+          timeZone,
+        },
+        recipient: order.contactEmail,
+        orderId: order.id,
+        dedupeKey: `fiscal:${input.documentId}`,
+      } as Parameters<Notifications['enqueue']>[1]);
+    } catch (err) {
+      if (!(err instanceof InvalidNotificationError)) throw err;
+      this.logger.error(
+        `Order ${order.number}: notification ${template} not queued: ${err.message}`,
+      );
+    }
+  }
+
+  /** Locale, time zone, currency and the variables every order message has. */
+  private async basics(tx: Transaction, order: OrderRow) {
+    // Read on `tx`: a second pool connection per transition could starve the pool.
+    const settings = await this.settings.read(tx);
+    // Unknown locale (orders before NTF-02): the network default, as the renderer does.
+    const locale =
+      order.locale ??
+      settings.defaultLocale ??
+      this.config.get('DEFAULT_LOCALE', { infer: true });
+    const common = {
+      number: order.number,
+      name: order.contactName ?? '',
+      orderUrl: `${this.config.get('STOREFRONT_URL', { infer: true })}/${locale}/orders/${encodeURIComponent(order.token)}`,
+    };
+    return {
+      locale,
+      timeZone: settings.timeZone,
+      currency: settings.currency,
+      common,
+    };
+  }
+
   /** The template, locale and variables of the event; `null` when it sends nothing. */
   private async prepare(
     tx: Transaction,
@@ -79,19 +171,7 @@ export class OrderNotifier {
     locale: string;
     variables: Record<string, unknown>;
   } | null> {
-    // Read on `tx`: a second pool connection per transition could starve the pool.
-    const settings = await this.settings.read(tx);
-    // Unknown locale (orders before NTF-02): the network default, as the renderer does.
-    const locale =
-      order.locale ??
-      settings.defaultLocale ??
-      this.config.get('DEFAULT_LOCALE', { infer: true });
-    const { timeZone, currency } = settings;
-    const common = {
-      number: order.number,
-      name: order.contactName ?? '',
-      orderUrl: `${this.config.get('STOREFRONT_URL', { infer: true })}/${locale}/orders/${encodeURIComponent(order.token)}`,
-    };
+    const { locale, timeZone, currency, common } = await this.basics(tx, order);
     const result = (template: string, extra: Record<string, unknown> = {}) => ({
       template,
       locale,

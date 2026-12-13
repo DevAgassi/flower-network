@@ -183,4 +183,105 @@ describe('OrderNotifier', () => {
     enqueue.mockRejectedValue(new Error('connection lost'));
     await expect(run(notifier, 'confirm')).rejects.toThrow('connection lost');
   });
+
+  describe('fiscalReceipt', () => {
+    const receipt = {
+      orderId: ORDER_ID,
+      documentId: 'doc-1',
+      kind: 'sale' as const,
+      fiscalNumber: 'FN-1',
+      receiptUrl: null,
+      registeredAt: new Date('2026-12-05T15:30:00.000Z'),
+      amount: 150n,
+      lines: [
+        {
+          kind: 'item' as const,
+          name: 'Rose',
+          sku: null,
+          quantity: 2,
+          amount: 100n,
+        },
+        {
+          kind: 'shipping' as const,
+          name: '',
+          sku: null,
+          quantity: 1,
+          amount: 50n,
+        },
+      ],
+    };
+    const withOrder = (order: Partial<OrderRow> | null) =>
+      ({
+        select: () => ({
+          from: () => ({
+            where: () =>
+              Promise.resolve(order ? [{ ...baseOrder, ...order }] : []),
+          }),
+        }),
+      }) as unknown as Transaction;
+
+    it('queues the receipt mail of a sale with the document as dedupe key', async () => {
+      const { notifier, enqueue } = setup();
+      await notifier.fiscalReceipt(withOrder({}), receipt);
+      const input = enqueue.mock.calls[0]![1];
+      expect(input.template).toBe('order.fiscal_receipt');
+      expect(input.recipient).toBe('olena@example.com');
+      expect(input.locale).toBe('uk');
+      expect(input.dedupeKey).toBe('fiscal:doc-1');
+      expect(input.variables).toMatchObject({
+        fiscalNumber: 'FN-1',
+        total: '150',
+        currency: 'UAH',
+        timeZone: 'Europe/Kyiv',
+        lines: [
+          { name: 'Rose', quantity: 2, amount: '100' },
+          { name: '', quantity: 1, amount: '50' },
+        ],
+      });
+      expect(input.variables.receiptUrl).toBeUndefined();
+    });
+
+    it('uses the return template and passes the receipt link', async () => {
+      const { notifier, enqueue } = setup();
+      await notifier.fiscalReceipt(withOrder({}), {
+        ...receipt,
+        kind: 'return',
+        receiptUrl: 'https://check.example.com/r/1',
+      });
+      const input = enqueue.mock.calls[0]![1];
+      expect(input.template).toBe('order.fiscal_return_receipt');
+      expect(input.variables.receiptUrl).toBe('https://check.example.com/r/1');
+    });
+
+    it.each(['javascript:alert(1)', 'not a url', 'ftp://x.example.com/r'])(
+      'sends the mail without the receipt link %s',
+      async (receiptUrl) => {
+        const { notifier, enqueue } = setup();
+        await notifier.fiscalReceipt(withOrder({}), { ...receipt, receiptUrl });
+        expect(enqueue).toHaveBeenCalledTimes(1);
+        expect(enqueue.mock.calls[0]![1].variables.receiptUrl).toBeUndefined();
+      },
+    );
+
+    it('queues nothing without an email', async () => {
+      const { notifier, enqueue } = setup();
+      await notifier.fiscalReceipt(withOrder({ contactEmail: null }), receipt);
+      expect(enqueue).not.toHaveBeenCalled();
+    });
+
+    it('logs an invalid notification without the address and carries on', async () => {
+      const { notifier, enqueue } = setup();
+      const error = vi
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      enqueue.mockRejectedValue(new InvalidNotificationError('bad'));
+      await expect(
+        notifier.fiscalReceipt(withOrder({}), receipt),
+      ).resolves.toBeUndefined();
+      const message = String(error.mock.calls[0]![0]);
+      expect(message).toContain('R123456789');
+      expect(message).toContain('order.fiscal_receipt');
+      expect(message).not.toContain('olena@example.com');
+    });
+  });
 });

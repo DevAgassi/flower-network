@@ -526,6 +526,76 @@ export async function backdateFiscalDocuments(
   `);
 }
 
+/**
+ * Moves the online fiscal shifts of one simulated day (FSC-02) and their
+ * documents to their simulated times. `mark` is a UUIDv7 taken in Node
+ * before the day's online payments, so `id > mark` selects exactly the
+ * shifts and documents of the day. A receipt takes the time of the payment or
+ * refund it records, `shift_open` the time of the first receipt (the shift
+ * opens with it), `shift_close` `closedAt`; registered documents are
+ * registered the moment they were made. The receipt mails the registrar
+ * queued are written as sent then. Run after the day's shift is closed and
+ * its queue is registered.
+ */
+export async function backdateOnlineShifts(
+  db: Database,
+  mark: string,
+  businessDay: string,
+  closedAt: Date,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`
+      update fiscal_documents d
+      set created_at = t.at, updated_at = t.at, next_attempt_at = t.at,
+        registered_at = case when d.registered_at is not null then t.at end
+      from (
+        select d2.id, coalesce(p.settled_at, r.settled_at) as at
+        from fiscal_documents d2
+        left join payments p on p.id = d2.payment_id and d2.kind = 'sale'
+        left join refunds r on r.id = d2.refund_id and d2.kind = 'return'
+        where d2.register = 'online' and d2.id > ${mark}::uuid
+          and d2.kind in ('sale', 'return')
+      ) t
+      where d.id = t.id
+    `);
+    await tx.execute(sql`
+      update fiscal_online_shifts s
+      set business_day = ${businessDay}::date,
+        opened_at = (
+          select min(d.created_at) from fiscal_documents d
+          where d.online_shift_id = s.id and d.kind in ('sale', 'return')),
+        closed_at = case when s.closed_at is not null then ${closedAt}::timestamptz end
+      where s.id > ${mark}::uuid
+        and exists (
+          select 1 from fiscal_documents d
+          where d.online_shift_id = s.id and d.kind in ('sale', 'return'))
+    `);
+    await tx.execute(sql`
+      update fiscal_documents d
+      set created_at = t.at, updated_at = t.at, next_attempt_at = t.at,
+        registered_at = case when d.registered_at is not null then t.at end
+      from (
+        select d2.id,
+          case d2.kind when 'shift_open' then s.opened_at else s.closed_at end as at
+        from fiscal_documents d2
+        join fiscal_online_shifts s on s.id = d2.online_shift_id
+        where d2.register = 'online' and d2.id > ${mark}::uuid
+          and d2.kind in ('shift_open', 'shift_close')
+      ) t
+      where d.id = t.id
+    `);
+    await tx.execute(sql`
+      update notifications n
+      set status = 'sent', sent_at = d.registered_at, created_at = d.registered_at,
+        updated_at = d.registered_at
+      from fiscal_documents d
+      where n.dedupe_key = 'fiscal:' || d.id::text
+        and d.register = 'online' and d.id > ${mark}::uuid
+        and d.registered_at is not null
+    `);
+  });
+}
+
 /** Moves one cash in / out operation to its simulated time. */
 export async function backdateCashOperation(
   db: Database,

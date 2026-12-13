@@ -25,6 +25,7 @@ import {
 import { useCurrency } from '#/documents/currency';
 import {
   FISCAL_KINDS,
+  FISCAL_REGISTERS,
   FISCAL_STATES,
   hasFilters,
   pickFilter,
@@ -38,6 +39,8 @@ import { listLocations } from '#/server/locations.functions';
 const searchSchema = z.object({
   locationId: z.uuid().optional().catch(undefined),
   cashShiftId: z.uuid().optional().catch(undefined),
+  onlineShiftId: z.uuid().optional().catch(undefined),
+  register: z.enum(FISCAL_REGISTERS).optional().catch(undefined),
   orderId: z.uuid().optional().catch(undefined),
   state: z.enum(FISCAL_STATES).optional().catch(undefined),
   kind: z.enum(FISCAL_KINDS).optional().catch(undefined),
@@ -59,6 +62,7 @@ function FiscalList() {
   const common = useTranslations('common');
   const kinds = useTranslations('fiscal.kinds');
   const methods = useTranslations('fiscal.methods');
+  const registers = useTranslations('fiscal.registers');
   const format = useFormatter();
   const formatMoney = useFormatMoney();
   const currency = useCurrency();
@@ -80,6 +84,8 @@ function FiscalList() {
       'fiscal-documents',
       store?.id ?? null,
       search.cashShiftId ?? null,
+      search.onlineShiftId ?? null,
+      search.register ?? null,
       search.orderId ?? null,
       search.state ?? null,
       search.kind ?? null,
@@ -90,6 +96,8 @@ function FiscalList() {
         data: {
           locationId: store?.id,
           cashShiftId: search.cashShiftId,
+          onlineShiftId: search.onlineShiftId,
+          register: search.register,
           orderId: search.orderId,
           state: search.state,
           kind: search.kind,
@@ -134,6 +142,32 @@ function FiscalList() {
                   {activeIds.has(candidate.id)
                     ? ''
                     : ` (${t('filters.archived')})`}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex items-center gap-2">
+          <Label htmlFor="fiscal-register">{t('filters.register')}</Label>
+          <Select
+            value={search.register ?? 'all'}
+            onValueChange={(value) =>
+              void navigate({
+                search: (prev) => ({
+                  ...prev,
+                  register: pickFilter(value, FISCAL_REGISTERS),
+                }),
+              })
+            }
+          >
+            <SelectTrigger id="fiscal-register" className="w-48">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t('filters.anyRegister')}</SelectItem>
+              {FISCAL_REGISTERS.map((register) => (
+                <SelectItem key={register} value={register}>
+                  {registers(register)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -192,7 +226,7 @@ function FiscalList() {
           </Select>
         </div>
       </div>
-      {(search.cashShiftId || search.orderId) && (
+      {(search.cashShiftId || search.onlineShiftId || search.orderId) && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {search.cashShiftId && (
             <span>
@@ -204,6 +238,12 @@ function FiscalList() {
               >
                 {search.cashShiftId.slice(0, 8)}
               </Link>
+            </span>
+          )}
+          {search.onlineShiftId && (
+            <span>
+              {t('filters.activeOnlineShift')}{' '}
+              {search.onlineShiftId.slice(0, 8)}
             </span>
           )}
           {search.orderId && (
@@ -242,6 +282,7 @@ function FiscalList() {
               <TableRow>
                 <TableHead>{t('columns.time')}</TableHead>
                 {!store && <TableHead>{t('columns.store')}</TableHead>}
+                <TableHead>{t('columns.register')}</TableHead>
                 <TableHead>{t('columns.kind')}</TableHead>
                 <TableHead>{t('columns.order')}</TableHead>
                 <TableHead>{t('columns.method')}</TableHead>
@@ -264,9 +305,13 @@ function FiscalList() {
                   </TableCell>
                   {!store && (
                     <TableCell>
-                      {names.get(document.locationId) ?? document.locationId}
+                      {document.locationId === null
+                        ? '—'
+                        : (names.get(document.locationId) ??
+                          document.locationId)}
                     </TableCell>
                   )}
+                  <TableCell>{registers(document.register)}</TableCell>
                   <TableCell>{kinds(document.kind)}</TableCell>
                   <TableCell>{document.orderNumber ?? ''}</TableCell>
                   <TableCell>

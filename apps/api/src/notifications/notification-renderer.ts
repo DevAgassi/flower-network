@@ -140,7 +140,7 @@ export function renderNotification(
   for (const locale of candidates) {
     const messages = catalogs[locale];
     if (!messages) continue;
-    const values = definition?.display?.(raw, locale) ?? raw;
+    const values = definition?.display?.(raw, locale, messages) ?? raw;
     const t = createTranslator({
       locale,
       messages,

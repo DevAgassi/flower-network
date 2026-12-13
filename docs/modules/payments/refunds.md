@@ -137,6 +137,8 @@ Tag `refunds`. Code: [`refunds.controller.ts`](../../../apps/api/src/payments/re
 - `GET /refunds/{id}`: `orders:read`. `400`, `401`, `403`, `404`.
 - `POST /refunds/{id}/resolve`: `payments:refund`. Body: `outcome` (`completed` or `failed`), `note`, `providerRef?`. `200` the refund. `409 refund_not_pending`.
 
+A refund of an online payment that becomes `completed` (the provider's answer or a person's `resolve`) records an online `return` receipt in the same transaction of `RefundsService.settleIn` ([Fiscal](../fiscal/README.md#online-register), FSC-02); a `pending` or `failed` one records none. A counter refund gets its return receipt from the cash shift ([Fiscal](../fiscal/README.md#counter), FSC-01).
+
 A refund carries `orderId` next to `orderNumber` (FSC-01), so the admin can link to the order's [fiscal documents](../fiscal/README.md).
 
 Permission `payments:refund` is new: owner and admin ([Roles](../identity/roles.md)). Florists and couriers get `403`.
@@ -158,7 +160,6 @@ Every refund state change writes `state_changes` (entity `refund`; actor `null` 
 ## Not done yet
 
 - Customer email about a refund (a later NTF feature).
-- Fiscal receipt of an online refund (FSC-02). A counter refund gets a return receipt ([Fiscal](../fiscal/README.md#documents), FSC-01).
 - Store credit, gift cards, refund to another payment method.
 - Automatic reconciliation of a `pending` refund: LiqPay gives no way to read it.
 - monobank and WayForPay refunds: PAY-04, PAY-05 implement `refund` with their providers.

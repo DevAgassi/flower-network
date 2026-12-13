@@ -13,6 +13,7 @@ const ALONE = [
   'test/notifications.e2e-spec.ts',
   'test/pos-orders.e2e-spec.ts',
   'test/fiscal-registration.e2e-spec.ts',
+  'test/fiscal-online.e2e-spec.ts',
 ];
 
 export default defineConfig({

@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { v7 as uuidv7 } from 'uuid';
 import type { Database } from '../../database/database.module.js';
 import type { SeedProfile } from '../profiles.js';
 import type { Random } from '../random.js';
@@ -19,6 +20,7 @@ import { receiptGroups, runReceipts } from './receipts.js';
 import { readStocks } from './state.js';
 import { buildTargets } from './targets.js';
 import { closePendingTransfers, runTransfers } from './transfers.js';
+import { closeOnlineFiscalDay } from './online-fiscal.js';
 import { runRefunds } from './refunds.js';
 import { runReturns } from './returns.js';
 import { kitShelfLifeLookup, runWriteOffs } from './write-offs.js';
@@ -38,7 +40,7 @@ export interface SimulationOptions {
  * chronological order. A day: pending transfers close (08:00), receipts, transfers,
  * online placements (11:00-14:45), assemblies (15:00), online preparation
  * (15:05-15:26), counter sales with online handovers and courier events
- * (15:30-19:30), write-offs (20:00), returns (20:10), refunds (20:12), counts. Every day starts from the stock the database holds;
+ * (15:30-19:30), write-offs (20:00), returns (20:10), refunds (20:12), the online fiscal shift closes (23:59), counts. Every day starts from the stock the database holds;
  * documents go through the services and are moved to their business time
  * right after each step (see `backdateStep`). Returns the number of
  * documents created.
@@ -99,6 +101,8 @@ export async function simulateHistory(
       weekday: isoWeekday(date),
       daysLeft: options.days - 1 - index,
     };
+    // Rows made from here on, including the online receipts, are this day's.
+    const dayMark = uuidv7();
     await closePendingTransfers(ctx, day);
     let stocks = await readStocks(db, locationIds);
     if (receiptGroups(day).length) {
@@ -120,6 +124,7 @@ export async function simulateHistory(
     await runWriteOffs(ctx, day);
     await runReturns(ctx, day);
     await runRefunds(ctx, day);
+    await closeOnlineFiscalDay(ctx, day, dayMark);
     await runCounts(ctx, day);
     if ((index + 1) % PROGRESS_EVERY_DAYS === 0 || day.daysLeft === 0) {
       const seconds = (Date.now() - started) / 1000;

@@ -36,8 +36,10 @@ function toDto({ document: d, user }: FiscalDocumentView): FiscalDocumentDto {
   return {
     id: d.id,
     seq: d.seq.toString(),
+    register: d.register,
     locationId: d.locationId,
     cashShiftId: d.cashShiftId,
+    onlineShiftId: d.onlineShiftId,
     kind: d.kind,
     state: d.state,
     provider: d.provider,
@@ -63,6 +65,8 @@ function toDto({ document: d, user }: FiscalDocumentView): FiscalDocumentDto {
 function toDetailDto(view: FiscalDocumentView): FiscalDocumentDetailDto {
   return {
     ...toDto(view),
+    paymentProvider: view.document.payload.paymentProvider ?? null,
+    paymentRef: view.document.payload.paymentRef ?? null,
     openingCash: view.document.payload.openingCash ?? null,
     lines: storedReceiptLineSchema
       .array()
@@ -82,7 +86,7 @@ export class FiscalController {
   @ApiOperation({
     summary: 'Fiscal documents, newest first',
     description:
-      'Cursor page; limited to the stores the user works with (owner and admin: all). The other filters narrow it.',
+      'Cursor page; limited to the stores the user works with (owner and admin: all). Online shift documents have no store: only users with access to all stores see them. The other filters narrow it.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -118,6 +122,20 @@ export class FiscalController {
     type: String,
     format: 'uuid',
     description: 'Only documents of this cash shift',
+  })
+  @ApiQuery({
+    name: 'onlineShiftId',
+    required: false,
+    type: String,
+    format: 'uuid',
+    description: 'Only documents of this online shift',
+  })
+  @ApiQuery({
+    name: 'register',
+    required: false,
+    enum: ['counter', 'online'],
+    description:
+      'Only documents of this register: a store counter or the online one',
   })
   @ApiQuery({
     name: 'orderId',
@@ -165,7 +183,12 @@ export class FiscalController {
   })
   @ApiResponse(error(HttpStatus.BAD_REQUEST))
   @ApiResponse(error(HttpStatus.UNAUTHORIZED))
-  @ApiResponse(error(HttpStatus.FORBIDDEN, 'No access to the store'))
+  @ApiResponse(
+    error(
+      HttpStatus.FORBIDDEN,
+      'No access to the store, or an online shift document without access to all stores',
+    ),
+  )
   @ApiResponse(error(HttpStatus.NOT_FOUND, 'No such document'))
   async get(
     @CurrentUser() user: AuthenticatedUser,

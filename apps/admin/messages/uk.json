@@ -1786,7 +1786,14 @@
       "anyKind": "Будь-який вид",
       "activeShift": "Касова зміна:",
       "activeOrder": "Замовлення:",
-      "clear": "Скинути"
+      "clear": "Скинути",
+      "register": "Каса",
+      "anyRegister": "Будь-яка каса",
+      "activeOnlineShift": "Онлайн-зміна:"
+    },
+    "registers": {
+      "counter": "Магазин (каса)",
+      "online": "Онлайн-каса"
     },
     "kinds": {
       "shift_open": "Відкриття зміни",
@@ -1813,7 +1820,8 @@
       "method": "Спосіб",
       "amount": "Сума",
       "state": "Стан",
-      "fiscalNumber": "Фіскальний номер"
+      "fiscalNumber": "Фіскальний номер",
+      "register": "Каса"
     },
     "detail": {
       "openingCash": "Готівка на початок",
@@ -1834,6 +1842,10 @@
       "lines": "Позиції чека",
       "noLines": "Позицій немає.",
       "delivery": "Доставка",
+      "onlineShift": "Онлайн-зміна",
+      "openOnlineShift": "Документи онлайн-зміни",
+      "paymentProvider": "Платіжний провайдер",
+      "paymentRef": "Референс платежу",
       "lineColumns": {
         "name": "Назва",
         "sku": "Артикул (SKU)",

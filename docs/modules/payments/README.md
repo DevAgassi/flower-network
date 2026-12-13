@@ -62,7 +62,7 @@ flowchart LR
 
 - The payments module never writes `orders`: `payment_state` and the automatic confirm go through `OrderTransitions`, `payment_total` through `OrderUpdater` ([Orders](../orders/order-states.md#ordertransitions), [OrderUpdater](../orders/order-states.md#orderupdater)). `PaymentsService` registers the reader of completed payments in `OrderPaymentTotals` at start-up, so orders never query `payments`.
 - The provider is never called inside a database transaction.
-- One completion path: `PaymentsService.settle`. The provider's immediate answer, the webhook and reconciliation all end in it (`settleIn` inside a transaction).
+- One completion path: `PaymentsService.settle`. The provider's immediate answer, the webhook and reconciliation all end in it (`settleIn` inside a transaction). A payment that becomes `completed` records its online fiscal `sale` receipt in the same transaction through `FiscalDocuments` ([Fiscal](../fiscal/README.md#online-register), FSC-02).
 - At most one `pending` payment per order.
 - A webhook is verified by the provider's signature, stored once per `(provider, event_key)`, and settles only when amount and currency match the attempt.
 - The payment row is locked `FOR UPDATE` before the `payment_events` insert.
@@ -71,6 +71,6 @@ flowchart LR
 ## Not yet
 
 - monobank: PAY-04. WayForPay: PAY-05.
-- Refunds by monobank and WayForPay: PAY-04, PAY-05. Customer email, a fiscal receipt of an online refund (FSC-02), store credit and automatic reconciliation of pending refunds: [Refunds](refunds.md#not-done-yet).
+- Refunds by monobank and WayForPay: PAY-04, PAY-05. Customer email, store credit and automatic reconciliation of pending refunds: [Refunds](refunds.md#not-done-yet).
 - POS payments (`pos_cash`, `pos_card`) and payment at pickup: POS-01 / POS-05.
 - An admin screen for orders and payments; choosing the provider per location or in the admin.

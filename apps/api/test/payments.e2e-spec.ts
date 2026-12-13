@@ -52,6 +52,7 @@ import {
 import { PaymentReconciliation } from '../src/payments/payment-reconciliation.service.js';
 import { PaymentsService } from '../src/payments/payments.service.js';
 import { paymentEvents, payments } from '../src/payments/payments.schema.js';
+import { fiscalDocuments } from '../src/fiscal/fiscal.schema.js';
 import { SettingsService } from '../src/settings/settings.service.js';
 import { payOrder } from './payment-helpers.js';
 import { purgeStock, receiveStock } from './stock-helpers.js';
@@ -402,6 +403,9 @@ describe('Payments (e2e)', () => {
               ),
             );
         }
+        await db
+          .delete(fiscalDocuments)
+          .where(inArray(fiscalDocuments.orderId, ours));
         await db.delete(payments).where(inArray(payments.orderId, ours));
         await db.delete(shipments).where(inArray(shipments.orderId, ours));
         await db.delete(orders).where(inArray(orders.id, ours));

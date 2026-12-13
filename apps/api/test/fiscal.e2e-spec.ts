@@ -63,7 +63,9 @@ describe('Fiscal documents (e2e)', () => {
   const registerAll = async (shiftId: string, locationId: string) => {
     await vi.waitFor(
       async () => {
-        await app.get(FiscalRegistrar).processLocation(locationId);
+        await app
+          .get(FiscalRegistrar)
+          .processQueue({ register: 'counter', locationId });
         const docs = await world.documentsOf(shiftId);
         expect(docs.filter((d) => d.state !== 'registered')).toEqual([]);
       },

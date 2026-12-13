@@ -2060,6 +2060,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fiscal/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fiscal documents, newest first
+         * @description Cursor page; limited to the stores the user works with (owner and admin: all). Online shift documents have no store: only users with access to all stores see them. The other filters narrow it.
+         */
+        get: operations["Fiscal_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fiscal/documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One fiscal document with its lines */
+        get: operations["Fiscal_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pos/sales": {
         parameters: {
             query?: never;
@@ -2277,43 +2314,6 @@ export interface paths {
         };
         /** One cash shift with its totals */
         get: operations["Pos_getShift"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/fiscal/documents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Fiscal documents, newest first
-         * @description Cursor page; limited to the stores the user works with (owner and admin: all). The other filters narrow it.
-         */
-        get: operations["Fiscal_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/fiscal/documents/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** One fiscal document with its lines */
-        get: operations["Fiscal_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5152,6 +5152,151 @@ export interface components {
             /** @description The provider reference of the refund, when known */
             providerRef?: string;
         };
+        /** @enum {string} */
+        FiscalRegister: "counter" | "online";
+        /** @enum {string} */
+        FiscalDocumentState: "pending" | "registered" | "failed";
+        /** @enum {string} */
+        FiscalDocumentKind: "shift_open" | "sale" | "return" | "cash_in" | "cash_out" | "shift_close";
+        FiscalDocumentPage: {
+            items: components["schemas"]["FiscalDocument"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        FiscalDocument: {
+            /** Format: uuid */
+            id: string;
+            /** @description Registration order, as a string: the documents of one store are registered in this order */
+            seq: string;
+            register: components["schemas"]["FiscalRegister"];
+            /**
+             * Format: uuid
+             * @description The store: the counter's, or the order's for an online receipt; null for an online shift document
+             */
+            locationId: string | null;
+            /**
+             * Format: uuid
+             * @description Counter documents only
+             */
+            cashShiftId: string | null;
+            /**
+             * Format: uuid
+             * @description Online documents only
+             */
+            onlineShiftId: string | null;
+            kind: components["schemas"]["FiscalDocumentKind"];
+            state: components["schemas"]["FiscalDocumentState"];
+            provider: string;
+            method: components["schemas"]["FiscalPaymentMethod"] | null;
+            /** @description Null for shift open and close */
+            amount: components["schemas"]["MoneyAmount"] | null;
+            /** Format: uuid */
+            orderId: string | null;
+            /** @description Order number on the receipt; null for non-receipts */
+            orderNumber: string | null;
+            /** Format: uuid */
+            paymentId: string | null;
+            /** Format: uuid */
+            refundId: string | null;
+            /**
+             * Format: uuid
+             * @description A return: the sale document of the refunded payment
+             */
+            relatedDocumentId: string | null;
+            /** @description Null for an online document: the system acted */
+            user: components["schemas"]["FiscalStaffRef"] | null;
+            attempts: number;
+            lastError: string | null;
+            /** Format: date-time */
+            nextAttemptAt: string;
+            fiscalNumber: string | null;
+            providerRef: string | null;
+            receiptUrl: string | null;
+            /** Format: date-time */
+            registeredAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {string} */
+        FiscalPaymentMethod: "cash" | "card";
+        FiscalStaffRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        FiscalDocumentDetail: {
+            /** Format: uuid */
+            id: string;
+            /** @description Registration order, as a string: the documents of one store are registered in this order */
+            seq: string;
+            register: components["schemas"]["FiscalRegister"];
+            /**
+             * Format: uuid
+             * @description The store: the counter's, or the order's for an online receipt; null for an online shift document
+             */
+            locationId: string | null;
+            /**
+             * Format: uuid
+             * @description Counter documents only
+             */
+            cashShiftId: string | null;
+            /**
+             * Format: uuid
+             * @description Online documents only
+             */
+            onlineShiftId: string | null;
+            kind: components["schemas"]["FiscalDocumentKind"];
+            state: components["schemas"]["FiscalDocumentState"];
+            provider: string;
+            method: components["schemas"]["FiscalPaymentMethod"] | null;
+            /** @description Null for shift open and close */
+            amount: components["schemas"]["MoneyAmount"] | null;
+            /** Format: uuid */
+            orderId: string | null;
+            /** @description Order number on the receipt; null for non-receipts */
+            orderNumber: string | null;
+            /** Format: uuid */
+            paymentId: string | null;
+            /** Format: uuid */
+            refundId: string | null;
+            /**
+             * Format: uuid
+             * @description A return: the sale document of the refunded payment
+             */
+            relatedDocumentId: string | null;
+            /** @description Null for an online document: the system acted */
+            user: components["schemas"]["FiscalStaffRef"] | null;
+            attempts: number;
+            lastError: string | null;
+            /** Format: date-time */
+            nextAttemptAt: string;
+            fiscalNumber: string | null;
+            providerRef: string | null;
+            receiptUrl: string | null;
+            /** Format: date-time */
+            registeredAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Online receipts: the payment provider that moved the money */
+            paymentProvider: string | null;
+            /** @description Online receipts: the payment or refund reference at it */
+            paymentRef: string | null;
+            /** @description Counted opening cash; set for shift open only */
+            openingCash: components["schemas"]["MoneyAmount"] | null;
+            /** @description Receipt lines (empty for non-receipts); they add up to the amount */
+            lines: components["schemas"]["FiscalReceiptLine"][];
+        };
+        FiscalReceiptLine: {
+            /** @enum {string} */
+            kind: "item" | "shipping";
+            name: string;
+            sku: string | null;
+            quantity: number;
+            amount: components["schemas"]["MoneyAmount"];
+        };
         PosSaleRequest: {
             /**
              * Format: uuid
@@ -5470,119 +5615,6 @@ export interface components {
              * @description Pass as `cursor` to get the next page; null on the last
              */
             nextCursor: string | null;
-        };
-        /** @enum {string} */
-        FiscalDocumentState: "pending" | "registered" | "failed";
-        /** @enum {string} */
-        FiscalDocumentKind: "shift_open" | "sale" | "return" | "cash_in" | "cash_out" | "shift_close";
-        FiscalDocumentPage: {
-            items: components["schemas"]["FiscalDocument"][];
-            /**
-             * Format: uuid
-             * @description Pass as `cursor` to get the next page; null on the last
-             */
-            nextCursor: string | null;
-        };
-        FiscalDocument: {
-            /** Format: uuid */
-            id: string;
-            /** @description Registration order, as a string: the documents of one store are registered in this order */
-            seq: string;
-            /** Format: uuid */
-            locationId: string;
-            /** Format: uuid */
-            cashShiftId: string;
-            kind: components["schemas"]["FiscalDocumentKind"];
-            state: components["schemas"]["FiscalDocumentState"];
-            provider: string;
-            method: components["schemas"]["FiscalPaymentMethod"] | null;
-            /** @description Null for shift open and close */
-            amount: components["schemas"]["MoneyAmount"] | null;
-            /** Format: uuid */
-            orderId: string | null;
-            /** @description Order number on the receipt; null for non-receipts */
-            orderNumber: string | null;
-            /** Format: uuid */
-            paymentId: string | null;
-            /** Format: uuid */
-            refundId: string | null;
-            /**
-             * Format: uuid
-             * @description A return: the sale document of the refunded payment
-             */
-            relatedDocumentId: string | null;
-            user: components["schemas"]["FiscalStaffRef"];
-            attempts: number;
-            lastError: string | null;
-            /** Format: date-time */
-            nextAttemptAt: string;
-            fiscalNumber: string | null;
-            providerRef: string | null;
-            receiptUrl: string | null;
-            /** Format: date-time */
-            registeredAt: string | null;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        /** @enum {string} */
-        FiscalPaymentMethod: "cash" | "card";
-        FiscalStaffRef: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-        };
-        FiscalDocumentDetail: {
-            /** Format: uuid */
-            id: string;
-            /** @description Registration order, as a string: the documents of one store are registered in this order */
-            seq: string;
-            /** Format: uuid */
-            locationId: string;
-            /** Format: uuid */
-            cashShiftId: string;
-            kind: components["schemas"]["FiscalDocumentKind"];
-            state: components["schemas"]["FiscalDocumentState"];
-            provider: string;
-            method: components["schemas"]["FiscalPaymentMethod"] | null;
-            /** @description Null for shift open and close */
-            amount: components["schemas"]["MoneyAmount"] | null;
-            /** Format: uuid */
-            orderId: string | null;
-            /** @description Order number on the receipt; null for non-receipts */
-            orderNumber: string | null;
-            /** Format: uuid */
-            paymentId: string | null;
-            /** Format: uuid */
-            refundId: string | null;
-            /**
-             * Format: uuid
-             * @description A return: the sale document of the refunded payment
-             */
-            relatedDocumentId: string | null;
-            user: components["schemas"]["FiscalStaffRef"];
-            attempts: number;
-            lastError: string | null;
-            /** Format: date-time */
-            nextAttemptAt: string;
-            fiscalNumber: string | null;
-            providerRef: string | null;
-            receiptUrl: string | null;
-            /** Format: date-time */
-            registeredAt: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** @description Counted opening cash; set for shift open only */
-            openingCash: components["schemas"]["MoneyAmount"] | null;
-            /** @description Receipt lines (empty for non-receipts); they add up to the amount */
-            lines: components["schemas"]["FiscalReceiptLine"][];
-        };
-        FiscalReceiptLine: {
-            /** @enum {string} */
-            kind: "item" | "shipping";
-            name: string;
-            sku: string | null;
-            quantity: number;
-            amount: components["schemas"]["MoneyAmount"];
         };
     };
     responses: never;
@@ -13354,6 +13386,132 @@ export interface operations {
             };
         };
     };
+    Fiscal_list: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+                /** @description Only documents of this store */
+                locationId?: string;
+                /** @description Only documents of this cash shift */
+                cashShiftId?: string;
+                /** @description Only documents of this online shift */
+                onlineShiftId?: string;
+                /** @description Only documents of this register: a store counter or the online one */
+                register?: "counter" | "online";
+                /** @description Only receipts of this order */
+                orderId?: string;
+                /** @description Only documents in this state */
+                state?: "pending" | "registered" | "failed";
+                /** @description Only documents of this kind */
+                kind?: "shift_open" | "sale" | "return" | "cash_in" | "cash_out" | "shift_close";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalDocumentPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description No access to the store
+             *
+             *     Requires the `fiscal:read` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Fiscal_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalDocumentDetail"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description No access to the store, or an online shift document without access to all stores
+             *
+             *     Requires the `fiscal:read` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     Pos_sell: {
         parameters: {
             query?: never;
@@ -14199,128 +14357,6 @@ export interface operations {
                 };
             };
             /** @description No such shift */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    Fiscal_list: {
-        parameters: {
-            query?: {
-                /** @description Page size, 1–200 (default 50) */
-                limit?: number;
-                /** @description `nextCursor` of the previous page */
-                cursor?: string;
-                /** @description Only documents of this store */
-                locationId?: string;
-                /** @description Only documents of this cash shift */
-                cashShiftId?: string;
-                /** @description Only receipts of this order */
-                orderId?: string;
-                /** @description Only documents in this state */
-                state?: "pending" | "registered" | "failed";
-                /** @description Only documents of this kind */
-                kind?: "shift_open" | "sale" | "return" | "cash_in" | "cash_out" | "shift_close";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FiscalDocumentPage"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /**
-             * @description No access to the store
-             *
-             *     Requires the `fiscal:read` permission
-             */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    Fiscal_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FiscalDocumentDetail"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /**
-             * @description No access to the store
-             *
-             *     Requires the `fiscal:read` permission
-             */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description No such document */
             404: {
                 headers: {
                     [name: string]: unknown;

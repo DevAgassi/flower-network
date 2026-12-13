@@ -15,6 +15,7 @@ import {
   type Database,
   type Transaction,
 } from '../database/database.module.js';
+import { FiscalDocuments } from '../fiscal/fiscal-documents.service.js';
 import type { AuthenticatedUser } from '../identity/authenticated-user.js';
 import { assertLocationAccess } from '../identity/location-scope.js';
 import { UsersService } from '../identity/users.service.js';
@@ -158,6 +159,7 @@ export class RefundsService implements OnModuleInit {
     private readonly settings: SettingsService,
     private readonly paymentTotals: OrderPaymentTotals,
     private readonly users: UsersService,
+    private readonly fiscal: FiscalDocuments,
     registry: Registry,
   ) {
     this.outcomes = new Counter({
@@ -432,6 +434,21 @@ export class RefundsService implements OnModuleInit {
     });
     if (outcome.status === 'completed') {
       await this.transitions.recordRefund(tx, current.orderId, actor);
+      // Lock order: refund, order, online shift. Counter refunds never come
+      // through here; the guard keeps them off the online register.
+      if (current.provider !== COUNTER_PROVIDER) {
+        await this.fiscal.recordOnlineReceipt(tx, {
+          kind: 'return',
+          orderId: current.orderId,
+          paymentId: current.paymentId,
+          refundId: current.id,
+          returnAuthorizationId: current.returnAuthorizationId,
+          amount: current.amount,
+          paymentProvider: current.provider,
+          paymentRef: settled!.providerRef,
+          userId: actor,
+        });
+      }
     } else {
       // The reason comes from the provider or from the person who resolved it.
       this.logger.warn(`Refund ${current.id} failed: ${outcome.reason}`);

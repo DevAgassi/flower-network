@@ -34,6 +34,7 @@ import { locations } from '../src/locations/locations.schema.js';
 import { LocationsService } from '../src/locations/locations.service.js';
 import { notifications } from '../src/notifications/notifications.schema.js';
 import { payments } from '../src/payments/payments.schema.js';
+import { fiscalDocuments } from '../src/fiscal/fiscal.schema.js';
 import {
   orderAdjustments,
   orderItems,
@@ -218,6 +219,9 @@ describe('Customer accounts (e2e)', () => {
           .delete(shippingRates)
           .where(inArray(shippingRates.shipmentId, ourShipments));
       }
+      await db
+        .delete(fiscalDocuments)
+        .where(inArray(fiscalDocuments.orderId, ours));
       await db.delete(payments).where(inArray(payments.orderId, ours));
       await db.delete(shipments).where(inArray(shipments.orderId, ours));
       // The orders' notifications go with them (ON DELETE CASCADE).

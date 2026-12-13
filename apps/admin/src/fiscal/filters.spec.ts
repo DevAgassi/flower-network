@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  FISCAL_REGISTERS,
   FISCAL_STATES,
   hasFilters,
   pickFilter,
@@ -12,6 +13,7 @@ describe('pickFilter', () => {
     expect(pickFilter('failed', FISCAL_STATES)).toBe('failed');
     expect(pickFilter('all', FISCAL_STATES)).toBeUndefined();
     expect(pickFilter('nope', FISCAL_STATES)).toBeUndefined();
+    expect(pickFilter('online', FISCAL_REGISTERS)).toBe('online');
   });
 });
 
@@ -21,6 +23,8 @@ describe('hasFilters', () => {
     expect(hasFilters({ state: undefined })).toBe(false);
     expect(hasFilters({ orderId: 'x' })).toBe(true);
     expect(hasFilters({ kind: 'sale' })).toBe(true);
+    expect(hasFilters({ register: 'online' })).toBe(true);
+    expect(hasFilters({ onlineShiftId: 'x' })).toBe(true);
   });
 });
 
@@ -29,12 +33,16 @@ describe('withoutScope', () => {
     expect(
       withoutScope({
         cashShiftId: 'a',
+        onlineShiftId: 'd',
+        register: 'online',
         orderId: 'b',
         state: 'failed',
         locationId: 'c',
       }),
     ).toEqual({
       cashShiftId: undefined,
+      onlineShiftId: undefined,
+      register: 'online',
       orderId: undefined,
       state: 'failed',
       locationId: 'c',

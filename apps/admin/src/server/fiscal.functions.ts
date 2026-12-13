@@ -8,6 +8,7 @@ export type FiscalDocument = ApiSchemas['FiscalDocument'];
 export type FiscalDocumentDetail = ApiSchemas['FiscalDocumentDetail'];
 export type FiscalDocumentKind = ApiSchemas['FiscalDocumentKind'];
 export type FiscalDocumentState = ApiSchemas['FiscalDocumentState'];
+export type FiscalRegister = ApiSchemas['FiscalRegister'];
 export type FiscalDocumentPage = {
   items: FiscalDocument[];
   nextCursor: string | null;
@@ -22,6 +23,8 @@ export const listFiscalDocuments = createServerFn({ method: 'GET' })
     z.object({
       locationId: idSchema.optional(),
       cashShiftId: idSchema.optional(),
+      onlineShiftId: idSchema.optional(),
+      register: z.enum(['counter', 'online']).optional(),
       orderId: idSchema.optional(),
       state: z.enum(['pending', 'registered', 'failed']).optional(),
       kind: z

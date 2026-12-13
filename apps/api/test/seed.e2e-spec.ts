@@ -134,6 +134,28 @@ describe('Seed generator (e2e)', () => {
     }
   });
 
+  it('records an online receipt for every online payment and refund (FSC-02)', async () => {
+    const rows = async (query: SQL): Promise<Record<string, string>[]> =>
+      (await db.execute<Record<string, string>>(query)).rows;
+    const [missing] = await rows(sql`
+      select
+        (select count(*) from payments p
+          where p.state = 'completed' and p.provider <> 'pos'
+            and not exists (select 1 from fiscal_documents d
+              where d.payment_id = p.id and d.kind = 'sale' and d.register = 'online'))
+        + (select count(*) from refunds r
+          where r.state = 'completed' and r.provider <> 'pos'
+            and not exists (select 1 from fiscal_documents d
+              where d.refund_id = r.id and d.kind = 'return' and d.register = 'online'))
+        as n
+    `);
+    expect(+missing.n).toBe(0);
+    const [shifts] = await rows(
+      sql`select count(*) as n from fiscal_online_shifts`,
+    );
+    expect(+shifts.n).toBeGreaterThan(0);
+  });
+
   it('simulates returns of the sold orders (ORD-04)', async () => {
     const rows = async (query: SQL): Promise<Record<string, string>[]> =>
       (await db.execute<Record<string, string>>(query)).rows;
@@ -545,7 +567,7 @@ describe('Seed generator (e2e)', () => {
           delete from fiscal_documents
           where id = (
             select d.id from fiscal_documents d
-            where d.kind = 'sale' and not exists (
+            where d.kind = 'sale' and d.register = 'counter' and not exists (
               select 1 from fiscal_documents r where r.related_document_id = d.id)
             limit 1)
         `),
@@ -567,7 +589,8 @@ describe('Seed generator (e2e)', () => {
           update fiscal_documents
           set method = case method when 'cash' then 'card'::fiscal_payment_method
             else 'cash'::fiscal_payment_method end
-          where id = (select id from fiscal_documents where kind = 'sale' limit 1)
+          where id = (select id from fiscal_documents
+            where kind = 'sale' and register = 'counter' limit 1)
         `),
       ).toContain('fiscal_shift_documents_complete');
     });
@@ -576,7 +599,8 @@ describe('Seed generator (e2e)', () => {
       expect(
         await violatedBy(sql`
           delete from fiscal_documents
-          where id = (select id from fiscal_documents where kind = 'shift_close' limit 1)
+          where id = (select id from fiscal_documents
+            where kind = 'shift_close' and register = 'counter' limit 1)
         `),
       ).toContain('fiscal_shift_documents_complete');
     });
@@ -590,10 +614,10 @@ describe('Seed generator (e2e)', () => {
             update fiscal_documents set seq = (
               select max(seq) + 1000000 from fiscal_documents d2 where d2.cash_shift_id = (
                 select d3.cash_shift_id from fiscal_documents d3
-                where d3.kind = 'shift_close' limit 1))
+                where d3.kind = 'shift_close' and d3.register = 'counter' limit 1))
             where kind = 'shift_open' and cash_shift_id = (
               select d4.cash_shift_id from fiscal_documents d4
-              where d4.kind = 'shift_close' limit 1);
+              where d4.kind = 'shift_close' and d4.register = 'counter' limit 1);
           end $$
         `),
       ).toContain('fiscal_shift_documents_complete');
@@ -606,7 +630,8 @@ describe('Seed generator (e2e)', () => {
             select l.id from locations l
             where l.id <> fiscal_documents.location_id and l.kind::text = 'store'
             limit 1)
-          where id = (select id from fiscal_documents limit 1)
+          where id = (select id from fiscal_documents
+            where register = 'counter' limit 1)
         `),
       ).toContain('fiscal_documents_same_store');
     });
@@ -620,7 +645,8 @@ describe('Seed generator (e2e)', () => {
           where o.cash_shift_id = d.cash_shift_id and o.kind = 'shift_open'
             and d.id = (
               select id from fiscal_documents
-              where kind = 'sale' and state = 'registered' limit 1)
+              where kind = 'sale' and state = 'registered'
+                and register = 'counter' limit 1)
         `),
       ).toContain('fiscal_shift_registered_in_order');
     });
@@ -644,6 +670,120 @@ describe('Seed generator (e2e)', () => {
             where kind = 'return' and related_document_id is not null limit 1)
         `),
       ).toContain('fiscal_return_related_sale');
+    });
+
+    it('an online shift without its shift_open document', async () => {
+      expect(
+        await violatedBy(sql`
+          delete from fiscal_documents
+          where id = (select id from fiscal_documents
+            where register = 'online' and kind = 'shift_open' limit 1)
+        `),
+      ).toContain('fiscal_shift_documents_complete');
+    });
+
+    it('a closed online shift without its shift_close document', async () => {
+      expect(
+        await violatedBy(sql`
+          delete from fiscal_documents
+          where id = (select id from fiscal_documents
+            where register = 'online' and kind = 'shift_close' limit 1)
+        `),
+      ).toContain('fiscal_shift_documents_complete');
+    });
+
+    it('an online receipt of another store than its order', async () => {
+      expect(
+        await violatedBy(sql`
+          update fiscal_documents set location_id = (
+            select l.id from locations l
+            where l.id <> fiscal_documents.location_id and l.kind::text = 'store'
+            limit 1)
+          where id = (select id from fiscal_documents
+            where register = 'online' and kind = 'sale' limit 1)
+        `),
+      ).toContain('fiscal_documents_same_store');
+    });
+
+    it('an online sale registered before its shift was opened', async () => {
+      expect(
+        await violatedBy(sql`
+          update fiscal_documents d
+          set registered_at = o.registered_at - interval '1 minute'
+          from fiscal_documents o
+          where o.online_shift_id = d.online_shift_id and o.kind = 'shift_open'
+            and d.id = (
+              select id from fiscal_documents
+              where kind = 'sale' and state = 'registered'
+                and register = 'online' limit 1)
+        `),
+      ).toContain('fiscal_shift_registered_in_order');
+    });
+
+    it('an online receipt whose lines do not add up to its amount', async () => {
+      expect(
+        await violatedBy(sql`
+          update fiscal_documents
+          set payload = jsonb_set(payload, '{lines,0,amount}', '"99999999"'::jsonb)
+          where id = (select id from fiscal_documents
+            where kind = 'sale' and register = 'online' limit 1)
+        `),
+      ).toContain('fiscal_receipt_lines_add_up');
+    });
+
+    it('an online return that does not point at the sale of its payment', async () => {
+      expect(
+        await violatedBy(sql`
+          update fiscal_documents set related_document_id = null
+          where id = (
+            select id from fiscal_documents
+            where kind = 'return' and register = 'online'
+              and related_document_id is not null limit 1)
+        `),
+      ).toContain('fiscal_return_related_sale');
+    });
+
+    it('two open online shifts', async () => {
+      expect(
+        await violatedBy(sql`
+          do $$ begin
+            drop index fiscal_online_shifts_one_open;
+            insert into fiscal_online_shifts (id, provider, business_day)
+            select gen_random_uuid(), 'stub', current_date
+            from generate_series(1, 2);
+          end $$
+        `),
+      ).toContain('fiscal_online_one_open_shift');
+    });
+
+    it('an online sale of another amount than its payment', async () => {
+      expect(
+        await violatedBy(sql`
+          update fiscal_documents set amount = amount + 1
+          where id = (select id from fiscal_documents
+            where kind = 'sale' and register = 'online' limit 1)
+        `),
+      ).toContain('fiscal_online_receipt_matches_money');
+    });
+
+    it('an online return of another amount than its refund', async () => {
+      expect(
+        await violatedBy(sql`
+          update fiscal_documents set amount = amount + 1
+          where id = (select id from fiscal_documents
+            where kind = 'return' and register = 'online' limit 1)
+        `),
+      ).toContain('fiscal_online_receipt_matches_money');
+    });
+
+    it('an online sale of a payment that is not completed', async () => {
+      expect(
+        await violatedBy(sql`
+          update payments set state = 'failed'
+          where id = (select payment_id from fiscal_documents
+            where kind = 'sale' and register = 'online' limit 1)
+        `),
+      ).toContain('fiscal_online_receipt_matches_money');
     });
 
     it('leaves the data valid after the rollbacks', async () => {

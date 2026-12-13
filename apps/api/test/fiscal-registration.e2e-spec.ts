@@ -92,7 +92,7 @@ describe('Fiscal registration (e2e)', () => {
   const drain = (shiftId: string, locationId: string) =>
     vi.waitFor(
       async () => {
-        await registrar.processLocation(locationId);
+        await registrar.processQueue({ register: 'counter', locationId });
         const rows = await documentRows(shiftId);
         expect(rows.filter((d) => d.state === 'pending')).toEqual([]);
       },
@@ -189,7 +189,9 @@ describe('Fiscal registration (e2e)', () => {
       attempts: 0,
     });
     // The head is not retried before its backoff and the later one never runs.
-    expect(await registrar.registerNext(down)).toBe('waiting');
+    expect(
+      await registrar.registerNext({ register: 'counter', locationId: down }),
+    ).toBe('waiting');
     expect(provider.calls.filter((c) => c.locationId === down)).toHaveLength(1);
 
     // The provider recovers and the backoff passes.
@@ -250,13 +252,18 @@ describe('Fiscal registration (e2e)', () => {
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtextextended(${`fiscal:${store}`}::text, 0))`,
       );
-      expect(await registrar.registerNext(store)).toBe('busy');
+      expect(
+        await registrar.registerNext({
+          register: 'counter',
+          locationId: store,
+        }),
+      ).toBe('busy');
     });
 
     // Two registrars at once: every document is registered exactly once.
     await Promise.all([
-      registrar.processLocation(store),
-      registrar.processLocation(store),
+      registrar.processQueue({ register: 'counter', locationId: store }),
+      registrar.processQueue({ register: 'counter', locationId: store }),
     ]);
     await drain(shiftId, store);
     const rows = await documentRows(shiftId);

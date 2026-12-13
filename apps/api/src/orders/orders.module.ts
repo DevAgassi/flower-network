@@ -56,6 +56,7 @@ import { ReturnsService } from './returns.service.js';
     ReturnsService,
   ],
   exports: [
+    OrderNotifier,
     OrderReceiptLines,
     OrdersService,
     ReturnsService,

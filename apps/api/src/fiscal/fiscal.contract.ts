@@ -5,6 +5,7 @@ import {
   fiscalDocumentKind,
   fiscalDocumentState,
   fiscalPaymentMethod,
+  fiscalRegister,
 } from './fiscal.schema.js';
 
 export const fiscalDocumentKindSchema = z
@@ -13,6 +14,9 @@ export const fiscalDocumentKindSchema = z
 export const fiscalDocumentStateSchema = z
   .enum(fiscalDocumentState.enumValues)
   .meta({ id: 'FiscalDocumentState' });
+export const fiscalRegisterSchema = z
+  .enum(fiscalRegister.enumValues)
+  .meta({ id: 'FiscalRegister' });
 export const fiscalPaymentMethodSchema = z
   .enum(fiscalPaymentMethod.enumValues)
   .meta({ id: 'FiscalPaymentMethod' });
@@ -27,6 +31,14 @@ export const listFiscalDocumentsQuerySchema = z.object({
     .uuid()
     .optional()
     .meta({ description: 'Only documents of this cash shift' }),
+  onlineShiftId: z
+    .uuid()
+    .optional()
+    .meta({ description: 'Only documents of this online shift' }),
+  register: fiscalRegisterSchema.optional().meta({
+    description:
+      'Only documents of this register: a store counter or the online one',
+  }),
   orderId: z
     .uuid()
     .optional()
@@ -52,8 +64,17 @@ const fiscalDocumentFields = {
     description:
       'Registration order, as a string: the documents of one store are registered in this order',
   }),
-  locationId: z.uuid(),
-  cashShiftId: z.uuid(),
+  register: fiscalRegisterSchema,
+  locationId: z.uuid().nullable().meta({
+    description:
+      "The store: the counter's, or the order's for an online receipt; null for an online shift document",
+  }),
+  cashShiftId: z.uuid().nullable().meta({
+    description: 'Counter documents only',
+  }),
+  onlineShiftId: z.uuid().nullable().meta({
+    description: 'Online documents only',
+  }),
   kind: fiscalDocumentKindSchema,
   state: fiscalDocumentStateSchema,
   provider: z.string(),
@@ -70,7 +91,9 @@ const fiscalDocumentFields = {
   relatedDocumentId: z.uuid().nullable().meta({
     description: 'A return: the sale document of the refunded payment',
   }),
-  user: staffRefSchema,
+  user: staffRefSchema.nullable().meta({
+    description: 'Null for an online document: the system acted',
+  }),
   attempts: z.number().int().min(0),
   lastError: z.string().nullable(),
   nextAttemptAt: z.iso.datetime(),
@@ -105,6 +128,12 @@ export const fiscalReceiptLineSchema = z
 export const fiscalDocumentDetailSchema = z
   .object({
     ...fiscalDocumentFields,
+    paymentProvider: z.string().nullable().meta({
+      description: 'Online receipts: the payment provider that moved the money',
+    }),
+    paymentRef: z.string().nullable().meta({
+      description: 'Online receipts: the payment or refund reference at it',
+    }),
     openingCash: moneyAmount.nullable().meta({
       description: 'Counted opening cash; set for shift open only',
     }),

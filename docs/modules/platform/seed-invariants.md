@@ -66,6 +66,8 @@ The time checks tolerate 60 seconds of clock skew: PostgreSQL's `now()` and Node
 - `fiscal_shift_registered_in_order` — within a cash shift, no document is registered before its `shift_open` or after its `shift_close`: the register saw them in order (FSC-01)
 - `fiscal_receipt_lines_add_up` — the lines of a `sale` or `return` document add up to its amount (FSC-01)
 - `fiscal_return_related_sale` — a return document's related document is the `sale` of the same payment (FSC-01)
+- `fiscal_online_one_open_shift` — at most one online fiscal shift is open (FSC-02)
+- `fiscal_online_receipt_matches_money` — every online `sale` belongs to a completed provider payment (not the counter) and has its amount, every online `return` to a completed refund of that payment with its amount (FSC-02)
 - `pos_refunds_have_cash_operation` — a completed refund of a counter payment has exactly one `refund` operation of its amount and method in a shift of the order's store, and every refund operation has such a refund (PAY-03)
 - `order_totals_match_rows` — order totals equal the sums of the order items and adjustments, and an item's `adjustment_total` equals the sum of its own adjustments (ORD-06)
 - `active_redemption_has_promotion_adjustment` — every redemption not released has an order with a `promotion` adjustment whose `source_id` is its promotion
@@ -86,3 +88,5 @@ The time checks tolerate 60 seconds of clock skew: PostgreSQL's `now()` and Node
 - `return_movements_only_when_received` — movements with source `return` are `return` or `write_off` movements of a received return at its location; a received return's `total_cost` equals the cost of its return batches and of its items; a return `write_off` consumes only batches its own return created; items of a return that is not received have no cost (ORD-04)
 - `returned_orders_fully_returned` — an order is `returned` exactly when the `restock` and `write_off` items of its received returns cover every line quantity (ORD-04)
 - `courier_slot_holds_delivery` — a courier order with a slot is dispatched before the slot ends and, once completed, delivered inside it (PLT-21)
+
+The fiscal checks (`fiscal_*`) also cover the online register (FSC-02): one `shift_open` and a `shift_close` exactly for a closed online shift, none out of place; an online receipt has its order's store and a shift document none; registration order within an online shift; lines add up; the related sale.

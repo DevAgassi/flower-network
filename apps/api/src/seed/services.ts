@@ -6,6 +6,7 @@ import { OptionTypeService } from '../catalog/option-types.service.js';
 import { TaxonomyService } from '../catalog/taxonomy.service.js';
 import { DeliverySlotsService } from '../fulfillment/delivery-slots.service.js';
 import { DeliveryZonesService } from '../fulfillment/delivery-zones.service.js';
+import { FiscalDocuments } from '../fiscal/fiscal-documents.service.js';
 import { FiscalRegistrar } from '../fiscal/fiscal-registrar.service.js';
 import { OrderTransitions } from '../orders/order-transitions.service.js';
 import { OrdersService } from '../orders/orders.service.js';
@@ -48,6 +49,7 @@ export interface SeedServices {
   promotions: PromotionsAdmin;
   posSales: PosSales;
   cashShifts: CashShifts;
+  fiscalDocuments: FiscalDocuments;
   fiscalRegistrar: FiscalRegistrar;
   carts: CartService;
   orders: OrdersService;
@@ -83,6 +85,7 @@ export function resolveServices(app: INestApplicationContext): SeedServices {
     promotions: get(PromotionsAdmin),
     posSales: get(PosSales),
     cashShifts: get(CashShifts),
+    fiscalDocuments: get(FiscalDocuments),
     fiscalRegistrar: get(FiscalRegistrar),
     carts: get(CartService),
     orders: get(OrdersService),
