@@ -31,6 +31,7 @@ import {
   orders,
 } from '../src/orders/orders.schema.js';
 import { payments } from '../src/payments/payments.schema.js';
+import { fiscalDocuments } from '../src/fiscal/fiscal.schema.js';
 import {
   couponCodes,
   promotionRedemptions,
@@ -278,6 +279,9 @@ describe('Promotions: cart and placement (e2e)', () => {
             .delete(shippingRates)
             .where(inArray(shippingRates.shipmentId, ourShipments));
         }
+        await db
+          .delete(fiscalDocuments)
+          .where(inArray(fiscalDocuments.orderId, ours));
         await db.delete(payments).where(inArray(payments.orderId, ours));
         await db.delete(shipments).where(inArray(shipments.orderId, ours));
         await db.delete(orders).where(inArray(orders.id, ours));

@@ -1786,7 +1786,14 @@
       "anyKind": "Any kind",
       "activeShift": "Cash shift:",
       "activeOrder": "Order:",
-      "clear": "Clear"
+      "clear": "Clear",
+      "register": "Register",
+      "anyRegister": "Any register",
+      "activeOnlineShift": "Online shift:"
+    },
+    "registers": {
+      "counter": "Counter",
+      "online": "Online"
     },
     "kinds": {
       "shift_open": "Shift opening",
@@ -1813,7 +1820,8 @@
       "method": "Method",
       "amount": "Amount",
       "state": "State",
-      "fiscalNumber": "Fiscal number"
+      "fiscalNumber": "Fiscal number",
+      "register": "Register"
     },
     "detail": {
       "openingCash": "Opening cash",
@@ -1834,6 +1842,10 @@
       "lines": "Receipt lines",
       "noLines": "No lines.",
       "delivery": "Delivery",
+      "onlineShift": "Online shift",
+      "openOnlineShift": "Show the online shift documents",
+      "paymentProvider": "Payment provider",
+      "paymentRef": "Payment reference",
       "lineColumns": {
         "name": "Name",
         "sku": "SKU",

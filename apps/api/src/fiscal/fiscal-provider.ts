@@ -22,49 +22,62 @@ export interface FiscalProvider {
   register(document: FiscalDocumentInput): Promise<FiscalRegistration>;
 }
 
-/** Who made the operation: the PRRO signs it in a cashier's name. */
+/** Who made a counter operation: the PRRO signs it in a cashier's name. */
 export interface FiscalCashier {
   id: string;
   name: string;
 }
 
-interface FiscalDocumentBase {
+/**
+ * Which register signs the document: a store's counter (`locationId`), or the
+ * network's online register (FSC-02).
+ */
+export type FiscalRegisterRef =
+  | { register: 'counter'; locationId: string }
+  | { register: 'online'; locationId: null };
+
+type FiscalDocumentBase = FiscalRegisterRef & {
   /** `fiscal_documents.id`; the idempotency key at the provider. */
   documentId: string;
-  /** The store: one counter = one register. */
-  locationId: string;
-  /** The cash shift the document belongs to. */
-  cashShiftId: string;
-  cashier: FiscalCashier;
+  /** The fiscal shift: the cash shift (counter) or the online shift. */
+  shiftId: string;
+  /**
+   * Counter: the person at the till. Online: null, the online register signs
+   * with its own cashier.
+   */
+  cashier: FiscalCashier | null;
   /** When the operation happened (the row's `created_at`). */
   occurredAt: Date;
   /** ISO 4217 code of the network currency. */
   currency: string;
-}
+};
 
-/** Opens the fiscal shift of the store's register. */
-export interface FiscalShiftOpen extends FiscalDocumentBase {
+/** Opens the fiscal shift of the register. */
+export type FiscalShiftOpen = FiscalDocumentBase & {
   kind: 'shift_open';
-  /** Counted cash put into the drawer at open, minor units (may be 0). */
+  /** Counted cash put into the drawer at open, minor units; 0 online. */
   openingCash: bigint;
-}
+};
 
 /** Closes the fiscal shift: the Z-report. */
-export interface FiscalShiftClose extends FiscalDocumentBase {
+export type FiscalShiftClose = FiscalDocumentBase & {
   kind: 'shift_close';
-}
+};
 
-/** A service receipt: cash put into or taken out of the drawer. */
-export interface FiscalServiceReceipt extends FiscalDocumentBase {
+/** A service receipt: cash put into or taken out of the drawer (counter only). */
+export type FiscalServiceReceipt = FiscalDocumentBase & {
   kind: 'cash_in' | 'cash_out';
   /** Minor units, > 0. */
   amount: bigint;
-}
+};
 
 /** A sale or a return receipt. */
-export interface FiscalReceipt extends FiscalDocumentBase {
+export type FiscalReceipt = FiscalDocumentBase & {
   kind: 'sale' | 'return';
-  /** Cash in the drawer or a card on the shop's bank terminal. */
+  /**
+   * Counter: cash in the drawer or a card on the shop's bank terminal.
+   * Online: always `card`, paid through `paymentProvider`.
+   */
   method: 'cash' | 'card';
   /** Minor units, > 0; the sum of the lines' amounts. */
   amount: bigint;
@@ -76,7 +89,11 @@ export interface FiscalReceipt extends FiscalDocumentBase {
    * that sale was not registered (made before fiscalization, or `failed`).
    */
   relatedProviderRef: string | null;
-}
+  /** Online only: `payments.provider` that moved the money; null at the counter. */
+  paymentProvider: string | null;
+  /** Online only: the payment's or refund's reference at that provider. */
+  paymentRef: string | null;
+};
 
 export type FiscalDocumentInput =
   FiscalShiftOpen | FiscalShiftClose | FiscalServiceReceipt | FiscalReceipt;
@@ -105,11 +122,29 @@ export class PermanentFiscalError extends Error {
  */
 export const FISCAL_PROVIDER = Symbol('FISCAL_PROVIDER');
 
-/** Topic of the outbox message that wakes the registrar of a store. */
+/** Topic of the outbox message that wakes the registrar of a register. */
 export const FISCAL_DOCUMENT_RECORDED_TOPIC = 'fiscal.document.recorded';
 
-/** Payload of `fiscal.document.recorded`; the key is the location id. */
+/**
+ * Payload of `fiscal.document.recorded`; the key is the queue key
+ * (`fiscalQueueKey`). Messages written before FSC-02 have no `register`: they
+ * are counter documents.
+ */
 export interface FiscalDocumentRecordedPayload {
-  locationId: string;
+  register?: 'counter' | 'online';
+  /** The counter's store; null for the online register. */
+  locationId: string | null;
   documentId: string;
+}
+
+/** One registration queue: a store's counter, or the online register. */
+export type FiscalQueue =
+  { register: 'counter'; locationId: string } | { register: 'online' };
+
+/** The online register's queue. */
+export const ONLINE_QUEUE: FiscalQueue = { register: 'online' };
+
+/** Outbox key and advisory-lock name of a queue: the store id, or `online`. */
+export function fiscalQueueKey(queue: FiscalQueue): string {
+  return queue.register === 'online' ? 'online' : queue.locationId;
 }

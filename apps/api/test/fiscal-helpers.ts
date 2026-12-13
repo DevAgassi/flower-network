@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
-import { inArray, like } from 'drizzle-orm';
+import { asc, eq, inArray, like } from 'drizzle-orm';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { cartItems, carts } from '../src/cart/cart.schema.js';
@@ -11,6 +11,7 @@ import {
   productVariants,
 } from '../src/catalog/catalog.schema.js';
 import { DATABASE, type Database } from '../src/database/database.module.js';
+import { FiscalDocuments } from '../src/fiscal/fiscal-documents.service.js';
 import { fiscalDocuments } from '../src/fiscal/fiscal.schema.js';
 import {
   shipments,
@@ -31,7 +32,20 @@ import {
 } from '../src/orders/orders.schema.js';
 import { payments, refunds } from '../src/payments/payments.schema.js';
 import { cashOperations, cashShifts } from '../src/pos/pos.schema.js';
+import { payOrder } from './payment-helpers.js';
 import { purgeStock, receiveStock } from './stock-helpers.js';
+
+/** An online order of the fixture (a pickup paid online, FSC-02). */
+export interface OnlineOrder {
+  number: string;
+  token: string;
+  orderId: string;
+  /** The first payment attempt; null when the order was left unpaid. */
+  paymentId: string | null;
+  variantId: string;
+  /** The order line (for returns). */
+  orderItemId: string;
+}
 
 /** A counter sale line of the fixture. */
 export interface SaleLine {
@@ -206,6 +220,120 @@ export class FiscalWorld {
       .send({ locationId, lines, paymentMethod, expectedTotal });
   }
 
+  /**
+   * A pickup order of `qty` pieces at `price`, to be paid online: paid at
+   * once through the fake provider unless `pay` is false. `email` is the
+   * contact email (default: one with the run's tag; null: none).
+   */
+  async onlineOrder(
+    locationId: string,
+    options: {
+      price?: string;
+      qty?: number;
+      email?: string | null;
+      pay?: boolean;
+    } = {},
+  ): Promise<OnlineOrder> {
+    const { price = '2000', qty = 1, pay = true } = options;
+    const email =
+      options.email === undefined
+        ? `${this.unique()}@example.com`
+        : options.email;
+    const variant = await this.variant(locationId, price, qty + 5);
+    const { body: cart } = await this.http()
+      .post('/cart')
+      .send({ locationId })
+      .expect(201);
+    this.cartTokens.push(cart.token);
+    await this.http()
+      .put(`/cart/items/${variant.id}`)
+      .set('X-Cart-Token', cart.token)
+      .send({ qty })
+      .expect(200);
+    const { body } = await this.http()
+      .post('/orders')
+      .set('X-Cart-Token', cart.token)
+      .send({
+        contact: {
+          name: `Buyer ${this.unique()}`,
+          phone: '+380 50 123 45 67',
+          ...(email ? { email } : {}),
+        },
+        shipment: { method: 'pickup' },
+        paymentMethod: 'online',
+        locale: 'en',
+      })
+      .expect(201);
+    const number = body.order.number as string;
+    const orderItemId = body.order.items?.[0]?.id as string | undefined;
+    let paymentId: string | null = null;
+    if (pay) {
+      const paid = await payOrder(this.app.getHttpServer(), body.token).expect(
+        201,
+      );
+      paymentId = paid.body.id as string;
+    }
+    const [row] = await this.db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(eq(orders.number, number));
+    const { body: detail } = await this.as('owner')
+      .get(`/orders/${number}`)
+      .expect(200);
+    return {
+      number,
+      token: body.token as string,
+      orderId: row!.id,
+      paymentId,
+      variantId: variant.id,
+      orderItemId: orderItemId ?? (detail.items[0].id as string),
+    };
+  }
+
+  /** The order's first payment attempt, from the database. */
+  async paymentOf(orderId: string) {
+    const [row] = await this.db
+      .select()
+      .from(payments)
+      .where(eq(payments.orderId, orderId))
+      .orderBy(asc(payments.id));
+    return row!;
+  }
+
+  /** A refund request of `who` for the order's payment. */
+  refund(
+    who: string,
+    number: string,
+    body: {
+      paymentId: string;
+      amount: string;
+      reason: string;
+      returnId?: string;
+    },
+  ) {
+    return this.http()
+      .post(`/orders/${number}/refunds`)
+      .set('Authorization', `Bearer ${this.sessions[who]}`)
+      .set('Idempotency-Key', randomUUID())
+      .send(body);
+  }
+
+  /** Every fiscal document of an order, in `seq` order. */
+  async receiptsOf(orderId: string) {
+    return this.db
+      .select()
+      .from(fiscalDocuments)
+      .where(eq(fiscalDocuments.orderId, orderId))
+      .orderBy(asc(fiscalDocuments.seq));
+  }
+
+  /** Closes the open online shift, if any, so the next receipt opens a new one. */
+  async closeOnlineShift(): Promise<string | null> {
+    return this.db.transaction((tx) =>
+      this.app.get(FiscalDocuments).closeOnlineShift(tx, { force: true }),
+    );
+  }
+
   /** Every fiscal document of a cash shift, in `seq` order. */
   async documentsOf(shiftId: string) {
     const rows = await this.db
@@ -242,6 +370,10 @@ export class FiscalWorld {
           .where(inArray(orders.locationId, locationIds))
       ).map((o) => o.id);
       if (ours.length) {
+        // Online receipts of the orders (the online shifts are the network's: left).
+        await db
+          .delete(fiscalDocuments)
+          .where(inArray(fiscalDocuments.orderId, ours));
         await db.delete(refunds).where(inArray(refunds.orderId, ours));
         await db
           .delete(returnAuthorizations)

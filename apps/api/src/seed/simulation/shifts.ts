@@ -140,9 +140,10 @@ async function registerShiftDocuments(
 ): Promise<void> {
   const { db, services } = ctx;
   for (let run = 0; run < MAX_REGISTRAR_RUNS; run += 1) {
-    const outcome = await services.fiscalRegistrar.processLocation(
-      shift.locationId,
-    );
+    const outcome = await services.fiscalRegistrar.processQueue({
+      register: 'counter',
+      locationId: shift.locationId,
+    });
     if (outcome === 'empty') {
       await backdateFiscalDocuments(db, shift.shiftId);
       return;

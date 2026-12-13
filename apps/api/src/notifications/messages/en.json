@@ -45,6 +45,17 @@
       "subject": "Order {number} was not collected",
       "body": "Hello, {name}!\n\nYour order {number} was not collected from {storeName} in time, so it has been cancelled.",
       "action": "View order"
+    },
+    "fiscal_receipt": {
+      "subject": "Receipt for order {number}",
+      "body": "Hello, {name}!\n\nThank you for your payment of order {number}. Fiscal receipt No. {fiscalNumber} of {registeredAt}.\n\n{lines}\n\nTotal: {total}.{hasReceiptUrl, select, yes {\n\nReceipt at the tax service: {receiptUrl}} other {}}",
+      "action": "View order",
+      "delivery": "Delivery"
+    },
+    "fiscal_return_receipt": {
+      "subject": "Refund receipt for order {number}",
+      "body": "Hello, {name}!\n\nWe refunded part of your payment for order {number}. Fiscal receipt No. {fiscalNumber} of {registeredAt}.\n\n{lines}\n\nRefunded: {total}.{hasReceiptUrl, select, yes {\n\nReceipt at the tax service: {receiptUrl}} other {}}",
+      "action": "View order"
     }
   }
 }

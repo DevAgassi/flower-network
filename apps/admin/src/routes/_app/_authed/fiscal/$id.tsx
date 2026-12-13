@@ -34,6 +34,7 @@ function FiscalDetail() {
   const columns = useTranslations('fiscal.columns');
   const kinds = useTranslations('fiscal.kinds');
   const methods = useTranslations('fiscal.methods');
+  const registers = useTranslations('fiscal.registers');
   const common = useTranslations('common');
   const format = useFormatter();
   const formatMoney = useFormatMoney();
@@ -42,11 +43,14 @@ function FiscalDetail() {
   const dateTime = (iso: string) =>
     format.dateTime(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' });
   const locationName =
-    locations.find((location) => location.id === document.locationId)?.name ??
-    document.locationId.slice(0, 8);
+    document.locationId === null
+      ? '—'
+      : (locations.find((location) => location.id === document.locationId)
+          ?.name ?? document.locationId.slice(0, 8));
 
   const fields: [string, React.ReactNode][] = [
     [columns('kind'), kinds(document.kind)],
+    [columns('register'), registers(document.register)],
     [columns('store'), locationName],
     [columns('order'), document.orderNumber ?? '—'],
     [columns('method'), document.method ? methods(document.method) : '—'],
@@ -61,6 +65,18 @@ function FiscalDetail() {
     [t('provider'), document.provider],
     [columns('fiscalNumber'), document.fiscalNumber ?? '—'],
     [t('providerRef'), document.providerRef ?? '—'],
+    ...(document.paymentProvider
+      ? ([[t('paymentProvider'), document.paymentProvider]] as [
+          string,
+          React.ReactNode,
+        ][])
+      : []),
+    ...(document.paymentRef
+      ? ([[t('paymentRef'), document.paymentRef]] as [
+          string,
+          React.ReactNode,
+        ][])
+      : []),
     [
       t('receipt'),
       document.receiptUrl ? (
@@ -77,17 +93,37 @@ function FiscalDetail() {
         '—'
       ),
     ],
-    [
-      t('cashShift'),
-      <Link
-        key="shift"
-        to="/pos/shifts/$id"
-        params={{ id: document.cashShiftId }}
-        className="underline underline-offset-4"
-      >
-        {t('openShift')}
-      </Link>,
-    ],
+    document.register === 'online'
+      ? [
+          t('onlineShift'),
+          document.onlineShiftId ? (
+            <Link
+              key="online-shift"
+              to="/fiscal"
+              search={{ onlineShiftId: document.onlineShiftId }}
+              className="underline underline-offset-4"
+            >
+              {t('openOnlineShift')}
+            </Link>
+          ) : (
+            '—'
+          ),
+        ]
+      : [
+          t('cashShift'),
+          document.cashShiftId ? (
+            <Link
+              key="shift"
+              to="/pos/shifts/$id"
+              params={{ id: document.cashShiftId }}
+              className="underline underline-offset-4"
+            >
+              {t('openShift')}
+            </Link>
+          ) : (
+            '—'
+          ),
+        ],
     [
       t('relatedDocument'),
       document.relatedDocumentId ? (
@@ -103,7 +139,7 @@ function FiscalDetail() {
         '—'
       ),
     ],
-    [t('user'), document.user.name],
+    [t('user'), document.user?.name ?? '—'],
     [t('seq'), document.seq],
     [t('attempts'), String(document.attempts)],
     [t('lastError'), document.lastError ?? '—'],

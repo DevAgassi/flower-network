@@ -5,8 +5,9 @@ import { StubFiscalProvider } from './stub-fiscal.provider.js';
 const document: FiscalDocumentInput = {
   kind: 'shift_close',
   documentId: '0193f1a0-0000-7000-8000-000000000001',
+  register: 'counter',
   locationId: 'l1',
-  cashShiftId: 's1',
+  shiftId: 's1',
   cashier: { id: 'u1', name: 'Anna' },
   occurredAt: new Date('2026-12-13T10:00:00Z'),
   currency: 'UAH',

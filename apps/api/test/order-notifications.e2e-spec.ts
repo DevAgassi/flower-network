@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { asc, eq, inArray, like } from 'drizzle-orm';
+import { asc, eq, inArray, like, and, notLike } from 'drizzle-orm';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
@@ -34,6 +34,7 @@ import {
 import { PaymentExpiry } from '../src/orders/payment-expiry.service.js';
 import { PickupExpiry } from '../src/orders/pickup-expiry.service.js';
 import { payments } from '../src/payments/payments.schema.js';
+import { fiscalDocuments } from '../src/fiscal/fiscal.schema.js';
 import { payOrder, withPayment } from './payment-helpers.js';
 import { purgeStock, receiveStock } from './stock-helpers.js';
 
@@ -139,11 +140,17 @@ describe('Order notifications (e2e)', () => {
         .where(eq(orders.number, number))
     )[0]!.id;
 
+  // The fiscal receipt mails of online payments (FSC-02) are in fiscal-online.
   const rowsOf = async (number: string) =>
     db
       .select()
       .from(notifications)
-      .where(eq(notifications.orderId, await orderId(number)))
+      .where(
+        and(
+          eq(notifications.orderId, await orderId(number)),
+          notLike(notifications.template, 'order.fiscal_%'),
+        ),
+      )
       .orderBy(asc(notifications.createdAt));
   const templatesOf = async (number: string) =>
     (await rowsOf(number)).map((r) => r.template);
@@ -203,6 +210,9 @@ describe('Order notifications (e2e)', () => {
             .delete(shippingRates)
             .where(inArray(shippingRates.shipmentId, ourShipments));
         }
+        await db
+          .delete(fiscalDocuments)
+          .where(inArray(fiscalDocuments.orderId, ours));
         await db.delete(payments).where(inArray(payments.orderId, ours));
         await db.delete(shipments).where(inArray(shipments.orderId, ours));
         // The notifications of the orders go with them (ON DELETE CASCADE).

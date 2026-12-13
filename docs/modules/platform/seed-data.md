@@ -58,6 +58,7 @@ pnpm db:verify [--database <name>]
   - [online orders](#online-orders) through cart, checkout, payment and the staff transitions: placed 11:00-14:30, prepared at 15:05-15:25, handed over or delivered in the afternoon;
   - [returns](#returns) at 20:10 network time, after the write-offs and before the counts, and failed courier deliveries inside the online orders;
   - [refunds](#refunds) of online returns at 20:12 and of counter returns at 19:40 inside the shift;
+  - the online fiscal shift at 23:59 network time ([`online-fiscal.ts`](../../../apps/api/src/seed/simulation/online-fiscal.ts)): the day's online payments and refunds recorded their receipts in real time and opened the shift with the first one; the seed closes it with its Z-report, registers the online queue with the stub and moves the shift and its documents to the simulated day (`backdateOnlineShifts`), with the receipt mails written as sent. A day without online receipts has no shift;
   - weekly counts at stores and monthly counts at warehouses;
   - some drafts and cancelled documents.
 

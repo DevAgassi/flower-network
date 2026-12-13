@@ -16,6 +16,18 @@ const store = {
 };
 const timeZone = 'Europe/Kyiv';
 
+const receipt = {
+  fiscalNumber: 'FN-0001',
+  registeredAt: '2026-12-05T15:30:00.000Z',
+  total: '123456',
+  currency: 'UAH',
+  lines: [
+    { name: 'Roses <Red>', quantity: 2, amount: '100000' },
+    { name: '', quantity: 1, amount: '23456' },
+  ],
+  timeZone,
+};
+
 const samples: Record<string, Record<string, unknown>> = {
   'order.confirmed': {
     ...common,
@@ -41,6 +53,8 @@ const samples: Record<string, Record<string, unknown>> = {
   'order.delivered': { ...common },
   'order.cancelled': { ...common, reason: 'unpaid' },
   'order.pickup_expired': { ...common, storeName: store.storeName },
+  'order.fiscal_receipt': { ...common, ...receipt },
+  'order.fiscal_return_receipt': { ...common, ...receipt },
 };
 
 const orderTemplates = Object.keys(notificationTemplates).filter((id) =>
@@ -48,7 +62,7 @@ const orderTemplates = Object.keys(notificationTemplates).filter((id) =>
 );
 
 describe('order templates', () => {
-  it('has a sample for each of the six templates', () => {
+  it('has a sample for each order template', () => {
     expect(orderTemplates.sort()).toEqual(Object.keys(samples).sort());
   });
 
@@ -138,6 +152,49 @@ describe('order templates', () => {
     );
     expect(store.text).toContain('cancelled by the store');
   });
+
+  describe.each(['order.fiscal_receipt', 'order.fiscal_return_receipt'])(
+    '%s',
+    (id) => {
+      it('lists the lines, the delivery and the total in the locale', () => {
+        const en = renderNotification(id, samples[id], ['en']);
+        expect(en.text).toContain('FN-0001');
+        expect(en.text).toContain('Roses <Red> × 2');
+        expect(en.text).toContain('Delivery × 1');
+        expect(en.text).toContain('1,234.56');
+        // 15:30Z is 17:30 in Kyiv in December.
+        expect(en.text).toMatch(/5:30\sPM/);
+        expect(en.html).toContain('Roses &lt;Red&gt; × 2');
+        const uk = renderNotification(id, samples[id], ['uk']);
+        expect(uk.text).toContain('Доставка × 1');
+      });
+
+      it('shows the tax service link only when there is one', () => {
+        const url = 'https://check.example.com/r/1';
+        const without = renderNotification(id, samples[id], ['en']);
+        expect(without.text).not.toContain('tax service');
+        const withUrl = renderNotification(
+          id,
+          { ...samples[id], receiptUrl: url },
+          ['en'],
+        );
+        expect(withUrl.text).toContain('Receipt at the tax service: ' + url);
+      });
+
+      it.each([
+        ['no lines', { lines: [] }],
+        ['javascript receipt URL', { receiptUrl: 'javascript:alert(1)' }],
+        [
+          'fractional quantity',
+          { lines: [{ name: 'a', quantity: 1.5, amount: '1' }] },
+        ],
+      ])('rejects %s', (_label, patch) => {
+        expect(() => parseVariables(id, { ...samples[id], ...patch })).toThrow(
+          InvalidNotificationError,
+        );
+      });
+    },
+  );
 
   it('escapes the action link in the HTML and keeps it raw in the text', () => {
     const url = 'https://shop.example.com/uk/orders/a?x=1&y="2"';

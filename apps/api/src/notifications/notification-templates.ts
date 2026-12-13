@@ -14,6 +14,8 @@ export interface NotificationTemplate {
   display?(
     values: Record<string, unknown>,
     locale: string,
+    /** The catalog of `locale`, for a label the display builds into a value. */
+    messages: Record<string, unknown>,
   ): Record<string, unknown>;
   /**
    * Name of a URL variable. The HTML gets a button to it, the text part
@@ -25,6 +27,10 @@ export interface NotificationTemplate {
 const orderNumber = z.string().min(1).max(10);
 const contactName = z.string().min(1).max(200);
 const httpUrl = z.url({ protocol: /^https?$/ });
+/** Whether `value` passes the URL check of the templates (http or https). */
+export function isHttpUrl(value: string): boolean {
+  return httpUrl.safeParse(value).success;
+}
 const isoDate = z.iso.datetime({ offset: true });
 const minorUnits = z.string().regex(/^-?\d+$/);
 const currency = z.string().regex(/^[A-Z]{3}$/);
@@ -125,6 +131,59 @@ const pickupExpiredVariables = z
   .object({ ...orderCommon, storeName: text })
   .strict();
 
+/** A line of a fiscal receipt; the name of a delivery line is empty. */
+const receiptLineVariables = z
+  .object({
+    name: z.string().max(500),
+    quantity: z.number().int().positive(),
+    amount: minorUnits,
+  })
+  .strict();
+
+const fiscalReceiptVariables = z
+  .object({
+    ...orderCommon,
+    fiscalNumber: text,
+    registeredAt: isoDate,
+    total: minorUnits,
+    currency,
+    lines: z.array(receiptLineVariables).min(1).max(200),
+    receiptUrl: httpUrl.optional(),
+    timeZone,
+  })
+  .strict();
+
+/** The catalog key of the label of a delivery line. */
+const DELIVERY_LABEL_KEY = ['order', 'fiscal_receipt', 'delivery'] as const;
+
+/** Display values of a fiscal receipt (sale or return), in the catalog's locale. */
+function fiscalReceiptDisplay(
+  values: Record<string, unknown>,
+  locale: string,
+  messages: Record<string, unknown>,
+): Record<string, unknown> {
+  const v = values as Of<typeof fiscalReceiptVariables>;
+  const label = DELIVERY_LABEL_KEY.reduce<unknown>(
+    (node, key) => (node as Record<string, unknown> | undefined)?.[key],
+    messages,
+  );
+  const delivery = typeof label === 'string' ? label : 'Delivery';
+  const lines = v.lines
+    .map(
+      (line) =>
+        `${line.name || delivery} × ${line.quantity}: ${formatMoney(line.amount, v.currency, locale)}`,
+    )
+    .join('\n');
+  return {
+    ...v,
+    total: formatMoney(v.total, v.currency, locale),
+    registeredAt: dateTime(v.registeredAt, locale, v.timeZone),
+    lines,
+    hasReceiptUrl: v.receiptUrl ? 'yes' : 'no',
+    receiptUrl: v.receiptUrl ?? '',
+  };
+}
+
 const signInLinkVariables = z
   .object({
     url: httpUrl,
@@ -195,6 +254,18 @@ export const notificationTemplates = {
     id: 'order.pickup_expired',
     variables: pickupExpiredVariables,
     action: 'orderUrl',
+  },
+  'order.fiscal_receipt': {
+    id: 'order.fiscal_receipt',
+    variables: fiscalReceiptVariables,
+    action: 'orderUrl',
+    display: fiscalReceiptDisplay,
+  },
+  'order.fiscal_return_receipt': {
+    id: 'order.fiscal_return_receipt',
+    variables: fiscalReceiptVariables,
+    action: 'orderUrl',
+    display: fiscalReceiptDisplay,
   },
 } as const satisfies Record<string, NotificationTemplate>;
 

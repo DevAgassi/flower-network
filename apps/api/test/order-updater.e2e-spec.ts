@@ -32,6 +32,7 @@ import {
   orders,
 } from '../src/orders/orders.schema.js';
 import { payments } from '../src/payments/payments.schema.js';
+import { fiscalDocuments } from '../src/fiscal/fiscal.schema.js';
 import { INVARIANTS } from '../src/seed/invariants.js';
 import { stateChanges } from '../src/state-changes/state-changes.schema.js';
 import { withPayment } from './payment-helpers.js';
@@ -194,6 +195,9 @@ describe('OrderUpdater (e2e)', () => {
           .delete(shippingRates)
           .where(inArray(shippingRates.shipmentId, ourShipments));
       }
+      await db
+        .delete(fiscalDocuments)
+        .where(inArray(fiscalDocuments.orderId, ours));
       await db.delete(payments).where(inArray(payments.orderId, ours));
       await db.delete(stateChanges).where(inArray(stateChanges.orderId, ours));
       await db.delete(shipments).where(inArray(shipments.orderId, ours));

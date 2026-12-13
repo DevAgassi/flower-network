@@ -10,6 +10,7 @@ import {
   type Transaction,
 } from '../database/database.module.js';
 import { UsersService } from '../identity/users.service.js';
+import { OrderNotifier } from '../orders/order-notifier.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import {
   FISCAL_DOCUMENT_RECORDED_TOPIC,
@@ -17,8 +18,12 @@ import {
   type FiscalDocumentInput,
   type FiscalDocumentRecordedPayload,
   type FiscalProvider,
+  type FiscalQueue,
+  type FiscalRegisterRef,
   type FiscalRegistration,
+  ONLINE_QUEUE,
   PermanentFiscalError,
+  fiscalQueueKey,
 } from './fiscal-provider.js';
 import { FiscalProviders } from './fiscal-providers.js';
 import { type FiscalDocument, fiscalDocuments } from './fiscal.schema.js';
@@ -69,21 +74,53 @@ export type RegistrationStep =
 /** How a run of a store's queue ended. */
 export type QueueOutcome = Exclude<RegistrationStep, 'registered' | 'failed'>;
 
+/** The queue a stored document is registered in. */
+export function queueOf(
+  row: Pick<FiscalDocument, 'register' | 'locationId'>,
+): FiscalQueue {
+  if (row.register === 'online') return ONLINE_QUEUE;
+  if (!row.locationId) {
+    // Impossible by CHECK fiscal_documents_register.
+    throw new Error('A counter fiscal document has no store');
+  }
+  return { register: 'counter', locationId: row.locationId };
+}
+
+/** The queue an outbox message wakes; a message without `register` is a counter's. */
+export function queueOfMessage(
+  payload: FiscalDocumentRecordedPayload,
+): FiscalQueue {
+  if (payload.register === 'online') return ONLINE_QUEUE;
+  if (!payload.locationId) {
+    throw new Error(`Fiscal message of ${payload.documentId} has no store`);
+  }
+  return { register: 'counter', locationId: payload.locationId };
+}
+
 /**
- * Builds the provider's input from a stored document (pure). Throws on a
- * payload that does not match its kind: a bug of the recorder.
+ * Builds the provider's input from a stored document (pure). `cashier` is
+ * the person at the till for a counter document and ignored online (the
+ * online register signs with its own). Throws on a document that does not
+ * match its kind or register: a bug of the recorder.
  */
 export function toProviderInput(
   row: FiscalDocument,
-  cashier: FiscalCashier,
+  cashier: FiscalCashier | null,
   currency: string,
   relatedProviderRef: string | null,
 ): FiscalDocumentInput {
+  const online = row.register === 'online';
+  const register: FiscalRegisterRef = online
+    ? { register: 'online', locationId: null }
+    : { register: 'counter', locationId: required(row.locationId, row) };
+  if (!online && !cashier) {
+    throw new Error(`Counter fiscal document ${row.id} has no cashier`);
+  }
   const base = {
+    ...register,
     documentId: row.id,
-    locationId: row.locationId,
-    cashShiftId: row.cashShiftId,
-    cashier,
+    shiftId: required(online ? row.onlineShiftId : row.cashShiftId, row),
+    cashier: online ? null : cashier,
     occurredAt: row.createdAt,
     currency,
   };
@@ -92,12 +129,15 @@ export function toProviderInput(
       return {
         ...base,
         kind: row.kind,
-        openingCash: BigInt(row.payload.openingCash ?? '0'),
+        openingCash: online ? 0n : BigInt(row.payload.openingCash ?? '0'),
       };
     case 'shift_close':
       return { ...base, kind: row.kind };
     case 'cash_in':
     case 'cash_out':
+      if (online) {
+        throw new Error(`Online fiscal document ${row.id} is a ${row.kind}`);
+      }
       return { ...base, kind: row.kind, amount: required(row.amount, row) };
     case 'sale':
     case 'return': {
@@ -113,6 +153,8 @@ export function toProviderInput(
         orderNumber: row.payload.orderNumber,
         lines: fromStoredLines(lines),
         relatedProviderRef: row.kind === 'return' ? relatedProviderRef : null,
+        paymentProvider: online ? (row.payload.paymentProvider ?? null) : null,
+        paymentRef: online ? (row.payload.paymentRef ?? null) : null,
       };
     }
   }
@@ -136,12 +178,12 @@ class ProviderTimeoutError extends Error {
 }
 
 /**
- * Registers fiscal documents at the provider (FSC-01), one store at a time
- * and, within a store, one document at a time in `seq` order, so a receipt
- * never reaches the register before its shift is open and the Z-report is
- * always last.
+ * Registers fiscal documents at the provider, per queue (FSC-01, FSC-02): one
+ * queue per store's counter and one for the online register. Within a queue,
+ * one document at a time in `seq` order, so a receipt never reaches the
+ * register before its shift is open and the Z-report is always last.
  *
- * Each step is one transaction: it takes the store's advisory lock with
+ * Each step is one transaction: it takes the queue's advisory lock with
  * `pg_try_advisory_xact_lock` (another registrar → `busy`), locks the oldest
  * pending document, calls the provider and records the outcome. The
  * provider call runs inside the transaction on purpose: the lock must cover
@@ -154,7 +196,13 @@ class ProviderTimeoutError extends Error {
  * lock the cash shift `FOR UPDATE` and so wait for every sale in flight; the
  * shift open commits before any sale of the shift. So a document's `seq` is
  * allocated after every document it must follow has committed. Two sales may
- * commit out of `seq` order; their relative order does not matter.
+ * commit out of `seq` order; their relative order does not matter. Online,
+ * receipts hold the online shift `FOR SHARE` and its close takes it `FOR
+ * UPDATE`, which gives the same guarantee (`FiscalDocuments`).
+ *
+ * A registered online receipt enqueues the customer's receipt email in the
+ * same transaction (`OrderNotifier.fiscalReceipt`), so it is sent once, and
+ * only with a fiscal number.
  *
  * Woken by the outbox message of every recorded document, and by a sweep
  * every minute for retries that are due and messages the relay gave up on.
@@ -162,7 +210,9 @@ class ProviderTimeoutError extends Error {
 @Injectable()
 export class FiscalRegistrar {
   private readonly logger = new Logger(FiscalRegistrar.name);
-  private readonly results: Counter<'provider' | 'kind' | 'result'>;
+  private readonly results: Counter<
+    'provider' | 'register' | 'kind' | 'result'
+  >;
 
   constructor(
     @Inject(DATABASE) private readonly db: Database,
@@ -170,12 +220,13 @@ export class FiscalRegistrar {
     private readonly users: UsersService,
     private readonly settings: SettingsService,
     private readonly config: AppConfigService,
+    private readonly notifier: OrderNotifier,
     registry: Registry,
   ) {
     this.results = new Counter({
       name: 'fiscal_documents_registrations_total',
-      help: 'Fiscal document registration attempts by provider, kind and result (registered, retry, failed)',
-      labelNames: ['provider', 'kind', 'result'],
+      help: 'Fiscal document registration attempts by provider, register (counter, online), kind and result (registered, retry, failed)',
+      labelNames: ['provider', 'register', 'kind', 'result'],
       registers: [registry],
     });
   }
@@ -184,12 +235,13 @@ export class FiscalRegistrar {
     consumer: REGISTRAR_CONSUMER,
   })
   async handle(payload: FiscalDocumentRecordedPayload): Promise<void> {
-    const outcome = await this.processLocation(payload.locationId);
+    const queue = queueOfMessage(payload);
+    const outcome = await this.processQueue(queue);
     // The registrar that holds the queue may have read the queue before this
     // document committed: retry the message rather than lose the wake-up.
     if (outcome === 'busy') {
       throw new Error(
-        `Fiscal queue of location ${payload.locationId} is busy, retrying`,
+        `Fiscal queue ${fiscalQueueKey(queue)} is busy, retrying`,
       );
     }
   }
@@ -198,7 +250,10 @@ export class FiscalRegistrar {
   async sweep(): Promise<void> {
     if (this.config.get('OUTBOX_RELAY', { infer: true }) === 'off') return;
     const due = await this.db
-      .selectDistinct({ locationId: fiscalDocuments.locationId })
+      .selectDistinct({
+        register: fiscalDocuments.register,
+        locationId: fiscalDocuments.locationId,
+      })
       .from(fiscalDocuments)
       .where(
         and(
@@ -206,31 +261,37 @@ export class FiscalRegistrar {
           lte(fiscalDocuments.nextAttemptAt, sql`now()`),
         ),
       );
-    for (const { locationId } of due) {
+    // Online receipts carry their order's store: one online queue for all.
+    const queues = new Map<string, FiscalQueue>();
+    for (const row of due) {
+      const queue = queueOf(row);
+      queues.set(fiscalQueueKey(queue), queue);
+    }
+    for (const queue of queues.values()) {
       try {
-        await this.processLocation(locationId);
+        await this.processQueue(queue);
       } catch (error) {
         this.logger.error(
-          `Fiscal sweep of location ${locationId} failed: ${describe(error)}`,
+          `Fiscal sweep of queue ${fiscalQueueKey(queue)} failed: ${describe(error)}`,
         );
       }
     }
   }
 
-  /** Registers the store's pending documents in order until one has to wait. */
-  async processLocation(locationId: string): Promise<QueueOutcome> {
+  /** Registers the queue's pending documents in order until one has to wait. */
+  async processQueue(queue: FiscalQueue): Promise<QueueOutcome> {
     for (let i = 0; i < MAX_PER_RUN; i += 1) {
-      const step = await this.registerNext(locationId);
+      const step = await this.registerNext(queue);
       if (step !== 'registered' && step !== 'failed') return step;
     }
     return 'waiting';
   }
 
-  /** One step: the oldest pending document of the store, if it is due. */
-  async registerNext(locationId: string): Promise<RegistrationStep> {
+  /** One step: the oldest pending document of the queue, if it is due. */
+  async registerNext(queue: FiscalQueue): Promise<RegistrationStep> {
     let log: (() => void) | undefined;
     const step = await this.db.transaction(async (tx) => {
-      if (!(await this.tryLockQueue(tx, locationId))) return 'busy' as const;
+      if (!(await this.tryLockQueue(tx, queue))) return 'busy' as const;
       const [head] = await tx
         .select({
           row: fiscalDocuments,
@@ -239,7 +300,10 @@ export class FiscalRegistrar {
         .from(fiscalDocuments)
         .where(
           and(
-            eq(fiscalDocuments.locationId, locationId),
+            eq(fiscalDocuments.register, queue.register),
+            queue.register === 'counter'
+              ? eq(fiscalDocuments.locationId, queue.locationId)
+              : undefined,
             eq(fiscalDocuments.state, 'pending'),
           ),
         )
@@ -259,10 +323,11 @@ export class FiscalRegistrar {
 
   private async tryLockQueue(
     tx: Transaction,
-    locationId: string,
+    queue: FiscalQueue,
   ): Promise<boolean> {
+    // Counter: `fiscal:<store id>` as in FSC-01; online: `fiscal:online`.
     const result = await tx.execute<{ locked: boolean }>(
-      sql`select pg_try_advisory_xact_lock(hashtextextended(${`fiscal:${locationId}`}::text, 0)) as locked`,
+      sql`select pg_try_advisory_xact_lock(hashtextextended(${`fiscal:${fiscalQueueKey(queue)}`}::text, 0)) as locked`,
     );
     return result.rows[0]?.locked === true;
   }
@@ -282,13 +347,12 @@ export class FiscalRegistrar {
         `Fiscal provider "${row.provider}" is not enabled`,
       );
     }
-    // On `tx`: this connection holds the store's lock, and a second one from
-    // the pool per waiting store could drain it. A database error here rolls
+    // On `tx`: this connection holds the queue's lock, and a second one from
+    // the pool per waiting queue could drain it. A database error here rolls
     // the step back and is not counted as an attempt.
-    const names = await this.users.namesByIds([row.userId], tx);
     const { currency } = await this.settings.read(tx);
     const relatedProviderRef = await this.relatedProviderRef(tx, row);
-    const cashier = { id: row.userId, name: names.get(row.userId) ?? '' };
+    const cashier = await this.cashierOf(tx, row);
     let input: FiscalDocumentInput;
     try {
       input = toProviderInput(row, cashier, currency, relatedProviderRef);
@@ -310,7 +374,7 @@ export class FiscalRegistrar {
       }
       return this.retry(tx, row, describe(error), provider);
     }
-    await tx
+    const [registered] = await tx
       .update(fiscalDocuments)
       .set({
         state: 'registered',
@@ -320,12 +384,31 @@ export class FiscalRegistrar {
         registeredAt: sql`now()`,
         updatedAt: sql`now()`,
       })
-      .where(eq(fiscalDocuments.id, row.id));
+      .where(eq(fiscalDocuments.id, row.id))
+      .returning({ registeredAt: fiscalDocuments.registeredAt });
+    if (input.kind === 'sale' || input.kind === 'return') {
+      if (input.register === 'online') {
+        // The customer's copy: the online register hands out no paper. A
+        // database error rolls the step back; the provider answers the
+        // repeated call with the same registration.
+        await this.notifier.fiscalReceipt(tx, {
+          orderId: required(row.orderId, row),
+          documentId: row.id,
+          kind: input.kind,
+          fiscalNumber: registration.fiscalNumber,
+          receiptUrl: registration.receiptUrl,
+          registeredAt: registered!.registeredAt!,
+          amount: input.amount,
+          lines: input.lines,
+        });
+      }
+    }
     return {
       step: 'registered',
       log: () => {
         this.results.inc({
           provider: provider.name,
+          register: row.register,
           kind: row.kind,
           result: 'registered',
         });
@@ -357,9 +440,20 @@ export class FiscalRegistrar {
     }
   }
 
+  /** The person at the till of a counter document; null online. */
+  private async cashierOf(
+    tx: Transaction,
+    row: FiscalDocument,
+  ): Promise<FiscalCashier | null> {
+    if (row.register === 'online' || !row.userId) return null;
+    const names = await this.users.namesByIds([row.userId], tx);
+    return { id: row.userId, name: names.get(row.userId) ?? '' };
+  }
+
   /**
    * The provider's reference of the sale a return refers to. That sale has a
-   * lower `seq` in the same store, so it is already registered or failed.
+   * lower `seq` in the same queue (the payment completed before its refund
+   * could start), so it is already registered or failed.
    */
   private async relatedProviderRef(
     tx: Transaction,
@@ -396,6 +490,7 @@ export class FiscalRegistrar {
       log: () => {
         this.results.inc({
           provider: provider?.name ?? row.provider,
+          register: row.register,
           kind: row.kind,
           result: 'retry',
         });
@@ -426,6 +521,7 @@ export class FiscalRegistrar {
       log: () => {
         this.results.inc({
           provider: provider.name,
+          register: row.register,
           kind: row.kind,
           result: 'failed',
         });

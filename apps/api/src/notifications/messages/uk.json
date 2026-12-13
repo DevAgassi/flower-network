@@ -45,6 +45,17 @@
       "subject": "Замовлення {number} не забрали вчасно",
       "body": "Вітаємо, {name}!\n\nВаше замовлення {number} не забрали з магазину {storeName} вчасно, тому його скасовано.",
       "action": "Переглянути замовлення"
+    },
+    "fiscal_receipt": {
+      "subject": "Чек до замовлення {number}",
+      "body": "Вітаємо, {name}!\n\nДякуємо за оплату замовлення {number}. Фіскальний чек № {fiscalNumber} від {registeredAt}.\n\n{lines}\n\nРазом: {total}.{hasReceiptUrl, select, yes {\n\nЧек у податковій службі: {receiptUrl}} other {}}",
+      "action": "Переглянути замовлення",
+      "delivery": "Доставка"
+    },
+    "fiscal_return_receipt": {
+      "subject": "Чек повернення до замовлення {number}",
+      "body": "Вітаємо, {name}!\n\nМи повернули частину вашої оплати за замовлення {number}. Фіскальний чек № {fiscalNumber} від {registeredAt}.\n\n{lines}\n\nПовернуто: {total}.{hasReceiptUrl, select, yes {\n\nЧек у податковій службі: {receiptUrl}} other {}}",
+      "action": "Переглянути замовлення"
     }
   }
 }

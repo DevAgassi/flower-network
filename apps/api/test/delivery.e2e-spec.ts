@@ -7,6 +7,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { payments } from '../src/payments/payments.schema.js';
+import { fiscalDocuments } from '../src/fiscal/fiscal.schema.js';
 import { cartItems, carts } from '../src/cart/cart.schema.js';
 import { hashCartToken } from '../src/cart/cart.service.js';
 import {
@@ -200,6 +201,9 @@ describe('Delivery zones and shipping rates (e2e)', () => {
             .delete(shippingRates)
             .where(inArray(shippingRates.shipmentId, ourShipments));
         }
+        await db
+          .delete(fiscalDocuments)
+          .where(inArray(fiscalDocuments.orderId, ours));
         await db.delete(payments).where(inArray(payments.orderId, ours));
         await db.delete(shipments).where(inArray(shipments.orderId, ours));
         await db.delete(orders).where(inArray(orders.id, ours));

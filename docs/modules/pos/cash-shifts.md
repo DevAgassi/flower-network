@@ -118,7 +118,7 @@ A dev database with POS sales made before POS-02 fails the first one: reseed it.
 
 ## Fiscal shift
 
-While a fiscal provider is enabled (`FISCAL_PROVIDER`), a cash shift is also the fiscal shift of the store's register (FSC-01, [Fiscal](../fiscal/README.md)). `CashShifts` records the fiscal documents through `FiscalDocuments` in its own transactions: `shift_open` with the insert of the shift, `shift_close` (Z-report) in the close, `cash_in` / `cash_out` with a new cash operation (not with a repeated key), a `sale` with every `payment` operation and a `return` with every `refund` operation. No new lock is taken. A shift opened while fiscalization was off stays without documents to its close. The provider is called later by `FiscalRegistrar`, so a down register never stops the counter.
+While a fiscal provider is enabled (`FISCAL_PROVIDER`), a cash shift is also the fiscal shift of the store's register (FSC-01, [Fiscal](../fiscal/README.md)). `CashShifts` records the fiscal documents through `FiscalDocuments` in its own transactions: `shift_open` with the insert of the shift, `shift_close` (Z-report) in the close, `cash_in` / `cash_out` with a new cash operation (not with a repeated key), a `sale` with every `payment` operation and a `return` with every `refund` operation. No new lock is taken. The online register (FSC-02) has no cash shift: see [Fiscal](../fiscal/README.md#online-register). A shift opened while fiscalization was off stays without documents to its close. The provider is called later by `FiscalRegistrar`, so a down register never stops the counter.
 
 ## Decisions
 

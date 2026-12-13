@@ -75,19 +75,19 @@ The instrumentations patch libraries as they load, so anything imported earlier 
 
 `GET /metrics` on the API (port `PORT`) and on the worker (port `METRICS_PORT`, default 9464), in the Prometheus text format. Prometheus scrapes both every 15 s ([infra/prometheus/prometheus.yml](../../../infra/prometheus/prometheus.yml)).
 
-| Metric                                                                                              | Type      | Labels                       | Where                             |
-| --------------------------------------------------------------------------------------------------- | --------- | ---------------------------- | --------------------------------- |
-| `process_*`, `nodejs_*`                                                                             | various   | —                            | every process                     |
-| `http_request_duration_seconds`                                                                     | histogram | `method`, `route`, `status`  | API                               |
-| `outbox_messages_published_total`                                                                   | counter   | `topic`                      | process running the relay         |
-| `outbox_publish_duration_seconds`                                                                   | histogram | `topic`                      | process running the relay         |
-| `outbox_messages_retried_total`                                                                     | counter   | `topic`                      | process running the relay         |
-| `outbox_messages_dead_lettered_total`                                                               | counter   | `topic`, `reason`            | process running the relay         |
-| `outbox_leases_lost_total`                                                                          | counter   | —                            | process running the relay         |
-| `pos_feed_streams`                                                                                  | gauge     | —                            | API (open POS feed streams)       |
-| `pos_feed_events_total`                                                                             | counter   | —                            | API (events sent to streams)      |
-| `fiscal_documents_registrations_total`                                                              | counter   | `provider`, `kind`, `result` | API and worker (fiscal registrar) |
-| `outbox_messages_pending`, `outbox_dead_letters`, `outbox_lag_seconds`, `outbox_messages_in_flight` | gauge     | —                            | only where `OUTBOX_RELAY=on`      |
+| Metric                                                                                              | Type      | Labels                                   | Where                             |
+| --------------------------------------------------------------------------------------------------- | --------- | ---------------------------------------- | --------------------------------- |
+| `process_*`, `nodejs_*`                                                                             | various   | —                                        | every process                     |
+| `http_request_duration_seconds`                                                                     | histogram | `method`, `route`, `status`              | API                               |
+| `outbox_messages_published_total`                                                                   | counter   | `topic`                                  | process running the relay         |
+| `outbox_publish_duration_seconds`                                                                   | histogram | `topic`                                  | process running the relay         |
+| `outbox_messages_retried_total`                                                                     | counter   | `topic`                                  | process running the relay         |
+| `outbox_messages_dead_lettered_total`                                                               | counter   | `topic`, `reason`                        | process running the relay         |
+| `outbox_leases_lost_total`                                                                          | counter   | —                                        | process running the relay         |
+| `pos_feed_streams`                                                                                  | gauge     | —                                        | API (open POS feed streams)       |
+| `pos_feed_events_total`                                                                             | counter   | —                                        | API (events sent to streams)      |
+| `fiscal_documents_registrations_total`                                                              | counter   | `provider`, `register`, `kind`, `result` | API and worker (fiscal registrar) |
+| `outbox_messages_pending`, `outbox_dead_letters`, `outbox_lag_seconds`, `outbox_messages_in_flight` | gauge     | —                                        | only where `OUTBOX_RELAY=on`      |
 
 - `route` is the matched pattern (`/orders/:id`), never the raw URL; unmatched requests are `unmatched`. This keeps the number of series bounded.
 - Outbox counters come from the package's `OutboxEvents` stream; backlog gauges run one `relay.stats()` query per scrape. API instances with `OUTBOX_RELAY=off` do not report the gauges, so the same backlog is not counted twice.

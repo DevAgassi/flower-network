@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { fiscalQueueKey } from './fiscal-provider.js';
 import {
   fiscalRetryDelayMs,
+  queueOf,
+  queueOfMessage,
   toProviderInput,
 } from './fiscal-registrar.service.js';
 import type { FiscalDocument } from './fiscal.schema.js';
@@ -11,8 +14,10 @@ function row(over: Partial<FiscalDocument>): FiscalDocument {
   return {
     id: 'd1',
     seq: 1n,
+    register: 'counter',
     locationId: 'l1',
     cashShiftId: 's1',
+    onlineShiftId: null,
     kind: 'shift_open',
     state: 'pending',
     provider: 'stub',
@@ -56,9 +61,10 @@ describe('toProviderInput', () => {
     );
     expect(input).toEqual({
       kind: 'shift_open',
+      register: 'counter',
       documentId: 'd1',
       locationId: 'l1',
-      cashShiftId: 's1',
+      shiftId: 's1',
       cashier,
       occurredAt: new Date('2026-12-13T10:00:00Z'),
       currency: 'UAH',
@@ -109,6 +115,8 @@ describe('toProviderInput', () => {
         { kind: 'item', name: 'Roses', sku: 'R1', quantity: 3, amount: 900n },
       ],
       relatedProviderRef: 'ref-0',
+      paymentProvider: null,
+      paymentRef: null,
     });
   });
 
@@ -165,5 +173,129 @@ describe('toProviderInput', () => {
     expect(() =>
       toProviderInput(row({ kind: 'cash_in' }), cashier, 'UAH', null),
     ).toThrow();
+  });
+
+  it('rejects a counter document without a cashier', () => {
+    expect(() => toProviderInput(row({}), null, 'UAH', null)).toThrow();
+  });
+});
+
+const onlineSale = {
+  register: 'online' as const,
+  locationId: 'l1',
+  cashShiftId: null,
+  onlineShiftId: 'o1',
+  userId: null,
+  kind: 'sale' as const,
+  method: 'card' as const,
+  amount: 1500n,
+  payload: {
+    orderNumber: 'A-7',
+    lines: [
+      {
+        kind: 'item' as const,
+        name: 'Tulips',
+        sku: null,
+        quantity: 5,
+        amount: '1500',
+      },
+    ],
+    paymentProvider: 'liqpay',
+    paymentRef: 'lp-1',
+  },
+};
+
+describe('toProviderInput, online register', () => {
+  it('maps an online sale without a store or a cashier', () => {
+    const input = toProviderInput(row(onlineSale), cashier, 'UAH', null);
+    expect(input).toMatchObject({
+      kind: 'sale',
+      register: 'online',
+      locationId: null,
+      shiftId: 'o1',
+      cashier: null,
+      method: 'card',
+      amount: 1500n,
+      paymentProvider: 'liqpay',
+      paymentRef: 'lp-1',
+    });
+  });
+
+  it('opens an online shift with no opening cash', () => {
+    const input = toProviderInput(
+      row({
+        register: 'online',
+        locationId: null,
+        cashShiftId: null,
+        onlineShiftId: 'o1',
+        userId: null,
+        payload: { openingCash: '500' },
+      }),
+      null,
+      'UAH',
+      null,
+    );
+    expect(input).toMatchObject({
+      kind: 'shift_open',
+      register: 'online',
+      shiftId: 'o1',
+      openingCash: 0n,
+    });
+  });
+
+  it('rejects an online service receipt and an online document without a shift', () => {
+    expect(() =>
+      toProviderInput(
+        row({ ...onlineSale, kind: 'cash_in', method: null, payload: {} }),
+        null,
+        'UAH',
+        null,
+      ),
+    ).toThrow();
+    expect(() =>
+      toProviderInput(
+        row({ ...onlineSale, onlineShiftId: null }),
+        null,
+        'UAH',
+        null,
+      ),
+    ).toThrow();
+  });
+});
+
+describe('queues', () => {
+  it('puts counter documents in their store queue and online ones in one queue', () => {
+    expect(queueOf({ register: 'counter', locationId: 'l1' })).toEqual({
+      register: 'counter',
+      locationId: 'l1',
+    });
+    expect(queueOf({ register: 'online', locationId: 'l1' })).toEqual({
+      register: 'online',
+    });
+    expect(queueOf({ register: 'online', locationId: null })).toEqual({
+      register: 'online',
+    });
+    expect(() => queueOf({ register: 'counter', locationId: null })).toThrow();
+  });
+
+  it('reads messages written before FSC-02 as counter messages', () => {
+    expect(queueOfMessage({ locationId: 'l1', documentId: 'd1' })).toEqual({
+      register: 'counter',
+      locationId: 'l1',
+    });
+    expect(
+      queueOfMessage({
+        register: 'online',
+        locationId: null,
+        documentId: 'd1',
+      }),
+    ).toEqual({ register: 'online' });
+  });
+
+  it('keys a counter queue by its store, as in FSC-01', () => {
+    expect(fiscalQueueKey({ register: 'counter', locationId: 'l1' })).toBe(
+      'l1',
+    );
+    expect(fiscalQueueKey({ register: 'online' })).toBe('online');
   });
 });

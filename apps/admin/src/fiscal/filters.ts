@@ -2,6 +2,7 @@
 import type {
   FiscalDocumentKind,
   FiscalDocumentState,
+  FiscalRegister,
 } from '#/server/fiscal.functions';
 
 export const FISCAL_KINDS = [
@@ -19,6 +20,11 @@ export const FISCAL_STATES = [
   'failed',
 ] as const satisfies readonly FiscalDocumentState[];
 
+export const FISCAL_REGISTERS = [
+  'counter',
+  'online',
+] as const satisfies readonly FiscalRegister[];
+
 export const STATE_VARIANTS = {
   pending: 'outline',
   registered: 'secondary',
@@ -31,6 +37,8 @@ export const STATE_VARIANTS = {
 export interface FiscalSearch {
   locationId?: string | undefined;
   cashShiftId?: string | undefined;
+  onlineShiftId?: string | undefined;
+  register?: FiscalRegister | undefined;
   orderId?: string | undefined;
   state?: FiscalDocumentState | undefined;
   kind?: FiscalDocumentKind | undefined;
@@ -51,6 +59,8 @@ export function hasFilters(search: FiscalSearch): boolean {
   return (
     search.locationId !== undefined ||
     search.cashShiftId !== undefined ||
+    search.onlineShiftId !== undefined ||
+    search.register !== undefined ||
     search.orderId !== undefined ||
     search.state !== undefined ||
     search.kind !== undefined
@@ -59,7 +69,12 @@ export function hasFilters(search: FiscalSearch): boolean {
 
 /** The same filters without the shift and order (the "clear" action of the active filters). */
 export function withoutScope(search: FiscalSearch): FiscalSearch {
-  return { ...search, cashShiftId: undefined, orderId: undefined };
+  return {
+    ...search,
+    cashShiftId: undefined,
+    onlineShiftId: undefined,
+    orderId: undefined,
+  };
 }
 
 /** Whether a pending document shows its attempt counter and last error. */

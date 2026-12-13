@@ -1370,7 +1370,7 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'fiscal_shift_documents_complete',
     description:
-      'in a cash shift with a fiscal shift_open: every cash operation has exactly one document of its kind (payment: sale, refund: return, cash in / out) with its amount and, for a receipt, its method; a closed shift has exactly one shift_close and an open one none; shift_open has the lowest seq and shift_close the highest (FSC-01)',
+      'in a cash shift with a fiscal shift_open: every cash operation has exactly one document of its kind (payment: sale, refund: return, cash in / out) with its amount and, for a receipt, its method; a closed shift has exactly one shift_close and an open one none; shift_open has the lowest seq and shift_close the highest; the same for every online shift (FSC-01, FSC-02)',
     query: sql`
       select c.shift_id, c.id as cash_operation_id,
         'operation documents: ' || (
@@ -1420,23 +1420,61 @@ export const INVARIANTS: readonly Invariant[] = [
             select 1 from fiscal_documents d, fiscal_documents z
             where d.cash_shift_id = s.id and z.cash_shift_id = s.id
               and z.kind = 'shift_close' and d.kind <> 'shift_close' and d.seq > z.seq))
+      union all
+      select s.id, null::uuid,
+        'online shift_open documents: ' || (
+          select count(*) from fiscal_documents d
+          where d.online_shift_id = s.id and d.kind = 'shift_open')
+      from fiscal_online_shifts s
+      where (select count(*) from fiscal_documents d
+        where d.online_shift_id = s.id and d.kind = 'shift_open') <> 1
+      union all
+      select s.id, null::uuid,
+        'online shift_close documents: ' || (
+          select count(*) from fiscal_documents d
+          where d.online_shift_id = s.id and d.kind = 'shift_close')
+      from fiscal_online_shifts s
+      where (select count(*) from fiscal_documents d
+        where d.online_shift_id = s.id and d.kind = 'shift_close')
+        <> case when s.closed_at is null then 0 else 1 end
+      union all
+      select s.id, null::uuid, 'online shift_open is not first or shift_close is not last'
+      from fiscal_online_shifts s
+      where exists (
+          select 1 from fiscal_documents d, fiscal_documents o
+          where d.online_shift_id = s.id and o.online_shift_id = s.id
+            and o.kind = 'shift_open' and d.kind <> 'shift_open' and d.seq < o.seq)
+        or exists (
+          select 1 from fiscal_documents d, fiscal_documents z
+          where d.online_shift_id = s.id and z.online_shift_id = s.id
+            and z.kind = 'shift_close' and d.kind <> 'shift_close' and d.seq > z.seq)
     `,
   },
   {
     name: 'fiscal_documents_same_store',
     description:
-      'a fiscal document belongs to the store of its cash shift (FSC-01)',
+      'a fiscal document belongs to the store of its cash shift; an online receipt to the store of its order, an online shift document to none (FSC-01, FSC-02)',
     query: sql`
       select d.id as document_id, d.location_id, s.location_id as shift_location_id
       from fiscal_documents d
       join cash_shifts s on s.id = d.cash_shift_id
       where d.location_id <> s.location_id
+      union all
+      select d.id, d.location_id, o.location_id
+      from fiscal_documents d
+      join orders o on o.id = d.order_id
+      where d.register = 'online' and d.location_id is distinct from o.location_id
+      union all
+      select d.id, d.location_id, null::uuid
+      from fiscal_documents d
+      where d.register = 'online' and d.order_id is null
+        and d.location_id is not null
     `,
   },
   {
     name: 'fiscal_shift_registered_in_order',
     description:
-      'within a cash shift, no document is registered before its shift_open or after its shift_close (FSC-01)',
+      'within a cash shift or an online shift, no document is registered before its shift_open or after its shift_close (FSC-01, FSC-02)',
     query: sql`
       select d.id as document_id, d.kind, d.registered_at,
         o.registered_at as opened_at, c.registered_at as closed_at
@@ -1452,12 +1490,27 @@ export const INVARIANTS: readonly Invariant[] = [
           or d.registered_at < o.registered_at
           or (d.kind <> 'shift_close' and c.registered_at < d.registered_at)
         )
+      union all
+      select d.id, d.kind, d.registered_at,
+        o.registered_at, c.registered_at
+      from fiscal_documents d
+      join fiscal_documents o
+        on o.online_shift_id = d.online_shift_id and o.kind = 'shift_open'
+      left join fiscal_documents c
+        on c.online_shift_id = d.online_shift_id and c.kind = 'shift_close'
+      where d.state = 'registered'
+        and d.kind <> 'shift_open'
+        and (
+          o.registered_at is null
+          or d.registered_at < o.registered_at
+          or (d.kind <> 'shift_close' and c.registered_at < d.registered_at)
+        )
     `,
   },
   {
     name: 'fiscal_receipt_lines_add_up',
     description:
-      'the line amounts of a sale or return document add up to its amount (FSC-01)',
+      'the line amounts of a sale or return document, counter or online, add up to its amount (FSC-01, FSC-02)',
     query: sql`
       select d.id as document_id, d.amount, t.lines_total
       from fiscal_documents d
@@ -1471,7 +1524,7 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'fiscal_return_related_sale',
     description:
-      'the related document of a return is the sale document of the same payment, and null when that payment has none (FSC-01)',
+      'the related document of a return, counter or online, is the sale document of the same payment, and null when that payment has none (FSC-01, FSC-02)',
     query: sql`
       select d.id as document_id, d.related_document_id
       from fiscal_documents d
@@ -1479,6 +1532,40 @@ export const INVARIANTS: readonly Invariant[] = [
         and d.related_document_id is distinct from (
           select s.id from fiscal_documents s
           where s.kind = 'sale' and s.payment_id = d.payment_id)
+    `,
+  },
+  {
+    name: 'fiscal_online_one_open_shift',
+    description:
+      'at most one online fiscal shift is open: receipts and the close meet on it (FSC-02)',
+    query: sql`
+      select count(*) as open_shifts
+      from fiscal_online_shifts
+      where closed_at is null
+      having count(*) > 1
+    `,
+  },
+  {
+    name: 'fiscal_online_receipt_matches_money',
+    description:
+      'every online sale belongs to a completed payment of a provider (not the counter) and has its amount, every online return to a completed refund of that payment with its amount (FSC-02)',
+    query: sql`
+      select d.id as document_id, d.kind::text as kind, d.amount
+      from fiscal_documents d
+      where d.register = 'online' and d.kind = 'sale'
+        and not exists (
+          select 1 from payments p
+          where p.id = d.payment_id and p.state = 'completed'
+            and p.provider <> 'pos' and p.amount = d.amount)
+      union all
+      select d.id, d.kind::text, d.amount
+      from fiscal_documents d
+      where d.register = 'online' and d.kind = 'return'
+        and not exists (
+          select 1 from refunds r
+          where r.id = d.refund_id and r.payment_id = d.payment_id
+            and r.state = 'completed' and r.provider <> 'pos'
+            and r.amount = d.amount)
     `,
   },
 ];

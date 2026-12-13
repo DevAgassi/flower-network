@@ -12,6 +12,8 @@ import {
 
 export interface ReceiptLineSources {
   orderNumber: string;
+  /** The order's store (FSC-02: an online receipt is listed under it). */
+  locationId: string;
   sources: ReceiptLineSource[];
 }
 
@@ -34,7 +36,7 @@ export class OrderReceiptLines {
     orderId: string,
   ): Promise<ReceiptLineSources> {
     const [order] = await tx
-      .select({ number: orders.number })
+      .select({ number: orders.number, locationId: orders.locationId })
       .from(orders)
       .where(eq(orders.id, orderId));
     if (!order) throw new NotFoundException('Order not found');
@@ -67,6 +69,7 @@ export class OrderReceiptLines {
       .orderBy(asc(orderAdjustments.shipmentId));
     return {
       orderNumber: order.number,
+      locationId: order.locationId,
       sources: [
         ...items.map((item): ReceiptLineSource => ({
           kind: 'item',
@@ -98,7 +101,7 @@ export class OrderReceiptLines {
     returnAuthorizationId: string,
   ): Promise<ReceiptLineSources> {
     const [ra] = await tx
-      .select({ orderNumber: orders.number })
+      .select({ orderNumber: orders.number, locationId: orders.locationId })
       .from(returnAuthorizations)
       .innerJoin(orders, eq(orders.id, returnAuthorizations.orderId))
       .where(eq(returnAuthorizations.id, returnAuthorizationId));
@@ -118,6 +121,7 @@ export class OrderReceiptLines {
       .orderBy(asc(orderItems.id));
     return {
       orderNumber: ra.orderNumber,
+      locationId: ra.locationId,
       sources: rows.map((row): ReceiptLineSource => ({
         kind: 'item',
         name: row.name,

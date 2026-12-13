@@ -54,13 +54,13 @@ flowchart LR
 
 ## Templates
 
-A template is defined in code ([`notification-templates.ts`](../../../apps/api/src/notifications/notification-templates.ts)): an id and a zod schema of its variables. Today: `staff.test` (variable `name`), `customer.sign_in_link` ([Customers](../customers/README.md#sign-in-flow)) and the six order templates below. The texts live in ICU catalogs [`messages/en.json`](../../../apps/api/src/notifications/messages/en.json) and [`messages/uk.json`](../../../apps/api/src/notifications/messages/uk.json): `<id>.subject`, `<id>.body`, `<id>.action` (templates with an action) and a shared `layout.footer`. They are formatted with `use-intl/core`.
+A template is defined in code ([`notification-templates.ts`](../../../apps/api/src/notifications/notification-templates.ts)): an id and a zod schema of its variables. Today: `staff.test` (variable `name`), `customer.sign_in_link` ([Customers](../customers/README.md#sign-in-flow)) and the six order templates below and the two [fiscal receipt templates](#fiscal-receipt-emails). The texts live in ICU catalogs [`messages/en.json`](../../../apps/api/src/notifications/messages/en.json) and [`messages/uk.json`](../../../apps/api/src/notifications/messages/uk.json): `<id>.subject`, `<id>.body`, `<id>.action` (templates with an action) and a shared `layout.footer`. They are formatted with `use-intl/core`.
 
 - **Locale fallback:** the requested locale (exact tag, then its language: `uk-UA` becomes `uk`), then the network default locale (settings, then `DEFAULT_LOCALE`), then `en`. A locale whose catalog lacks the template is skipped.
 - **Output:** subject, a plain text part and an HTML part. The HTML uses one layout; every string variable is HTML-escaped there, the text part keeps variables as they are.
 - Variables are validated when enqueued and again when rendered. Unknown templates or wrong variables throw `InvalidNotificationError`: a bug of the caller, never retried.
 
-- **`display(values, locale)`:** an optional function of a template that turns the validated variables into what the text sees: money through `formatMoney`, dates through `Intl` in the network time zone (variable `timeZone`), a delivery window as "start - end time".
+- **`display(values, locale, messages)`:** an optional function of a template that turns the validated variables into what the text sees: money through `formatMoney`, dates through `Intl` in the network time zone (variable `timeZone`), a delivery window as "start - end time". The third argument is the catalog of the locale, for a label built into a value (the delivery line of a receipt).
 - **`action`:** the name of a URL variable (`orderUrl`). The HTML gets a button to it, labelled by the catalog key `<id>.action`; the text part gets `label: url`. The `href` is escaped. A catalog without `<id>.action` for a template with an action is skipped, like one without a subject.
 - URL variables accept `http` and `https` only.
 
@@ -162,6 +162,14 @@ NTF-02 ([#66](https://github.com/DevAgassi/flower-network/issues/66)). [`OrderNo
 - **Locale and link:** `orders.locale`; null becomes the network default locale (settings, then `DEFAULT_LOCALE`), and the store name and address are read in the same locale. `orderUrl` is `STOREFRONT_URL/<locale>/orders/<token>`; `STOREFRONT_URL` is required in production while `email` is enabled ([configuration](../platform/configuration.md)).
 - **Store data:** `LocationsService.storeContact(tx, id, localeTag)` gives the store name, address (translated, per-field fallback) and phone.
 - **Errors:** `InvalidNotificationError` is logged (order number and template, no address) and does not block the transition; any other error propagates.
+
+### Fiscal receipt emails
+
+FSC-02. Two more order templates, `order.fiscal_receipt` (a sale) and `order.fiscal_return_receipt` (a refund), in en and uk. They are not sent by a state transition: `FiscalRegistrar` enqueues one through `OrderNotifier.fiscalReceipt` in the transaction that marks an **online** `sale` or `return` document `registered` ([Fiscal](../fiscal/README.md#registration)). No contact email, no mail; counter receipts send none.
+
+- **Dedupe key:** `fiscal:<documentId>`, so a repeated registration step queues one mail.
+- **Variables:** the common order ones (`number`, `name`, `orderUrl`), `fiscalNumber`, `registeredAt`, `total`, `currency`, `lines` (`name`, `quantity`, `amount`; a delivery line has an empty name and is labelled from the catalog key `order.fiscal_receipt.delivery`), `receiptUrl` (optional, http or https: the provider's receipt) and `timeZone`.
+- **Display:** the total and line amounts through `formatMoney`, the time in the network time zone, `lines` as one text line each, a receipt link only when there is one.
 
 Tests: [`order-notifications.e2e-spec.ts`](../../../apps/api/test/order-notifications.e2e-spec.ts), [`order-notifier.service.spec.ts`](../../../apps/api/src/orders/order-notifier.service.spec.ts), [`order-templates.spec.ts`](../../../apps/api/src/notifications/order-templates.spec.ts).
 

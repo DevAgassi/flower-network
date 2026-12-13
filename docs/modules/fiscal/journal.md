@@ -9,6 +9,26 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+## 2026-12-13 · A test that switched fiscalization off stalled the online queue (FSC-02)
+
+**Symptom.** In `fiscal-online.e2e-spec.ts` the tests after a "fiscalization off" case waited for registrations that did not come within the test timeout.
+
+**Cause.** The outbox relay of the test app kept delivering `fiscal.document.recorded` while a test had the provider switched off. The registrar treats "provider not enabled" as transient: the head document of the online queue got a 30 s backoff, and the whole queue waited behind it.
+
+**Fix.** The test's stand-in for `FiscalProviders` answers `get(name)` with the scripted provider whatever is switched on; only `current()` (what the recorders ask) follows the switch. The spec runs alone (`ALONE` in `vitest.config.e2e.ts`): it owns the network's single open online shift.
+
+**Lesson.** A queue that never drops a document also never forgets a backoff. A test that changes configuration under a running relay must keep the registration side stable, or it slows every later test of the same queue.
+
+## 2026-12-13 · No lock upgrade on the online shift (FSC-02)
+
+**Symptom.** Found in design: a receipt that held the open online shift `FOR SHARE`, found it stale and then took it `FOR UPDATE` to close it would deadlock with a second receipt doing the same.
+
+**Cause.** Two transactions holding a share lock on one row both waiting to upgrade it is a deadlock: each waits for the other's share lock.
+
+**Fix.** `openOnlineShift` checks staleness with a plain read first and closes a stale shift (`FOR UPDATE`, re-checked as `closed_at is null`) before taking any share lock; only then it takes the open shift `FOR SHARE` or opens a new one.
+
+**Lesson.** Never upgrade a row lock taken by many transactions at once; decide before locking which lock you need.
+
 ## 2026-12-13 · `seq` order is not commit order (FSC-01)
 
 **Symptom.** Review proposed an invariant "no document of a store is registered while one with a lower `seq` is still pending". It would fail on correct data.

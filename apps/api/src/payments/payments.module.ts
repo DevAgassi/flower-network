@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AppConfigService } from '../config/app-config.module.js';
+import { FiscalModule } from '../fiscal/fiscal.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { OrdersModule } from '../orders/orders.module.js';
 import { StateChangesModule } from '../state-changes/state-changes.module.js';
@@ -25,7 +26,7 @@ import { RefundsService } from './refunds.service.js';
  * drawer reaches them through the `CounterRefundDrawer` port that `pos` fills.
  */
 @Module({
-  imports: [IdentityModule, OrdersModule, StateChangesModule],
+  imports: [FiscalModule, IdentityModule, OrdersModule, StateChangesModule],
   controllers: [PaymentsController, RefundsController],
   providers: [
     PaymentsService,

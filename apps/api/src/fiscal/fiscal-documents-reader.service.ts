@@ -1,4 +1,9 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { and, desc, eq, inArray, lt } from 'drizzle-orm';
 import { DATABASE, type Database } from '../database/database.module.js';
 import type { AuthenticatedUser } from '../identity/authenticated-user.js';
@@ -11,7 +16,8 @@ const UNKNOWN_NAME = 'Unknown';
 
 export interface FiscalDocumentView {
   document: FiscalDocument;
-  user: { id: string; name: string };
+  /** Null for an online document: the system acted. */
+  user: { id: string; name: string } | null;
 }
 
 export interface FiscalDocumentViewPage {
@@ -20,7 +26,9 @@ export interface FiscalDocumentViewPage {
 }
 
 /**
- * Staff reads of the fiscal documents (FSC-01), scoped to the user's stores.
+ * Staff reads of the fiscal documents (FSC-01, FSC-02), scoped to the user's
+ * stores; the documents without a store (online shift open and close) are for
+ * users of all stores.
  * The writes are `FiscalDocuments` (recording) and `FiscalRegistrar`
  * (registration).
  */
@@ -42,6 +50,8 @@ export class FiscalDocumentsReader {
       cursor?: string;
       locationId?: string;
       cashShiftId?: string;
+      onlineShiftId?: string;
+      register?: FiscalDocument['register'];
       orderId?: string;
       state?: FiscalDocument['state'];
       kind?: FiscalDocument['kind'];
@@ -65,6 +75,12 @@ export class FiscalDocumentsReader {
             : inArray(fiscalDocuments.locationId, [...scope]),
           query.cashShiftId
             ? eq(fiscalDocuments.cashShiftId, query.cashShiftId)
+            : undefined,
+          query.onlineShiftId
+            ? eq(fiscalDocuments.onlineShiftId, query.onlineShiftId)
+            : undefined,
+          query.register
+            ? eq(fiscalDocuments.register, query.register)
             : undefined,
           query.orderId
             ? eq(fiscalDocuments.orderId, query.orderId)
@@ -90,21 +106,30 @@ export class FiscalDocumentsReader {
       .from(fiscalDocuments)
       .where(eq(fiscalDocuments.id, id));
     if (!row) throw new NotFoundException('Fiscal document not found');
-    assertLocationAccess(user, row.locationId);
+    // An online shift document has no store: the whole network only.
+    if (row.locationId === null) {
+      if (user.locations !== 'all') {
+        throw new ForbiddenException('No access to this document');
+      }
+    } else {
+      assertLocationAccess(user, row.locationId);
+    }
     return (await this.views([row]))[0];
   }
 
   private async views(rows: FiscalDocument[]): Promise<FiscalDocumentView[]> {
     if (!rows.length) return [];
     const names = await this.users.namesByIds([
-      ...new Set(rows.map((r) => r.userId)),
+      ...new Set(rows.map((r) => r.userId).filter((id) => id !== null)),
     ]);
     return rows.map((document) => ({
       document,
-      user: {
-        id: document.userId,
-        name: names.get(document.userId) ?? UNKNOWN_NAME,
-      },
+      user: document.userId
+        ? {
+            id: document.userId,
+            name: names.get(document.userId) ?? UNKNOWN_NAME,
+          }
+        : null,
     }));
   }
 }
