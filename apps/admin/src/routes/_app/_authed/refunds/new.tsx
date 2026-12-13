@@ -370,7 +370,7 @@ function RefundForm({
             </Select>
             <p className="text-muted-foreground text-sm">
               {payment.method === 'pos_cash'
-                ? t('hints.pos_cash')
+                ? `${t('hints.pos_cash')} ${t('hints.pos_cash_rounding')}`
                 : payment.method === 'pos_card'
                   ? t('hints.pos_card')
                   : t('hints.online_card', { provider: payment.provider })}

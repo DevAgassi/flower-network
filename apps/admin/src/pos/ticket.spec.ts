@@ -5,6 +5,7 @@ import {
   type TicketLine,
   addBouquet,
   addToTicket,
+  cashDueOf,
   changeDue,
   changeQty,
   demandByVariant,
@@ -243,6 +244,26 @@ describe('demand over lines and bouquet components', () => {
     expect(
       shortVariantIds(lines, [{ variantId: 'v3' }, { variantId: 'zz' }, {}]),
     ).toEqual(new Set(['v3']));
+  });
+});
+
+describe('cashDueOf', () => {
+  it('rounds cash to the step of the shift and leaves a card total exact', () => {
+    expect(cashDueOf(12345n, 'pos_cash', 50)).toBe(12350n);
+    expect(cashDueOf(12320n, 'pos_cash', 50)).toBe(12300n);
+    expect(cashDueOf(12380n, 'pos_cash', 50)).toBe(12400n);
+    expect(cashDueOf(12345n, 'pos_card', 50)).toBe(12345n);
+  });
+
+  it('is the exact total without a step', () => {
+    expect(cashDueOf(12345n, 'pos_cash', null)).toBe(12345n);
+  });
+
+  it('gives the change against the cash due, not the total', () => {
+    expect(changeDue(cashDueOf(12345n, 'pos_cash', 50), '200', 'UAH')).toEqual({
+      status: 'ok',
+      change: 7650n,
+    });
   });
 });
 

@@ -1,6 +1,7 @@
 import { useFormatMoney } from '@flower/i18n/react';
 import { useTranslations } from 'use-intl';
 import { useCurrency } from '#/documents/currency';
+import { signed } from '#/documents/money';
 import { differenceKind, signedAmount } from '#/pos/shift';
 import type { CashShift } from '#/server/pos-shifts.functions';
 
@@ -15,10 +16,19 @@ export function ShiftReport({ shift }: { shift: CashShift }) {
   const money = (amount: bigint | string) => formatMoney(amount, currency);
   const { summary } = shift;
   const kind = differenceKind(summary.difference);
+  const step = shift.cashRoundingStep;
+  const paymentsRounding = BigInt(summary.cashPaymentsRounding);
+  const refundsRounding = BigInt(summary.cashRefundsRounding);
+  const showRounding =
+    step !== null || paymentsRounding !== 0n || refundsRounding !== 0n;
 
   return (
     <dl className="grid max-w-md grid-cols-[1fr_auto] gap-x-6 gap-y-1">
       <Row label={t('opening')} value={money(shift.openingCash)} />
+      <Row
+        label={t('cashRoundingStep')}
+        value={step === null ? t('roundingOff') : money(BigInt(step))}
+      />
       <Row
         label={t('cashPayments')}
         detail={t('payments', { count: summary.cashPayments.count })}
@@ -29,6 +39,12 @@ export function ShiftReport({ shift }: { shift: CashShift }) {
         detail={t('payments', { count: summary.cardPayments.count })}
         value={money(summary.cardPayments.amount)}
       />
+      {showRounding && (
+        <Row
+          label={t('cashPaymentsRounding')}
+          value={signed(paymentsRounding, (amount) => money(amount))}
+        />
+      )}
       <Row label={t('cashIn')} value={money(summary.cashIn)} />
       <Row label={t('cashOut')} value={money(summary.cashOut)} />
       <Row
@@ -36,6 +52,12 @@ export function ShiftReport({ shift }: { shift: CashShift }) {
         detail={t('refunds', { count: summary.cashRefunds.count })}
         value={money(summary.cashRefunds.amount)}
       />
+      {showRounding && (
+        <Row
+          label={t('cashRefundsRounding')}
+          value={signed(refundsRounding, (amount) => money(amount))}
+        />
+      )}
       <Row
         label={t('cardRefunds')}
         detail={t('refunds', { count: summary.cardRefunds.count })}

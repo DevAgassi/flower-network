@@ -41,8 +41,13 @@ The ticket may have plain products and bouquets together. The bouquet price has 
 ## Take the payment
 
 1. Under **Payment** choose **Cash** or **Card**. Card means the shop's bank terminal: take the payment on the terminal first.
-2. For cash you may enter the amount in **Received from the customer**, for example `200` or `125.50`. The screen shows the **Change**, or **Short by** an amount when it is not enough. This is only a help: it is not saved.
-3. Press **Complete sale**.
+2. For cash, when the network rounds cash (see [Cash rounding](#cash-rounding)), the screen shows **To pay in cash** under the total, with the **rounding**. Take that amount, not the total.
+3. For cash you may enter the amount in **Received from the customer**, for example `200` or `125.50`. The screen shows the **Change** from the amount to pay in cash, or **Short by** an amount when it is not enough. This is only a help: it is not saved.
+4. Press **Complete sale**.
+
+### Cash rounding
+
+Ukraine is withdrawing its small coins, so a purchase paid in cash is rounded to the smallest coin still in use. Since 1 October 2025 that coin is 50 kopecks: 1–24 kopecks go down to 00, 25–49 up to 50, 51–74 down to 50, and 75–99 up to the next hryvnia. For example, 123.45 is paid as 123.50 and 123.20 as 123.00. A card is never rounded. The receipt and the cash shift record the exact total and the rounding apart. The owner sets the rounding in the settings, and it applies from the next cash shift.
 
 ## After the sale
 
@@ -51,6 +56,8 @@ The **Sale completed** panel shows the order number, the lines, the total, how i
 ## When something goes wrong
 
 - **The price changed:** a message shows the new total next to the one on the ticket. Nothing is sold yet. Tell the customer, then press **Sell for** the new total. If the customer declines, change or clear the ticket.
+- **The amount to pay in cash changed:** the rounding of the shift is not what the screen showed, for example because a new shift opened with another rule. The message shows the new amounts. Nothing is sold yet. Confirm as for a changed price.
+- **This amount cannot be paid in cash:** a total under 0.25 rounds to zero in cash. Take the card.
 - **Not enough stock:** a message lists the products and the pieces that are available now. For a bouquet it names the components that are short. The ticket is updated to those numbers. Reduce the quantity or remove the line, then press **Complete sale** again.
 - **The sale could not be completed (connection lost):** the ticket is kept. Check the connection and press **Complete sale** again. Pressing it twice never sells twice: the same ticket makes one sale.
 - **A product is missing from the list:** the counter sells only what the online shop sells and what has a price. Ask an administrator to check the product and its price.

@@ -23,6 +23,7 @@ function row(over: Partial<FiscalDocument>): FiscalDocument {
     provider: 'stub',
     method: null,
     amount: null,
+    cashRounding: 0n,
     payload: {},
     orderId: null,
     paymentId: null,
@@ -138,6 +139,34 @@ describe('toProviderInput', () => {
       'ref-x',
     );
     expect(input).toMatchObject({ relatedProviderRef: null });
+  });
+
+  it('maps the cash rounding and its step of a cash receipt', () => {
+    const input = toProviderInput(
+      row({
+        kind: 'sale',
+        method: 'cash',
+        amount: 12_345n,
+        cashRounding: 5n,
+        payload: {
+          orderNumber: 'A-2',
+          cashRoundingStep: 50,
+          lines: [
+            {
+              kind: 'item',
+              name: 'A',
+              sku: null,
+              quantity: 1,
+              amount: '12345',
+            },
+          ],
+        },
+      }),
+      cashier,
+      'UAH',
+      null,
+    );
+    expect(input).toMatchObject({ cashRounding: 5n, cashRoundingStep: 50 });
   });
 
   it('rejects a receipt without lines, number, method or amount', () => {

@@ -60,8 +60,8 @@ export type HandoverRefusal = 'notReady' | 'paymentRequired' | 'alreadyPaid';
 
 export type HandoverResult =
   | { ok: true; handover: PosHandover }
-  /** The outstanding amount differs from the one shown; `total` is the new one, minor units. */
-  | { ok: false; error: 'totalChanged'; total: string }
+  /** The outstanding amount differs from the one shown; `total` and `cashDue` are the new ones, minor units. */
+  | { ok: false; error: 'totalChanged'; total: string; cashDue: string }
   | { ok: false; error: HandoverRefusal }
   | Failure;
 
@@ -78,6 +78,11 @@ export const handOverPickup = createServerFn({ method: 'POST' })
         .object({
           method: z.enum(['pos_cash', 'pos_card']),
           amount: z.string().regex(/^\d{1,11}$/),
+          /** The cash due shown; for `pos_cash` only. */
+          cashDue: z
+            .string()
+            .regex(/^\d{1,11}$/)
+            .optional(),
         })
         .optional(),
     }),
@@ -96,9 +101,16 @@ export const handOverPickup = createServerFn({ method: 'POST' })
         switch (error?.code) {
           case 'pos_total_changed':
             if (error.total !== undefined) {
-              return { ok: false, error: 'totalChanged', total: error.total };
+              return {
+                ok: false,
+                error: 'totalChanged',
+                total: error.total,
+                cashDue: error.cashDue ?? error.total,
+              };
             }
             break;
+          case 'cash_rounds_to_zero':
+            return { ok: false, error: 'cashRoundsToZero' };
           case 'pickup_not_ready':
             return { ok: false, error: 'notReady' };
           case 'payment_required':

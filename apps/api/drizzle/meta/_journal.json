@@ -302,6 +302,13 @@
       "when": 1797165674534,
       "tag": "0042_fiscal_online_register",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797178262365,
+      "tag": "0043_cash_rounding",
+      "breakpoints": true
     }
   ]
 }

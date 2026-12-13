@@ -97,28 +97,29 @@ The lines follow the money. [`allocateReceiptLines`](../../../apps/api/src/fisca
 
 ## The `fiscal_documents` table
 
-| Column                                                          | Meaning                                                                                                                     |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `id`                                                            | UUIDv7; the idempotency key at the provider                                                                                 |
-| `seq`                                                           | identity; registration order within a register                                                                              |
-| `register`                                                      | enum `fiscal_register`: `counter`, `online` (default `counter`)                                                             |
-| `location_id`, `cash_shift_id`                                  | counter: the store and the cash shift; online: see below                                                                    |
-| `online_shift_id`                                               | online documents: the row of `fiscal_online_shifts`                                                                         |
-| `kind`                                                          | enum `fiscal_document_kind`                                                                                                 |
-| `state`                                                         | enum `fiscal_document_state`: `pending`, `registered`, `failed`                                                             |
-| `provider`                                                      | `FiscalProvider.name` that registers it                                                                                     |
-| `method`                                                        | `cash` / `card`, receipts only                                                                                              |
-| `amount`                                                        | `bigint` minor units; null for shift documents                                                                              |
-| `payload`                                                       | jsonb snapshot: `openingCash`, `orderNumber`, `lines` (amounts as strings), online receipts `paymentProvider`, `paymentRef` |
-| `order_id`, `payment_id`, `refund_id`, `cash_operation_id`      | links, by kind (CHECK `fiscal_documents_links`)                                                                             |
-| `related_document_id`                                           | a return's sale document (same `payment_id`), null when the sale has none                                                   |
-| `user_id`                                                       | counter: the cashier. Online: who refunded, null when the system acted                                                      |
-| `attempts`, `last_error`, `next_attempt_at`                     | failed attempts, the last error (500 characters), the backoff                                                               |
-| `fiscal_number`, `provider_ref`, `receipt_url`, `registered_at` | what the provider answered                                                                                                  |
+| Column                                                          | Meaning                                                                                                                                                                                 |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                                            | UUIDv7; the idempotency key at the provider                                                                                                                                             |
+| `seq`                                                           | identity; registration order within a register                                                                                                                                          |
+| `register`                                                      | enum `fiscal_register`: `counter`, `online` (default `counter`)                                                                                                                         |
+| `location_id`, `cash_shift_id`                                  | counter: the store and the cash shift; online: see below                                                                                                                                |
+| `online_shift_id`                                               | online documents: the row of `fiscal_online_shifts`                                                                                                                                     |
+| `kind`                                                          | enum `fiscal_document_kind`                                                                                                                                                             |
+| `state`                                                         | enum `fiscal_document_state`: `pending`, `registered`, `failed`                                                                                                                         |
+| `provider`                                                      | `FiscalProvider.name` that registers it                                                                                                                                                 |
+| `method`                                                        | `cash` / `card`, receipts only                                                                                                                                                          |
+| `amount`                                                        | `bigint` minor units; null for shift documents                                                                                                                                          |
+| `cash_rounding`                                                 | signed `bigint`, default 0: the counter cash rounding of a `sale` / `return` (POS-07); the drawer moved `amount + cash_rounding`                                                        |
+| `payload`                                                       | jsonb snapshot: `openingCash`, `orderNumber`, `lines` (amounts as strings), `cashRoundingStep` (a cash receipt of a shift with a step), online receipts `paymentProvider`, `paymentRef` |
+| `order_id`, `payment_id`, `refund_id`, `cash_operation_id`      | links, by kind (CHECK `fiscal_documents_links`)                                                                                                                                         |
+| `related_document_id`                                           | a return's sale document (same `payment_id`), null when the sale has none                                                                                                               |
+| `user_id`                                                       | counter: the cashier. Online: who refunded, null when the system acted                                                                                                                  |
+| `attempts`, `last_error`, `next_attempt_at`                     | failed attempts, the last error (500 characters), the backoff                                                                                                                           |
+| `fiscal_number`, `provider_ref`, `receipt_url`, `registered_at` | what the provider answered                                                                                                                                                              |
 
 Online documents: `location_id`, `cash_shift_id` and `user_id` are nullable for them only. An online receipt has its order's store in `location_id`; `shift_open` and `shift_close` have none. `cash_shift_id` and `cash_operation_id` are null online. The CHECK `fiscal_documents_register` demands the store, the cash shift and the user from a counter document and no online shift; online it demands an online shift, no cash shift, no cash operation, only the kinds `shift_open`, `sale`, `return`, `shift_close`, and a missing store exactly on the two shift documents.
 
-Constraints: registered exactly when `registered_at`, `fiscal_number` and `provider_ref` are set; `failed` has a `last_error`; `amount > 0` for receipts and service receipts, null for shifts; `method` exactly for receipts. Unique: one `shift_open` and one `shift_close` per cash shift and per online shift, one `sale` per payment, one document per refund and per cash operation. Partial indexes serve the counter queue (`location_id, seq` where pending and counter), the online queue (`seq` where pending and online) and the sweep (`next_attempt_at` where pending).
+Constraints: CHECK `fiscal_documents_cash_rounding`: `cash_rounding = 0` unless the document is a cash `sale` or `return`; registered exactly when `registered_at`, `fiscal_number` and `provider_ref` are set; `failed` has a `last_error`; `amount > 0` for receipts and service receipts, null for shifts; `method` exactly for receipts. Unique: one `shift_open` and one `shift_close` per cash shift and per online shift, one `sale` per payment, one document per refund and per cash operation. Partial indexes serve the counter queue (`location_id, seq` where pending and counter), the online queue (`seq` where pending and online) and the sweep (`next_attempt_at` where pending).
 
 ## Registration
 
@@ -180,6 +181,7 @@ Documents become Checkbox calls:
 
 - `shift_open`: close an orphan shift still active at the register (its own Z-report), open a shift and wait until `OPENED`; opening cash above 0 adds a service receipt (cash in) with an id derived from the document.
 - `sale`, `return`: a sell receipt with `id` = the document id. A return has `is_return` goods and `related_receipt_id` = the Checkbox id of its sale. Payment `CASH` or `CASHLESS`; online it is labelled "Інтернет еквайринг", a card at the counter "Картка".
+- Cash rounding (POS-07): a cash `sale` / `return` of a shift with step 10 or 50 sends `rounding_mode` `ROUND_10` / `ROUND_50` (`roundingModeOf`) and a `CASH` payment `value` of `amount + cash_rounding`, so the payment differs from the goods sum by the rounding. Any other step has no Checkbox mode: `FiscalProvider.supportsCashRoundingStep` is false, so opening a shift with it is `409 cash_rounding_unsupported` ([Cash shifts](../pos/cash-shifts.md#cash-rounding-pos-07)), and a document that exists with such a step fails permanently. Card receipts are never rounded.
 - `cash_in`, `cash_out`: a service receipt with `id` = the document id, the amount negative for cash out.
 - `shift_close`: close the register's active shift, wait until `CLOSED`; the fiscal number is the Z-report's fiscal code. No active shift (closed already) answers with the last closed shift's Z-report; a register that never had a shift is a permanent error ("No shift to close").
 
@@ -225,6 +227,11 @@ Checked by `pnpm db:verify` ([seed data](../platform/seed-data.md#invariants-pnp
 - **Our own email,** not the provider's delivery: one notification channel, no personal data sent to the fiscal provider, and it works with the stub, which has no receipt URL.
 - **`none` records nothing online,** as at the counter.
 
+## Decisions (POS-07)
+
+- **The receipt carries the rounding.** A cash `sale` / `return` stores `cash_rounding` and the shift's step in its payload; the stub accepts any step (`supportsCashRoundingStep` is always true) and keeps them on the document, Checkbox supports 10 and 50 only.
+- **Refuse at shift open, not at receipt time,** so a shift never starts that could not be registered.
+
 ## Decisions (FSC-03)
 
 - **Credentials in the environment, not in the database.** Licence keys and cashier passwords are secrets like the payment provider keys: out of the database, its backups and the admin, no encryption key to manage. A new register is a contract with Checkbox anyway, so a config change with a restart is acceptable. The store id is a stable key.
@@ -238,7 +245,7 @@ Checked by `pnpm db:verify` ([seed data](../platform/seed-data.md#invariants-pnp
 
 - Offline mode of the PRRO (offline fiscal codes), X-reports, a printed or QR receipt on the POS, manual retry of `failed` documents.
 - A per-store online register, Checkbox's own email or SMS delivery of receipts, editing register credentials in the admin.
-- Cash rounding to 10 kopecks at the counter ([POS-07](https://github.com/DevAgassi/flower-network/issues/212)).
+- Comparing Checkbox's own `round_sum` with our rounding on a live account (needs the test account; our rule matches Checkbox's documented modes).
 - A live run against the Checkbox test environment (needs a test account).
 - A receipt link on the storefront order page.
 - Emailing counter receipts.

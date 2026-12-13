@@ -23,6 +23,7 @@ import {
 } from '#/components/ui/select';
 import { Textarea } from '#/components/ui/textarea';
 import { useCurrency } from '#/documents/currency';
+import { signed } from '#/documents/money';
 import { canAccessLocation } from '#/locations/accessible';
 import { MAX_REFUND_NOTE } from '#/refunds/form';
 import type { Failure } from '#/server/failure';
@@ -58,6 +59,12 @@ function RefundDetail() {
   const locationName =
     locations.find((location) => location.id === refund.locationId)?.name ??
     refund.locationId.slice(0, 8);
+  const cashRounding = BigInt(refund.cashRounding);
+  // A completed counter cash refund: the cashier takes this amount from the drawer.
+  const payOut =
+    refund.paymentMethod === 'pos_cash' && refund.state === 'completed'
+      ? BigInt(refund.amount) + cashRounding
+      : null;
   const canResolve =
     refund.state === 'pending' &&
     me.permissions.includes('payments:refund') &&
@@ -124,6 +131,19 @@ function RefundDetail() {
           </div>
         ))}
       </dl>
+      {payOut !== null && (
+        <Alert role="status" data-testid="refund-pay-out">
+          <AlertDescription>
+            {t('payOut', { amount: formatMoney(payOut, currency) })}
+            {cashRounding !== 0n &&
+              ` ${t('payOutRounding', {
+                amount: signed(cashRounding, (amount) =>
+                  formatMoney(amount, currency),
+                ),
+              })}`}
+          </AlertDescription>
+        </Alert>
+      )}
       {refund.state === 'pending' && (
         <Alert>
           <AlertDescription>{t('pendingHint')}</AlertDescription>

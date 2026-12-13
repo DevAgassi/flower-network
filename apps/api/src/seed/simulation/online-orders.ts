@@ -1,4 +1,4 @@
-import { exactLocale } from '@flower/i18n';
+import { exactLocale, roundCash } from '@flower/i18n';
 import { asc, eq, inArray } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import {
@@ -883,7 +883,8 @@ export async function runOnlinePreparation(
 
 /**
  * The online events inside a store's sales window (`runSales` executes them
- * with the counter sales in time order): the pickup handover by a florist
+ * with the counter sales in time order; `cashRoundingStep` is the store's
+ * open shift's): the pickup handover by a florist
  * (an `in_store` order pays the whole amount at the counter, in cash or by
  * card, inside the open shift), the courier dispatch 20 minutes before the
  * slot (the goods leave: stock is sold) and the delivery inside the slot.
@@ -893,6 +894,7 @@ export function onlineTimeline(
   ctx: SimContext,
   day: DayInfo,
   store: SeedStore,
+  cashRoundingStep: number | null,
 ): TimelineEvent[] {
   const { services } = ctx;
   const events: TimelineEvent[] = [];
@@ -902,12 +904,24 @@ export function onlineTimeline(
     const { flow } = order;
     if (order.method === 'pickup') {
       if (!flow.handoverAt) continue;
+      // A cash amount that rounds to 0 is paid by card instead (POS-07).
+      const cash =
+        flow.counterMethod === 'pos_cash' &&
+        roundCash(order.total, cashRoundingStep) > 0n;
       const body = posHandoverRequestSchema.parse(
         order.paymentMethod === 'in_store'
           ? {
               payment: {
-                method: flow.counterMethod,
+                method: cash ? 'pos_cash' : 'pos_card',
                 amount: order.total.toString(),
+                ...(cash
+                  ? {
+                      cashDue: roundCash(
+                        order.total,
+                        cashRoundingStep,
+                      ).toString(),
+                    }
+                  : {}),
               },
             }
           : {},

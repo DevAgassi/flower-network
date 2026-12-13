@@ -108,6 +108,19 @@ export class FiscalDocuments {
     return (await this.registerOf(tx, cashShiftId)) !== null;
   }
 
+  /**
+   * Whether a shift of this store with this cash rounding step can be
+   * fiscalized (POS-07): true when no provider covers the store, or the
+   * provider supports the step.
+   */
+  supportsCashRoundingStep(locationId: string, step: number): boolean {
+    const provider = this.providers.current({
+      register: 'counter',
+      locationId,
+    });
+    return provider === null || provider.supportsCashRoundingStep(step);
+  }
+
   /** `shift_open`; `null` when fiscalization is off. */
   async openShift(
     tx: Transaction,
@@ -193,6 +206,13 @@ export class FiscalDocuments {
       refundId: string | null;
       method: 'cash' | 'card';
       amount: bigint;
+      /**
+       * Signed cash rounding (POS-07), 0 for a card receipt; the drawer moved
+       * `amount + cashRounding`. Lines keep adding up to the exact `amount`.
+       */
+      cashRounding: bigint;
+      /** The cash shift's rounding step, null when cash is not rounded. */
+      cashRoundingStep: number | null;
       lines: readonly ReceiptLine[];
       userId: string;
     },
@@ -208,9 +228,15 @@ export class FiscalDocuments {
     }
     const register = await this.registerOf(tx, input.cashShiftId);
     if (!register) return null;
+    if (input.method === 'card' && input.cashRounding !== 0n) {
+      throw new Error('A card receipt has no cash rounding');
+    }
     const payload: FiscalPayload = {
       orderNumber: input.orderNumber,
       lines: toStoredLines(input.lines),
+      ...(input.method === 'cash' && input.cashRoundingStep !== null
+        ? { cashRoundingStep: input.cashRoundingStep }
+        : {}),
     };
     return this.insert(tx, {
       ...register,
@@ -219,6 +245,7 @@ export class FiscalDocuments {
       kind: input.kind,
       method: input.method,
       amount: input.amount,
+      cashRounding: input.cashRounding,
       payload,
       orderId: input.orderId,
       paymentId: input.paymentId,

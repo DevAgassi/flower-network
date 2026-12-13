@@ -465,6 +465,7 @@ describe('POS order queue and feed (e2e)', () => {
           lines: [{ variantId, qty: 1 }],
           paymentMethod: 'pos_cash',
           expectedTotal: PRICE,
+          expectedCashDue: PRICE,
         })
         .expect(201);
       const { body } = await queue('florist', STORE_C).expect(200);
@@ -527,6 +528,7 @@ describe('POS order queue and feed (e2e)', () => {
           lines: [{ variantId, qty: 1 }],
           paymentMethod: 'pos_cash',
           expectedTotal: PRICE,
+          expectedCashDue: PRICE,
         })
         .expect(201);
       expect(added()).toHaveLength(before);

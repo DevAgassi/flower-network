@@ -27,6 +27,7 @@ Table `refunds`:
 - `reason`: enum `refund_reason`: `return`, `order_cancelled`, `overpayment`, `compensation`.
 - `note?`: up to 500 characters.
 - `state`: enum `refund_state`: `pending` (default), `completed`, `failed`.
+- `cash_rounding`: signed `bigint`, default 0; the rounding of a cash refund at the counter (POS-07): the drawer paid out `amount + cash_rounding`. `amount` stays exact. No CHECK; the `cash_rounding_matches_shift_step` invariant guards it.
 - `provider`: `payments.provider` of the payment, copied (`pos` for a counter payment).
 - `provider_ref?`: the provider's id of the refund.
 - `failure_reason?`: the provider's text, or the resolver's note.
@@ -96,7 +97,7 @@ One transaction, no provider call:
 
 1. Lock the store's open cash shift `FOR UPDATE` through `CounterRefundDrawer` (`409 shift_not_open` when there is none).
 2. Lock the order, look up the key, validate.
-3. A `pos_cash` refund above the shift's expected cash is `409 insufficient_cash` with `expectedCash`.
+3. A `pos_cash` refund is paid out rounded to the open shift's cash rounding step (`roundCash`, [Cash rounding](../pos/cash-shifts.md#cash-rounding-pos-07)); a payout of 0 is `409 cash_rounds_to_zero`, a payout above the shift's expected cash is `409 insufficient_cash` with `expectedCash`. The refund keeps the exact `amount` and stores `cash_rounding = payout - amount` (a refund of 61.73 pays out 61.50 with step 50). Card refunds are never rounded.
 4. Insert the refund `completed`, write `state_changes`, write the `refund` cash operation (method `cash` for `pos_cash`, `card` for `pos_card`), call `recordRefund`.
 
 `pos` registers the implementation in [`CounterRefundDrawer`](../../../apps/api/src/payments/counter-refund-drawer.ts) (the `OrderPaymentTotals` pattern: `pos` imports `payments`, not the other way round). A card refund is made on the shop's bank terminal; the app only records it.
@@ -131,7 +132,7 @@ Header `Idempotency-Key` (a UUID, required). The key is looked up **twice**: onc
 
 Tag `refunds`. Code: [`refunds.controller.ts`](../../../apps/api/src/payments/refunds.controller.ts), [`refunds.contract.ts`](../../../apps/api/src/payments/refunds.contract.ts). Money fields are strings of minor units.
 
-- `POST /orders/{number}/refunds`: permission `payments:refund` (owner, admin). Header `Idempotency-Key`. Body: `paymentId`, `amount`, `reason`, `returnId?`, `note?`. `201` the refund. `400` missing key, unknown payment or return, a return missing or given for the wrong reason, a missing note for `compensation`. `401`, `403` no permission or the store is not the user's. `404` unknown order. `409` codes: `refund_limit_exceeded` (`refundable`), `order_not_refundable`, `payment_not_refundable`, `return_not_received`, `refund_unavailable`, `shift_not_open`, `insufficient_cash` (`expectedCash`), `idempotency_key_reused`. `502` `refund_outcome_unknown` (`refundId`).
+- `POST /orders/{number}/refunds`: permission `payments:refund` (owner, admin). Header `Idempotency-Key`. Body: `paymentId`, `amount`, `reason`, `returnId?`, `note?`. `201` the refund. `400` missing key, unknown payment or return, a return missing or given for the wrong reason, a missing note for `compensation`. `401`, `403` no permission or the store is not the user's. `404` unknown order. `409` codes: `refund_limit_exceeded` (`refundable`), `order_not_refundable`, `payment_not_refundable`, `return_not_received`, `refund_unavailable`, `shift_not_open`, `insufficient_cash` (`expectedCash`), `cash_rounds_to_zero`, `idempotency_key_reused`. The response `Refund` carries `cashRounding` (0 for card and online refunds); the admin tells the cashier how much to pay out. `502` `refund_outcome_unknown` (`refundId`).
 - `GET /orders/{number}/refunds`: `orders:read`. The order's refunds, oldest first, and its payments with `refunded`, `refundable` and `limits` per reason (null when the reason is not allowed now). `400`, `401`, `403`, `404`.
 - `GET /refunds`: `orders:read`. Cursor page, newest first, limited to the user's stores. Query: `limit`, `cursor`, `state`, `locationId`, `orderNumber`, `returnId`. `403` for a store that is not the user's.
 - `GET /refunds/{id}`: `orders:read`. `400`, `401`, `403`, `404`.

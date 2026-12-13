@@ -5,5 +5,6 @@
  * `@flower/i18n/catalog`.
  */
 export * from './money.js';
+export * from './cash-rounding.js';
 export * from './locales.js';
 export * from './messages.js';

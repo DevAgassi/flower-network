@@ -35,7 +35,7 @@ sequenceDiagram
 3. `OrdersService.findPosSale(tx, key)`: a sale with this key exists, so it is returned (`201`, same body, whatever the repeat's body says). Made at another store: `409`.
 4. The store is checked active (`404` for a warehouse or unknown id, before any shift check), then `CashShifts.lockOpenShift` takes the store's open shift `FOR SHARE`: none is `409 shift_not_open` ([Cash shifts](cash-shifts.md#locking)).
 5. `OrdersService.createPosSale`: the order, its lines, the stock reserved and the pickup shipment ([Orders](../orders/orders.md#counter-sales-pos)).
-6. The computed total is compared with `expectedTotal`.
+6. The computed total is compared with `expectedTotal`; for cash, the total rounded to the shift's step is compared with `expectedCashDue` ([Cash rounding](cash-shifts.md#cash-rounding-pos-07)), and a cash due of 0 is refused.
 7. `PaymentsService.recordCounterPayment`: the payment for the whole total ([Payments](../payments/payments.md#counter-payments)), then `CashShifts.recordPayment` writes its `payment` operation in the shift.
 8. `OrderTransitions.changeState(…, 'sell')`: the order becomes `completed`, the shipment `delivered` (event `hand_over`), the reservations are consumed with movement type `sale_pos` and the FIFO cost is written to the lines. The actor of every `state_changes` row is the cashier.
 
@@ -51,21 +51,22 @@ What the storefront sells: variants that `CatalogService.storefrontVisible` acce
 - **Lines:** `lines` is optional (default `[]`), up to 100, `qty` 1 to 1000, no variant twice (`400`). `bouquets` (default `[]`) are custom bouquets, see [Custom bouquet](#custom-bouquet). The ticket needs at least one line or bouquet, and lines + bouquets are at most 100 (`400`).
 - **Permission:** `pos:sell` (owner, admin, florist; not courier), see [roles](../identity/roles.md).
 - **Open shift:** the store must have one, for cash and for card. An idempotent repeat of a sale is returned before the shift check, also after the shift closed.
-- **Payment:** `pos_cash` or `pos_card`, always the whole total. No split payment. The change of a cash sale is shown on the screen only and is not stored.
+- **Payment:** `pos_cash` or `pos_card`, always the whole total. No split payment. The change of a cash sale is shown on the screen only and is not stored. A cash payment keeps the exact total in `amount`; the signed rounding to the open shift's step is stored beside it (`cashRounding`) and in the cash operation, and the drawer gets `amount + cashRounding`.
 - **No contact:** the order has `contact: null`; the notifier sends nothing for `sell`.
 - **`expectedTotal`** (minor units, required): the total shown to the customer. A different computed total (a price changed meanwhile) is `409` with code `pos_total_changed` and the new `total`; the transaction rolls back and nothing is written. The customer never pays a different amount than shown.
+- **`expectedCashDue`** (minor units, required for `pos_cash`, forbidden for `pos_card`, else `400`): the cash due shown, the total rounded to the shift's step (the total itself when the shift has no step). A different value is `409 pos_total_changed`, nothing is written. A cash due that rounds to 0 is `409 cash_rounds_to_zero`: take the card.
 - **Idempotency key** (rule §8.7): header `Idempotency-Key`, a UUID, required (`400` when missing or malformed). Stored in `orders.pos_sale_key`. The screen makes a new key per ticket and keeps it across retries of that ticket.
 
 ## API
 
 Tag `pos`, both routes need `pos:sell` (shift routes: [Cash shifts](cash-shifts.md#api)) (`401` without a session).
 
-| Method | Path                                   | What                                                                                                                                                                                                                                                                          |
-| ------ | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST` | `/pos/sales`                           | header `Idempotency-Key`; body `{ locationId, lines?: [{ variantId, qty }], bouquets?: [{ name, qty, components: [{ variantId, qty }] }], paymentMethod, expectedTotal }` → `201` the staff order view (channel `pos`) plus `payment`; `400`, `403`, `404`, `409` (see below) |
-| `GET`  | `/pos/locations/{locationId}/products` | query `q?`, `kitType?` (`none` \| `stocked` \| `made_to_order`), `limit?`, `cursor?` → cursor page of `{ variantId, productName, label, sku, unitPrice, kitType, availableQty }`; `400`, `403`, `404` (not an active store)                                                   |
+| Method | Path                                   | What                                                                                                                                                                                                                                                                                            |
+| ------ | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST` | `/pos/sales`                           | header `Idempotency-Key`; body `{ locationId, lines?: [{ variantId, qty }], bouquets?: [{ name, qty, components: [{ variantId, qty }] }], paymentMethod, expectedTotal, expectedCashDue? }` → `201` the staff order view (channel `pos`) plus `payment`; `400`, `403`, `404`, `409` (see below) |
+| `GET`  | `/pos/locations/{locationId}/products` | query `q?`, `kitType?` (`none` \| `stocked` \| `made_to_order`), `limit?`, `cursor?` → cursor page of `{ variantId, productName, label, sku, unitPrice, kitType, availableQty }`; `400`, `403`, `404` (not an active store)                                                                     |
 
-`409` of `POST /pos/sales`: `insufficient_stock` (the ledger body), items or bouquet components not for sale (a kit, hidden or unpriced), `pos_total_changed` (with `total`), the key was used at another store, `shift_not_open` (the store has no open shift, or it closed while the sale waited).
+`409` of `POST /pos/sales`: `insufficient_stock` (the ledger body), items or bouquet components not for sale (a kit, hidden or unpriced), `pos_total_changed` (with `total` and `cashDue`, also when only the cash due differs), `cash_rounds_to_zero`, the key was used at another store, `shift_not_open` (the store has no open shift, or it closed while the sale waited).
 
 `GET /orders` and `GET /orders/{number}` list and show POS sales (`channel: 'pos'`).
 

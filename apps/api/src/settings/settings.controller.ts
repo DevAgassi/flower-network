@@ -68,6 +68,7 @@ function toDto(s: SettingsView): SettingsDto {
     country: s.country,
     timeZone: s.timeZone,
     defaultLocale: s.defaultLocale,
+    cashRoundingStep: s.cashRoundingStep,
     configuredAt: s.configuredAt?.toISOString() ?? null,
     currencyLocked: s.currencyLocked,
   };

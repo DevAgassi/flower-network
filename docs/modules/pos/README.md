@@ -38,6 +38,7 @@ Tests: [`pos.contract.spec.ts`](../../../apps/api/src/pos/pos.contract.spec.ts),
 
 - `cash_shifts`: one cash drawer period of a store (opening cash, who opened and closed it, expected and counted cash at close); at most one open shift per store. Details: [Cash shifts](cash-shifts.md).
 - `cash_operations`: every cash movement of a shift: `payment` (one per counter payment), `cash_in`, `cash_out`. Shift totals are computed from these two tables only.
+- Cash at the counter is rounded to the smallest coin in use (POS-07, 50 kopecks since 2025-10-01): each shift copies the network's `cashRoundingStep`, a cash payment or refund keeps its exact amount and stores a signed `cash_rounding`, the expected cash and the Z-report include it, and the admin shows the cash due and the rounding. See [Cash shifts](cash-shifts.md#cash-rounding-pos-07).
 - A counter sale has no table of its own: it is a row of `orders` with channel `pos`, see [Quick sale](quick-sale.md).
 
 ## How it fits together

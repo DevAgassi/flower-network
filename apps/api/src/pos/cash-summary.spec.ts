@@ -10,8 +10,22 @@ describe('expectedCash', () => {
       cardRefunds: { count: 1, amount: 70n },
       cashIn: 100n,
       cashOut: 150n,
+      cashPaymentsRounding: 0n,
+      cashRefundsRounding: 0n,
     };
     expect(expectedCash(500n, totals)).toBe(710n);
+  });
+
+  it('adds the rounding of cash payments and subtracts the rounding of cash refunds', () => {
+    const totals = {
+      ...emptyTotals(),
+      cashPayments: { count: 1, amount: 12345n },
+      cashPaymentsRounding: 5n,
+      cashRefunds: { count: 1, amount: 6173n },
+      cashRefundsRounding: -23n,
+    };
+    // 500 + (12345 + 5) - (6173 - 23)
+    expect(expectedCash(500n, totals)).toBe(6700n);
   });
 
   it('is the opening cash for a shift without operations', () => {

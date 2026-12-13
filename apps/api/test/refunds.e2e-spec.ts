@@ -251,6 +251,7 @@ describe('Refunds (e2e)', () => {
         lines: [{ variantId: v.id, qty: 1 }],
         paymentMethod,
         expectedTotal: price,
+        ...(paymentMethod === 'pos_cash' ? { expectedCashDue: price } : {}),
       })
       .expect(201);
     return orderOf(body.number);

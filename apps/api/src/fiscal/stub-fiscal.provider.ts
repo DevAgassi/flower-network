@@ -21,6 +21,11 @@ export class StubFiscalProvider implements FiscalProvider {
     return true;
   }
 
+  /** Any step: the stub keeps the rounding on the document row. */
+  supportsCashRoundingStep(): boolean {
+    return true;
+  }
+
   async register(document: FiscalDocumentInput): Promise<FiscalRegistration> {
     return {
       fiscalNumber: `STUB-${document.documentId}`,

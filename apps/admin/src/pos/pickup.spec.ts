@@ -38,20 +38,33 @@ describe('outstandingOf', () => {
 
 describe('handoverPayload', () => {
   it('carries the whole outstanding amount for an unpaid order', () => {
-    expect(handoverPayload(12500n, 'pos_card')).toEqual({
+    expect(handoverPayload(12500n, 'pos_card', 12500n)).toEqual({
       payment: { method: 'pos_card', amount: '12500' },
     });
   });
+  it('carries the cash due for cash only', () => {
+    expect(handoverPayload(12345n, 'pos_cash', 12350n)).toEqual({
+      payment: { method: 'pos_cash', amount: '12345', cashDue: '12350' },
+    });
+    expect(handoverPayload(12345n, 'pos_card', 12350n)).toEqual({
+      payment: { method: 'pos_card', amount: '12345' },
+    });
+  });
   it('carries no payment for a paid order', () => {
-    expect(handoverPayload(0n, 'pos_cash')).toEqual({});
+    expect(handoverPayload(0n, 'pos_cash', 0n)).toEqual({});
   });
 });
 
 describe('classifyHandover', () => {
   it('maps every answer', () => {
     expect(
-      classifyHandover({ ok: false, error: 'totalChanged', total: '9' }),
-    ).toEqual({ kind: 'totalChanged', total: '9' });
+      classifyHandover({
+        ok: false,
+        error: 'totalChanged',
+        total: '9',
+        cashDue: '10',
+      }),
+    ).toEqual({ kind: 'totalChanged', total: '9', cashDue: '10' });
     expect(classifyHandover({ ok: false, error: 'notReady' })).toEqual({
       kind: 'stale',
       reason: 'notReady',

@@ -31,15 +31,24 @@ export function outstandingOf(order: {
 
 /**
  * The body of the handover: an unpaid order carries the whole outstanding
- * amount shown, a paid one carries no payment.
+ * amount shown (and the cash due shown, for cash), a paid one carries no payment.
  */
 export function handoverPayload(
   outstanding: bigint,
   method: PaymentMethod,
-): { payment?: { method: PaymentMethod; amount: string } } {
-  return outstanding > 0n
-    ? { payment: { method, amount: outstanding.toString() } }
-    : {};
+  cashDue: bigint,
+): {
+  payment?: { method: PaymentMethod; amount: string; cashDue?: string };
+} {
+  if (outstanding <= 0n) return {};
+  return {
+    payment: {
+      method,
+      amount: outstanding.toString(),
+      // The cash due is sent for cash only.
+      ...(method === 'pos_cash' ? { cashDue: cashDue.toString() } : {}),
+    },
+  };
 }
 
 /** What the confirmation panel shows after a handover. */
@@ -47,6 +56,8 @@ export interface HandoverReceipt {
   number: string;
   /** Minor units paid at the counter; null when the order was paid online. */
   paid: string | null;
+  /** Minor units taken in cash (the amount rounded to the shift's step); null unless paid in cash. */
+  cashDue: string | null;
   method: PaymentMethod | null;
   change: Change;
 }
@@ -54,7 +65,7 @@ export interface HandoverReceipt {
 export type HandoverOutcome =
   | { kind: 'done' }
   /** Nothing written: reload the order, show the new outstanding amount (minor units). */
-  | { kind: 'totalChanged'; total: string }
+  | { kind: 'totalChanged'; total: string; cashDue: string }
   /** Nothing written: the order is not what the screen showed; reload order and list. */
   | { kind: 'stale'; reason: 'notReady' | 'paymentRequired' | 'alreadyPaid' }
   | { kind: 'shiftNotOpen' }
@@ -68,6 +79,7 @@ export function classifyHandover(result: HandoverResult): HandoverOutcome {
       return {
         kind: 'totalChanged',
         total: (result as { total: string }).total,
+        cashDue: (result as { cashDue: string }).cashDue,
       };
     case 'notReady':
     case 'paymentRequired':

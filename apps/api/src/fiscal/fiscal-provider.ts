@@ -24,6 +24,11 @@ export interface FiscalProvider {
    * have is not fiscalized: nothing is recorded for it, as with `none`.
    */
   covers(register: FiscalRegisterRef): boolean;
+  /**
+   * Whether the provider can register cash receipts rounded to `step` (POS-07,
+   * minor units). A cash shift whose step it does not support cannot open.
+   */
+  supportsCashRoundingStep(step: number): boolean;
   register(document: FiscalDocumentInput): Promise<FiscalRegistration>;
 }
 
@@ -86,6 +91,13 @@ export type FiscalReceipt = FiscalDocumentBase & {
   method: 'cash' | 'card';
   /** Minor units, > 0; the sum of the lines' amounts. */
   amount: bigint;
+  /**
+   * Signed cash rounding (POS-07): the drawer moved `amount + cashRounding`.
+   * 0 for a card receipt and online.
+   */
+  cashRounding: bigint;
+  /** The shift's cash rounding step; null when cash is not rounded, and online. */
+  cashRoundingStep: number | null;
   /** The order number shown on the receipt. */
   orderNumber: string;
   lines: readonly ReceiptLine[];

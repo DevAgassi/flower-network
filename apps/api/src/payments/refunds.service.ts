@@ -8,6 +8,7 @@ import {
   NotFoundException,
   type OnModuleInit,
 } from '@nestjs/common';
+import { roundCash } from '@flower/i18n';
 import { Counter, Registry } from '@prometheus-io/client';
 import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import {
@@ -52,6 +53,8 @@ export const REFUND_OUTCOME_UNKNOWN = 'refund_outcome_unknown';
 export const RETURN_NOT_RECEIVED = 'return_not_received';
 export const IDEMPOTENCY_KEY_REUSED = 'idempotency_key_reused';
 export const INSUFFICIENT_CASH = 'insufficient_cash';
+/** A cash amount that rounds to 0 at the counter (POS-07): take the card. */
+export const CASH_ROUNDS_TO_ZERO = 'cash_rounds_to_zero';
 export const PAYMENT_NOT_REFUNDABLE = 'payment_not_refundable';
 
 const MAX_TEXT = 500;
@@ -236,7 +239,9 @@ export class RefundsService implements OnModuleInit {
   /**
    * A counter payment goes back at the counter: one transaction, the store's
    * shift first (`409 shift_not_open`), then the order, the idempotency
-   * lookup, the validation and the cash check, then the completed refund, its
+   * lookup, the validation and the cash check (a cash payout is rounded to the
+   * shift's step; `409 cash_rounds_to_zero`, `409 insufficient_cash` against
+   * the payout), then the completed refund, its
    * cash operation and the order's update.
    */
   private async createCounter(
@@ -253,16 +258,30 @@ export class RefundsService implements OnModuleInit {
       if (replay) return { refund: replay, fresh: false };
       const current = await this.freshPayment(tx, payment.id);
       await this.validate(tx, locked, current, input);
-      if (payment.method === 'pos_cash' && input.amount > shift.expectedCash) {
+      // Cash goes back rounded to the open shift's step (POS-07): the drawer
+      // pays out `payout`, the refund keeps the exact amount.
+      const cash = payment.method === 'pos_cash';
+      const payout = cash
+        ? roundCash(input.amount, shift.cashRoundingStep)
+        : input.amount;
+      if (cash && payout === 0n) {
+        conflict(
+          CASH_ROUNDS_TO_ZERO,
+          'The refund rounds to 0 in cash: refund a larger amount',
+        );
+      }
+      if (cash && payout > shift.expectedCash) {
         conflict(
           INSUFFICIENT_CASH,
           'The refund is larger than the expected cash in the drawer',
           { expectedCash: shift.expectedCash.toString() },
         );
       }
+      const cashRounding = payout - input.amount;
       const row = await this.insert(tx, user, locked, current, key, input, {
         state: 'completed',
         settledAt: new Date(),
+        cashRounding,
       });
       await this.stateChanges.record(tx, {
         orderId: locked.id,
@@ -280,8 +299,9 @@ export class RefundsService implements OnModuleInit {
         paymentId: payment.id,
         returnAuthorizationId: row.returnAuthorizationId,
         orderId: locked.id,
-        method: payment.method === 'pos_cash' ? 'cash' : 'card',
+        method: cash ? 'cash' : 'card',
         amount: row.amount,
+        cashRounding,
         userId: user.id,
       });
       await this.transitions.recordRefund(tx, locked.id, user.id);
@@ -710,7 +730,12 @@ export class RefundsService implements OnModuleInit {
     payment: PaymentRow,
     key: string,
     input: NewRefund,
-    settlement: { state: 'pending' | 'completed'; settledAt: Date | null },
+    settlement: {
+      state: 'pending' | 'completed';
+      settledAt: Date | null;
+      /** Signed cash rounding of a counter cash refund (POS-07); default 0. */
+      cashRounding?: bigint;
+    },
   ): Promise<RefundRow> {
     try {
       const [row] = await tx
@@ -721,6 +746,7 @@ export class RefundsService implements OnModuleInit {
           paymentId: payment.id,
           returnAuthorizationId: input.returnId ?? null,
           amount: input.amount,
+          cashRounding: settlement.cashRounding ?? 0n,
           reason: input.reason,
           note: input.note ?? null,
           state: settlement.state,

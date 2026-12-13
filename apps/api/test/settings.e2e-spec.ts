@@ -23,6 +23,7 @@ interface SettingsBody {
   country: string;
   timeZone: string;
   defaultLocale: string | null;
+  cashRoundingStep: number | null;
   configuredAt: string | null;
   currencyLocked: boolean;
 }
@@ -83,6 +84,7 @@ describe('Network settings (e2e)', () => {
       country: 'UA',
       timeZone: 'Europe/Kyiv',
       defaultLocale: null,
+      cashRoundingStep: null,
       configuredAt: null,
       currencyLocked: false,
     });
@@ -125,6 +127,42 @@ describe('Network settings (e2e)', () => {
     expect(body).toMatchObject({
       defaultLocale: null,
       configuredAt: before.configuredAt,
+    });
+  });
+
+  it('checks the cash rounding step against the currency', async () => {
+    // GBP is the currency here (set above): 50 divides 100 minor units.
+    const { body } = await as('owner')
+      .patch('/settings', { cashRoundingStep: 50 })
+      .expect(200);
+    expect(body).toMatchObject({ currency: 'GBP', cashRoundingStep: 50 });
+    expect(await publicRead()).toMatchObject({ cashRoundingStep: 50 });
+
+    // Not a divisor of one major unit, or not above 1.
+    for (const step of [30, 1, 0, -50, 150, 1.5]) {
+      await as('owner')
+        .patch('/settings', { cashRoundingStep: step })
+        .expect(400);
+    }
+    expect(await publicRead()).toMatchObject({ cashRoundingStep: 50 });
+
+    // A currency change that leaves the stored step invalid is refused.
+    await as('owner').patch('/settings', { currency: 'JPY' }).expect(400);
+    expect(await publicRead()).toMatchObject({
+      currency: 'GBP',
+      cashRoundingStep: 50,
+    });
+    // A currency without minor units takes no step; clearing it in the same request works.
+    await as('owner')
+      .patch('/settings', { currency: 'JPY', cashRoundingStep: null })
+      .expect(200);
+    await as('owner').patch('/settings', { cashRoundingStep: 50 }).expect(400);
+    const restored = await as('owner')
+      .patch('/settings', { currency: 'GBP' })
+      .expect(200);
+    expect(restored.body).toMatchObject({
+      currency: 'GBP',
+      cashRoundingStep: null,
     });
   });
 

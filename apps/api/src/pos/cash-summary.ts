@@ -8,6 +8,10 @@ export interface ShiftTotals {
   cardRefunds: { count: number; amount: bigint };
   cashIn: bigint;
   cashOut: bigint;
+  /** Sum of the signed `cash_rounding` of the cash payments (POS-07). */
+  cashPaymentsRounding: bigint;
+  /** Sum of the signed `cash_rounding` of the cash refunds (POS-07). */
+  cashRefundsRounding: bigint;
 }
 
 /** A shift without operations. */
@@ -19,21 +23,26 @@ export function emptyTotals(): ShiftTotals {
     cardRefunds: { count: 0, amount: 0n },
     cashIn: 0n,
     cashOut: 0n,
+    cashPaymentsRounding: 0n,
+    cashRefundsRounding: 0n,
   };
 }
 
 /**
- * What should be in the drawer: opening cash + cash payments + cash in -
- * cash out - cash refunds. Card payments and card refunds do not touch the
- * drawer.
+ * What should be in the drawer: opening cash + cash payments + their rounding
+ * + cash in - cash out - cash refunds - their rounding (POS-07: the drawer
+ * moves `amount + cash_rounding` for each cash payment and refund). Card
+ * payments and card refunds do not touch the drawer.
  */
 export function expectedCash(opening: bigint, totals: ShiftTotals): bigint {
   return (
     opening +
     totals.cashPayments.amount +
+    totals.cashPaymentsRounding +
     totals.cashIn -
     totals.cashOut -
-    totals.cashRefunds.amount
+    totals.cashRefunds.amount -
+    totals.cashRefundsRounding
   );
 }
 

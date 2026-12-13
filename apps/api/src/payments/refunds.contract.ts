@@ -88,6 +88,10 @@ export const refundSchema = z
       description: 'Provider of the payment; `pos` for a counter payment',
     }),
     amount: moneyAmount,
+    cashRounding: moneyAmount.meta({
+      description:
+        'Signed cash rounding of a cash refund at the counter, minor units: the drawer paid out amount + cashRounding. 0 for card and online refunds',
+    }),
     reason: refundReasonSchema,
     note: z.string().nullable(),
     state: refundStateSchema,

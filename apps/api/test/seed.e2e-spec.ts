@@ -521,6 +521,19 @@ describe('Seed generator (e2e)', () => {
       ).toContain('pos_refunds_have_cash_operation');
     });
 
+    it('a cash payment whose rounding does not match the shift step', async () => {
+      expect(
+        await violatedBy(sql`
+          update cash_operations set cash_rounding = cash_rounding + 1
+          where id = (
+            select c.id from cash_operations c
+            join cash_shifts s on s.id = c.shift_id
+            where c.kind::text = 'payment' and c.method = 'cash'
+              and s.cash_rounding_step is not null limit 1)
+        `),
+      ).toContain('cash_rounding_matches_shift_step');
+    });
+
     it('a cash refund that takes the expected cash of a shift below zero', async () => {
       expect(
         await violatedBy(sql`

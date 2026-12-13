@@ -98,6 +98,27 @@ export const posSaleRequestSchema = z
       description:
         'The total the cashier showed the customer, minor units; the sale is refused (`pos_total_changed`) when the computed total differs',
     }),
+    expectedCashDue: moneyInput.optional().meta({
+      description:
+        "The cash due the cashier showed: the total rounded to the open shift's cash rounding step (equal to the total without a step), minor units. Required for `pos_cash`, forbidden for `pos_card`; a different cash due is refused (`pos_total_changed`)",
+    }),
+  })
+  .superRefine((v, ctx) => {
+    const cash = v.paymentMethod === 'pos_cash';
+    if (cash && v.expectedCashDue === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['expectedCashDue'],
+        message: 'expectedCashDue is required for a cash sale',
+      });
+    }
+    if (!cash && v.expectedCashDue !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['expectedCashDue'],
+        message: 'expectedCashDue is only for a cash sale',
+      });
+    }
   })
   .refine(
     (v) => new Set(v.lines.map((l) => l.variantId)).size === v.lines.length,
@@ -266,9 +287,17 @@ export const cashShiftSummarySchema = z
     cardRefunds: countAmountSchema,
     cashIn: moneyAmount,
     cashOut: moneyAmount,
+    cashPaymentsRounding: moneyAmount.meta({
+      description:
+        'Sum of the signed cash rounding of the cash payments, minor units',
+    }),
+    cashRefundsRounding: moneyAmount.meta({
+      description:
+        'Sum of the signed cash rounding of the cash refunds, minor units',
+    }),
     expectedCash: moneyAmount.meta({
       description:
-        'Opening cash + cash payments + cash in - cash out - cash refunds: live while open, the stored value once closed',
+        'Opening cash + cash payments + their rounding + cash in - cash out - cash refunds - their rounding: live while open, the stored value once closed',
     }),
     difference: moneyAmount.nullable().meta({
       description: 'Counted - expected (negative: a shortage); null while open',
@@ -284,6 +313,10 @@ export const cashShiftSchema = z
     openedAt: z.iso.datetime(),
     openedBy: staffRefSchema,
     openingCash: moneyAmount,
+    cashRoundingStep: z.number().int().nullable().meta({
+      description:
+        'Cash rounding step in minor units copied from the settings when the shift opened; null = cash is not rounded in this shift',
+    }),
     closedAt: z.iso.datetime().nullable(),
     closedBy: staffRefSchema.nullable(),
     countedCash: moneyAmount.nullable(),
@@ -317,6 +350,10 @@ export const cashOperationSchema = z
     kind: cashOperationKindSchema,
     method: cashOperationMethodSchema,
     amount: moneyAmount,
+    cashRounding: moneyAmount.meta({
+      description:
+        'Signed cash rounding of a cash payment or refund, minor units: the drawer moved amount + cashRounding. 0 otherwise',
+    }),
     reason: z.string().nullable(),
     orderId: z.uuid().nullable(),
     orderNumber: z.string().nullable().meta({
@@ -458,6 +495,27 @@ export const posHandoverRequestSchema = z
             description:
               'The outstanding amount the cashier showed, minor units; a different outstanding amount is refused (`pos_total_changed`)',
           }),
+        cashDue: moneyInput.optional().meta({
+          description:
+            "The cash due the cashier showed: the outstanding amount rounded to the open shift's cash rounding step, minor units. Required for `pos_cash`, forbidden for `pos_card`; a different cash due is refused (`pos_total_changed`)",
+        }),
+      })
+      .superRefine((v, ctx) => {
+        const cash = v.method === 'pos_cash';
+        if (cash && v.cashDue === undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['cashDue'],
+            message: 'cashDue is required for a cash payment',
+          });
+        }
+        if (!cash && v.cashDue !== undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['cashDue'],
+            message: 'cashDue is only for a cash payment',
+          });
+        }
       })
       .optional()
       .meta({

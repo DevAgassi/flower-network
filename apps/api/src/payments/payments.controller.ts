@@ -184,6 +184,7 @@ export function toStaffPayment(p: PaymentRow) {
     ...toGuestPayment(p),
     provider: p.provider,
     providerRef: p.providerRef,
+    cashRounding: toMoney(p.cashRounding),
   };
 }
 

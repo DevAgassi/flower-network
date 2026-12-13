@@ -29,8 +29,13 @@ import { LocationsService } from '../locations/locations.service.js';
 import { toPage } from '../openapi/pagination.contract.js';
 import { OrderReceiptLines } from '../orders/order-receipt-lines.service.js';
 import { OrdersService } from '../orders/orders.service.js';
-import { CounterRefundDrawer } from '../payments/counter-refund-drawer.js';
+import { CASH_ROUNDS_TO_ZERO } from '../payments/refunds.service.js';
+import {
+  CounterRefundDrawer,
+  type LockedShift,
+} from '../payments/counter-refund-drawer.js';
 import { MoneySourceRegistry } from '../settings/money-source.registry.js';
+import { SettingsService } from '../settings/settings.service.js';
 import {
   cashDifference,
   emptyTotals,
@@ -51,6 +56,8 @@ export const SHIFT_NOT_OPEN = 'shift_not_open';
 export const SHIFT_ALREADY_OPEN = 'shift_already_open';
 export const SHIFT_CLOSED = 'shift_closed';
 export const INSUFFICIENT_CASH = 'insufficient_cash';
+export { CASH_ROUNDS_TO_ZERO };
+export const CASH_ROUNDING_UNSUPPORTED = 'cash_rounding_unsupported';
 
 const UNKNOWN_NAME = 'Unknown';
 
@@ -134,6 +141,7 @@ export class CashShifts implements OnModuleInit {
     private readonly refundDrawer: CounterRefundDrawer,
     private readonly fiscal: FiscalDocuments,
     private readonly receiptLines: OrderReceiptLines,
+    private readonly settings: SettingsService,
   ) {}
 
   onModuleInit(): void {
@@ -188,7 +196,10 @@ export class CashShifts implements OnModuleInit {
   /**
    * Opens the shift of a store with the counted opening cash. `403`, `404`
    * (not an active store), `409 shift_already_open` (with the open shift's
-   * id): the unique index decides when two opens race.
+   * id): the unique index decides when two opens race. The shift copies the
+   * cash rounding step of the settings and keeps it; `409
+   * cash_rounding_unsupported` when the fiscal provider cannot register that
+   * step.
    */
   async open(
     user: AuthenticatedUser,
@@ -198,9 +209,25 @@ export class CashShifts implements OnModuleInit {
     await this.assertActiveStore(user, locationId);
     try {
       const row = await this.db.transaction(async (tx) => {
+        const { cashRoundingStep } = await this.settings.read(tx);
+        if (
+          cashRoundingStep !== null &&
+          !this.fiscal.supportsCashRoundingStep(locationId, cashRoundingStep)
+        ) {
+          conflict(
+            CASH_ROUNDING_UNSUPPORTED,
+            'The fiscal provider cannot register cash rounded to the configured step: change the cash rounding step in the settings',
+            { cashRoundingStep },
+          );
+        }
         const [created] = await tx
           .insert(cashShifts)
-          .values({ locationId, openedBy: user.id, openingCash })
+          .values({
+            locationId,
+            openedBy: user.id,
+            openingCash,
+            cashRoundingStep,
+          })
           .returning();
         await this.fiscal.openShift(tx, {
           locationId,
@@ -417,8 +444,9 @@ export class CashShifts implements OnModuleInit {
 
   /**
    * For a sale: the open shift of the store, locked `FOR SHARE` for the rest
-   * of the transaction. `409 shift_not_open` when there is none, also when a
-   * close committed while the sale waited for the lock.
+   * of the transaction (the row carries the shift's `cashRoundingStep`).
+   * `409 shift_not_open` when there is none, also when a close committed
+   * while the sale waited for the lock.
    */
   async lockOpenShift(
     tx: Transaction,
@@ -452,9 +480,16 @@ export class CashShifts implements OnModuleInit {
       orderId: string;
       method: CashOperationMethod;
       amount: bigint;
+      /** Signed cash rounding (POS-07), 0 for a card payment. */
+      cashRounding: bigint;
+      /** The shift's step, from `lockOpenShift`. */
+      cashRoundingStep: number | null;
       userId: string;
     },
   ): Promise<void> {
+    if (input.method === 'card' && input.cashRounding !== 0n) {
+      throw new Error('A card payment has no cash rounding');
+    }
     const [operation] = await tx
       .insert(cashOperations)
       .values({
@@ -462,6 +497,7 @@ export class CashShifts implements OnModuleInit {
         kind: 'payment' satisfies CashOperationKind,
         method: input.method,
         amount: input.amount,
+        cashRounding: input.cashRounding,
         paymentId: input.paymentId,
         orderId: input.orderId,
         userId: input.userId,
@@ -484,6 +520,8 @@ export class CashShifts implements OnModuleInit {
       refundId: null,
       method: input.method,
       amount: input.amount,
+      cashRounding: input.cashRounding,
+      cashRoundingStep: input.cashRoundingStep,
       lines: allocateReceiptLines(input.amount, sources),
       userId: input.userId,
     });
@@ -497,7 +535,7 @@ export class CashShifts implements OnModuleInit {
   private async lockShiftForRefund(
     tx: Transaction,
     locationId: string,
-  ): Promise<{ shiftId: string; expectedCash: bigint }> {
+  ): Promise<LockedShift> {
     const [shift] = await tx
       .select()
       .from(cashShifts)
@@ -515,6 +553,7 @@ export class CashShifts implements OnModuleInit {
     return {
       shiftId: shift.id,
       expectedCash: expectedCash(shift.openingCash, totals ?? emptyTotals()),
+      cashRoundingStep: shift.cashRoundingStep,
     };
   }
 
@@ -529,9 +568,13 @@ export class CashShifts implements OnModuleInit {
       orderId: string;
       method: CashOperationMethod;
       amount: bigint;
+      cashRounding: bigint;
       userId: string;
     },
   ): Promise<void> {
+    if (input.method === 'card' && input.cashRounding !== 0n) {
+      throw new Error('A card refund has no cash rounding');
+    }
     const [operation] = await tx
       .insert(cashOperations)
       .values({
@@ -539,6 +582,7 @@ export class CashShifts implements OnModuleInit {
         kind: 'refund' satisfies CashOperationKind,
         method: input.method,
         amount: input.amount,
+        cashRounding: input.cashRounding,
         refundId: input.refundId,
         orderId: input.orderId,
         userId: input.userId,
@@ -546,6 +590,10 @@ export class CashShifts implements OnModuleInit {
       })
       .returning({ id: cashOperations.id });
     if (!(await this.fiscal.isFiscalShift(tx, input.shiftId))) return;
+    const [{ cashRoundingStep }] = await tx
+      .select({ cashRoundingStep: cashShifts.cashRoundingStep })
+      .from(cashShifts)
+      .where(eq(cashShifts.id, input.shiftId));
     // A refund for a return lists the returned pieces, any other the order.
     const { orderNumber, sources } = input.returnAuthorizationId
       ? await this.receiptLines.forReturn(tx, input.returnAuthorizationId)
@@ -560,6 +608,8 @@ export class CashShifts implements OnModuleInit {
       refundId: input.refundId,
       method: input.method,
       amount: input.amount,
+      cashRounding: input.cashRounding,
+      cashRoundingStep,
       lines: allocateReceiptLines(input.amount, sources),
       userId: input.userId,
     });
@@ -611,7 +661,7 @@ export class CashShifts implements OnModuleInit {
     shiftIds: string[],
   ): Promise<Map<string, ShiftTotals>> {
     if (!shiftIds.length) return new Map();
-    const { kind, method, amount } = cashOperations;
+    const { kind, method, amount, cashRounding } = cashOperations;
     const rows = await db
       .select({
         shiftId: cashOperations.shiftId,
@@ -625,6 +675,8 @@ export class CashShifts implements OnModuleInit {
         cardRefundAmount: sql<string>`coalesce(sum(${amount}) filter (where ${kind} = 'refund' and ${method} = 'card'), 0)::text`,
         cashIn: sql<string>`coalesce(sum(${amount}) filter (where ${kind} = 'cash_in'), 0)::text`,
         cashOut: sql<string>`coalesce(sum(${amount}) filter (where ${kind} = 'cash_out'), 0)::text`,
+        cashPaymentsRounding: sql<string>`coalesce(sum(${cashRounding}) filter (where ${kind} = 'payment' and ${method} = 'cash'), 0)::text`,
+        cashRefundsRounding: sql<string>`coalesce(sum(${cashRounding}) filter (where ${kind} = 'refund' and ${method} = 'cash'), 0)::text`,
       })
       .from(cashOperations)
       .where(inArray(cashOperations.shiftId, shiftIds))
@@ -645,6 +697,8 @@ export class CashShifts implements OnModuleInit {
           },
           cashIn: BigInt(r.cashIn),
           cashOut: BigInt(r.cashOut),
+          cashPaymentsRounding: BigInt(r.cashPaymentsRounding),
+          cashRefundsRounding: BigInt(r.cashRefundsRounding),
         },
       ]),
     );

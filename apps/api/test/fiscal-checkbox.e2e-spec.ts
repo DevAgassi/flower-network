@@ -20,6 +20,7 @@ import {
   fiscalDocuments,
   fiscalOnlineShifts,
 } from '../src/fiscal/fiscal.schema.js';
+import { settings } from '../src/settings/settings.schema.js';
 import { FakeCheckboxServer } from './fake-checkbox-server.js';
 import { FiscalWorld, type OnlineOrder } from './fiscal-helpers.js';
 
@@ -378,6 +379,95 @@ describe('Checkbox fiscal provider (e2e)', () => {
       expect(storeReceipts().length - before.receipts).toBe(1);
       await world.closeShift('owner', shiftId, '1200').expect(200);
       await drain(shiftId, STORE);
+    });
+  });
+
+  describe('cash rounding (POS-07)', () => {
+    /** Runs `fn` with the network's cash rounding step set, then puts it back. */
+    const withStep = async (step: number | null, fn: () => Promise<void>) => {
+      const before = (await world.http().get('/settings').expect(200)).body
+        .cashRoundingStep as number | null;
+      await world
+        .as('owner')
+        .patch('/settings', { cashRoundingStep: step })
+        .expect(200);
+      try {
+        await fn();
+      } finally {
+        // Straight to the table: a PATCH would leave this run's owner in
+        // `settings.updated_by` and block the cleanup of its user.
+        await db
+          .update(settings)
+          .set({ cashRoundingStep: before, updatedBy: null });
+      }
+    };
+
+    it('sends ROUND_50 and the rounded cash payment, nothing for a card', async () => {
+      await withStep(50, async () => {
+        const before = baseline();
+        const shiftId = await openShift();
+        const flowerA = await world.variant(STORE, '12345');
+        const flowerB = await world.variant(STORE, '12345');
+        await world
+          .sell(
+            'owner',
+            STORE,
+            [{ variantId: flowerA.id, qty: 1 }],
+            '12345',
+            'pos_cash',
+            '12350',
+          )
+          .expect(201);
+        await world
+          .sell(
+            'owner',
+            STORE,
+            [{ variantId: flowerB.id, qty: 1 }],
+            '12345',
+            'pos_card',
+          )
+          .expect(201);
+        await world.closeShift('owner', shiftId, '12350').expect(200);
+        await drain(shiftId, STORE);
+
+        const docs = await world.documentsOf(shiftId);
+        const [cashDoc, cardDoc] = docs.filter((d) => d.kind === 'sale');
+        expect(cashDoc).toMatchObject({
+          state: 'registered',
+          amount: 12345n,
+          cashRounding: 5n,
+        });
+        expect(cardDoc).toMatchObject({
+          state: 'registered',
+          cashRounding: 0n,
+        });
+        const receipts = new Map(storeReceipts().map((r) => [r.id, r]));
+        expect(receipts.get(cashDoc!.id)!.body).toMatchObject({
+          rounding_mode: 'ROUND_50',
+          payments: [{ type: 'CASH', value: 12350 }],
+        });
+        const card = receipts.get(cardDoc!.id)!.body;
+        expect(card).not.toHaveProperty('rounding_mode');
+        expect(card.payments).toEqual([
+          { type: 'CASHLESS', value: 12345, label: 'Картка' },
+        ]);
+        expect(storeReceipts().length - before.receipts).toBe(2);
+      });
+    });
+
+    it('refuses to open a shift with a step Checkbox has no mode for', async () => {
+      await withStep(25, async () => {
+        const before = baseline();
+        const { body } = await world.openShift('owner', STORE).expect(409);
+        expect(body.code).toBe('cash_rounding_unsupported');
+        expect(storeShifts().length).toBe(before.shifts);
+      });
+      // A step Checkbox has (10) opens.
+      await withStep(10, async () => {
+        const shiftId = await openShift();
+        await world.closeShift('owner', shiftId, '0').expect(200);
+        await drain(shiftId, STORE);
+      });
     });
   });
 

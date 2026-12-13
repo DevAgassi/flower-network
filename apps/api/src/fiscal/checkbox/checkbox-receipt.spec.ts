@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { FiscalReceipt } from '../fiscal-provider.js';
+import {
+  type FiscalReceipt,
+  PermanentFiscalError,
+} from '../fiscal-provider.js';
 import type { ReceiptLine } from '../receipt-lines.js';
 import {
   checkboxGoodsSum,
@@ -38,6 +41,8 @@ const sale = (extra: Partial<FiscalReceipt> = {}): FiscalReceipt =>
     currency: 'UAH',
     method: 'cash',
     amount: 30000n,
+    cashRounding: 0n,
+    cashRoundingStep: null,
     orderNumber: 'R1',
     lines: [item(30000n, 3)],
     relatedProviderRef: null,
@@ -143,6 +148,53 @@ describe('toCheckboxSellBody', () => {
       payments: [{ type: 'CASH', value: 30000 }],
       footer: 'Замовлення R1',
     });
+  });
+
+  it('sends ROUND_50 and the rounded cash payment', () => {
+    const body = toCheckboxSellBody(
+      sale({
+        amount: 12345n,
+        lines: [item(12345n, 1)],
+        cashRounding: 5n,
+        cashRoundingStep: 50,
+      }),
+      { taxCodes: [] },
+    );
+    expect(body.rounding_mode).toBe('ROUND_50');
+    expect(body.payments).toEqual([{ type: 'CASH', value: 12350 }]);
+    expect(checkboxGoodsSum(body.goods)).toBe(12345n);
+  });
+
+  it('sends ROUND_10 and a payment rounded down', () => {
+    const body = toCheckboxSellBody(
+      sale({
+        amount: 12343n,
+        lines: [item(12343n, 1)],
+        cashRounding: -3n,
+        cashRoundingStep: 10,
+      }),
+      { taxCodes: [] },
+    );
+    expect(body.rounding_mode).toBe('ROUND_10');
+    expect(body.payments).toEqual([{ type: 'CASH', value: 12340 }]);
+  });
+
+  it('sends no rounding mode for a cash shift without a step or a card', () => {
+    expect(toCheckboxSellBody(sale(), { taxCodes: [] })).not.toHaveProperty(
+      'rounding_mode',
+    );
+    const card = toCheckboxSellBody(
+      sale({ method: 'card', cashRoundingStep: 50 }),
+      { taxCodes: [] },
+    );
+    expect(card).not.toHaveProperty('rounding_mode');
+    expect(card.payments[0].value).toBe(30000);
+  });
+
+  it('fails permanently for a step Checkbox has no mode for', () => {
+    expect(() =>
+      toCheckboxSellBody(sale({ cashRoundingStep: 25 }), { taxCodes: [] }),
+    ).toThrow(PermanentFiscalError);
   });
 
   it('labels a counter card payment', () => {

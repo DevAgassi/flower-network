@@ -185,6 +185,7 @@
     "shiftAlreadyOpen": "A shift is already open at this store.",
     "shiftClosed": "This shift is already closed.",
     "insufficientCash": "There is not enough cash in the drawer for this.",
+    "cashRoundsToZero": "This amount cannot be paid in cash: it rounds to zero. Take the card.",
     "idempotencyKeyReused": "This request was already used for another shift. Close the form and try again.",
     "orderNotReturnable": "Only an order that is with the courier or completed can take a return.",
     "returnQtyExceeded": "More pieces than are still open for a return. The open quantity is shown on each line.",
@@ -930,6 +931,11 @@
       "hint": "Shown to visitors who have not chosen a language.",
       "appDefault": "Use the app default"
     },
+    "cashRounding": {
+      "label": "Cash rounding",
+      "hint": "Rounds cash payments at the counter to this step, from the next cash shift. Card payments are never rounded.",
+      "off": "Off"
+    },
     "search": "Search",
     "noMatches": "Nothing matches the search.",
     "loadFailed": "Could not load the settings.",
@@ -1313,6 +1319,7 @@
       "paymentOption": "{method}, {provider}: {refundable} left",
       "hints": {
         "pos_cash": "Cash leaves the drawer of the store's open shift.",
+        "pos_cash_rounding": "The cash payout is rounded by the rule of the open shift.",
         "pos_card": "Refund on the shop's card terminal.",
         "online_card": "The money goes back to the customer's card through {provider}."
       },
@@ -1334,6 +1341,8 @@
       "sending": "Refunding..."
     },
     "detail": {
+      "payOut": "Pay out in cash: {amount}",
+      "payOutRounding": "(rounding {amount})",
       "location": "Store",
       "return": "Return",
       "note": "Note",
@@ -1622,6 +1631,9 @@
     "received": "Received from the customer",
     "receivedHint": "Optional: shows the change; it is not saved.",
     "change": "Change: {amount}",
+    "cashDue": "To pay in cash: {amount}",
+    "cashDueChanged": "The amount to pay in cash changed: it is now {cashDue}, the rounding of the open shift. Tell the customer and confirm.",
+    "cashRounding": "(rounding {amount})",
     "changeShort": "Short by {amount}",
     "changeInvalid": "Enter an amount such as 200 or 125.50.",
     "submit": "Complete sale",
@@ -1761,6 +1773,7 @@
         "paymentRequired": "The order is not paid: take the payment to hand it over.",
         "alreadyPaid": "The order is already paid. Hand it over without a payment.",
         "totalChanged": "The amount to pay changed: it is now {total}. Tell the customer and press the button again.",
+        "totalChangedCash": "The amount to pay changed: it is now {total}, {cashDue} in cash. Tell the customer and press the button again.",
         "failed": "No answer from the server: the order may or may not have been handed over. The order was reloaded; check it before trying again."
       },
       "done": {
@@ -1915,6 +1928,10 @@
       "note": "Note",
       "cashRefunds": "Cash refunds",
       "cardRefunds": "Card refunds",
+      "cashRoundingStep": "Cash rounding",
+      "roundingOff": "Off",
+      "cashPaymentsRounding": "Cash rounding of payments",
+      "cashRefundsRounding": "Cash rounding of refunds",
       "refunds": "{count, plural, one {# refund} other {# refunds}}"
     },
     "bar": {

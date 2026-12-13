@@ -28,7 +28,7 @@ If the order is paid in the store, you take the payment here, so the store needs
 ## Take payment and hand over
 
 1. Under **Payment** choose **Cash** or **Card**. Card means the shop's bank terminal: take the payment on the terminal first.
-2. For cash you may enter the amount in **Received from the customer**. The screen shows the **Change**. This is only a help: it is not saved.
+2. For cash the card shows **To pay in cash**, the amount rounded as for a [sale](quick-sale.md#cash-rounding). Take that amount. You may enter the amount in **Received from the customer**, and the screen shows the **Change**. This is only a help: it is not saved.
 3. Press **Take payment and hand over**.
 4. The panel **Order handed over** shows the order, the amount, how it was paid and the change. Give the customer the goods and the change. Press **Back to pickups**.
 
@@ -37,7 +37,7 @@ The payment is counted in the cash shift of the store like a sale at the counter
 ## When something goes wrong
 
 - **Open a cash shift to take payment:** the order is paid at the counter and the store has no open shift. Open one as described in [Cash shifts](cash-shifts.md#open-a-shift), then press the button again.
-- **The amount to pay changed:** a message shows the new amount and the card is reloaded. Nothing was taken. Tell the customer, then press the button again.
+- **The amount to pay changed:** a message shows the new amount (and the amount in cash) and the card is reloaded. Nothing was taken. Tell the customer, then press the button again.
 - **This order is not ready for pickup, or it was already handed over:** the card is reloaded. If it was handed over a moment ago by a colleague, nothing more is needed; the customer was charged once.
 - **The order is not paid** or **already paid:** the card is reloaded. Follow what it now shows.
 - **Not enough stock:** the goods of the order are no longer in the store. Ask an administrator.

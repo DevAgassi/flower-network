@@ -12,6 +12,7 @@ import { FiscalRegistrar } from '../src/fiscal/fiscal-registrar.service.js';
 import { type StaffRole } from '../src/identity/identity.schema.js';
 import { permissionsOf } from '../src/identity/permissions.js';
 import { orders } from '../src/orders/orders.schema.js';
+import { cashShifts } from '../src/pos/pos.schema.js';
 import { FiscalWorld } from './fiscal-helpers.js';
 
 const ROLES = ['owner', 'admin', 'florist', 'courier'] as const;
@@ -147,7 +148,7 @@ describe('Fiscal documents (e2e)', () => {
       await world
         .as('owner')
         .post(`/pos/pickups/${handoverNumber}/handover`, {
-          payment: { method: 'pos_cash', amount: '12000' },
+          payment: { method: 'pos_cash', amount: '12000', cashDue: '12000' },
         })
         .expect(200);
 
@@ -436,6 +437,69 @@ describe('Fiscal documents (e2e)', () => {
       await request(app.getHttpServer())
         .get(`/fiscal/documents/${docA}`)
         .expect(401);
+    });
+  });
+
+  describe('cash rounding (POS-07)', () => {
+    it('records the rounding and the step of a cash receipt, none for a card', async () => {
+      const store = await world.store('c');
+      const { body: shift } = await world
+        .openShift('owner', store, '0')
+        .expect(201);
+      const shiftId = shift.id as string;
+      // The step is a network setting that other specs sell under at the same
+      // time: give this one shift its step directly.
+      await world.db
+        .update(cashShifts)
+        .set({ cashRoundingStep: 50 })
+        .where(eq(cashShifts.id, shiftId));
+
+      const flower = await world.variant(store, '12345');
+      const other = await world.variant(store, '12345');
+      const { body: cash } = await world
+        .sell(
+          'owner',
+          store,
+          [{ variantId: flower.id, qty: 1 }],
+          '12345',
+          'pos_cash',
+          '12350',
+        )
+        .expect(201);
+      expect(cash.payment).toMatchObject({
+        amount: '12345',
+        cashRounding: '5',
+      });
+      await world
+        .sell(
+          'owner',
+          store,
+          [{ variantId: other.id, qty: 1 }],
+          '12345',
+          'pos_card',
+        )
+        .expect(201);
+      await world.closeShift('owner', shiftId, '12350').expect(200);
+
+      await registerAll(shiftId, store);
+      const docs = await world.documentsOf(shiftId);
+      const sales = docs.filter((d) => d.kind === 'sale');
+      expect(sales).toHaveLength(2);
+      const [cashDoc, cardDoc] = sales;
+      expect(cashDoc).toMatchObject({
+        method: 'cash',
+        amount: 12345n,
+        cashRounding: 5n,
+        state: 'registered',
+        payload: { cashRoundingStep: 50 },
+      });
+      expect(cardDoc).toMatchObject({
+        method: 'card',
+        amount: 12345n,
+        cashRounding: 0n,
+        state: 'registered',
+      });
+      expect(cardDoc!.payload).not.toHaveProperty('cashRoundingStep');
     });
   });
 });

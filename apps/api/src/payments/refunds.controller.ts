@@ -92,7 +92,7 @@ export class RefundsController {
   @ApiResponse(
     error(
       HttpStatus.CONFLICT,
-      '`refund_limit_exceeded` (with `refundable`), `order_not_refundable`, `payment_not_refundable`, `return_not_received`, `refund_unavailable`, `shift_not_open`, `insufficient_cash` (with `expectedCash`), or `idempotency_key_reused`',
+      '`refund_limit_exceeded` (with `refundable`), `order_not_refundable`, `payment_not_refundable`, `return_not_received`, `refund_unavailable`, `shift_not_open`, `cash_rounds_to_zero` (a cash refund that rounds to 0 at the counter), `insufficient_cash` (the cash payout, rounded to the step of the shift, exceeds `expectedCash`), or `idempotency_key_reused`',
     ),
   )
   @ApiResponse(
@@ -254,6 +254,7 @@ function toRefundDto({
     paymentMethod,
     provider: refund.provider,
     amount: toMoney(refund.amount),
+    cashRounding: toMoney(refund.cashRounding),
     reason: refund.reason,
     note: refund.note,
     state: refund.state,

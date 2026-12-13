@@ -22,6 +22,7 @@ const sale = (overrides: object = {}) => ({
   lines: [{ variantId: V1, qty: 3 }],
   paymentMethod: 'pos_cash',
   expectedTotal: '36000',
+  expectedCashDue: '36000',
   ...overrides,
 });
 
@@ -67,9 +68,28 @@ describe('posSaleRequestSchema', () => {
         .success,
     ).toBe(false);
     expect(
+      posSaleRequestSchema.safeParse(
+        sale({ paymentMethod: 'pos_card', expectedCashDue: undefined }),
+      ).success,
+    ).toBe(true);
+  });
+
+  it('needs the cash due exactly for a cash sale', () => {
+    const parsed = posSaleRequestSchema.parse(
+      sale({ expectedCashDue: '36050' }),
+    );
+    expect(parsed.expectedCashDue).toBe(36050n);
+    expect(
+      posSaleRequestSchema.safeParse(sale({ expectedCashDue: undefined }))
+        .success,
+    ).toBe(false);
+    expect(
       posSaleRequestSchema.safeParse(sale({ paymentMethod: 'pos_card' }))
         .success,
-    ).toBe(true);
+    ).toBe(false);
+    expect(
+      posSaleRequestSchema.safeParse(sale({ expectedCashDue: '-1' })).success,
+    ).toBe(false);
   });
 
   it('needs a non-negative integer expected total', () => {
@@ -325,13 +345,31 @@ describe('posHandoverRequestSchema', () => {
     ).toEqual({ payment: { method: 'pos_card', amount: 4500n } });
   });
 
+  it('needs the cash due exactly for a cash payment', () => {
+    expect(
+      posHandoverRequestSchema.parse({
+        payment: { method: 'pos_cash', amount: '4520', cashDue: '4500' },
+      }),
+    ).toEqual({
+      payment: { method: 'pos_cash', amount: 4520n, cashDue: 4500n },
+    });
+    for (const payment of [
+      { method: 'pos_cash', amount: '4500' },
+      { method: 'pos_card', amount: '4500', cashDue: '4500' },
+    ]) {
+      expect(posHandoverRequestSchema.safeParse({ payment }).success).toBe(
+        false,
+      );
+    }
+  });
+
   it.each([
     ['an unknown method', { method: 'online_card', amount: '100' }],
     ['a zero amount', { method: 'pos_cash', amount: '0' }],
     ['a negative amount', { method: 'pos_cash', amount: '-5' }],
     ['a non-numeric amount', { method: 'pos_cash', amount: '12.5' }],
     ['a number amount', { method: 'pos_cash', amount: 100 }],
-    ['a missing amount', { method: 'pos_cash' }],
+    ['a missing amount', { method: 'pos_cash', cashDue: '100' }],
   ])('rejects %s', (_name, payment) => {
     expect(posHandoverRequestSchema.safeParse({ payment }).success).toBe(false);
   });

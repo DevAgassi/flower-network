@@ -40,6 +40,14 @@ import { purgeStock, receiveStock } from './stock-helpers.js';
 /** Every slug, SKU, name and location name made here starts with the run's tag. */
 const TAG = `e2e${randomUUID().slice(0, 8)}`;
 
+/**
+ * Digits as letters (g–p, never a hex letter, so still unique). A name
+ * searched for must have no digits: from 3 digits the pickup query also
+ * searches phone digits, and digits of TAG matched another order's phone.
+ */
+const lettersOnly = (text: string) =>
+  text.replace(/\d/g, (d) => 'ghijklmnop'[Number(d)]!);
+
 const PRICE = '12000';
 
 describe('POS pickup handover (e2e)', () => {
@@ -138,7 +146,7 @@ describe('POS pickup handover (e2e)', () => {
       .set('X-Cart-Token', cart.token)
       .send({ qty: 1 })
       .expect(200);
-    const contactName = `Buyer ${unique()}`;
+    const contactName = `Buyer ${lettersOnly(unique())}`;
     const contactPhone =
       options.contactPhone ?? `+380 50 ${digits(3)} ${digits(2)} ${digits(2)}`;
     const { body } = await http()
@@ -172,7 +180,7 @@ describe('POS pickup handover (e2e)', () => {
   const handover = (who: string, number: string, body: object = {}) =>
     as(who).post(`/pos/pickups/${number}/handover`, body);
   const cash = (amount = PRICE) => ({
-    payment: { method: 'pos_cash', amount },
+    payment: { method: 'pos_cash', amount, cashDue: amount },
   });
   const card = (amount = PRICE) => ({
     payment: { method: 'pos_card', amount },
@@ -446,16 +454,17 @@ describe('POS pickup handover (e2e)', () => {
     it('searches by the recipient name and phone, and by the contact name', async () => {
       const a = digits(3);
       const b = digits(2);
+      const nameTag = lettersOnly(TAG);
       const order = await pickupOrder(STORE_B, {
         recipient: {
-          name: `Maryna Shevchenko ${TAG}`,
+          name: `Maryna Shevchenko ${nameTag}`,
           phone: `+380 66 ${a} ${b} 11`,
         },
       });
       const byName = await pickups(
         'owner',
         STORE_B,
-        `?q=${encodeURIComponent(`shevchenko ${TAG}`.toUpperCase())}`,
+        `?q=${encodeURIComponent(`shevchenko ${nameTag}`.toUpperCase())}`,
       ).expect(200);
       expect(numbersOf(byName.body)).toEqual([order.number]);
       const byPhone = await pickups(
