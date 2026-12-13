@@ -33,6 +33,7 @@ import {
 } from '../src/orders/orders.schema.js';
 import { PaymentExpiry } from '../src/orders/payment-expiry.service.js';
 import { PickupExpiry } from '../src/orders/pickup-expiry.service.js';
+import { PickupReminder } from '../src/orders/pickup-reminder.service.js';
 import { payments } from '../src/payments/payments.schema.js';
 import { fiscalDocuments } from '../src/fiscal/fiscal.schema.js';
 import { payOrder, withPayment } from './payment-helpers.js';
@@ -358,7 +359,10 @@ describe('Order notifications (e2e)', () => {
     const id = await orderId(order.number);
     await db
       .update(orders)
-      .set({ pickupExpiresAt: new Date(Date.now() - 60_000) })
+      .set({
+        pickupExpiresAt: new Date(Date.now() - 60_000),
+        pickupReminderAt: null,
+      })
       .where(eq(orders.id, id));
     await app.get(PickupExpiry).expireDue(new Date());
     const row = (await rowsOf(order.number)).find(
@@ -406,5 +410,154 @@ describe('Order notifications (e2e)', () => {
     expect(rows.map((r) => r.template)).toEqual(['order.cancelled']);
     expect(rows[0]!.variables).toMatchObject({ reason: 'unpaid' });
     expect(rows[0]!.locale).toBe('uk');
+  });
+
+  describe('pickup reminder (NTF-04)', () => {
+    const HOUR = 3_600_000;
+    const MINUTE = 60_000;
+
+    /** Places a pickup order and marks it ready; returns its number and id. */
+    const readyPickup = async (body: object = { contact, locale: 'uk' }) => {
+      const { order } = await placed({ ...body, shipment: pickup });
+      await send(order.number, 'start_assembly').expect(200);
+      await send(order.number, 'mark_ready').expect(200);
+      const id = await orderId(order.number);
+      const [row] = await db.select().from(orders).where(eq(orders.id, id));
+      return { number: order.number, id, row: row! };
+    };
+    const reload = async (id: string) =>
+      (await db.select().from(orders).where(eq(orders.id, id)))[0]!;
+    const reminders = async (number: string) =>
+      (await rowsOf(number)).filter(
+        (r) => r.template === 'order.pickup_reminder',
+      );
+
+    it('sets the reminder 3 hours before the deadline of a 24 hour hold', async () => {
+      const { row } = await readyPickup();
+      expect(row.pickupReminderAt).not.toBeNull();
+      const diff =
+        row.pickupExpiresAt!.getTime() - row.pickupReminderAt!.getTime();
+      expect(Math.abs(diff - 3 * HOUR)).toBeLessThanOrEqual(1000);
+    });
+
+    it('queues one reminder when it is due and none on a second run', async () => {
+      const { number, id, row } = await readyPickup();
+      await app.get(PickupReminder).remindDue(row.pickupReminderAt!);
+      const rows = await reminders(number);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        template: 'order.pickup_reminder',
+        locale: 'uk',
+        recipient: EMAIL,
+        dedupeKey: `order:${id}:pickup_reminder`,
+      });
+      expect(rows[0]!.variables).toMatchObject({
+        pickupUntil: row.pickupExpiresAt!.toISOString(),
+        storeName: `${TAG} shop`,
+      });
+      expect((await reload(id)).pickupReminderAt).toBeNull();
+      await app.get(PickupReminder).remindDue(new Date(Date.now() + HOUR));
+      expect(await reminders(number)).toHaveLength(1);
+    });
+
+    it('does nothing before the reminder is due', async () => {
+      const { number, id, row } = await readyPickup();
+      await app
+        .get(PickupReminder)
+        .remindDue(new Date(row.pickupReminderAt!.getTime() - MINUTE));
+      expect(await reminders(number)).toEqual([]);
+      expect((await reload(id)).pickupReminderAt?.getTime()).toBe(
+        row.pickupReminderAt!.getTime(),
+      );
+    });
+
+    it('queues nothing for an order without an email and clears the column', async () => {
+      const { number, id, row } = await readyPickup({
+        contact: { name: contact.name, phone: contact.phone },
+      });
+      await app.get(PickupReminder).remindDue(row.pickupReminderAt!);
+      expect(await reminders(number)).toEqual([]);
+      expect((await reload(id)).pickupReminderAt).toBeNull();
+    });
+
+    it('skips an order cancelled by staff before the reminder', async () => {
+      const { number, row } = await readyPickup();
+      await as('owner').post(`/orders/${number}/cancel`).expect(200);
+      await app.get(PickupReminder).remindDue(row.pickupReminderAt!);
+      expect(await reminders(number)).toEqual([]);
+    });
+
+    it('skips a completed order', async () => {
+      const { order, token } = await placed({
+        contact,
+        shipment: pickup,
+        paymentMethod: 'online',
+      });
+      await payOrder(app.getHttpServer(), token).expect(201);
+      await send(order.number, 'start_assembly').expect(200);
+      await send(order.number, 'mark_ready').expect(200);
+      const id = await orderId(order.number);
+      const { pickupReminderAt } = await reload(id);
+      await send(order.number, 'complete').expect(200);
+      await app.get(PickupReminder).remindDue(pickupReminderAt!);
+      expect(await reminders(order.number)).toEqual([]);
+    });
+
+    it('drops a late reminder less than 15 minutes before the deadline', async () => {
+      const { number, id, row } = await readyPickup();
+      await app
+        .get(PickupReminder)
+        .remindDue(new Date(row.pickupExpiresAt!.getTime() - 10 * MINUTE));
+      expect(await reminders(number)).toEqual([]);
+      expect((await reload(id)).pickupReminderAt).toBeNull();
+    });
+
+    it('reminds 30 minutes before the deadline for a 1 hour hold', async () => {
+      await db
+        .update(locations)
+        .set({ pickupHoldHours: 1 })
+        .where(eq(locations.id, SHOP));
+      try {
+        const { number, row } = await readyPickup();
+        const diff =
+          row.pickupExpiresAt!.getTime() - row.pickupReminderAt!.getTime();
+        expect(Math.abs(diff - 30 * MINUTE)).toBeLessThanOrEqual(1000);
+        await app.get(PickupReminder).remindDue(row.pickupReminderAt!);
+        expect(await reminders(number)).toHaveLength(1);
+      } finally {
+        await db
+          .update(locations)
+          .set({ pickupHoldHours: 24 })
+          .where(eq(locations.id, SHOP));
+      }
+    });
+
+    it('leaves a locked order for the next run', async () => {
+      const { number, id, row } = await readyPickup();
+      let release!: () => void;
+      const hold = new Promise<void>((resolve) => (release = resolve));
+      let locked!: () => void;
+      const gotLock = new Promise<void>((resolve) => (locked = resolve));
+      const holder = db.transaction(async (tx) => {
+        await tx
+          .select({ id: orders.id })
+          .from(orders)
+          .where(eq(orders.id, id))
+          .for('update');
+        locked();
+        await hold;
+      });
+      await gotLock;
+      try {
+        await app.get(PickupReminder).remindDue(row.pickupReminderAt!);
+        expect(await reminders(number)).toEqual([]);
+        expect((await reload(id)).pickupReminderAt).not.toBeNull();
+      } finally {
+        release();
+        await holder;
+      }
+      await app.get(PickupReminder).remindDue(row.pickupReminderAt!);
+      expect(await reminders(number)).toHaveLength(1);
+    });
   });
 });

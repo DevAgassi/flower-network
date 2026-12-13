@@ -116,6 +116,20 @@ const readyVariables = z
   })
   .strict();
 
+/** Display values of the pickup messages (ready and reminder), in the catalog's locale. */
+function readyDisplay(
+  values: Record<string, unknown>,
+  locale: string,
+): Record<string, unknown> {
+  const v = values as Of<typeof readyVariables>;
+  return {
+    ...v,
+    storePhone: v.storePhone ?? '',
+    hasPhone: v.storePhone ? 'yes' : 'no',
+    pickupUntil: dateTime(v.pickupUntil, locale, v.timeZone),
+  };
+}
+
 const inDeliveryVariables = z
   .object({ ...orderCommon, ...slot, timeZone })
   .strict()
@@ -221,15 +235,13 @@ export const notificationTemplates = {
     id: 'order.ready_for_pickup',
     variables: readyVariables,
     action: 'orderUrl',
-    display: (values, locale) => {
-      const v = values as Of<typeof readyVariables>;
-      return {
-        ...v,
-        storePhone: v.storePhone ?? '',
-        hasPhone: v.storePhone ? 'yes' : 'no',
-        pickupUntil: dateTime(v.pickupUntil, locale, v.timeZone),
-      };
-    },
+    display: readyDisplay,
+  },
+  'order.pickup_reminder': {
+    id: 'order.pickup_reminder',
+    variables: readyVariables,
+    action: 'orderUrl',
+    display: readyDisplay,
   },
   'order.in_delivery': {
     id: 'order.in_delivery',

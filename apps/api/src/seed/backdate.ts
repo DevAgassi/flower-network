@@ -2,6 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import type { Database, Transaction } from '../database/database.module.js';
 import type { StockMovement } from '../inventory/inventory.schema.js';
+import { pickupReminderAt } from '../orders/pickup-reminder.js';
 import { ONLINE_PAYMENT_HOLD_MINUTES } from '../orders/payment-expiry.service.js';
 
 /** Documents whose service calls the seed moves back to a simulated time. */
@@ -378,8 +379,11 @@ export async function backdateOrderStep(
       const expires = new Date(
         at.getTime() + (options.pickupHoldHours ?? 0) * 3_600_000,
       );
+      // A zero hold leaves no time before the deadline: no reminder (the CHECK).
+      const remind = expires > at ? pickupReminderAt(at, expires) : null;
       await tx.execute(sql`
-        update orders set pickup_expires_at = ${expires}::timestamptz
+        update orders set pickup_expires_at = ${expires}::timestamptz,
+          pickup_reminder_at = ${remind}::timestamptz
         where id = ${orderId}
       `);
     } else if (kind === 'consume' || kind === 'handover') {

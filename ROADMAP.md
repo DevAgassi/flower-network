@@ -303,7 +303,7 @@ The `Issue` column is filled in once the issue is created.
 | AI-04 | E_AI_S4 | Staff assistant in the admin: answers from `docs/` filtered by the user's role, with links | AI-01, ADM-04 | todo | [#118](https://github.com/DevAgassi/flower-network/issues/118) |
 | IAM-04 | E_IAM_S4 | Captcha on customer sign-in (Cloudflare Turnstile or Google reCAPTCHA) | IAM-03 | todo | [#181](https://github.com/DevAgassi/flower-network/issues/181) |
 | NTF-03 | E_NTF_S4 | SMS / Viber notification channel | NTF-01 | todo | [#182](https://github.com/DevAgassi/flower-network/issues/182) |
-| NTF-04 | E_NTF_S4 | "Pickup hold expires soon" reminder | NTF-02, ORD-03 | todo | [#203](https://github.com/DevAgassi/flower-network/issues/203) |
+| NTF-04 | E_NTF_S4 | "Pickup hold expires soon" reminder | NTF-02, ORD-03 | done | [#203](https://github.com/DevAgassi/flower-network/issues/203) |
 | IAM-05 | E_IAM_S4 | Customer sign-in by phone: one-time link by SMS / Viber | IAM-03, NTF-03 | todo | [#183](https://github.com/DevAgassi/flower-network/issues/183) |
 | IAM-06 | E_IAM_S4 | Saved delivery addresses and recipients in the customer account | IAM-03, FUL-04 | todo | [#184](https://github.com/DevAgassi/flower-network/issues/184) |
 | IAM-07 | E_IAM_S4 | Cart tied to the customer account (across devices) | IAM-03, CRT-01 | todo | [#185](https://github.com/DevAgassi/flower-network/issues/185) |

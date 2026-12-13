@@ -54,7 +54,7 @@ flowchart LR
 
 ## Templates
 
-A template is defined in code ([`notification-templates.ts`](../../../apps/api/src/notifications/notification-templates.ts)): an id and a zod schema of its variables. Today: `staff.test` (variable `name`), `customer.sign_in_link` ([Customers](../customers/README.md#sign-in-flow)) and the six order templates below and the two [fiscal receipt templates](#fiscal-receipt-emails). The texts live in ICU catalogs [`messages/en.json`](../../../apps/api/src/notifications/messages/en.json) and [`messages/uk.json`](../../../apps/api/src/notifications/messages/uk.json): `<id>.subject`, `<id>.body`, `<id>.action` (templates with an action) and a shared `layout.footer`. They are formatted with `use-intl/core`.
+A template is defined in code ([`notification-templates.ts`](../../../apps/api/src/notifications/notification-templates.ts)): an id and a zod schema of its variables. Today: `staff.test` (variable `name`), `customer.sign_in_link` ([Customers](../customers/README.md#sign-in-flow)) and the seven order templates below (one sent by a sweep) and the two [fiscal receipt templates](#fiscal-receipt-emails). The texts live in ICU catalogs [`messages/en.json`](../../../apps/api/src/notifications/messages/en.json) and [`messages/uk.json`](../../../apps/api/src/notifications/messages/uk.json): `<id>.subject`, `<id>.body`, `<id>.action` (templates with an action) and a shared `layout.footer`. They are formatted with `use-intl/core`.
 
 - **Locale fallback:** the requested locale (exact tag, then its language: `uk-UA` becomes `uk`), then the network default locale (settings, then `DEFAULT_LOCALE`), then `en`. A locale whose catalog lacks the template is skipped.
 - **Output:** subject, a plain text part and an HTML part. The HTML uses one layout; every string variable is HTML-escaped there, the text part keeps variables as they are.
@@ -171,7 +171,15 @@ FSC-02. Two more order templates, `order.fiscal_receipt` (a sale) and `order.fis
 - **Variables:** the common order ones (`number`, `name`, `orderUrl`), `fiscalNumber`, `registeredAt`, `total`, `currency`, `lines` (`name`, `quantity`, `amount`; a delivery line has an empty name and is labelled from the catalog key `order.fiscal_receipt.delivery`), `receiptUrl` (optional, http or https: the provider's receipt) and `timeZone`.
 - **Display:** the total and line amounts through `formatMoney`, the time in the network time zone, `lines` as one text line each, a receipt link only when there is one.
 
-Tests: [`order-notifications.e2e-spec.ts`](../../../apps/api/test/order-notifications.e2e-spec.ts), [`order-notifier.service.spec.ts`](../../../apps/api/src/orders/order-notifier.service.spec.ts), [`order-templates.spec.ts`](../../../apps/api/src/notifications/order-templates.spec.ts).
+### Pickup reminder email
+
+NTF-04 ([#203](https://github.com/DevAgassi/flower-network/issues/203)). Template `order.pickup_reminder` (en, uk) warns that a ready pickup order expires soon. It is not sent by a state transition: [`PickupReminder`](../../../apps/api/src/orders/pickup-reminder.service.ts) enqueues it through `OrderNotifier.pickupReminder` ([when and why](../orders/order-states.md#pickup-reminder)). No contact email, no mail.
+
+- **Dedupe key:** `order:<orderId>:pickup_reminder`.
+- **Variables:** the same as `order.ready_for_pickup` (store address and phone, pickup deadline); the action button opens `orderUrl`.
+- **Late reminders** (less than 15 minutes before the deadline) are dropped.
+
+Tests: [`order-notifications.e2e-spec.ts`](../../../apps/api/test/order-notifications.e2e-spec.ts), [`order-notifier.service.spec.ts`](../../../apps/api/src/orders/order-notifier.service.spec.ts), [`order-templates.spec.ts`](../../../apps/api/src/notifications/order-templates.spec.ts), [`pickup-reminder.spec.ts`](../../../apps/api/src/orders/pickup-reminder.spec.ts).
 
 ## Sign-in link email
 
@@ -180,5 +188,4 @@ IAM-03. Template `customer.sign_in_link` (en, uk): variables `url` (http/https) 
 ## Not yet
 
 - SMS and Viber channels: Planned: NTF-03 ([#182](https://github.com/DevAgassi/flower-network/issues/182)).
-- The warning "pickup hold expires soon": Planned: NTF-04 ([#203](https://github.com/DevAgassi/flower-network/issues/203)).
 - Staff alerts, a staff screen for the notification log, and customer opt-out.

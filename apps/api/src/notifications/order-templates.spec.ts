@@ -44,6 +44,13 @@ const samples: Record<string, Record<string, unknown>> = {
     pickupUntil: '2026-12-05T15:30:00.000Z',
     timeZone,
   },
+  'order.pickup_reminder': {
+    ...common,
+    ...store,
+    storePhone: '+380441234567',
+    pickupUntil: '2026-12-05T15:30:00.000Z',
+    timeZone,
+  },
   'order.in_delivery': {
     ...common,
     slotStart: '2026-12-05T10:00:00.000Z',
@@ -113,6 +120,28 @@ describe('order templates', () => {
       ['en'],
     );
     expect(out.text).not.toContain('Phone of the store');
+  });
+
+  it('renders the pickup reminder with the deadline, the button and the phone', () => {
+    const sample = samples['order.pickup_reminder'];
+    const en = renderNotification('order.pickup_reminder', sample, ['en']);
+    expect(en.subject).toBe('Reminder: order R123456789 is waiting for you');
+    // 15:30Z is 17:30 in Kyiv in December.
+    expect(en.text).toMatch(/5:30\sPM/);
+    expect(en.text).toContain('otherwise it will be cancelled');
+    expect(en.text).toContain('Phone of the store: +380441234567');
+    expect(en.html).toContain('View order');
+    expect(en.html).toContain(`href="${common.orderUrl}"`);
+    const uk = renderNotification('order.pickup_reminder', sample, ['uk']);
+    expect(uk.subject).toContain('Нагадування');
+    expect(uk.text).toContain('Телефон магазину');
+    expect(uk.html).toContain('Переглянути замовлення');
+    const noPhone = renderNotification(
+      'order.pickup_reminder',
+      { ...sample, storePhone: null },
+      ['en'],
+    );
+    expect(noPhone.text).not.toContain('Phone of the store');
   });
 
   it('shows the delivery window only with a slot', () => {

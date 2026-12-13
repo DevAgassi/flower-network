@@ -471,7 +471,10 @@ describe('Stock reservations (e2e)', () => {
 
       await db
         .update(orders)
-        .set({ pickupExpiresAt: new Date(Date.now() - 60_000) })
+        .set({
+          pickupExpiresAt: new Date(Date.now() - 60_000),
+          pickupReminderAt: null,
+        })
         .where(eq(orders.number, number));
       expect(await app.get(PickupExpiry).expireDue(new Date())).toBe(1);
       const expired = await as('owner').get(`/orders/${number}`).expect(200);

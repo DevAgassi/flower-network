@@ -9,6 +9,16 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+## 2026-12-13 · Tests that move the pickup deadline back broke on the reminder CHECK (NTF-04)
+
+**Symptom.** After `pickup_reminder_at` was added, two existing e2e tests failed with a violation of `orders_pickup_reminder_before_deadline`: they move `pickup_expires_at` into the past to make an order expire.
+
+**Cause.** `mark_ready` now sets the reminder time a few hours before the deadline, and the CHECK requires `pickup_reminder_at < pickup_expires_at`. Moving only the deadline earlier puts it before the reminder.
+
+**Fix.** Those tests set `pickupReminderAt: null` in the same update. The seed's backdated `mark_ready` sets both columns with `pickupReminderAt()` (null for a zero hold).
+
+**Lesson.** Any code or test that rewrites `pickup_expires_at` rewrites `pickup_reminder_at` with it, either through `pickupReminderAt()` or to null.
+
 ## 2026-12-12 · A return could not tell which sale movement belonged to which order line (ORD-04)
 
 **Symptom.** To book returned pieces at their sale cost, a return needs the batches each order line consumed. A kit line and a single-rose line of the same order both consume roses, and nothing said which pieces went to which line.

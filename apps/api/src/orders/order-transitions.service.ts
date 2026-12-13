@@ -29,6 +29,7 @@ import {
 import { OrderNotifier } from './order-notifier.service.js';
 import { OrderUpdater } from './order-updater.service.js';
 import { type OrderRow, orderItems, orders } from './orders.schema.js';
+import { pickupReminderAt } from './pickup-reminder.js';
 
 /** Code of the `409` that refuses `complete` for an order not paid yet. */
 export const PAYMENT_REQUIRED = 'payment_required';
@@ -146,7 +147,9 @@ export class OrderTransitions {
     const changes: Partial<OrderRow> = { state: to, shipmentState };
     if (event === 'mark_ready') {
       const hours = await this.locations.pickupHoldHours(order.locationId, tx);
-      changes.pickupExpiresAt = new Date(Date.now() + hours * 3_600_000);
+      const now = new Date();
+      changes.pickupExpiresAt = new Date(now.getTime() + hours * 3_600_000);
+      changes.pickupReminderAt = pickupReminderAt(now, changes.pickupExpiresAt);
     }
     const [updated] = await tx
       .update(orders)
