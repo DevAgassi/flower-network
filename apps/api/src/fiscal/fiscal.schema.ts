@@ -65,6 +65,8 @@ export interface FiscalPayload {
   paymentProvider?: string;
   /** Online `sale`, `return`: the payment's or refund's provider reference. */
   paymentRef?: string | null;
+  /** Cash `sale`, `return` at the counter: the shift's rounding step (minor units). */
+  cashRoundingStep?: number;
 }
 
 /**
@@ -140,6 +142,13 @@ export const fiscalDocuments = pgTable(
     method: fiscalPaymentMethod('method'),
     /** Minor units; set for receipts and service receipts, null for shifts. */
     amount: bigint('amount', { mode: 'bigint' }),
+    /**
+     * Signed cash rounding of a counter cash receipt (POS-07); the drawer
+     * moved `amount + cash_rounding`. 0 for card, online and service documents.
+     */
+    cashRounding: bigint('cash_rounding', { mode: 'bigint' })
+      .notNull()
+      .default(sql`0`),
     payload: jsonb('payload').$type<FiscalPayload>().notNull().default({}),
     orderId: uuid('order_id').references(() => orders.id),
     paymentId: uuid('payment_id').references(() => payments.id),
@@ -186,6 +195,10 @@ export const fiscalDocuments = pgTable(
       sql`${t.state} <> 'failed' or ${t.lastError} is not null`,
     ),
     check('fiscal_documents_attempts', sql`${t.attempts} >= 0`),
+    check(
+      'fiscal_documents_cash_rounding',
+      sql`${t.cashRounding} = 0 or (${t.kind} in ('sale', 'return') and ${t.method} = 'cash')`,
+    ),
     check(
       'fiscal_documents_amount',
       sql`case when ${t.kind} in ('shift_open', 'shift_close') then ${t.amount} is null else ${t.amount} is not null and ${t.amount} > 0 end`,

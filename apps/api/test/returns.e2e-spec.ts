@@ -184,6 +184,7 @@ describe('Returns (e2e)', () => {
         locationId,
         lines: [],
         paymentMethod: 'pos_cash',
+        expectedCashDue: body.expectedTotal,
         ...body,
       })
       .expect(201);

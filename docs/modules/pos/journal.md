@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit in the POS module and how we solved them. Newest first; format: [docs/README.md](../../README.md#journal-entries).
 
+### Rounding specs clashed through a global setting
+
+- **When:** 2026-12-13 · POS-07 (#212)
+- **Symptom:** e2e specs that sell in cash failed or passed depending on which spec ran before, and a user cleanup failed with a foreign key error after a spec had changed the settings.
+- **Cause:** the cash rounding step is a singleton row in `settings`, and the e2e specs share one development database, so a step set by one spec changes the cash due in another. A `PATCH /settings` also sets `settings.updated_by` to the test user, which then cannot be deleted.
+- **Fix:** the rounding cases live in their own spec with their own database ([`pos-cash-rounding.e2e-spec.ts`](../../../apps/api/test/pos-cash-rounding.e2e-spec.ts)); [`fiscal.e2e-spec.ts`](../../../apps/api/test/fiscal.e2e-spec.ts) sets the shift's step directly on the row. A spec that patches the settings must also reset `settings.updated_by` before it removes its test users.
+- **Lesson:** a setting that changes money is global state: test it in a spec with its own database, and give a shift its step directly when the setting is not the subject.
+
 ### SSE streams kept the API from shutting down
 
 - **When:** 2026-12-05 · POS-03 (#70)

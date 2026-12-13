@@ -18,6 +18,7 @@ import {
   TableRow,
 } from '#/components/ui/table';
 import { useCurrency } from '#/documents/currency';
+import { signed } from '#/documents/money';
 import { listLocations } from '#/server/locations.functions';
 import {
   getCashShift,
@@ -45,6 +46,7 @@ function ShiftDetail() {
   const report = useTranslations('shifts.report');
   const kinds = useTranslations('shifts.kinds');
   const methods = useTranslations('shifts.methods');
+  const pos = useTranslations('pos');
   const common = useTranslations('common');
   const format = useFormatter();
   const formatMoney = useFormatMoney();
@@ -165,6 +167,16 @@ function ShiftDetail() {
                         ? '−'
                         : ''}
                       {money(operation.amount)}
+                      {BigInt(operation.cashRounding) !== 0n && (
+                        <span className="text-muted-foreground ml-2 text-sm">
+                          {pos('cashRounding', {
+                            amount: signed(
+                              BigInt(operation.cashRounding),
+                              (amount) => money(amount),
+                            ),
+                          })}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell>{operation.reason ?? ''}</TableCell>
                     {/* No admin order page exists yet: the number is plain text. */}

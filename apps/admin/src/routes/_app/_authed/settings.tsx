@@ -49,7 +49,7 @@ function SettingsPage() {
       </div>
       {/* key: saved or reloaded settings start the form from the server's values */}
       <SettingsForm
-        key={`${settings.currency}:${settings.country}:${settings.timeZone}:${settings.defaultLocale}:${settings.configuredAt}`}
+        key={`${settings.currency}:${settings.country}:${settings.timeZone}:${settings.defaultLocale}:${settings.cashRoundingStep}:${settings.configuredAt}`}
         settings={settings}
         locales={session.i18n.locales}
         currencyLocked={settings.currencyLocked || lockedByConflict}

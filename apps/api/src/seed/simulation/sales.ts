@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { roundCash } from '@flower/i18n';
 import { inArray } from 'drizzle-orm';
 import { prices } from '../../catalog/catalog.schema.js';
 import type { Database } from '../../database/database.module.js';
@@ -11,7 +12,7 @@ import type { SeedServices } from '../services.js';
 import { localTime, spread } from './clock.js';
 import type { DayInfo, SimContext } from './context.js';
 import { runCounterRefunds } from './refunds.js';
-import { closeStoreShift, openStoreShift } from './shifts.js';
+import { closeStoreShift, openStoreShift, type StoreShift } from './shifts.js';
 import { readLocationAvailable } from './state.js';
 
 const MINUTE_MS = 60_000;
@@ -267,7 +268,10 @@ export interface TimelineEvent {
  * (pickup handovers, courier dispatches and deliveries of online orders,
  * `online-orders.ts`). Called after the store's shift is open.
  */
-export type ExtraEvents = (store: SeedStore) => TimelineEvent[];
+export type ExtraEvents = (
+  store: SeedStore,
+  shift: StoreShift,
+) => TimelineEvent[];
 
 /**
  * Counter sales (POS-01): each store makes `profile.salesPerStoreDay` sales
@@ -349,12 +353,24 @@ export async function runSales(
                 ),
             0n,
           );
+        // The draw is always made (the other data stays the same); a cash
+        // total that rounds to 0 is paid by card instead (POS-07).
+        const wantsCash = random.chance(CASH_SHARE);
+        const cash = wantsCash && roundCash(total, shift.cashRoundingStep) > 0n;
         const body = posSaleRequestSchema.parse({
           locationId: store.id,
           lines: sale.lines,
           bouquets: sale.bouquets,
-          paymentMethod: random.chance(CASH_SHARE) ? 'pos_cash' : 'pos_card',
+          paymentMethod: cash ? 'pos_cash' : 'pos_card',
           expectedTotal: total.toString(),
+          ...(cash
+            ? {
+                expectedCashDue: roundCash(
+                  total,
+                  shift.cashRoundingStep,
+                ).toString(),
+              }
+            : {}),
         });
         const cashier = store.florists[(day.index + n) % store.florists.length];
         const { view } = await services.posSales.sell(
@@ -367,7 +383,7 @@ export async function runSales(
       },
     }));
     // Array.prototype.sort is stable: events at the same instant keep their order.
-    const timeline = [...sales, ...extra(store)].sort(
+    const timeline = [...sales, ...extra(store, shift)].sort(
       (a, b) => a.at.getTime() - b.at.getTime(),
     );
     for (const event of timeline) await event.run();

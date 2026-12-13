@@ -495,7 +495,16 @@ function sellProblem(body: Record<string, unknown>, register: FakeRegister) {
     total += Math.round(((price as number) * (quantity as number)) / 1000);
   }
   const paid = payments.reduce((sum, p) => sum + Number(p.value), 0);
-  if (!payments.length || paid !== total) {
+  const mode = body.rounding_mode;
+  // With a rounding mode the payment is the goods sum rounded half up to 10 /
+  // 50 kopecks, like Checkbox; without one it is exactly the goods sum.
+  const step = mode === 'ROUND_10' ? 10 : mode === 'ROUND_50' ? 50 : null;
+  if (mode !== undefined && step === null) {
+    return invalid(['body', 'rounding_mode'], 'unknown rounding mode');
+  }
+  const due =
+    step === null ? total : Math.floor((total + step / 2) / step) * step;
+  if (!payments.length || paid !== due) {
     return invalid(['body', 'payments'], 'payments must add up to the goods');
   }
   const returning = goods.some((line) => line.is_return === true);

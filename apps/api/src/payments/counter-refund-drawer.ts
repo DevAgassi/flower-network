@@ -6,6 +6,8 @@ export interface LockedShift {
   shiftId: string;
   /** What should be in the drawer now, minor units. */
   expectedCash: bigint;
+  /** The shift's cash rounding step (POS-07), null when cash is not rounded. */
+  cashRoundingStep: number | null;
 }
 
 /** What `pos` provides to refund counter payments (PAY-03). */
@@ -28,6 +30,8 @@ export interface CounterRefundDrawerImpl {
       orderId: string;
       method: 'cash' | 'card';
       amount: bigint;
+      /** Signed cash rounding of a cash refund (POS-07); 0 for a card refund. */
+      cashRounding: bigint;
       userId: string;
     },
   ): Promise<void>;

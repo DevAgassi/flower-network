@@ -35,7 +35,7 @@ Use **Compensation** for a complaint without a return (wilted flowers the custom
 
 A refund of a counter payment needs the store's **open cash shift** (see [Cash shifts](../../pos/guides/cash-shifts.md)). Without one, open a shift first.
 
-- **Cash:** the refund cannot be more than the expected cash in the drawer, and it lowers the expected cash. Give the customer the money from the drawer.
+- **Cash:** the cash paid out is rounded by the rule of the open shift, as for a sale (for example a refund of 61.73 is paid out as 61.50). After the refund the page shows **Pay out in cash** with the amount: give the customer that amount from the drawer. The payout cannot be more than the expected cash in the drawer, and it lowers the expected cash. An amount that rounds to zero cannot be refunded in cash.
 - **Card:** make the refund on the shop's card terminal. The app only records it, and the shift report lists it.
 
 ## If the provider does not answer

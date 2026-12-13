@@ -19,6 +19,11 @@ export const settingsSchema = z
       description:
         'Default UI language; null means the DEFAULT_LOCALE of each app',
     }),
+    cashRoundingStep: z.number().int().nullable().meta({
+      description:
+        'Cash rounding step in minor units (50 = 50 kopecks); null means cash is not rounded. Applies from the next cash shift',
+      example: 50,
+    }),
     configuredAt: z.iso.datetime().nullable().meta({
       description: 'First confirmation of the settings; null until then',
     }),
@@ -48,6 +53,11 @@ export const updateSettingsRequestSchema = z
     defaultLocale: z.string().min(1).nullable().meta({
       description:
         'One of the API locales (checked on save), or null for the app default',
+    }),
+    cashRoundingStep: z.number().int().nullable().meta({
+      description:
+        'Cash rounding step in minor units, a divisor of one major unit above 1 (checked against the currency on save); null turns rounding off. Applies from the next cash shift',
+      example: 50,
     }),
   })
   .partial()

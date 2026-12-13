@@ -172,7 +172,7 @@ describe('POS pickup handover (e2e)', () => {
   const handover = (who: string, number: string, body: object = {}) =>
     as(who).post(`/pos/pickups/${number}/handover`, body);
   const cash = (amount = PRICE) => ({
-    payment: { method: 'pos_cash', amount },
+    payment: { method: 'pos_cash', amount, cashDue: amount },
   });
   const card = (amount = PRICE) => ({
     payment: { method: 'pos_card', amount },

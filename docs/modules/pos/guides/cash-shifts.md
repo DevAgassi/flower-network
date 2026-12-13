@@ -31,7 +31,7 @@ A cash out cannot be larger than the **Expected cash**: the drawer cannot hold l
 
 ## Check the totals during the day (X-report)
 
-Press **Show report** to see **Current totals (X-report)**: **Opening cash**, **Cash payments**, **Card payments**, **Cash in**, **Cash out** and **Expected cash**. Card payments are listed but do not change the cash in the drawer. The shift stays open. Press **Hide report** to close the report.
+Press **Show report** to see **Current totals (X-report)**: **Opening cash**, **Cash payments**, **Card payments**, **Cash in**, **Cash out** and **Expected cash**. Card payments are listed but do not change the cash in the drawer. When the network rounds cash, the report also shows the **Cash rounding** of the shift and the **Cash rounding of payments** and **of refunds**: what customers paid or got above (+) or below (−) the exact amounts. The expected cash includes them. The shift keeps the rounding rule it opened with, even if the owner changes the setting during the day. The shift stays open. Press **Hide report** to close the report.
 
 ## Close a shift
 

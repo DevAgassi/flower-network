@@ -212,12 +212,19 @@ export class FiscalWorld {
     lines: SaleLine[],
     expectedTotal: string,
     paymentMethod: 'pos_cash' | 'pos_card' = 'pos_cash',
+    expectedCashDue: string = expectedTotal,
   ) {
     return this.http()
       .post('/pos/sales')
       .set('Authorization', `Bearer ${this.sessions[who]}`)
       .set('Idempotency-Key', randomUUID())
-      .send({ locationId, lines, paymentMethod, expectedTotal });
+      .send({
+        locationId,
+        lines,
+        paymentMethod,
+        expectedTotal,
+        ...(paymentMethod === 'pos_cash' ? { expectedCashDue } : {}),
+      });
   }
 
   /**

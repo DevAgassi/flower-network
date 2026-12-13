@@ -150,6 +150,8 @@ export function toProviderInput(
         kind: row.kind,
         method: required(row.method, row),
         amount: required(row.amount, row),
+        cashRounding: row.cashRounding,
+        cashRoundingStep: row.payload.cashRoundingStep ?? null,
         orderNumber: row.payload.orderNumber,
         lines: fromStoredLines(lines),
         relatedProviderRef: row.kind === 'return' ? relatedProviderRef : null,

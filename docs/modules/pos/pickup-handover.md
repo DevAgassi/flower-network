@@ -40,8 +40,9 @@ sequenceDiagram
    1. the order is `ready_for_pickup`, else `409 pickup_not_ready` (the message names the state);
    2. paid and a `payment` in the body: `409 order_already_paid`;
    3. unpaid and no `payment`: `409 payment_required`;
-   4. `amount` equals the outstanding amount (`total - payment_total`), else `409 pos_total_changed` with the new outstanding amount in `total`.
-5. `PaymentsService.recordCounterPayment` for the outstanding amount ([Payments](../payments/payments.md#counter-payments)), then `CashShifts.recordPayment` writes its `payment` operation in the shift.
+   4. `amount` equals the outstanding amount (`total - payment_total`), else `409 pos_total_changed` with the new outstanding amount in `total` and the cash due in `cashDue`;
+   5. for cash, `payment.cashDue` equals the outstanding amount rounded to the shift's step ([Cash rounding](cash-shifts.md#cash-rounding-pos-07)), else `409 pos_total_changed`; a cash due of 0 is `409 cash_rounds_to_zero`.
+5. `PaymentsService.recordCounterPayment` for the outstanding amount, with the cash rounding of a cash payment ([Payments](../payments/payments.md#counter-payments)), then `CashShifts.recordPayment` writes its `payment` operation in the shift.
 6. `OrderTransitions.changeState(…, 'complete')`: the order becomes `completed`, the shipment `delivered`, the reservations are consumed with movement type `sale_online` and the FIFO cost is written to the lines. Short stock is `409 insufficient_stock` and nothing is written.
 7. `OrdersService.viewById`: the staff view returned with the payment.
 
@@ -71,10 +72,10 @@ Lock order: **shift, order, stock** (a sale: key, shift, stock; close and cash o
 
 Tag `pos`, permission `pos:sell`, `401` without a session. Money fields are strings of minor units.
 
-| Method | Path                                  | What                                                                                                                                                                                                                                                                                            |
-| ------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/pos/locations/{locationId}/pickups` | query `q?` (1 to 100, trimmed), `limit?`, `cursor?` → cursor page of `PosPickup`, oldest first (keyset on the order id); `400`, `401`, `403`, `404` (not an active store)                                                                                                                       |
-| `POST` | `/pos/pickups/{number}/handover`      | body `{ payment?: { method: pos_cash or pos_card, amount } }` → `200 { order: StaffOrder, payment: StaffPayment or null }`; `400`, `403`, `404`, `409` (`pickup_not_ready`, `payment_required`, `order_already_paid`, `pos_total_changed` with `total`, `shift_not_open`, `insufficient_stock`) |
+| Method | Path                                  | What                                                                                                                                                                                                                                                                                                                                           |
+| ------ | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/pos/locations/{locationId}/pickups` | query `q?` (1 to 100, trimmed), `limit?`, `cursor?` → cursor page of `PosPickup`, oldest first (keyset on the order id); `400`, `401`, `403`, `404` (not an active store)                                                                                                                                                                      |
+| `POST` | `/pos/pickups/{number}/handover`      | body `{ payment?: { method: pos_cash or pos_card, amount, cashDue? } }` → `200 { order: StaffOrder, payment: StaffPayment or null }`; `400`, `403`, `404`, `409` (`pickup_not_ready`, `payment_required`, `order_already_paid`, `pos_total_changed` with `total` and `cashDue`, `cash_rounds_to_zero`, `shift_not_open`, `insufficient_stock`) |
 
 `PosPickup`: `number`, `contactName`, `contactPhone`, `recipientName`, `recipientPhone` (null without a recipient), `isAnonymous`, `paymentMethod`, `paymentState`, `total`, `outstanding`, `itemCount` (the number of order lines), `pickupExpiresAt`, `placedAt`.
 

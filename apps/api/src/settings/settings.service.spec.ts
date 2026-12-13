@@ -12,6 +12,7 @@ const ROW: Settings = {
   country: 'UA',
   timeZone: 'Europe/Kyiv',
   defaultLocale: null,
+  cashRoundingStep: null,
   configuredAt: null,
   updatedAt: new Date(0),
   updatedBy: null,

@@ -25,6 +25,7 @@ const updateSchema = z
     country: z.string().regex(/^[A-Z]{2}$/),
     timeZone: z.string().min(1).max(100),
     defaultLocale: z.string().min(1).max(35).nullable(),
+    cashRoundingStep: z.number().int().min(2).nullable(),
   })
   .partial();
 

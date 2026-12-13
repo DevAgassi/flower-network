@@ -24,7 +24,8 @@ import {
   outstandingOf,
   pickupQuery,
 } from '#/pos/pickup';
-import { type Change, changeDue } from '#/pos/ticket';
+import { signed } from '#/documents/money';
+import { type Change, cashDueOf, changeDue } from '#/pos/ticket';
 import type { Failure } from '#/server/failure';
 import {
   type PickupOrder,
@@ -39,7 +40,7 @@ const LIST_KEY = 'pos-pickups';
 const ORDER_KEY = 'pos-pickup-order';
 
 type Notice =
-  | { kind: 'totalChanged'; total: string }
+  | { kind: 'totalChanged'; total: string; cashDue: string }
   | { kind: 'stale'; reason: 'notReady' | 'paymentRequired' | 'alreadyPaid' }
   | { kind: 'shiftNotOpen' }
   | { kind: 'failed' };
@@ -51,12 +52,15 @@ type Notice =
 export function PickupDesk({
   storeId,
   shiftOpen,
+  cashRoundingStep,
   onShiftNotOpen,
   onHandedOver,
 }: {
   storeId: string;
   /** The store has an open shift; null when the user cannot read shifts (the API decides). */
   shiftOpen: boolean | null;
+  /** Cash rounding step of the open shift; null = none, or the shift is unknown (the API answers with the real cash due). */
+  cashRoundingStep: number | null;
   /** The API refused a payment: the store has no open shift. */
   onShiftNotOpen: () => void;
   /** A handover went through: the shift totals changed. */
@@ -198,6 +202,7 @@ export function PickupDesk({
             key={selected}
             number={selected}
             shiftOpen={shiftOpen}
+            cashRoundingStep={cashRoundingStep}
             onShiftNotOpen={onShiftNotOpen}
             onStale={refreshList}
             onHandedOver={handedOver}
@@ -272,12 +277,14 @@ function PickupRow({
 function OrderCard({
   number,
   shiftOpen,
+  cashRoundingStep,
   onShiftNotOpen,
   onStale,
   onHandedOver,
 }: {
   number: string;
   shiftOpen: boolean | null;
+  cashRoundingStep: number | null;
   onShiftNotOpen: () => void;
   onStale: () => void;
   onHandedOver: (receipt: HandoverReceipt) => void;
@@ -298,6 +305,14 @@ function OrderCard({
   const inFlight = useRef(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
+  // The amounts of the last `pos_total_changed`: the server's cash due wins
+  // while the outstanding amount is the same. The screen's own step can be
+  // unknown (no right to read shifts) or stale (a new shift with another
+  // step), and recomputing it would repeat the same refusal.
+  const [serverDue, setServerDue] = useState<{
+    total: string;
+    cashDue: string;
+  } | null>(null);
 
   const orderKey = [ORDER_KEY, number];
   const order = useQuery({
@@ -334,9 +349,16 @@ function OrderCard({
   const ready = current.state === 'ready_for_pickup';
   const noShift = owes && shiftOpen === false;
   const recipient = current.shipment.recipient;
+  const cashDue =
+    method === 'pos_cash' &&
+    serverDue !== null &&
+    BigInt(serverDue.total) === outstanding
+      ? BigInt(serverDue.cashDue)
+      : cashDueOf(outstanding, method, cashRoundingStep);
+  const rounding = cashDue - outstanding;
   const change: Change =
     owes && method === 'pos_cash'
-      ? changeDue(outstanding, received, currency)
+      ? changeDue(cashDue, received, currency)
       : { status: 'empty' };
 
   async function submit() {
@@ -347,13 +369,14 @@ function OrderCard({
     setFailure(null);
     try {
       const result = await handOver({
-        data: { number, ...handoverPayload(outstanding, method) },
+        data: { number, ...handoverPayload(outstanding, method, cashDue) },
       });
       if (result.ok) {
         const paid = result.handover.payment !== null;
         onHandedOver({
           number,
           paid: paid ? outstanding.toString() : null,
+          cashDue: paid && method === 'pos_cash' ? cashDue.toString() : null,
           method: paid ? method : null,
           change: paid && method === 'pos_cash' ? change : { status: 'empty' },
         });
@@ -364,6 +387,7 @@ function OrderCard({
         case 'totalChanged':
           // Nothing was written: show the new amount, the cashier presses again.
           setNotice(outcome);
+          setServerDue({ total: outcome.total, cashDue: outcome.cashDue });
           reloadOrder();
           onStale();
           break;
@@ -473,6 +497,14 @@ function OrderCard({
               </label>
             ))}
           </fieldset>
+          {method === 'pos_cash' && rounding !== 0n && (
+            <p className="text-lg font-medium" data-testid="pickup-cash-due">
+              {pos('cashDue', { amount: money(cashDue) })}{' '}
+              <span className="text-muted-foreground text-sm">
+                {pos('cashRounding', { amount: signed(rounding, money) })}
+              </span>
+            </p>
+          )}
           {method === 'pos_cash' && (
             <div className="flex flex-col gap-1">
               <Label htmlFor="pickup-received">{pos('received')}</Label>
@@ -543,7 +575,13 @@ function NoticeAlert({
   let text: string;
   switch (notice.kind) {
     case 'totalChanged':
-      text = t('errors.totalChanged', { total: money(notice.total) });
+      text =
+        notice.cashDue === notice.total
+          ? t('errors.totalChanged', { total: money(notice.total) })
+          : t('errors.totalChangedCash', {
+              total: money(notice.total),
+              cashDue: money(notice.cashDue),
+            });
       break;
     case 'stale':
       text = t(`errors.${notice.reason}`);
@@ -624,6 +662,19 @@ function HandoverPanel({
             {pos('receipt.method')}:{' '}
             {receipt.method === 'pos_cash' ? pos('cash') : pos('card')}
           </p>
+          {receipt.cashDue !== null && receipt.cashDue !== receipt.paid && (
+            <p data-testid="pickup-done-cash-due">
+              {pos('cashDue', { amount: money(receipt.cashDue) })}{' '}
+              <span className="text-muted-foreground text-sm">
+                {pos('cashRounding', {
+                  amount: signed(
+                    BigInt(receipt.cashDue) - BigInt(receipt.paid),
+                    money,
+                  ),
+                })}
+              </span>
+            </p>
+          )}
         </>
       )}
       {receipt.change.status === 'ok' && (

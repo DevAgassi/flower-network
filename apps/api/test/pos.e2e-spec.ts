@@ -164,7 +164,14 @@ describe('POS quick sale (e2e)', () => {
     lines: Line[],
     expectedTotal: string,
     paymentMethod: 'pos_cash' | 'pos_card' = 'pos_cash',
-  ) => ({ locationId, lines, paymentMethod, expectedTotal });
+    expectedCashDue: string = expectedTotal,
+  ) => ({
+    locationId,
+    lines,
+    paymentMethod,
+    expectedTotal,
+    ...(paymentMethod === 'pos_cash' ? { expectedCashDue } : {}),
+  });
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -799,6 +806,7 @@ describe('POS quick sale (e2e)', () => {
       bouquets,
       paymentMethod: 'pos_cash',
       expectedTotal,
+      expectedCashDue: expectedTotal,
     });
     const sold = async (variantId: string) =>
       (

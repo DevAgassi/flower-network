@@ -21,6 +21,8 @@ const SEED_SETTINGS = {
   currency: 'UAH',
   country: 'UA',
   timeZone: 'Europe/Kyiv',
+  /** Cash is rounded to 50 kopecks (NBU resolution 115, POS-07). */
+  cashRoundingStep: 50,
 } as const;
 
 /**

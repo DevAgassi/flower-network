@@ -914,7 +914,7 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'pos_payments_have_cash_operation',
     description:
-      'every counter payment (pos_cash / pos_card) has exactly one payment operation with the same amount and method, in a shift of the order store, and every payment operation points at such a payment (POS-02)',
+      'every counter payment (pos_cash / pos_card) has exactly one payment operation with the same amount, cash rounding and method, in a shift of the order store, and every payment operation points at such a payment (POS-02, POS-07)',
     query: sql`
       select p.id as payment_id, p.order_id, 'operations: ' || (
         select count(*) from cash_operations c where c.payment_id = p.id
@@ -932,11 +932,40 @@ export const INVARIANTS: readonly Invariant[] = [
         p.id is null
         or p.method not in ('pos_cash', 'pos_card')
         or c.amount <> p.amount
+        or c.cash_rounding <> p.cash_rounding
         or c.order_id <> p.order_id
         or c.method::text <> case p.method::text
           when 'pos_cash' then 'cash' else 'card' end
         or s.location_id <> o.location_id
       )
+    `,
+  },
+  {
+    name: 'cash_rounding_matches_shift_step',
+    description:
+      'the cash rounding of a payment or refund operation is the amount rounded half up to the step of its shift, minus the amount, for cash with a step; 0 for card and for a shift without a step (POS-07)',
+    query: sql`
+      select c.id as operation_id, c.shift_id, c.kind, c.method, c.amount,
+        c.cash_rounding, s.cash_rounding_step
+      from cash_operations c
+      join cash_shifts s on s.id = c.shift_id
+      where c.kind::text in ('payment', 'refund')
+        and c.cash_rounding <> case
+          when c.method = 'cash' and s.cash_rounding_step is not null
+            then ((c.amount * 2 + s.cash_rounding_step)
+              / (2 * s.cash_rounding_step)) * s.cash_rounding_step - c.amount
+          else 0 end
+    `,
+  },
+  {
+    name: 'refund_cash_rounding_only_counter_cash',
+    description:
+      'only a refund of a pos_cash payment has a cash rounding; refunds of card and online payments have 0 (the refunds table has no method column for a CHECK) (POS-07)',
+    query: sql`
+      select r.id as refund_id, r.cash_rounding, p.method
+      from refunds r
+      join payments p on p.id = r.payment_id
+      where r.cash_rounding <> 0 and p.method <> 'pos_cash'
     `,
   },
   {
@@ -978,16 +1007,16 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'closed_shift_expected_cash_adds_up',
     description:
-      'a closed shift stores expected_cash = opening cash + cash payments + cash in - cash out - cash refunds (POS-02, PAY-03)',
+      'a closed shift stores expected_cash = opening cash + cash payments + their rounding + cash in - cash out - cash refunds - their rounding (POS-02, PAY-03, POS-07)',
     query: sql`
       select s.id as shift_id, s.expected_cash, s.opening_cash + t.net as computed
       from cash_shifts s
       cross join lateral (
         select coalesce(sum(case
           when (c.kind = 'payment' and c.method = 'cash') or c.kind = 'cash_in'
-            then c.amount
+            then c.amount + c.cash_rounding
           when c.kind = 'cash_out' or (c.kind::text = 'refund' and c.method = 'cash')
-            then -c.amount
+            then -(c.amount + c.cash_rounding)
           else 0 end), 0) as net
         from cash_operations c where c.shift_id = s.id
       ) t
@@ -997,16 +1026,16 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'shift_expected_cash_never_negative',
     description:
-      'the running expected cash of a shift (operations in time order) never goes below zero (POS-02)',
+      'the running expected cash of a shift (operations in time order, cash payments and refunds with their rounding) never goes below zero (POS-02, POS-07)',
     query: sql`
       select shift_id, id as operation_id, running
       from (
         select c.shift_id, c.id,
           s.opening_cash + sum(case
             when (c.kind = 'payment' and c.method = 'cash') or c.kind = 'cash_in'
-              then c.amount
+              then c.amount + c.cash_rounding
             when c.kind = 'cash_out' or (c.kind::text = 'refund' and c.method = 'cash')
-            then -c.amount
+              then -(c.amount + c.cash_rounding)
             else 0 end) over (
               partition by c.shift_id order by c.created_at, c.id
             ) as running
@@ -1316,7 +1345,7 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'pos_refunds_have_cash_operation',
     description:
-      'a completed refund of a counter payment (pos_cash / pos_card) has exactly one refund operation with the same amount and method, in a shift of the order store, and every refund operation points at such a refund (PAY-03)',
+      'a completed refund of a counter payment (pos_cash / pos_card) has exactly one refund operation with the same amount, cash rounding and method, in a shift of the order store, and every refund operation points at such a refund (PAY-03, POS-07)',
     query: sql`
       select r.id as refund_id, r.order_id, 'operations: ' || (
         select count(*) from cash_operations c where c.refund_id = r.id
@@ -1336,6 +1365,7 @@ export const INVARIANTS: readonly Invariant[] = [
         or r.state::text <> 'completed'
         or p.method not in ('pos_cash', 'pos_card')
         or c.amount <> r.amount
+        or c.cash_rounding <> r.cash_rounding
         or c.order_id <> r.order_id
         or c.method::text <> case p.method::text
           when 'pos_cash' then 'cash' else 'card' end
@@ -1370,7 +1400,7 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'fiscal_shift_documents_complete',
     description:
-      'in a cash shift with a fiscal shift_open: every cash operation has exactly one document of its kind (payment: sale, refund: return, cash in / out) with its amount and, for a receipt, its method; a closed shift has exactly one shift_close and an open one none; shift_open has the lowest seq and shift_close the highest; the same for every online shift (FSC-01, FSC-02)',
+      'in a cash shift with a fiscal shift_open: every cash operation has exactly one document of its kind (payment: sale, refund: return, cash in / out) with its amount and, for a receipt, its method and cash rounding; a closed shift has exactly one shift_close and an open one none; shift_open has the lowest seq and shift_close the highest; the same for every online shift (FSC-01, FSC-02)',
     query: sql`
       select c.shift_id, c.id as cash_operation_id,
         'operation documents: ' || (
@@ -1392,6 +1422,7 @@ export const INVARIANTS: readonly Invariant[] = [
           when 'refund' then 'return'
           else c.kind::text end
         or d.amount <> c.amount
+        or d.cash_rounding <> c.cash_rounding
         or (d.kind in ('sale', 'return') and d.method::text <> c.method::text)
       union all
       select s.id, null::uuid,

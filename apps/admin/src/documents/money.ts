@@ -26,3 +26,11 @@ export function parsePrice(text: string, currency: string): PriceParse {
   if (parsed.amount === 0n) return { ok: false, problem: 'zero' };
   return { ok: true, amount: parsed.amount };
 }
+
+/** A signed amount for a rounding line: "+0,05 ₴" or "-0,20 ₴" (`format` shows the absolute value). */
+export function signed(
+  amount: bigint,
+  format: (amount: bigint) => string,
+): string {
+  return `${amount < 0n ? '-' : '+'}${format(amount < 0n ? -amount : amount)}`;
+}

@@ -57,6 +57,8 @@ export interface StoreShift {
   shiftId: string;
   locationId: string;
   closer: AuthenticatedUser;
+  /** The shift's cash rounding step (POS-07), copied from the settings at open. */
+  cashRoundingStep: number | null;
 }
 
 /**
@@ -83,7 +85,12 @@ export async function openStoreShift(
     localTime(timeZone, day.date, OPEN_AT.hour, OPEN_AT.minute),
   );
   ctx.documents++;
-  return { shiftId: view.shift.id, locationId: store.id, closer };
+  return {
+    shiftId: view.shift.id,
+    locationId: store.id,
+    closer,
+    cashRoundingStep: view.shift.cashRoundingStep,
+  };
 }
 
 /**

@@ -3,6 +3,7 @@ import {
   boolean,
   char,
   check,
+  integer,
   pgTable,
   text,
   timestamp,
@@ -31,6 +32,11 @@ export const settings = pgTable(
     timeZone: text('time_zone').notNull(),
     /** One of the API's LOCALES; null means "use DEFAULT_LOCALE of the app". */
     defaultLocale: text('default_locale'),
+    /**
+     * Cash rounding step in minor units (POS-07); null = cash is not rounded.
+     * A cash shift copies it when it opens.
+     */
+    cashRoundingStep: integer('cash_rounding_step'),
     /** Set by the first successful change; null while nobody confirmed them. */
     configuredAt: timestamp('configured_at', {
       withTimezone: true,
@@ -41,7 +47,13 @@ export const settings = pgTable(
       .defaultNow(),
     updatedBy: uuid('updated_by').references(() => users.id),
   },
-  (t) => [check('settings_singleton', sql`${t.singleton}`)],
+  (t) => [
+    check('settings_singleton', sql`${t.singleton}`),
+    check(
+      'settings_cash_rounding_step',
+      sql`${t.cashRoundingStep} is null or ${t.cashRoundingStep} > 1`,
+    ),
+  ],
 );
 
 export type Settings = typeof settings.$inferSelect;

@@ -98,6 +98,7 @@ function toShiftDto({
     openedAt: shift.openedAt.toISOString(),
     openedBy,
     openingCash: toMoney(shift.openingCash),
+    cashRoundingStep: shift.cashRoundingStep,
     closedAt: shift.closedAt?.toISOString() ?? null,
     closedBy,
     countedCash: shift.countedCash === null ? null : toMoney(shift.countedCash),
@@ -121,6 +122,8 @@ function toShiftDto({
       },
       cashIn: toMoney(summary.cashIn),
       cashOut: toMoney(summary.cashOut),
+      cashPaymentsRounding: toMoney(summary.cashPaymentsRounding),
+      cashRefundsRounding: toMoney(summary.cashRefundsRounding),
       expectedCash: toMoney(summary.expectedCash),
       difference:
         summary.difference === null ? null : toMoney(summary.difference),
@@ -139,6 +142,7 @@ function toOperationDto({
     kind: operation.kind,
     method: operation.method,
     amount: toMoney(operation.amount),
+    cashRounding: toMoney(operation.cashRounding),
     reason: operation.reason,
     orderId: operation.orderId,
     orderNumber,
@@ -188,7 +192,7 @@ export class PosController {
   @ApiOperation({
     summary: 'Sell at the counter',
     description:
-      'One transaction: an order of channel `pos` with its lines, stock consumed (FIFO cost), a pickup shipment at the store, the counter payment for the whole total, the order `completed` and `paid`, and the payment written to the cash ledger of the open shift of the store (a store without an open shift cannot sell: `409` with code `shift_not_open`; a repeat of an earlier sale is still returned). Sells what the storefront sells (storefront-visible variants with a price). `expectedTotal` is what the customer was shown; a different computed total is `409` with code `pos_total_changed` and the new `total`, nothing written. The store must be an active store the user may access.',
+      'One transaction: an order of channel `pos` with its lines, stock consumed (FIFO cost), a pickup shipment at the store, the counter payment for the whole total, the order `completed` and `paid`, and the payment written to the cash ledger of the open shift of the store (a store without an open shift cannot sell: `409` with code `shift_not_open`; a repeat of an earlier sale is still returned). Sells what the storefront sells (storefront-visible variants with a price). `expectedTotal` is what the customer was shown; a different computed total is `409` with code `pos_total_changed` and the new `total` and `cashDue`, nothing written. A cash sale is rounded to the cash rounding step of the open shift: `expectedCashDue` is the cash due the customer was shown (required for `pos_cash`, forbidden for `pos_card`); the payment keeps the exact total and carries the signed `cashRounding`; a cash total that rounds to 0 is `409 cash_rounds_to_zero`. The store must be an active store the user may access.',
   })
   @ApiResponse({ status: HttpStatus.CREATED, standardSchema: posSaleSchema })
   @ApiResponse(error(HttpStatus.BAD_REQUEST))
@@ -198,7 +202,7 @@ export class PosController {
   @ApiResponse(
     error(
       HttpStatus.CONFLICT,
-      '`shift_not_open` (the store has no open cash shift), `insufficient_stock` (the ledger body), items not for sale (the message names the variants), `pos_total_changed` (with `total`), or the key was used at another store',
+      '`shift_not_open` (the store has no open cash shift), `insufficient_stock` (the ledger body), items not for sale (the message names the variants), `pos_total_changed` (with `total` and `cashDue`), `cash_rounds_to_zero` (a cash total that rounds to 0: take the payment by card), or the key was used at another store',
     ),
   )
   async sell(
@@ -380,7 +384,7 @@ export class PosController {
   @ApiOperation({
     summary: 'Hand over a ready pickup order',
     description:
-      'One transaction: an unpaid order is paid at the counter (`payment`: the whole outstanding amount, cash or card, written to the open shift of the store), then the order is `completed` (shipment delivered, stock sold with its cost). An order paid online is handed over without `payment` and without an open shift. Two handovers of one order: the second is `pickup_not_ready`, money is never taken twice.',
+      'One transaction: an unpaid order is paid at the counter (`payment`: the whole outstanding amount, cash or card, written to the open shift of the store; a cash payment is rounded to the cash rounding step of the shift and `payment.cashDue` is the rounded amount the customer was shown), then the order is `completed` (shipment delivered, stock sold with its cost). An order paid online is handed over without `payment` and without an open shift. Two handovers of one order: the second is `pickup_not_ready`, money is never taken twice.',
   })
   @ApiResponse({ status: HttpStatus.OK, standardSchema: posHandoverSchema })
   @ApiResponse(error(HttpStatus.BAD_REQUEST))
@@ -390,7 +394,7 @@ export class PosController {
   @ApiResponse(
     error(
       HttpStatus.CONFLICT,
-      '`pickup_not_ready` (the order is not `ready_for_pickup`, also a repeat), `payment_required` (unpaid, no `payment` in the body), `order_already_paid` (paid, `payment` in the body), `pos_total_changed` (with the outstanding `total`, nothing written), `shift_not_open` (a payment needs the open shift of the store), `insufficient_stock` (the ledger body)',
+      '`pickup_not_ready` (the order is not `ready_for_pickup`, also a repeat), `payment_required` (unpaid, no `payment` in the body), `order_already_paid` (paid, `payment` in the body), `pos_total_changed` (with the outstanding `total` and `cashDue`, nothing written), `cash_rounds_to_zero` (a cash amount that rounds to 0), `shift_not_open` (a payment needs the open shift of the store), `insufficient_stock` (the ledger body)',
     ),
   )
   async handOver(
@@ -445,7 +449,12 @@ export class PosController {
   @ApiResponse(error(HttpStatus.UNAUTHORIZED))
   @ApiResponse(error(HttpStatus.FORBIDDEN, 'No access to the store'))
   @ApiResponse(error(HttpStatus.NOT_FOUND, 'Not an active store'))
-  @ApiResponse(error(HttpStatus.CONFLICT, '`shift_already_open`'))
+  @ApiResponse(
+    error(
+      HttpStatus.CONFLICT,
+      '`shift_already_open`, `cash_rounding_unsupported` (the fiscal provider cannot register the configured cash rounding step)',
+    ),
+  )
   async openShift(
     @CurrentUser() user: AuthenticatedUser,
     @Param('locationId', { schema: posLocationIdSchema }) locationId: string,

@@ -117,8 +117,8 @@ export async function simulateHistory(
     await runOnlinePlacements(ctx, day, sellable);
     await runAssemblies(ctx, day, kits);
     await runOnlinePreparation(ctx, day);
-    await runSales(ctx, day, sellable, (store) =>
-      onlineTimeline(ctx, day, store),
+    await runSales(ctx, day, sellable, (store, shift) =>
+      onlineTimeline(ctx, day, store, shift.cashRoundingStep),
     );
     ctx.online.active.clear();
     await runWriteOffs(ctx, day);

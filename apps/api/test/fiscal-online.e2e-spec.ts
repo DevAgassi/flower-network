@@ -43,6 +43,10 @@ class ScriptedProvider implements FiscalProvider {
     return true;
   }
 
+  supportsCashRoundingStep(): boolean {
+    return true;
+  }
+
   async register(document: FiscalDocumentInput): Promise<FiscalRegistration> {
     this.calls.push(document);
     await this.script(document);

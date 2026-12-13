@@ -59,6 +59,13 @@ export const payments = pgTable(
     provider: varchar('provider', { length: 50 }).notNull(),
     /** Minor units of the network currency; what the attempt asked for. */
     amount: bigint('amount', { mode: 'bigint' }).notNull(),
+    /**
+     * Signed cash rounding of a counter cash payment (POS-07); what the drawer
+     * took is `amount + cash_rounding`. 0 for every other payment.
+     */
+    cashRounding: bigint('cash_rounding', { mode: 'bigint' })
+      .notNull()
+      .default(sql`0`),
     state: paymentState('state').notNull().default('pending'),
     /** The provider's id of the payment; null until the provider answers. */
     providerRef: varchar('provider_ref', { length: 200 }),
@@ -93,6 +100,10 @@ export const payments = pgTable(
       .on(t.provider, t.providerRef)
       .where(sql`${t.providerRef} is not null`),
     check('payments_amount', sql`${t.amount} > 0`),
+    check(
+      'payments_cash_rounding',
+      sql`${t.cashRounding} = 0 or ${t.method} = 'pos_cash'`,
+    ),
     check(
       'payments_settled',
       sql`(${t.state} = 'pending') = (${t.settledAt} is null)`,
@@ -188,6 +199,15 @@ export const refunds = pgTable(
     ),
     /** Minor units of the network currency. */
     amount: bigint('amount', { mode: 'bigint' }).notNull(),
+    /**
+     * Signed cash rounding of a counter cash refund (POS-07): the drawer paid
+     * out `amount + cash_rounding`. 0 for card and online refunds. No CHECK:
+     * the table has no method column, the invariant
+     * `cash_rounding_matches_shift_step` guards it.
+     */
+    cashRounding: bigint('cash_rounding', { mode: 'bigint' })
+      .notNull()
+      .default(sql`0`),
     reason: refundReason('reason').notNull(),
     note: varchar('note', { length: 500 }),
     state: refundState('state').notNull().default('pending'),

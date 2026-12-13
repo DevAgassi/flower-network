@@ -46,8 +46,8 @@ export const searchPosProducts = createServerFn({ method: 'GET' })
 
 export type SaleResult =
   | { ok: true; sale: PosSale }
-  /** The computed total differs from the one shown; nothing was written. `total` is the new one, minor units. */
-  | { ok: false; error: 'totalChanged'; total: string }
+  /** The computed total differs from the one shown; nothing was written. `total` and `cashDue` (the total rounded to the shift's step) are the new ones, minor units. */
+  | { ok: false; error: 'totalChanged'; total: string; cashDue: string }
   | Failure;
 
 /**
@@ -99,6 +99,11 @@ export const completePosSale = createServerFn({ method: 'POST' })
           .max(20),
         paymentMethod: z.enum(['pos_cash', 'pos_card']),
         expectedTotal: z.string().regex(/^\d{1,11}$/),
+        /** The cash due shown; for `pos_cash` only. */
+        expectedCashDue: z
+          .string()
+          .regex(/^\d{1,11}$/)
+          .optional(),
       })
       .refine((data) => {
         const count = data.lines.length + data.bouquets.length;
@@ -120,7 +125,15 @@ export const completePosSale = createServerFn({ method: 'POST' })
         error?.code === 'pos_total_changed' &&
         error.total !== undefined
       ) {
-        return { ok: false, error: 'totalChanged', total: error.total };
+        return {
+          ok: false,
+          error: 'totalChanged',
+          total: error.total,
+          cashDue: error.cashDue ?? error.total,
+        };
+      }
+      if (response.status === 409 && error?.code === 'cash_rounds_to_zero') {
+        return { ok: false, error: 'cashRoundsToZero' };
       }
       if (response.status === 409 && error?.code === 'shift_not_open') {
         return { ok: false, error: 'shiftNotOpen' };

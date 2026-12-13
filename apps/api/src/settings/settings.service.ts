@@ -1,4 +1,4 @@
-import { exactLocale } from '@flower/i18n';
+import { exactLocale, isCashRoundingStep } from '@flower/i18n';
 import {
   BadRequestException,
   ConflictException,
@@ -22,6 +22,7 @@ export interface SettingsChanges {
   country?: string;
   timeZone?: string;
   defaultLocale?: string | null;
+  cashRoundingStep?: number | null;
 }
 
 export interface SettingsView extends Settings {
@@ -100,6 +101,19 @@ export class SettingsService {
             'The currency cannot be changed after money has been recorded',
         });
       }
+      const currency = changes.currency ?? current.currency;
+      const cashRoundingStep =
+        changes.cashRoundingStep === undefined
+          ? current.cashRoundingStep
+          : changes.cashRoundingStep;
+      if (
+        cashRoundingStep !== null &&
+        !isCashRoundingStep(cashRoundingStep, currency)
+      ) {
+        throw new BadRequestException(
+          `Cash rounding step ${cashRoundingStep} does not fit ${currency}: it must divide one major unit and be above 1`,
+        );
+      }
       const now = new Date();
       await tx
         .update(settings)
@@ -108,6 +122,9 @@ export class SettingsService {
           ...(changes.country !== undefined && { country: changes.country }),
           ...(changes.timeZone !== undefined && { timeZone: changes.timeZone }),
           ...(defaultLocale !== undefined && { defaultLocale }),
+          ...(changes.cashRoundingStep !== undefined && {
+            cashRoundingStep: changes.cashRoundingStep,
+          }),
           configuredAt: current.configuredAt ?? now,
           updatedAt: now,
           updatedBy: userId,

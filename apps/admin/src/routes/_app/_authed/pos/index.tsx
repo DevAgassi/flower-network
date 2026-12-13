@@ -33,6 +33,7 @@ import {
   TableRow,
 } from '#/components/ui/table';
 import { useCurrency } from '#/documents/currency';
+import { signed } from '#/documents/money';
 import { requirePermission } from '#/lib/require-permission';
 import { accessibleLocations } from '#/locations/accessible';
 import {
@@ -51,6 +52,7 @@ import {
   MAX_TICKET_LINES,
   addBouquet,
   addToTicket,
+  cashDueOf,
   changeDue,
   changeQty,
   demandByVariant,
@@ -201,6 +203,7 @@ function StoreDesk({
   const sale = (
     <Counter
       storeId={storeId}
+      cashRoundingStep={shift.data?.current?.cashRoundingStep ?? null}
       onLockedChange={onLockedChange}
       onSold={() => {
         setSaleRefused(false);
@@ -274,6 +277,7 @@ function StoreDesk({
         <PickupDesk
           storeId={storeId}
           shiftOpen={shiftOpen}
+          cashRoundingStep={shift.data?.current?.cashRoundingStep ?? null}
           onShiftNotOpen={() => {
             setSaleRefused(true);
             reload();
@@ -360,11 +364,14 @@ type SaleError = { error: ApiError; shortages: Shortage[] } | 'failed';
 
 function Counter({
   storeId,
+  cashRoundingStep,
   onLockedChange,
   onSold,
   onShiftNotOpen,
 }: {
   storeId: string;
+  /** The cash rounding step of the open shift (never the settings); null = no rounding. */
+  cashRoundingStep: number | null;
   /** A sale went through: the expected cash of the shift changed. */
   onSold: () => void;
   /** The API refused a sale: the store has no open shift. */
@@ -378,6 +385,7 @@ function Counter({
   const formatMoney = useFormatMoney();
   const currency = useCurrency();
   const money = (amount: bigint | string) => formatMoney(amount, currency);
+  const signedMoney = (amount: bigint) => signed(amount, money);
   const queryClient = useQueryClient();
   const searchProducts = useServerFn(searchPosProducts);
   const complete = useServerFn(completePosSale);
@@ -398,8 +406,11 @@ function Counter({
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<SaleError | null>(null);
-  // The new total after `pos_total_changed`, waiting for the cashier's confirmation (minor units).
-  const [confirmTotal, setConfirmTotal] = useState<string | null>(null);
+  // The new total after `pos_total_changed`, waiting for the cashier's confirmation, with the cash due of it (minor units).
+  const [confirmTotal, setConfirmTotal] = useState<{
+    total: string;
+    cashDue: string;
+  } | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   // The bouquet builder: closed, a new bouquet, or an edit of a ticket line.
   const [builder, setBuilder] = useState<
@@ -443,6 +454,7 @@ function Counter({
   }, [locked, onLockedChange]);
 
   const total = ticketTotal(lines);
+  const cashDue = cashDueOf(total, method, cashRoundingStep);
   const tooMany = overAvailable(lines);
 
   /** Every change of the ticket goes through here. */
@@ -522,7 +534,7 @@ function Counter({
     }
   }
 
-  async function submit(expected: bigint) {
+  async function submit(expected: bigint, expectedCashDue: bigint) {
     if (inFlight.current || lines.length === 0) return;
     inFlight.current = true;
     setPending(true);
@@ -535,6 +547,9 @@ function Counter({
           ...saleBody(lines),
           paymentMethod: method,
           expectedTotal: expected.toString(),
+          ...(method === 'pos_cash'
+            ? { expectedCashDue: expectedCashDue.toString() }
+            : {}),
         },
       });
       if (result.ok) {
@@ -543,7 +558,12 @@ function Counter({
           sale: result.sale,
           change:
             result.sale.payment.method === 'pos_cash'
-              ? changeDue(BigInt(result.sale.total), received, currency)
+              ? changeDue(
+                  BigInt(result.sale.payment.amount) +
+                    BigInt(result.sale.payment.cashRounding),
+                  received,
+                  currency,
+                )
               : { status: 'empty' },
         });
         refreshProducts();
@@ -553,8 +573,11 @@ function Counter({
         onShiftNotOpen();
       } else if (result.error === 'totalChanged') {
         // Nothing was written: the same key stays valid for the confirmed total.
-        setConfirmTotal(result.total);
+        setConfirmTotal({ total: result.total, cashDue: result.cashDue });
         refreshProducts();
+      } else if (result.error === 'cashRoundsToZero') {
+        // Nothing was written: the key stays; the cashier takes the card.
+        setError({ error: result.error, shortages: [] });
       } else {
         renewKey.current = true;
         const shortages = result.shortages ?? [];
@@ -602,7 +625,7 @@ function Counter({
 
   const change: Change =
     method === 'pos_cash'
-      ? changeDue(total, received, currency)
+      ? changeDue(cashDue, received, currency)
       : { status: 'empty' };
 
   return (
@@ -892,6 +915,14 @@ function Counter({
         <p className="text-xl font-semibold" data-testid="pos-total">
           {t('total')}: {money(total)}
         </p>
+        {method === 'pos_cash' && cashDue !== total && (
+          <p className="text-lg font-medium" data-testid="pos-cash-due">
+            {t('cashDue', { amount: money(cashDue) })}{' '}
+            <span className="text-muted-foreground text-sm">
+              {t('cashRounding', { amount: signedMoney(cashDue - total) })}
+            </span>
+          </p>
+        )}
 
         <fieldset className="flex flex-wrap items-center gap-4">
           <legend className="mb-1 text-sm font-medium">{t('payment')}</legend>
@@ -940,18 +971,39 @@ function Counter({
         {confirmTotal !== null ? (
           <Alert role="alert">
             <AlertDescription className="flex flex-col gap-2">
-              <p>
-                {t('totalChanged', {
-                  total: money(confirmTotal),
-                  shown: money(total),
-                })}
-              </p>
+              {BigInt(confirmTotal.total) === total ? (
+                // Same price, another rounding: a new shift opened with another step.
+                <p>
+                  {t('cashDueChanged', {
+                    cashDue: money(confirmTotal.cashDue),
+                  })}
+                </p>
+              ) : (
+                <>
+                  <p>
+                    {t('totalChanged', {
+                      total: money(confirmTotal.total),
+                      shown: money(total),
+                    })}
+                  </p>
+                  {method === 'pos_cash' && (
+                    <p>
+                      {t('cashDue', { amount: money(confirmTotal.cashDue) })}
+                    </p>
+                  )}
+                </>
+              )}
               <Button
                 className="self-start"
                 disabled={pending}
-                onClick={() => void submit(BigInt(confirmTotal))}
+                onClick={() =>
+                  void submit(
+                    BigInt(confirmTotal.total),
+                    BigInt(confirmTotal.cashDue),
+                  )
+                }
               >
-                {t('confirmTotal', { total: money(confirmTotal) })}
+                {t('confirmTotal', { total: money(confirmTotal.total) })}
               </Button>
             </AlertDescription>
           </Alert>
@@ -960,7 +1012,7 @@ function Counter({
             size="lg"
             className="self-start"
             disabled={pending || lines.length === 0 || tooMany.length > 0}
-            onClick={() => void submit(total)}
+            onClick={() => void submit(total, cashDue)}
           >
             {pending ? t('submitting') : t('submit')}
           </Button>
@@ -1013,6 +1065,7 @@ function ReceiptPanel({
   const formatMoney = useFormatMoney();
   const currency = useCurrency();
   const money = (amount: bigint | string) => formatMoney(amount, currency);
+  const signedMoney = (amount: bigint) => signed(amount, money);
   return (
     <section
       aria-labelledby="pos-receipt"
@@ -1057,6 +1110,21 @@ function ReceiptPanel({
         {t('receipt.method')}:{' '}
         {sale.payment.method === 'pos_cash' ? t('cash') : t('card')}
       </p>
+      {sale.payment.method === 'pos_cash' &&
+        BigInt(sale.payment.cashRounding) !== 0n && (
+          <p data-testid="pos-receipt-cash-due">
+            {t('cashDue', {
+              amount: money(
+                BigInt(sale.payment.amount) + BigInt(sale.payment.cashRounding),
+              ),
+            })}{' '}
+            <span className="text-muted-foreground text-sm">
+              {t('cashRounding', {
+                amount: signedMoney(BigInt(sale.payment.cashRounding)),
+              })}
+            </span>
+          </p>
+        )}
       {change.status === 'ok' && (
         <p className="text-lg font-medium">
           {t('receipt.change')}: {money(change.change)}

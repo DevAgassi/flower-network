@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { roundCash } from '@flower/i18n';
 import { DATABASE, type Database } from '../database/database.module.js';
 import type { AuthenticatedUser } from '../identity/authenticated-user.js';
 import { assertLocationAccess } from '../identity/location-scope.js';
@@ -19,12 +20,17 @@ import {
 } from '../orders/orders.service.js';
 import type { PaymentRow } from '../payments/payments.schema.js';
 import { PaymentsService } from '../payments/payments.service.js';
-import { CashShifts } from './cash-shifts.service.js';
+import { CASH_ROUNDS_TO_ZERO, CashShifts } from './cash-shifts.service.js';
 import { POS_TOTAL_CHANGED } from './pos-sales.service.js';
 
 /** What the POS screen sends for a handover (validated by the contract). */
 export interface PosHandoverInput {
-  payment?: { method: 'pos_cash' | 'pos_card'; amount: bigint };
+  payment?: {
+    method: 'pos_cash' | 'pos_card';
+    amount: bigint;
+    /** The cash due the cashier showed; set exactly for `pos_cash`. */
+    cashDue?: bigint;
+  };
 }
 
 /** A handed-over order and the counter payment taken (`null`: paid online). */
@@ -82,8 +88,9 @@ export class PosHandovers {
    * shift when money is taken (`409 shift_not_open`), lock the order and check
    * it: `409 pickup_not_ready` unless `ready_for_pickup`, `order_already_paid`
    * / `payment_required` when the body does not match the payment state,
-   * `pos_total_changed` (with the outstanding `total`) when the amount is not
-   * what is owed. Then take the counter payment, copy it into the shift and
+   * `pos_total_changed` (with the outstanding `total` and `cashDue`) when
+   * the amount, or for cash the amount rounded to the shift's step, is not
+   * what is owed, `cash_rounds_to_zero` when a cash amount rounds to 0. Then take the counter payment, copy it into the shift and
    * `complete` the order (shipment delivered, stock sold with its cost).
    */
   async handOver(
@@ -118,21 +125,48 @@ export class PosHandovers {
           conflict(
             POS_TOTAL_CHANGED,
             'The amount to pay changed since the order was shown',
-            { total: outstanding.toString() },
+            {
+              total: outstanding.toString(),
+              cashDue: roundCash(
+                outstanding,
+                shift.cashRoundingStep,
+              ).toString(),
+            },
           );
         }
+        const cash = body.payment.method === 'pos_cash';
+        const due = cash
+          ? roundCash(outstanding, shift.cashRoundingStep)
+          : outstanding;
+        if (cash && body.payment.cashDue !== due) {
+          conflict(
+            POS_TOTAL_CHANGED,
+            'The cash due changed since the order was shown',
+            { total: outstanding.toString(), cashDue: due.toString() },
+          );
+        }
+        if (cash && due === 0n) {
+          conflict(
+            CASH_ROUNDS_TO_ZERO,
+            'The amount rounds to 0 in cash: take the payment by card',
+          );
+        }
+        const cashRounding = due - outstanding;
         payment = await this.payments.recordCounterPayment(tx, {
           orderId: order.id,
           method: body.payment.method,
           amount: outstanding,
+          cashRounding,
           actor: user.id,
         });
         await this.shifts.recordPayment(tx, {
           shiftId: shift.id,
           paymentId: payment.id,
           orderId: order.id,
-          method: body.payment.method === 'pos_cash' ? 'cash' : 'card',
+          method: cash ? 'cash' : 'card',
           amount: payment.amount,
+          cashRounding,
+          cashRoundingStep: shift.cashRoundingStep,
           userId: user.id,
         });
       }

@@ -131,6 +131,7 @@ describe('POS cash shifts (e2e)', () => {
     total: string,
     method: 'pos_cash' | 'pos_card' = 'pos_cash',
     key: string = randomUUID(),
+    cashDue: string = total,
   ) =>
     http()
       .post('/pos/sales')
@@ -141,6 +142,7 @@ describe('POS cash shifts (e2e)', () => {
         lines: [{ variantId, qty: 1 }],
         paymentMethod: method,
         expectedTotal: total,
+        ...(method === 'pos_cash' ? { expectedCashDue: cashDue } : {}),
       });
 
   const shiftRows = (locationId: string) =>

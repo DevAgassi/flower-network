@@ -31,6 +31,7 @@ Code: [`payments.schema.ts`](../../../apps/api/src/payments/payments.schema.ts).
 | `method`                                  | enum `payment_method`                                                                    |
 | `provider`                                | `PaymentProvider.name` of the provider that took it (`fake`, `liqpay`)                   |
 | `amount`                                  | `bigint` minor units of the network currency; what the attempt asked for                 |
+| `cash_rounding`                           | signed `bigint`, default 0; rounding of a counter cash payment (POS-07), see below       |
 | `state`                                   | enum `payment_state`: `pending` until the provider answers, then `completed` or `failed` |
 | `provider_ref?`                           | the provider's id of the payment; null until it answers                                  |
 | `redirect_url?`                           | where the customer finishes a redirect payment                                           |
@@ -43,6 +44,7 @@ Constraints and indexes:
 - `payments_provider_ref_unique`: unique on `(provider, provider_ref)` where `provider_ref` is not null.
 - `payments_amount`: `amount > 0`.
 - `payments_settled`: `(state = 'pending') = (settled_at is null)`.
+- `payments_cash_rounding`: `cash_rounding = 0` unless `method = 'pos_cash'`.
 - `payments_order_id_idx` on `order_id`.
 
 A settled payment is never changed again. Refunds are separate rows ([Refunds](refunds.md)). Any payment locks the network currency (`MoneySourceRegistry`, source `payments`).
@@ -130,13 +132,15 @@ An attempt can stay `pending` without `redirect_url` when the process died betwe
 
 ## Counter payments
 
-`PaymentsService.recordCounterPayment(tx, { orderId, method, amount, actor })` (POS-01, [Quick sale](../pos/quick-sale.md); POS-05, [Pickup handover](../pos/pickup-handover.md)) records money taken in the shop, in the caller's transaction. `method` is `pos_cash` (cash) or `pos_card` (the shop's bank terminal). No provider is called. It:
+`PaymentsService.recordCounterPayment(tx, { orderId, method, amount, cashRounding, actor })` (POS-01, [Quick sale](../pos/quick-sale.md); POS-05, [Pickup handover](../pos/pickup-handover.md)) records money taken in the shop, in the caller's transaction. `method` is `pos_cash` (cash) or `pos_card` (the shop's bank terminal). No provider is called. It:
 
 1. inserts a `completed` payment with `provider = 'pos'` (`COUNTER_PROVIDER`) and `settled_at` = now;
 2. writes its `state_changes` row (`null → completed`, actor = the cashier);
 3. calls `OrderTransitions.recordPayment`, which sets `payment_total` and applies `pay`.
 
 The amount is the whole outstanding amount (the order total for a sale or an unpaid pickup order): no partial or split payment. The `pos` provider is not in the registry: it has no webhooks and no status checks. Reconciliation never touches a counter payment, because it is written `completed` and reconciliation reads only `pending` attempts. `listForOrder(orderId, db?)` accepts a transaction.
+
+**Cash rounding (POS-07):** `amount` is always the exact outstanding amount, so order totals, refund limits and reports do not change. For `pos_cash` the caller passes the signed `cashRounding` (the cash due minus the amount, from the open shift's step, see [Cash shifts](../pos/cash-shifts.md#cash-rounding-pos-07)); the customer handed over `amount + cashRounding`. Card payments carry 0. `StaffPayment.cashRounding` exposes it.
 
 ## Settling
 

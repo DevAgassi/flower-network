@@ -2108,7 +2108,7 @@ export interface paths {
         put?: never;
         /**
          * Sell at the counter
-         * @description One transaction: an order of channel `pos` with its lines, stock consumed (FIFO cost), a pickup shipment at the store, the counter payment for the whole total, the order `completed` and `paid`, and the payment written to the cash ledger of the open shift of the store (a store without an open shift cannot sell: `409` with code `shift_not_open`; a repeat of an earlier sale is still returned). Sells what the storefront sells (storefront-visible variants with a price). `expectedTotal` is what the customer was shown; a different computed total is `409` with code `pos_total_changed` and the new `total`, nothing written. The store must be an active store the user may access.
+         * @description One transaction: an order of channel `pos` with its lines, stock consumed (FIFO cost), a pickup shipment at the store, the counter payment for the whole total, the order `completed` and `paid`, and the payment written to the cash ledger of the open shift of the store (a store without an open shift cannot sell: `409` with code `shift_not_open`; a repeat of an earlier sale is still returned). Sells what the storefront sells (storefront-visible variants with a price). `expectedTotal` is what the customer was shown; a different computed total is `409` with code `pos_total_changed` and the new `total` and `cashDue`, nothing written. A cash sale is rounded to the cash rounding step of the open shift: `expectedCashDue` is the cash due the customer was shown (required for `pos_cash`, forbidden for `pos_card`); the payment keeps the exact total and carries the signed `cashRounding`; a cash total that rounds to 0 is `409 cash_rounds_to_zero`. The store must be an active store the user may access.
          */
         post: operations["Pos_sell"];
         delete?: never;
@@ -2208,7 +2208,7 @@ export interface paths {
         put?: never;
         /**
          * Hand over a ready pickup order
-         * @description One transaction: an unpaid order is paid at the counter (`payment`: the whole outstanding amount, cash or card, written to the open shift of the store), then the order is `completed` (shipment delivered, stock sold with its cost). An order paid online is handed over without `payment` and without an open shift. Two handovers of one order: the second is `pickup_not_ready`, money is never taken twice.
+         * @description One transaction: an unpaid order is paid at the counter (`payment`: the whole outstanding amount, cash or card, written to the open shift of the store; a cash payment is rounded to the cash rounding step of the shift and `payment.cashDue` is the rounded amount the customer was shown), then the order is `completed` (shipment delivered, stock sold with its cost). An order paid online is handed over without `payment` and without an open shift. Two handovers of one order: the second is `pickup_not_ready`, money is never taken twice.
          */
         post: operations["Pos_handOver"];
         delete?: never;
@@ -2404,6 +2404,8 @@ export interface components {
             code?: string;
             /** @description The computed total in minor units, set by the pos_total_changed conflict */
             total?: string;
+            /** @description The total rounded to the cash rounding step of the shift, minor units; set by the pos_total_changed conflict (POS-07) */
+            cashDue?: string;
             /**
              * Format: uuid
              * @description The open shift, set by the shift_already_open conflict
@@ -4951,6 +4953,11 @@ export interface components {
             /** @description Default UI language; null means the DEFAULT_LOCALE of each app */
             defaultLocale: string | null;
             /**
+             * @description Cash rounding step in minor units (50 = 50 kopecks); null means cash is not rounded. Applies from the next cash shift
+             * @example 50
+             */
+            cashRoundingStep: number | null;
+            /**
              * Format: date-time
              * @description First confirmation of the settings; null until then
              */
@@ -4967,6 +4974,11 @@ export interface components {
             timeZone?: string;
             /** @description One of the API locales (checked on save), or null for the app default */
             defaultLocale?: string | null;
+            /**
+             * @description Cash rounding step in minor units, a divisor of one major unit above 1 (checked against the currency on save); null turns rounding off. Applies from the next cash shift
+             * @example 50
+             */
+            cashRoundingStep?: number | null;
         };
         PaymentMethods: {
             /** @description Payment methods the storefront may offer: `online` only when a payment provider accepts the network currency; `in_store` is only for pickup orders */
@@ -5026,6 +5038,8 @@ export interface components {
             provider: string;
             /** @description The provider id of the payment; null until it answers */
             providerRef: string | null;
+            /** @description Signed cash rounding of a counter cash payment, minor units: the drawer got amount + cashRounding. 0 for every other payment */
+            cashRounding: components["schemas"]["MoneyAmount"];
         };
         CreateRefundRequest: {
             /**
@@ -5072,6 +5086,8 @@ export interface components {
             /** @description Provider of the payment; `pos` for a counter payment */
             provider: string;
             amount: components["schemas"]["MoneyAmount"];
+            /** @description Signed cash rounding of a cash refund at the counter, minor units: the drawer paid out amount + cashRounding. 0 for card and online refunds */
+            cashRounding: components["schemas"]["MoneyAmount"];
             reason: components["schemas"]["RefundReason"];
             note: string | null;
             state: components["schemas"]["RefundState"];
@@ -5323,6 +5339,11 @@ export interface components {
              * @example 12500
              */
             expectedTotal: string;
+            /**
+             * @description The cash due the cashier showed: the total rounded to the open shift's cash rounding step (equal to the total without a step), minor units. Required for `pos_cash`, forbidden for `pos_card`; a different cash due is refused (`pos_total_changed`)
+             * @example 12500
+             */
+            expectedCashDue?: string;
         };
         PosBouquet: {
             /** @description The name on the receipt, given by the florist */
@@ -5482,6 +5503,11 @@ export interface components {
                  * @example 12500
                  */
                 amount: string;
+                /**
+                 * @description The cash due the cashier showed: the outstanding amount rounded to the open shift's cash rounding step, minor units. Required for `pos_cash`, forbidden for `pos_card`; a different cash due is refused (`pos_total_changed`)
+                 * @example 12500
+                 */
+                cashDue?: string;
             };
         };
         PosHandover: {
@@ -5508,6 +5534,8 @@ export interface components {
             openedAt: string;
             openedBy: components["schemas"]["ShiftStaffRef"];
             openingCash: components["schemas"]["MoneyAmount"];
+            /** @description Cash rounding step in minor units copied from the settings when the shift opened; null = cash is not rounded in this shift */
+            cashRoundingStep: number | null;
             /** Format: date-time */
             closedAt: string | null;
             closedBy: components["schemas"]["ShiftStaffRef"] | null;
@@ -5532,7 +5560,11 @@ export interface components {
             cardRefunds: components["schemas"]["ShiftPaymentTotal"];
             cashIn: components["schemas"]["MoneyAmount"];
             cashOut: components["schemas"]["MoneyAmount"];
-            /** @description Opening cash + cash payments + cash in - cash out - cash refunds: live while open, the stored value once closed */
+            /** @description Sum of the signed cash rounding of the cash payments, minor units */
+            cashPaymentsRounding: components["schemas"]["MoneyAmount"];
+            /** @description Sum of the signed cash rounding of the cash refunds, minor units */
+            cashRefundsRounding: components["schemas"]["MoneyAmount"];
+            /** @description Opening cash + cash payments + their rounding + cash in - cash out - cash refunds - their rounding: live while open, the stored value once closed */
             expectedCash: components["schemas"]["MoneyAmount"];
             /** @description Counted - expected (negative: a shortage); null while open */
             difference: components["schemas"]["MoneyAmount"] | null;
@@ -5567,6 +5599,8 @@ export interface components {
             kind: components["schemas"]["CashOperationKind"];
             method: components["schemas"]["CashOperationMethod"];
             amount: components["schemas"]["MoneyAmount"];
+            /** @description Signed cash rounding of a cash payment or refund, minor units: the drawer moved amount + cashRounding. 0 otherwise */
+            cashRounding: components["schemas"]["MoneyAmount"];
             reason: string | null;
             /** Format: uuid */
             orderId: string | null;
@@ -13184,7 +13218,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description `refund_limit_exceeded` (with `refundable`), `order_not_refundable`, `payment_not_refundable`, `return_not_received`, `refund_unavailable`, `shift_not_open`, `insufficient_cash` (with `expectedCash`), or `idempotency_key_reused` */
+            /** @description `refund_limit_exceeded` (with `refundable`), `order_not_refundable`, `payment_not_refundable`, `return_not_received`, `refund_unavailable`, `shift_not_open`, `cash_rounds_to_zero` (a cash refund that rounds to 0 at the counter), `insufficient_cash` (the cash payout, rounded to the step of the shift, exceeds `expectedCash`), or `idempotency_key_reused` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -13574,7 +13608,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description `shift_not_open` (the store has no open cash shift), `insufficient_stock` (the ledger body), items not for sale (the message names the variants), `pos_total_changed` (with `total`), or the key was used at another store */
+            /** @description `shift_not_open` (the store has no open cash shift), `insufficient_stock` (the ledger body), items not for sale (the message names the variants), `pos_total_changed` (with `total` and `cashDue`), `cash_rounds_to_zero` (a cash total that rounds to 0: take the payment by card), or the key was used at another store */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -13898,7 +13932,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description `pickup_not_ready` (the order is not `ready_for_pickup`, also a repeat), `payment_required` (unpaid, no `payment` in the body), `order_already_paid` (paid, `payment` in the body), `pos_total_changed` (with the outstanding `total`, nothing written), `shift_not_open` (a payment needs the open shift of the store), `insufficient_stock` (the ledger body) */
+            /** @description `pickup_not_ready` (the order is not `ready_for_pickup`, also a repeat), `payment_required` (unpaid, no `payment` in the body), `order_already_paid` (paid, `payment` in the body), `pos_total_changed` (with the outstanding `total` and `cashDue`, nothing written), `cash_rounds_to_zero` (a cash amount that rounds to 0), `shift_not_open` (a payment needs the open shift of the store), `insufficient_stock` (the ledger body) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14029,7 +14063,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description `shift_already_open` */
+            /** @description `shift_already_open`, `cash_rounding_unsupported` (the fiscal provider cannot register the configured cash rounding step) */
             409: {
                 headers: {
                     [name: string]: unknown;

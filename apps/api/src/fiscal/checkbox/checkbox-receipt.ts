@@ -1,6 +1,7 @@
-import type {
-  FiscalReceipt,
-  FiscalServiceReceipt,
+import {
+  type FiscalReceipt,
+  type FiscalServiceReceipt,
+  PermanentFiscalError,
 } from '../fiscal-provider.js';
 import type { ReceiptLine } from '../receipt-lines.js';
 
@@ -28,6 +29,16 @@ export interface CheckboxGood {
   is_return?: true;
 }
 
+/** How Checkbox rounds a cash receipt: to 10 or to 50 kopecks. */
+export type CheckboxRoundingMode = 'ROUND_10' | 'ROUND_50';
+
+/** The Checkbox rounding mode of a cash rounding step; null when it has none. */
+export function roundingModeOf(step: number): CheckboxRoundingMode | null {
+  if (step === 10) return 'ROUND_10';
+  if (step === 50) return 'ROUND_50';
+  return null;
+}
+
 export interface CheckboxPayment {
   type: 'CASH' | 'CASHLESS';
   /** Kopecks, > 0. */
@@ -43,6 +54,8 @@ export interface CheckboxSellBody {
   goods: CheckboxGood[];
   payments: CheckboxPayment[];
   footer?: string;
+  /** Cash receipt rounded to 10 or 50 kopecks (POS-07); omitted otherwise. */
+  rounding_mode?: CheckboxRoundingMode;
   /** For a return: Checkbox's id of the sale it returns. */
   related_receipt_id?: string;
 }
@@ -160,7 +173,10 @@ export function checkboxGoodsSum(goods: readonly CheckboxGood[]): bigint {
 /**
  * A sale or return receipt as a Checkbox sell request. The goods add up to
  * the document amount exactly (checked here: a mismatch is a bug and must not
- * reach the register), and one payment carries the whole amount.
+ * reach the register), and one payment carries the whole amount. A cash
+ * receipt with a rounding step sets `rounding_mode` and the payment carries
+ * the amount plus the rounding; a step Checkbox has no mode for is a
+ * permanent error (a shift with such a step cannot open under Checkbox).
  */
 export function toCheckboxSellBody(
   document: FiscalReceipt,
@@ -176,6 +192,18 @@ export function toCheckboxSellBody(
   if (goods.length === 0 || checkboxGoodsSum(goods) !== document.amount) {
     throw new Error('Receipt lines do not add up to the receipt amount');
   }
+  const cash = document.method === 'cash';
+  const roundingMode =
+    cash && document.cashRoundingStep !== null
+      ? roundingModeOf(document.cashRoundingStep)
+      : null;
+  if (cash && document.cashRoundingStep !== null && roundingMode === null) {
+    throw new PermanentFiscalError(
+      `Checkbox does not support the cash rounding step ${document.cashRoundingStep}`,
+    );
+  }
+  const paid = cash ? document.amount + document.cashRounding : document.amount;
+  if (paid <= 0n) throw new Error('Receipt payment must be positive');
   const online = document.register === 'online';
   const label =
     document.method === 'cash'
@@ -190,10 +218,11 @@ export function toCheckboxSellBody(
     payments: [
       {
         type: document.method === 'cash' ? 'CASH' : 'CASHLESS',
-        value: kopecks(document.amount),
+        value: kopecks(paid),
         ...(label ? { label } : {}),
       },
     ],
+    ...(roundingMode ? { rounding_mode: roundingMode } : {}),
     footer: CHECKBOX_TEXTS.order(document.orderNumber),
     ...(document.kind === 'return' && document.relatedProviderRef
       ? { related_receipt_id: document.relatedProviderRef }

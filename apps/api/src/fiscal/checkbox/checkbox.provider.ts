@@ -17,6 +17,7 @@ import {
   type CheckboxShift,
 } from './checkbox-api.js';
 import {
+  roundingModeOf,
   serviceBody,
   toCheckboxSellBody,
   toCheckboxServiceBody,
@@ -123,6 +124,11 @@ export class CheckboxFiscalProvider implements FiscalProvider {
 
   covers(ref: FiscalRegisterRef): boolean {
     return this.options.registers.has(checkboxRegisterKey(ref));
+  }
+
+  /** Checkbox has the rounding modes ROUND_10 and ROUND_50 only. */
+  supportsCashRoundingStep(step: number): boolean {
+    return roundingModeOf(step) !== null;
   }
 
   async register(document: FiscalDocumentInput): Promise<FiscalRegistration> {

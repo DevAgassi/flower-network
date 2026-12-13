@@ -571,9 +571,17 @@ export class PaymentsService implements OnModuleInit {
       orderId: string;
       method: 'pos_cash' | 'pos_card';
       amount: bigint;
+      /**
+       * Signed cash rounding (POS-07): the drawer takes `amount + cashRounding`.
+       * Must be 0 for `pos_card`.
+       */
+      cashRounding: bigint;
       actor: string | null;
     },
   ): Promise<PaymentRow> {
+    if (input.method === 'pos_card' && input.cashRounding !== 0n) {
+      throw new Error('A card payment has no cash rounding');
+    }
     const [payment] = await tx
       .insert(payments)
       .values({
@@ -581,6 +589,7 @@ export class PaymentsService implements OnModuleInit {
         method: input.method,
         provider: COUNTER_PROVIDER,
         amount: input.amount,
+        cashRounding: input.cashRounding,
         state: 'completed',
         settledAt: new Date(),
       })

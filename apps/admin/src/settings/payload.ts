@@ -6,6 +6,8 @@ export interface SettingsFields {
   timeZone: string;
   /** Empty string = "use the app default" (null in the API). */
   defaultLocale: string;
+  /** Empty string = no rounding (null in the API); else the step in minor units. */
+  cashRoundingStep: string;
 }
 
 /** Body of `PATCH /settings`: only the fields that changed. */
@@ -14,6 +16,7 @@ export interface SettingsChanges {
   country?: string;
   timeZone?: string;
   defaultLocale?: string | null;
+  cashRoundingStep?: number | null;
 }
 
 export function fieldsOf(settings: NetworkSettings): SettingsFields {
@@ -22,6 +25,10 @@ export function fieldsOf(settings: NetworkSettings): SettingsFields {
     country: settings.country,
     timeZone: settings.timeZone,
     defaultLocale: settings.defaultLocale ?? '',
+    cashRoundingStep:
+      settings.cashRoundingStep === null
+        ? ''
+        : String(settings.cashRoundingStep),
   };
 }
 
@@ -37,6 +44,10 @@ export function toChanges(
     ...(fields.timeZone !== saved.timeZone && { timeZone: fields.timeZone }),
     ...(fields.defaultLocale !== saved.defaultLocale && {
       defaultLocale: fields.defaultLocale === '' ? null : fields.defaultLocale,
+    }),
+    ...(fields.cashRoundingStep !== saved.cashRoundingStep && {
+      cashRoundingStep:
+        fields.cashRoundingStep === '' ? null : Number(fields.cashRoundingStep),
     }),
   };
 }

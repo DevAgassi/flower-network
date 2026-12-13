@@ -250,6 +250,8 @@ const sale = (documentId = 'doc-sale'): FiscalReceipt => ({
   documentId,
   method: 'cash',
   amount: 10000n,
+  cashRounding: 0n,
+  cashRoundingStep: null,
   orderNumber: 'R1',
   lines: [
     { kind: 'item', name: 'Троянда', sku: 'R', quantity: 3, amount: 10000n },
@@ -260,6 +262,14 @@ const sale = (documentId = 'doc-sale'): FiscalReceipt => ({
 });
 
 describe('CheckboxFiscalProvider', () => {
+  it('supports only the cash rounding steps 10 and 50', () => {
+    const { provider } = setup();
+    expect(provider.supportsCashRoundingStep(10)).toBe(true);
+    expect(provider.supportsCashRoundingStep(50)).toBe(true);
+    expect(provider.supportsCashRoundingStep(25)).toBe(false);
+    expect(provider.supportsCashRoundingStep(100)).toBe(false);
+  });
+
   it('covers only the configured registers', () => {
     const { provider } = setup();
     expect(provider.covers({ register: 'counter', locationId: STORE })).toBe(

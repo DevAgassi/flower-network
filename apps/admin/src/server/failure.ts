@@ -30,6 +30,7 @@ export type ApiError =
   | 'shiftAlreadyOpen'
   | 'shiftClosed'
   | 'insufficientCash'
+  | 'cashRoundsToZero'
   | 'idempotencyKeyReused'
   | 'orderNotReturnable'
   | 'returnQtyExceeded'
@@ -232,6 +233,7 @@ const REFUND_CONFLICTS: Record<string, ConflictError> = {
   refund_not_pending: 'refundNotPending',
   shift_not_open: 'shiftNotOpen',
   insufficient_cash: 'insufficientCash',
+  cash_rounds_to_zero: 'cashRoundsToZero',
   idempotency_key_reused: 'refundKeyReused',
 };
 

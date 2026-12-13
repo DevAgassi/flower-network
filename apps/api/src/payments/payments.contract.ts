@@ -71,6 +71,10 @@ export const staffPaymentSchema = guestPaymentSchema
     providerRef: z.string().nullable().meta({
       description: 'The provider id of the payment; null until it answers',
     }),
+    cashRounding: moneyAmount.meta({
+      description:
+        'Signed cash rounding of a counter cash payment, minor units: the drawer got amount + cashRounding. 0 for every other payment',
+    }),
   })
   .meta({ id: 'StaffPayment' });
 export type StaffPaymentDto = z.infer<typeof staffPaymentSchema>;

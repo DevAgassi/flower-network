@@ -1,4 +1,6 @@
 import { type FormEvent, useMemo, useState } from 'react';
+import { cashRoundingSteps } from '@flower/i18n';
+import { useFormatMoney } from '@flower/i18n/react';
 import { useLocale, useTranslations } from 'use-intl';
 import { FormError } from '#/components/form-error';
 import { SearchableSelect } from '#/components/searchable-select';
@@ -37,6 +39,7 @@ export function SettingsForm({
   const t = useTranslations('settings');
   const common = useTranslations('common');
   const locale = useLocale();
+  const formatMoney = useFormatMoney();
   const [fields, setFields] = useState<SettingsFields>(() =>
     fieldsOf(settings),
   );
@@ -51,6 +54,17 @@ export function SettingsForm({
   const languages = useMemo(
     () => languageOptions(locales, locale, appDefault),
     [locales, locale, appDefault],
+  );
+
+  const cashSteps = useMemo(
+    () => [
+      { value: '', label: t('cashRounding.off') },
+      ...cashRoundingSteps(fields.currency).map((step) => ({
+        value: String(step),
+        label: formatMoney(BigInt(step), fields.currency),
+      })),
+    ],
+    [fields.currency, formatMoney, t],
   );
 
   const changes = toChanges(fields, settings);
@@ -72,7 +86,18 @@ export function SettingsForm({
         hint={t('currency.hint')}
         options={currencies}
         value={fields.currency}
-        onChange={set('currency')}
+        onChange={(value) =>
+          setFields((current) => ({
+            ...current,
+            currency: value,
+            // A step of the old currency may not fit the new one.
+            cashRoundingStep: cashRoundingSteps(value).includes(
+              Number(current.cashRoundingStep),
+            )
+              ? current.cashRoundingStep
+              : '',
+          }))
+        }
         disabled={currencyLocked}
         note={currencyLocked ? t('currency.locked') : undefined}
       />
@@ -98,6 +123,14 @@ export function SettingsForm({
         options={languages}
         value={fields.defaultLocale}
         onChange={set('defaultLocale')}
+      />
+      <SearchableSelect
+        id="settings-cash-rounding"
+        label={t('cashRounding.label')}
+        hint={t('cashRounding.hint')}
+        options={cashSteps}
+        value={fields.cashRoundingStep}
+        onChange={set('cashRoundingStep')}
       />
       <div>
         <Button type="submit" disabled={pending || pristine}>

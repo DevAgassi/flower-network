@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { roundCash } from '@flower/i18n';
 import { sql } from 'drizzle-orm';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { DATABASE, type Database } from '../database/database.module.js';
@@ -20,7 +21,7 @@ import {
 } from '../orders/orders.service.js';
 import type { PaymentRow } from '../payments/payments.schema.js';
 import { PaymentsService } from '../payments/payments.service.js';
-import { CashShifts } from './cash-shifts.service.js';
+import { CASH_ROUNDS_TO_ZERO, CashShifts } from './cash-shifts.service.js';
 
 /** What the POS screen sends for a sale (validated by the contract). */
 export interface PosSaleInput {
@@ -30,6 +31,8 @@ export interface PosSaleInput {
   bouquets: readonly PosBouquetInput[];
   paymentMethod: 'pos_cash' | 'pos_card';
   expectedTotal: bigint;
+  /** The cash due the cashier showed; set exactly for `pos_cash` (the contract checks). */
+  expectedCashDue?: bigint;
 }
 
 /** A counter sale: the order as it ended and its counter payment. */
@@ -78,9 +81,11 @@ export class PosSales {
    * One transaction: lock the idempotency key, return the sale already made
    * with it (`409` when it was made at another store), otherwise lock the
    * store's open cash shift (`409 shift_not_open`), write the order, check
-   * the total against `expectedTotal` (`409 pos_total_changed`, nothing is
-   * kept), take the counter payment for the whole total, record it in the
-   * shift and `sell` the order. `403` outside the user's locations, `404`
+   * the total against `expectedTotal` and, for cash, the total rounded to the
+   * shift's step against `expectedCashDue` (`409 pos_total_changed` with
+   * `total` and `cashDue`, nothing is kept; `409 cash_rounds_to_zero`),
+   * take the counter payment for the whole total (the rounding is stored
+   * beside it), record it in the shift and `sell` the order. `403` outside the user's locations, `404`
    * not an active store, `409` for stock and items not for sale.
    */
   async sell(
@@ -127,20 +132,49 @@ export class PosSales {
           code: POS_TOTAL_CHANGED,
           message: 'The total changed since the ticket was built',
           total: created.order.total.toString(),
+          cashDue: roundCash(
+            created.order.total,
+            shift.cashRoundingStep,
+          ).toString(),
         });
       }
+      const cash = body.paymentMethod === 'pos_cash';
+      const total = created.order.total;
+      const due = cash ? roundCash(total, shift.cashRoundingStep) : total;
+      if (cash && body.expectedCashDue !== due) {
+        throw new ConflictException({
+          statusCode: 409,
+          error: 'Conflict',
+          code: POS_TOTAL_CHANGED,
+          message: 'The cash due changed since the ticket was built',
+          total: total.toString(),
+          cashDue: due.toString(),
+        });
+      }
+      if (cash && due === 0n) {
+        throw new ConflictException({
+          statusCode: 409,
+          error: 'Conflict',
+          code: CASH_ROUNDS_TO_ZERO,
+          message: 'The total rounds to 0 in cash: take the payment by card',
+        });
+      }
+      const cashRounding = due - total;
       const payment = await this.payments.recordCounterPayment(tx, {
         orderId: created.order.id,
         method: body.paymentMethod,
-        amount: created.order.total,
+        amount: total,
+        cashRounding,
         actor: user.id,
       });
       await this.shifts.recordPayment(tx, {
         shiftId: shift.id,
         paymentId: payment.id,
         orderId: created.order.id,
-        method: body.paymentMethod === 'pos_cash' ? 'cash' : 'card',
+        method: cash ? 'cash' : 'card',
         amount: payment.amount,
+        cashRounding,
+        cashRoundingStep: shift.cashRoundingStep,
         userId: user.id,
       });
       await this.transitions.changeState(tx, created.order.id, 'sell', user.id);

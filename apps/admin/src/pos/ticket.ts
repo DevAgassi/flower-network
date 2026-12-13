@@ -1,3 +1,4 @@
+import { roundCash } from '@flower/i18n';
 import { parseCost } from '#/documents/money';
 import {
   type BouquetComponent,
@@ -324,6 +325,18 @@ export function ticketTotal(lines: readonly TicketLine[]): bigint {
   return lines.reduce((sum, line) => sum + lineTotal(line), 0n);
 }
 
+/**
+ * What the customer pays for `total` with `method`: cash is rounded to the
+ * step of the open shift (null = no rounding), a card pays the exact total.
+ */
+export function cashDueOf(
+  total: bigint,
+  method: 'pos_cash' | 'pos_card',
+  step: number | null,
+): bigint {
+  return method === 'pos_cash' ? roundCash(total, step) : total;
+}
+
 export type Change =
   /** Nothing typed: no change is shown. */
   | { status: 'empty' }
@@ -332,7 +345,7 @@ export type Change =
   | { status: 'short'; shortBy: bigint }
   | { status: 'ok'; change: bigint };
 
-/** What to hand back for the "received" text of a cash sale (screen only). */
+/** What to hand back for the "received" text of a cash sale (screen only); `total` is the cash due. */
 export function changeDue(
   total: bigint,
   receivedText: string,

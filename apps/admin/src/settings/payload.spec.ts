@@ -7,6 +7,7 @@ const SETTINGS: NetworkSettings = {
   country: 'UA',
   timeZone: 'Europe/Kyiv',
   defaultLocale: null,
+  cashRoundingStep: null,
   configuredAt: null,
   currencyLocked: false,
 };
@@ -30,5 +31,16 @@ describe('toChanges', () => {
     expect(
       toChanges({ ...fieldsOf(withLocale), defaultLocale: '' }, withLocale),
     ).toEqual({ defaultLocale: null });
+  });
+
+  it('maps the cash rounding step to a number and "Off" to null', () => {
+    expect(
+      toChanges({ ...fieldsOf(SETTINGS), cashRoundingStep: '50' }, SETTINGS),
+    ).toEqual({ cashRoundingStep: 50 });
+    const rounded = { ...SETTINGS, cashRoundingStep: 50 };
+    expect(fieldsOf(rounded).cashRoundingStep).toBe('50');
+    expect(
+      toChanges({ ...fieldsOf(rounded), cashRoundingStep: '' }, rounded),
+    ).toEqual({ cashRoundingStep: null });
   });
 });

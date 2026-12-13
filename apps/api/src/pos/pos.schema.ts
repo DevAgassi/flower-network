@@ -3,6 +3,7 @@ import {
   bigint,
   check,
   index,
+  integer,
   pgEnum,
   pgTable,
   timestamp,
@@ -56,6 +57,11 @@ export const cashShifts = pgTable(
       .notNull()
       .defaultNow(),
     openingCash: bigint('opening_cash', { mode: 'bigint' }).notNull(),
+    /**
+     * Cash rounding step (minor units) copied from the settings when the
+     * shift opened and never changed (POS-07); null = cash not rounded.
+     */
+    cashRoundingStep: integer('cash_rounding_step'),
     closedBy: uuid('closed_by').references(() => users.id),
     closedAt: timestamp('closed_at', { withTimezone: true }),
     /** Computed under the shift lock at close; null while open. */
@@ -80,6 +86,10 @@ export const cashShifts = pgTable(
       sql`(${t.closedBy} is null) = (${t.closedAt} is null)
         and (${t.expectedCash} is null) = (${t.closedAt} is null)
         and (${t.countedCash} is null) = (${t.closedAt} is null)`,
+    ),
+    check(
+      'cash_shifts_cash_rounding_step',
+      sql`${t.cashRoundingStep} is null or ${t.cashRoundingStep} > 1`,
     ),
     check(
       'cash_shifts_amounts',
@@ -107,6 +117,13 @@ export const cashOperations = pgTable(
     kind: cashOperationKind('kind').notNull(),
     method: cashOperationMethod('method').notNull(),
     amount: bigint('amount', { mode: 'bigint' }).notNull(),
+    /**
+     * Signed rounding of a cash payment or refund (POS-07): the drawer took
+     * (payment) or paid out (refund) `amount + cash_rounding`. 0 otherwise.
+     */
+    cashRounding: bigint('cash_rounding', { mode: 'bigint' })
+      .notNull()
+      .default(sql`0`),
     paymentId: uuid('payment_id').references(() => payments.id),
     /** Set exactly for a `refund` operation. */
     refundId: uuid('refund_id').references(() => refunds.id),
@@ -131,6 +148,11 @@ export const cashOperations = pgTable(
       .on(t.idempotencyKey)
       .where(sql`${t.idempotencyKey} is not null`),
     check('cash_operations_amount', sql`${t.amount} > 0`),
+    check(
+      'cash_operations_cash_rounding',
+      sql`${t.cashRounding} = 0 or (${t.method} = 'cash' and ${t.kind}::text in ('payment', 'refund'))`,
+    ),
+    check('cash_operations_cash_due', sql`${t.amount} + ${t.cashRounding} > 0`),
     // `kind` is compared as text: the migration that adds the enum value
     // cannot use it as an enum literal in the same transaction.
     check(
