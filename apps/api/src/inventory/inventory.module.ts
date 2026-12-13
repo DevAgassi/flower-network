@@ -9,6 +9,7 @@ import { InventoryController } from './inventory.controller.js';
 import { InventoryService } from './inventory.service.js';
 import { StockCountsController } from './stock-counts.controller.js';
 import { StockCountsService } from './stock-counts.service.js';
+import { LedgerReconciliation } from './ledger-reconciliation.service.js';
 import { StockLedger } from './stock-ledger.service.js';
 import { StockReservations } from './stock-reservations.service.js';
 import { StockTransfersController } from './stock-transfers.controller.js';
@@ -40,6 +41,7 @@ import { WriteOffsService } from './write-offs.service.js';
     StockTransfersService,
     StockCountsService,
     AvailabilityService,
+    LedgerReconciliation,
   ],
   exports: [StockLedger, StockReservations, AvailabilityService],
 })

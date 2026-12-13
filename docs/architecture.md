@@ -41,7 +41,7 @@ This is also what makes it possible to move a module into a microservice later (
 
 ## Stock ledger as the source of truth
 
-The `stock_movements` journal is the source of truth for stock. `location_stocks.physical_qty` is a derived cache, updated in the same transaction as the movement record. Details: [Stock ledger](modules/inventory/ledger.md). Planned: a nightly reconciliation of `location_stocks` with the sum of movements, INV-08 ([#79](https://github.com/DevAgassi/flower-network/issues/79)).
+The `stock_movements` journal is the source of truth for stock. `location_stocks.physical_qty` is a derived cache, updated in the same transaction as the movement record. Details: [Stock ledger](modules/inventory/ledger.md). A nightly job (INV-08) checks the caches against the ledger, stores each run and alerts on a mismatch; it reports only and never repairs: [Reconciliation](modules/inventory/ledger.md#reconciliation).
 
 ## Tech stack
 
