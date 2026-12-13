@@ -221,6 +221,15 @@ export class LocationsService {
     return rows.map((r) => r.id);
   }
 
+  /** Id and name of every active store (`kind = store`, `status = active`). */
+  async activeStoreNames(): Promise<{ id: string; name: string }[]> {
+    return this.db
+      .select({ id: locations.id, name: locations.name })
+      .from(locations)
+      .where(and(eq(locations.kind, 'store'), eq(locations.status, 'active')))
+      .orderBy(locations.name);
+  }
+
   /** The ids among `ids` that are locations (any kind or status). */
   async existingIds(ids: readonly string[]): Promise<Set<string>> {
     if (!ids.length) return new Set();

@@ -1,5 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { FISCAL_PROVIDER, type FiscalProvider } from './fiscal-provider.js';
+import {
+  FISCAL_PROVIDER,
+  type FiscalProvider,
+  type FiscalRegisterRef,
+} from './fiscal-provider.js';
 
 /**
  * The provider enabled by `FISCAL_PROVIDER` (FSC-01). One register provider
@@ -11,9 +15,12 @@ export class FiscalProviders {
     @Inject(FISCAL_PROVIDER) private readonly provider: FiscalProvider | null,
   ) {}
 
-  /** The provider new documents are recorded for; null when off. */
-  current(): FiscalProvider | null {
-    return this.provider;
+  /**
+   * The provider new documents of this register are recorded for; null when
+   * off or when the provider has no such register (not fiscalized).
+   */
+  current(register: FiscalRegisterRef): FiscalProvider | null {
+    return this.provider?.covers(register) ? this.provider : null;
   }
 
   /**

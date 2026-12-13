@@ -26,6 +26,10 @@ class ScriptedProvider implements FiscalProvider {
   script: (document: FiscalDocumentInput) => Promise<void> | void = () =>
     undefined;
 
+  covers(): boolean {
+    return true;
+  }
+
   async register(document: FiscalDocumentInput): Promise<FiscalRegistration> {
     this.calls.push(document);
     await this.script(document);

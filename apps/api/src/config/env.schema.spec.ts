@@ -34,6 +34,9 @@ describe('parseEnv', () => {
       PAYMENT_PROVIDERS: ['fake'],
       FISCAL_PROVIDER: 'stub',
       LIQPAY_SANDBOX: false,
+      CHECKBOX_API_URL: 'https://api.checkbox.ua',
+      CHECKBOX_REGISTERS: {},
+      CHECKBOX_TAX_CODES: [],
       API_PUBLIC_URL: 'http://localhost:3001',
       STOREFRONT_URL: 'http://localhost:3000',
       LOG_LEVEL: 'info',
@@ -99,6 +102,9 @@ describe('parseEnv', () => {
       PAYMENT_PROVIDERS: [],
       FISCAL_PROVIDER: 'none',
       LIQPAY_SANDBOX: false,
+      CHECKBOX_API_URL: 'https://api.checkbox.ua',
+      CHECKBOX_REGISTERS: {},
+      CHECKBOX_TAX_CODES: [],
       API_PUBLIC_URL: '',
       STOREFRONT_URL: 'https://shop.example.com',
       LOG_LEVEL: 'debug',
@@ -212,9 +218,147 @@ describe('parseEnv', () => {
       expect(() =>
         parseEnv({ ...production, FISCAL_PROVIDER: 'stub' }),
       ).toThrow(/FISCAL_PROVIDER: "stub" is not allowed in production/);
-      expect(() => parseEnv({ FISCAL_PROVIDER: 'checkbox' })).toThrow(
+      expect(() => parseEnv({ FISCAL_PROVIDER: 'unknown' })).toThrow(
         /FISCAL_PROVIDER/,
       );
+    });
+  });
+
+  describe('Checkbox', () => {
+    const STORE = '0197a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+    const pin = { licenseKey: 'LICENSE-SECRET', pinCode: 'PIN-SECRET' };
+    const login = {
+      licenseKey: 'LICENSE-SECRET',
+      login: 'cashier',
+      password: 'PASSWORD-SECRET',
+    };
+    const registers = (value: unknown) => JSON.stringify(value);
+    const checkbox = (extra: Record<string, unknown> = {}) => ({
+      FISCAL_PROVIDER: 'checkbox',
+      PAYMENT_PROVIDERS: 'none',
+      CHECKBOX_REGISTERS: registers({ [STORE]: pin }),
+      ...extra,
+    });
+
+    it('is allowed in production', () => {
+      const env = parseEnv({
+        NODE_ENV: 'production',
+        DATABASE_URL: DEVELOPMENT_DATABASE_URL,
+        REDIS_URL: DEVELOPMENT_REDIS_URL,
+        ...PRODUCTION_S3,
+        ...checkbox(),
+      });
+      expect(env.FISCAL_PROVIDER).toBe('checkbox');
+    });
+
+    it('parses registers by PIN code and by login, and lower-cases ids', () => {
+      const env = parseEnv(
+        checkbox({
+          CHECKBOX_REGISTERS: registers({
+            [STORE.toUpperCase()]: login,
+            online: pin,
+          }),
+        }),
+      );
+      expect(env.CHECKBOX_REGISTERS).toEqual({ [STORE]: login, online: pin });
+    });
+
+    it('defaults the URL and drops trailing slashes', () => {
+      expect(parseEnv(checkbox()).CHECKBOX_API_URL).toBe(
+        'https://api.checkbox.ua',
+      );
+      expect(
+        parseEnv(checkbox({ CHECKBOX_API_URL: 'http://localhost:9/' }))
+          .CHECKBOX_API_URL,
+      ).toBe('http://localhost:9');
+    });
+
+    it('requires https in production', () => {
+      expect(() =>
+        parseEnv({
+          NODE_ENV: 'production',
+          DATABASE_URL: DEVELOPMENT_DATABASE_URL,
+          REDIS_URL: DEVELOPMENT_REDIS_URL,
+          ...PRODUCTION_S3,
+          ...checkbox({ CHECKBOX_API_URL: 'http://checkbox.example' }),
+        }),
+      ).toThrow(/CHECKBOX_API_URL: must use https in production/);
+    });
+
+    it('treats an empty CHECKBOX_REGISTERS as unset', () => {
+      expect(parseEnv({ CHECKBOX_REGISTERS: '' }).CHECKBOX_REGISTERS).toEqual(
+        {},
+      );
+      expect(() => parseEnv(checkbox({ CHECKBOX_REGISTERS: ' ' }))).toThrow(
+        /CHECKBOX_REGISTERS: is required with FISCAL_PROVIDER=checkbox/,
+      );
+    });
+
+    it('parses tax codes: digits become numbers, at most two', () => {
+      const codes = (value: string) =>
+        parseEnv(checkbox({ CHECKBOX_TAX_CODES: value })).CHECKBOX_TAX_CODES;
+      expect(codes('')).toEqual([]);
+      expect(codes('8')).toEqual([8]);
+      expect(codes('8, A')).toEqual([8, 'A']);
+      expect(() => codes('1,2,3')).toThrow(/CHECKBOX_TAX_CODES: at most 2/);
+    });
+
+    it('needs at least one register', () => {
+      expect(() => parseEnv(checkbox({ CHECKBOX_REGISTERS: '{}' }))).toThrow(
+        /CHECKBOX_REGISTERS: is required with FISCAL_PROVIDER=checkbox/,
+      );
+      expect(() =>
+        parseEnv({ FISCAL_PROVIDER: 'checkbox', PAYMENT_PROVIDERS: 'none' }),
+      ).toThrow(/CHECKBOX_REGISTERS: is required/);
+    });
+
+    it('needs the online register while online payment is on', () => {
+      expect(() => parseEnv(checkbox({ PAYMENT_PROVIDERS: 'fake' }))).toThrow(
+        /CHECKBOX_REGISTERS: needs the "online" register/,
+      );
+      expect(
+        parseEnv(
+          checkbox({
+            PAYMENT_PROVIDERS: 'fake',
+            CHECKBOX_REGISTERS: registers({ online: pin }),
+          }),
+        ).CHECKBOX_REGISTERS,
+      ).toEqual({ online: pin });
+    });
+
+    it('reports invalid registers without echoing the value', () => {
+      const message = (value: string) => {
+        try {
+          parseEnv(checkbox({ CHECKBOX_REGISTERS: value }));
+        } catch (error) {
+          return (error as Error).message;
+        }
+        throw new Error('expected parseEnv to throw');
+      };
+      expect(message('{"licenseKey": SECRET-NOT-JSON')).toMatch(
+        /CHECKBOX_REGISTERS: is not valid JSON/,
+      );
+      expect(message('[1]')).toMatch(
+        /CHECKBOX_REGISTERS: must be a JSON object/,
+      );
+      expect(message(registers({ shop: pin }))).toMatch(
+        /CHECKBOX_REGISTERS: a key must be "online" or a store id/,
+      );
+      const bad = [
+        { licenseKey: 'LICENSE-SECRET' },
+        { licenseKey: 'LICENSE-SECRET', pinCode: '' },
+        { ...pin, login: 'cashier' },
+        { licenseKey: 'LICENSE-SECRET', login: 'cashier' },
+        { ...pin, extra: 'x' },
+        'LICENSE-SECRET',
+      ];
+      for (const entry of bad) {
+        const text = message(registers({ [STORE]: entry }));
+        expect(text).toContain(
+          `CHECKBOX_REGISTERS.${STORE}: needs licenseKey and pinCode, or licenseKey, login and password`,
+        );
+        expect(text).not.toContain('SECRET');
+      }
     });
   });
 
