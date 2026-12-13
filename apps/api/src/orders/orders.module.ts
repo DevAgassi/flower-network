@@ -19,6 +19,7 @@ import { OrdersController } from './orders.controller.js';
 import { OrdersService } from './orders.service.js';
 import { PaymentExpiry } from './payment-expiry.service.js';
 import { PickupExpiry } from './pickup-expiry.service.js';
+import { PickupReminder } from './pickup-reminder.service.js';
 import { ReturnsController } from './returns.controller.js';
 import { ReturnsService } from './returns.service.js';
 
@@ -53,6 +54,7 @@ import { ReturnsService } from './returns.service.js';
     OrderReceiptLines,
     PaymentExpiry,
     PickupExpiry,
+    PickupReminder,
     ReturnsService,
   ],
   exports: [

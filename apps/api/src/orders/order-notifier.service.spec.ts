@@ -184,6 +184,55 @@ describe('OrderNotifier', () => {
     await expect(run(notifier, 'confirm')).rejects.toThrow('connection lost');
   });
 
+  describe('pickupReminder', () => {
+    it('queues the reminder with the deadline and a per-order dedupe key', async () => {
+      const { notifier, enqueue } = setup();
+      await notifier.pickupReminder(tx, baseOrder);
+      expect(enqueue).toHaveBeenCalledTimes(1);
+      const input = enqueue.mock.calls[0]![1];
+      expect(input.template).toBe('order.pickup_reminder');
+      expect(input.recipient).toBe('olena@example.com');
+      expect(input.locale).toBe('uk');
+      expect(input.orderId).toBe(ORDER_ID);
+      expect(input.dedupeKey).toBe(`order:${ORDER_ID}:pickup_reminder`);
+      expect(input.variables).toMatchObject({
+        storeName: 'Store',
+        pickupUntil: '2026-12-05T15:30:00.000Z',
+        timeZone: 'Europe/Kyiv',
+        orderUrl: 'https://shop.example.com/uk/orders/tok%2Fen%2B1',
+      });
+    });
+
+    it('queues nothing without an email', async () => {
+      const { notifier, enqueue } = setup();
+      await notifier.pickupReminder(tx, { ...baseOrder, contactEmail: null });
+      expect(enqueue).not.toHaveBeenCalled();
+    });
+
+    it('logs an invalid notification without the address and carries on', async () => {
+      const { notifier, enqueue } = setup();
+      const error = vi
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      enqueue.mockRejectedValue(new InvalidNotificationError('bad variables'));
+      await expect(
+        notifier.pickupReminder(tx, baseOrder),
+      ).resolves.toBeUndefined();
+      const message = String(error.mock.calls[0]![0]);
+      expect(message).toContain('R123456789');
+      expect(message).toContain('order.pickup_reminder');
+      expect(message).not.toContain('olena@example.com');
+    });
+
+    it('rethrows any other error', async () => {
+      const { notifier, enqueue } = setup();
+      enqueue.mockRejectedValue(new Error('connection lost'));
+      await expect(notifier.pickupReminder(tx, baseOrder)).rejects.toThrow(
+        'connection lost',
+      );
+    });
+  });
+
   describe('fiscalReceipt', () => {
     const receipt = {
       orderId: ORDER_ID,

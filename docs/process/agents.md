@@ -93,6 +93,7 @@ A background agent is never left alone for long (ADM-03: a `smoke-tester` ran ab
 2. **Check without the transcript.** On a tick, look only at what the agent leaves on disk: the scratch folder and its `progress.log` (`smoke-tester`), `git status --short` and `git diff --stat` (`implementer`, `test-writer`). Never read the agent's JSONL transcript. Tell the owner one line of status.
 3. **Stuck → steer, then stop.** No new file for two ticks, or the same failure across three runs: `SendMessage` the agent with hints and a "finish in one more run" limit. If the next tick still shows no progress, stop it with `TaskStop` and report what was done.
 4. **Limits in the prompt.** Every brief names the stop condition (`smoke-tester`: at most 3 reruns, then report).
+5. **Check the report against the disk.** A claim of new tests is confirmed with `git diff --stat` and a `grep` of the test names before it is believed (NTF-04: an `implementer` reported 8 new e2e cases as passing, but its scripted write had not reached the file; the `reviewer` caught it). Ask the agent to paste the test names from the runner's output.
 
 ## Code complexity levels
 

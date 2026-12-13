@@ -1,0 +1,3 @@
+ALTER TABLE "orders" ADD COLUMN "pickup_reminder_at" timestamp with time zone;--> statement-breakpoint
+CREATE INDEX "orders_pickup_reminder" ON "orders" USING btree ("pickup_reminder_at") WHERE "orders"."state" = 'ready_for_pickup' and "orders"."pickup_reminder_at" is not null;--> statement-breakpoint
+ALTER TABLE "orders" ADD CONSTRAINT "orders_pickup_reminder_before_deadline" CHECK ("orders"."pickup_reminder_at" is null or ("orders"."pickup_expires_at" is not null and "orders"."pickup_reminder_at" < "orders"."pickup_expires_at"));

@@ -77,7 +77,7 @@ The machine lives with the shipment, in [Fulfillment](../fulfillment/shipments.m
 1. `SELECT … FOR UPDATE` the order: concurrent transitions of one order serialize, the second sees the first one's result.
 2. Ask the machine; not allowed → `409 Cannot apply <event> to an order that is <state>`. `complete` of an order that is neither `paid` nor `partially_refunded` → `409` code `payment_required` (POS-05; a part of the money may have gone back for a return while the order was still `in_delivery`).
 3. `changeState` only: apply the mapped shipment event with `ShipmentsService.apply` (locks the shipment row). Refused → `409 Cannot apply dispatch to a pickup order` / `Cannot apply mark_ready to a courier order`, nothing is written.
-4. `UPDATE` `state` and `shipment_state` together (or `payment_state`), return the row. `mark_ready` also sets `pickup_expires_at` = now + the store's `pickup_hold_hours`.
+4. `UPDATE` `state` and `shipment_state` together (or `payment_state`), return the row. `mark_ready` also sets `pickup_expires_at` = now + the store's `pickup_hold_hours` and `pickup_reminder_at` ([Pickup reminder](#pickup-reminder)).
 5. Stock consequences, in the same transaction ([Reservations](../inventory/reservations.md)):
    - `cancel` and `expire_pickup` release the order's reservations and its promotion redemption (`Promotions.release`, [Promotions](../pricing/promotions.md#redemption-and-release));
    - `sell` consumes the reservations with movement type `sale_pos` (FIFO) and fills the line costs, like `complete` does with `sale_online`; `OrderTransitions` refuses it unless the order is of channel `pos` and `paid` (`409`);
@@ -179,6 +179,18 @@ A ready pickup order waits for the customer for the store's `pickup_hold_hours` 
 3. An order that fails is logged (`warn`) and skipped; the others go on.
 
 **Why a cron sweep over a DB deadline** and not BullMQ delayed jobs: the deadline is a column, so a Redis loss, a missed minute or a changed `pickup_hold_hours` cannot lose or strand an expiry; it only delays it. No new dependency or queue yet (reasons in [#62](https://github.com/DevAgassi/flower-network/issues/62)).
+
+## Pickup reminder
+
+`mark_ready` also sets `orders.pickup_reminder_at` = `pickup_expires_at` - `min(3 hours, hold / 2)` ([`pickupReminderAt`](../../../apps/api/src/orders/pickup-reminder.ts)), so a short hold is still reminded in its middle. CHECK `orders_pickup_reminder_before_deadline`: null, or the deadline is set and the reminder is before it. Orders made ready before NTF-04 have no reminder.
+
+[`PickupReminder`](../../../apps/api/src/orders/pickup-reminder.service.ts) is a cron job (`@nestjs/schedule`, every minute, name `order-pickup-reminder`) that runs where `OUTBOX_RELAY` is not `off`:
+
+1. Read up to 100 orders in `ready_for_pickup` with `pickup_reminder_at <= now`, oldest first (partial index `orders_pickup_reminder`); repeat while a batch made progress.
+2. Each order in its own transaction: `SELECT … FOR UPDATE SKIP LOCKED` with the state and the due time re-checked. If 15 minutes or more are left, `OrderNotifier.pickupReminder` queues the email `order.pickup_reminder` (no contact email, no mail; [Notifications](../notifications/README.md#order-emails)). The column is always cleared, so an order is looked at once.
+3. A reminder that is late (less than 15 minutes before the deadline) is dropped without a mail. An order that fails is logged (`warn`) and skipped.
+
+Not done: a setting for the lead time, quiet hours, SMS or Viber, showing the reminder in the admin or the API.
 
 ## Payment expiry
 

@@ -26,6 +26,11 @@
       "body": "Hello, {name}!\n\nYour order {number} is ready. Please collect it at {storeName}, {storeAddress} until {pickupUntil}.{hasPhone, select, yes { Phone of the store: {storePhone}.} other {}}",
       "action": "View order"
     },
+    "pickup_reminder": {
+      "subject": "Reminder: order {number} is waiting for you",
+      "body": "Hello, {name}!\n\nYour order {number} is waiting for you at {storeName}, {storeAddress}. Please collect it by {pickupUntil}, otherwise it will be cancelled.{hasPhone, select, yes { Phone of the store: {storePhone}.} other {}}",
+      "action": "View order"
+    },
     "in_delivery": {
       "subject": "Order {number} is on its way",
       "body": "Hello, {name}!\n\nYour order {number} has been handed to the courier.{hasSlot, select, yes { Expected delivery: {window}.} other {}}",

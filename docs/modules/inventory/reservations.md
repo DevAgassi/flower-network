@@ -42,4 +42,4 @@ Who calls it: [`OrdersService`](../orders/orders.md#placing-an-order) reserves a
 
 - `reserved_qty <= physical_qty` is not enforced. A write-off or a count can lower `physical_qty` below the reservations; `consume` then answers `409` because the physical stock is short.
 - POS sales that respect reservations: POS-01.
-- The 15-minute hold for online payment: PAY-01. Expiry of a pickup hold is in [Orders](../orders/order-states.md#pickup-expiry).
+- The 15-minute hold for online payment: PAY-01. Expiry of a pickup hold is in [Orders](../orders/order-states.md#pickup-expiry), its reminder in [Pickup reminder](../orders/order-states.md#pickup-reminder).

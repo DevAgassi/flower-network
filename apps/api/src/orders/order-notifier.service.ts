@@ -138,6 +138,57 @@ export class OrderNotifier {
     }
   }
 
+  /**
+   * Queues the "pickup hold expires soon" reminder (NTF-04), in the
+   * transaction of the `PickupReminder` sweep. Nothing for an order without a
+   * contact email. The dedupe key keeps one reminder per order.
+   */
+  async pickupReminder(tx: Transaction, order: OrderRow): Promise<void> {
+    if (!order.contactEmail) return;
+    const template = 'order.pickup_reminder';
+    try {
+      const { locale, timeZone, common } = await this.basics(tx, order);
+      await this.notifications.enqueue(tx, {
+        template,
+        locale,
+        variables: {
+          ...common,
+          ...(await this.pickupVariables(tx, order, locale, timeZone)),
+        },
+        recipient: order.contactEmail,
+        orderId: order.id,
+        dedupeKey: `order:${order.id}:pickup_reminder`,
+      } as Parameters<Notifications['enqueue']>[1]);
+    } catch (err) {
+      if (!(err instanceof InvalidNotificationError)) throw err;
+      this.logger.error(
+        `Order ${order.number}: notification ${template} not queued: ${err.message}`,
+      );
+    }
+  }
+
+  /** Store contact and deadline: the variables of the ready and reminder mails. */
+  private async pickupVariables(
+    tx: Transaction,
+    order: OrderRow,
+    locale: string,
+    timeZone: string,
+  ): Promise<Record<string, unknown>> {
+    const store = await this.locations.storeContact(
+      tx,
+      order.locationId,
+      locale,
+    );
+    return {
+      storeName: store.name,
+      storeAddress: store.address,
+      storePhone: store.phone,
+      // Set by `mark_ready`.
+      pickupUntil: order.pickupExpiresAt?.toISOString(),
+      timeZone,
+    };
+  }
+
   /** Locale, time zone, currency and the variables every order message has. */
   private async basics(tx: Transaction, order: OrderRow) {
     // Read on `tx`: a second pool connection per transition could starve the pool.
@@ -208,21 +259,11 @@ export class OrderNotifier {
           timeZone,
         });
       }
-      case 'mark_ready': {
-        const store = await this.locations.storeContact(
-          tx,
-          order.locationId,
-          locale,
+      case 'mark_ready':
+        return result(
+          'order.ready_for_pickup',
+          await this.pickupVariables(tx, order, locale, timeZone),
         );
-        return result('order.ready_for_pickup', {
-          storeName: store.name,
-          storeAddress: store.address,
-          storePhone: store.phone,
-          // Set by `mark_ready` in the same transition.
-          pickupUntil: order.pickupExpiresAt?.toISOString(),
-          timeZone,
-        });
-      }
       case 'dispatch': {
         const { window } = await slot();
         return result('order.in_delivery', { ...window, timeZone });

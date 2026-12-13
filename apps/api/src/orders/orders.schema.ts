@@ -169,6 +169,12 @@ export const orders = pgTable(
      */
     pickupExpiresAt: timestamp('pickup_expires_at', { withTimezone: true }),
     /**
+     * When the "pickup expires soon" reminder is due (NTF-04): set by
+     * `mark_ready` next to the deadline, cleared by `PickupReminder` once the
+     * reminder is sent or dropped. Meaningful only while `ready_for_pickup`.
+     */
+    pickupReminderAt: timestamp('pickup_reminder_at', { withTimezone: true }),
+    /**
      * Until when an online order waits for its payment (PAY-01): set at
      * placement, cleared when paid; the payment expiry sweep cancels the
      * order after it. Always null for `in_store`.
@@ -198,6 +204,15 @@ export const orders = pgTable(
     index('orders_pickup_expiry')
       .on(t.pickupExpiresAt)
       .where(sql`${t.state} = 'ready_for_pickup'`),
+    index('orders_pickup_reminder')
+      .on(t.pickupReminderAt)
+      .where(
+        sql`${t.state} = 'ready_for_pickup' and ${t.pickupReminderAt} is not null`,
+      ),
+    check(
+      'orders_pickup_reminder_before_deadline',
+      sql`${t.pickupReminderAt} is null or (${t.pickupExpiresAt} is not null and ${t.pickupReminderAt} < ${t.pickupExpiresAt})`,
+    ),
     index('orders_payment_expiry')
       .on(t.paymentExpiresAt)
       .where(sql`${t.state} = 'placed' and ${t.paymentExpiresAt} is not null`),

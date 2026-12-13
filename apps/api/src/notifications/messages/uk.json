@@ -26,6 +26,11 @@
       "body": "Вітаємо, {name}!\n\nВаше замовлення {number} готове. Будь ласка, заберіть його в магазині {storeName}, {storeAddress} до {pickupUntil}.{hasPhone, select, yes { Телефон магазину: {storePhone}.} other {}}",
       "action": "Переглянути замовлення"
     },
+    "pickup_reminder": {
+      "subject": "Нагадування: замовлення {number} чекає на вас",
+      "body": "Вітаємо, {name}!\n\nВаше замовлення {number} чекає на вас у магазині {storeName}, {storeAddress}. Будь ласка, заберіть його до {pickupUntil}, інакше його буде скасовано.{hasPhone, select, yes { Телефон магазину: {storePhone}.} other {}}",
+      "action": "Переглянути замовлення"
+    },
     "in_delivery": {
       "subject": "Замовлення {number} вже в дорозі",
       "body": "Вітаємо, {name}!\n\nВаше замовлення {number} передано кур’єру.{hasSlot, select, yes { Очікувана доставка: {window}.} other {}}",
