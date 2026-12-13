@@ -4,6 +4,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -763,3 +764,44 @@ export const stockReservations = pgTable(
 );
 
 export type StockReservation = typeof stockReservations.$inferSelect;
+
+/**
+ * Outcome of a ledger reconciliation run (INV-08): `clean` — every check
+ * holds; `mismatch` — at least one check found rows; `failed` — the run did
+ * not finish (timeout, lost connection).
+ */
+export const stockReconciliationStatus = pgEnum('stock_reconciliation_status', [
+  'clean',
+  'mismatch',
+  'failed',
+]);
+
+/** Result of one check of a reconciliation run. */
+export interface StockReconciliationCheck {
+  name: string;
+  violations: number;
+  /** Up to five rows that break the check: ids and quantities only. */
+  samples: Record<string, unknown>[];
+}
+
+/**
+ * One run of the nightly ledger reconciliation (INV-08): which checks ran,
+ * how many rows broke each, and examples. Written by
+ * `LedgerReconciliation` only; never updated. One row a night, kept forever.
+ */
+export const stockReconciliations = pgTable('stock_reconciliations', {
+  id: uuid('id')
+    .primaryKey()
+    .$defaultFn(() => uuidv7()),
+  status: stockReconciliationStatus('status').notNull(),
+  checks: jsonb('checks')
+    .$type<StockReconciliationCheck[]>()
+    .notNull()
+    .default([]),
+  /** Why a `failed` run stopped; null otherwise. */
+  error: varchar('error', { length: 1000 }),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+  finishedAt: timestamp('finished_at', { withTimezone: true }).notNull(),
+});
+
+export type StockReconciliation = typeof stockReconciliations.$inferSelect;

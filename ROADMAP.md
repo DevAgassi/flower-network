@@ -287,7 +287,7 @@ The `Issue` column is filled in once the issue is created.
 | ANL-01 | E_ANL_S4 | Materialized views + concurrent refresh cron | ORD-02, INV-03 | todo | [#76](https://github.com/DevAgassi/flower-network/issues/76) |
 | ANL-02 | E_ANL_S4 | Rollup table via outbox, idempotent increments | PLT-04, ORD-02 | todo | [#77](https://github.com/DevAgassi/flower-network/issues/77) |
 | ANL-03 | E_ANL_S4 | Owner dashboard: sales, margin, waste in UAH | ANL-01, ANL-02 | todo | [#78](https://github.com/DevAgassi/flower-network/issues/78) |
-| INV-08 | E_INV_S4 | Nightly ledger reconciliation job | INV-01 | todo | [#79](https://github.com/DevAgassi/flower-network/issues/79) |
+| INV-08 | E_INV_S4 | Nightly ledger reconciliation job | INV-01 | done | [#79](https://github.com/DevAgassi/flower-network/issues/79) |
 | PLT-09 | E_PLT_S4 | k6 load tests incl. concurrent POS + online sale of the last item; cart storage benchmark (PostgreSQL vs Redis) | POS-01, ORD-03 | todo | [#80](https://github.com/DevAgassi/flower-network/issues/80) |
 | PLT-10 | E_PLT_S4 | ADR-7: deployment target, PostgreSQL backups | — | todo | [#81](https://github.com/DevAgassi/flower-network/issues/81) |
 | PLT-13 | E_PLT_S4 | NestJS spans: add `@opentelemetry/instrumentation-nestjs-core` once it supports Nest 12 (blocked upstream) | PLT-05 | todo | [#98](https://github.com/DevAgassi/flower-network/issues/98) |

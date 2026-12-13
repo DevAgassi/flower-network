@@ -7,7 +7,7 @@ audience: [developer]
 
 # Seed invariants (`pnpm db:verify`)
 
-[`invariants.ts`](../../../apps/api/src/seed/invariants.ts) holds a list of SQL queries, each selecting the rows that break a rule. The command is read-only, prints a tick or a cross per check with up to five sample rows, and exits with code 1 if any check fails.
+[`invariants.ts`](../../../apps/api/src/seed/invariants.ts) holds a list of SQL queries, each selecting the rows that break a rule. Seven checks (the first six below and `reserved_qty_matches_reservations`) live in [`ledger-checks.ts`](../../../apps/api/src/inventory/ledger-checks.ts) in the inventory module and `db:verify` includes them first: the nightly [ledger reconciliation](../inventory/ledger.md#reconciliation) runs the same SQL in production. The runner is `runDataChecks` in [`data-checks.ts`](../../../apps/api/src/database/data-checks.ts). The command is read-only, prints a tick or a cross per check with up to five sample rows, and exits with code 1 if any check fails.
 
 The time checks tolerate 60 seconds of clock skew: PostgreSQL's `now()` and Node's clock differ by milliseconds and concurrent transactions may commit out of start order, while a forgotten backdating step is off by hours or days.
 

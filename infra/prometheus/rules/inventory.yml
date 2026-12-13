@@ -1,0 +1,37 @@
+groups:
+  - name: inventory
+    rules:
+      # The nightly reconciliation found rows that break a ledger check.
+      # The gauge keeps the numbers of the last completed run, so the alert
+      # stays firing until a later run is clean.
+      - alert: InventoryLedgerMismatch
+        expr: max by (check) (inventory_ledger_mismatches) > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Stock ledger check {{ $labels.check }} found mismatches'
+          description: 'The last ledger reconciliation found rows that break {{ $labels.check }}. See docs/modules/inventory/ledger.md#reconciliation.'
+
+      # The last completed run (clean or mismatch) is more than a day plus
+      # slack old: the job ran but failed, or stopped running.
+      - alert: InventoryLedgerReconciliationStale
+        expr: time() - max(inventory_ledger_reconciliation_last_completed_timestamp_seconds) > 26 * 3600
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'The stock ledger reconciliation has not completed for over 26 hours'
+          description: 'No completed run recently. Check the API logs and the failed rows of stock_reconciliations. See docs/modules/inventory/ledger.md#reconciliation.'
+
+      # No series at all: the process with the relay is down or not scraped,
+      # the relay is off everywhere, or no run has ever completed. `absent`
+      # covers what the rule above cannot see, since it needs the series.
+      - alert: InventoryLedgerReconciliationMissing
+        expr: absent(inventory_ledger_reconciliation_last_completed_timestamp_seconds)
+        for: 26h
+        labels:
+          severity: warning
+        annotations:
+          summary: 'No stock ledger reconciliation result is exported'
+          description: 'No process exports the last completed reconciliation for 26 hours. Check that the API with OUTBOX_RELAY=on runs and is scraped, and the rows of stock_reconciliations. See docs/modules/inventory/ledger.md#reconciliation.'

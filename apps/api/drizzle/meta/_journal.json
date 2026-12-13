@@ -309,6 +309,13 @@
       "when": 1797178262365,
       "tag": "0043_cash_rounding",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797183793774,
+      "tag": "0044_stock_reconciliations",
+      "breakpoints": true
     }
   ]
 }
