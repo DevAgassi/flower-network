@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit in the POS module and how we solved them. Newest first; format: [docs/README.md](../../README.md#journal-entries).
 
+### A name search found another order by its phone
+
+- **When:** 2026-12-13 · POS-07 (#212), CI
+- **Symptom:** `pos-handover.e2e-spec.ts` "searches by the recipient name…" failed once in CI with an extra order in the result, and passed on the run before with the same code.
+- **Cause:** the pickup query also matches phone digits as soon as it holds 3 digits. The searched names carried the random test tag (`e2e` + hex), so their digits sometimes matched the phone of another order in the shared database.
+- **Fix:** the names the spec searches for have no digits (`lettersOnly` turns digits into g–p).
+- **Lesson:** a test value searched through a field that also matches other fields (digits → phone) must not contain what those fields match. Check what the query extracts from the text, not only the field you meant.
+
 ### Rounding specs clashed through a global setting
 
 - **When:** 2026-12-13 · POS-07 (#212)
