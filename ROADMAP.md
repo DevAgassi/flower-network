@@ -296,6 +296,7 @@ The `Issue` column is filled in once the issue is created.
 | PLT-19 | E_PLT_S4 | Base currency change in a maintenance window | PLT-17, ORD-06, PAY-02 | todo | [#147](https://github.com/DevAgassi/flower-network/issues/147) |
 | PLT-20 | E_PLT_S4 | Seed: stock targets from simulated demand | PLT-08, POS-01 | done | [#190](https://github.com/DevAgassi/flower-network/issues/190) |
 | PLT-21 | E_PLT_S4 | Seed: online orders through checkout | PLT-20, POS-05 | done | [#196](https://github.com/DevAgassi/flower-network/issues/196) |
+| PLT-22 | E_PLT_S4 | Rate limits on public API routes; private `/metrics` | PLT-05, IAM-03 | todo | [#220](https://github.com/DevAgassi/flower-network/issues/220) |
 | ADM-05 | E_ADM_S4 | Edit documentation in the admin: saving a page opens a GitHub pull request with the change | ADM-04 | todo | [#114](https://github.com/DevAgassi/flower-network/issues/114) |
 | AI-01 | E_AI_S4 | AI foundation: provider settings, assistant tools, MCP server | STF-01, INV-07, CAT-04 | todo | [#115](https://github.com/DevAgassi/flower-network/issues/115) |
 | AI-02 | E_AI_S4 | Storefront AI chat (hidden while AI is off) | AI-01, PLT-15 | todo | [#116](https://github.com/DevAgassi/flower-network/issues/116) |
