@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### The full e2e run ran out of database connections
+
+- **When:** 2026-12-14 · ANL-01 (#76)
+- **Symptom:** the full `test:e2e` failed with `500` in random specs (orders, payments, pos-cash-rounding, promotions-checkout), each with `sorry, too many clients already`; every failing file passed alone. A sampler of `pg_stat_activity` showed 99 client backends at the peak.
+- **Cause:** every spec file boots its own app with its own pool (default `DATABASE_POOL_MAX` 10) and its own outbox relay, and Vitest runs one file per core but one (15 on a 16-core machine). The apps together could ask for 150 connections against PostgreSQL's 100; one more spec file (`analytics-views`) tipped the peak over the limit.
+- **Fix:** the e2e config sets `DATABASE_POOL_MAX=5` for every spec ([`vitest.config.e2e.ts`](../../../apps/api/vitest.config.e2e.ts)); a real environment variable wins over the `.env` files.
+- **Lesson:** parallel test apps multiply the pool size by the worker count; size the pool for the test run, not for one app, and when failures move between files, sample `pg_stat_activity` before suspecting the code.
+
 ### The demo seed wilted 87% of what it received
 
 - **When:** 2026-12-05 · PLT-20 (#190)

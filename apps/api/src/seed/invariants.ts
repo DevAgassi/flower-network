@@ -5,6 +5,8 @@ import {
   type DataCheckResult,
 } from '../database/data-checks.js';
 import type { Database, Transaction } from '../database/database.module.js';
+import { ANALYTICS_CHECKS } from '../analytics/analytics-checks.js';
+import { ANALYTICS_VIEWS } from '../analytics/analytics.schema.js';
 import { LEDGER_CHECKS } from '../inventory/ledger-checks.js';
 
 /**
@@ -26,6 +28,7 @@ const SKEW = sql.raw(`interval '${CLOCK_SKEW_SECONDS} seconds'`);
 
 export const INVARIANTS: readonly Invariant[] = [
   ...LEDGER_CHECKS,
+  ...ANALYTICS_CHECKS,
   {
     name: 'movement_source_state',
     description:
@@ -1519,10 +1522,52 @@ export const INVARIANTS: readonly Invariant[] = [
 
 export type InvariantResult = DataCheckResult;
 
+const ANALYTICS_CHECK_NAMES: ReadonlySet<string> = new Set(
+  ANALYTICS_CHECKS.map((check) => check.name),
+);
+
+/** Thrown to roll back the transaction that refreshed the views for the analytics checks. */
+class RollbackRefresh extends Error {}
+
+/**
+ * Runs the analytics checks on freshly refreshed views without leaving a
+ * trace: the views are refreshed (plain `REFRESH`, the transaction is
+ * private) inside a transaction that is rolled back. Given a `Transaction`
+ * this is a savepoint.
+ */
+async function checkAnalytics(
+  db: Database | Transaction,
+  checks: readonly Invariant[],
+): Promise<InvariantResult[]> {
+  let results: InvariantResult[] = [];
+  try {
+    await db.transaction(async (tx) => {
+      for (const view of ANALYTICS_VIEWS) {
+        await tx.refreshMaterializedView(view);
+      }
+      results = await runDataChecks(tx, checks);
+      throw new RollbackRefresh();
+    });
+  } catch (err) {
+    if (!(err instanceof RollbackRefresh)) throw err;
+  }
+  return results;
+}
+
 /** Runs every invariant; read-only. Returns each with its violation count and up to five sample rows. */
 export async function checkInvariants(
   db: Database | Transaction,
   invariants: readonly Invariant[] = INVARIANTS,
 ): Promise<InvariantResult[]> {
-  return runDataChecks(db, invariants);
+  const analytics = invariants.filter((i) => ANALYTICS_CHECK_NAMES.has(i.name));
+  if (!analytics.length) return runDataChecks(db, invariants);
+  const results = new Map<string, InvariantResult>();
+  const plain = invariants.filter((i) => !ANALYTICS_CHECK_NAMES.has(i.name));
+  for (const result of await runDataChecks(db, plain)) {
+    results.set(result.name, result);
+  }
+  for (const result of await checkAnalytics(db, analytics)) {
+    results.set(result.name, result);
+  }
+  return invariants.map((i) => results.get(i.name)!);
 }

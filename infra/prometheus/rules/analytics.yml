@@ -1,0 +1,26 @@
+groups:
+  - name: analytics
+    rules:
+      # The oldest analytics view was refreshed more than an hour ago: the
+      # refresh runs every 10 minutes, so it fails or stopped running. The
+      # dashboards show old numbers. See docs/modules/analytics/.
+      - alert: AnalyticsViewsStale
+        expr: time() - min(analytics_views_last_refresh_timestamp_seconds) > 3600
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'The analytics views have not been refreshed for over an hour'
+          description: 'The oldest analytics materialized view was refreshed more than an hour ago. Check the API logs for "Analytics views refresh failed" and analytics_view_refreshes_total{result="failed"}.'
+
+      # No series at all: the process with the relay is down or not scraped,
+      # the relay is off everywhere, or no refresh has ever completed. `absent`
+      # covers what the rule above cannot see, since it needs the series.
+      - alert: AnalyticsViewsMissing
+        expr: absent(analytics_views_last_refresh_timestamp_seconds)
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: 'No analytics view refresh time is exported'
+          description: 'No process exports the analytics view refresh times for an hour. Check that the API with OUTBOX_RELAY=on runs and is scraped, and the rows of analytics_view_refreshes.'

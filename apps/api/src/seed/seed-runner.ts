@@ -127,6 +127,13 @@ export async function runSeed(
   );
   await backdateStockRows(db);
   logger.log(`History done: ${documents} documents`);
+  // Last: the views read the finished, backdated history and the settings.
+  const refresh = await services.analytics.refresh({ wait: true });
+  if (refresh.status !== 'refreshed') {
+    throw new Error(
+      `The analytics views were not refreshed: ${refresh.status === 'failed' ? refresh.error : refresh.status}`,
+    );
+  }
   return { summary: await summarize(db, Date.now() - started), staffPassword };
 }
 

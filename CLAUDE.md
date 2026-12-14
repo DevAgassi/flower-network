@@ -64,6 +64,7 @@ apps/api/src/
   state-changes/          StateChanges: history of order, payment and shipment transitions (table state_changes)
   storage/                ObjectStorage over S3 (RustFS locally): put, delete, public URLs
   pos/                    counter sales: PosSales, POST /pos/sales, product search
+  analytics/              materialized views of sales, returns, waste; AnalyticsRefresher
   fiscal/                 PRRO: FiscalProvider (stub, Checkbox), fiscal_documents, FiscalRegistrar (ordered per store)
   storefront/             public storefront read API: composition of catalog + inventory + locations
   observability/          OpenTelemetry tracing, pino logging, Prometheus metrics (GET /metrics)

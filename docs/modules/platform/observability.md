@@ -90,6 +90,9 @@ The instrumentations patch libraries as they load, so anything imported earlier 
 | `inventory_ledger_mismatches`                                                                       | gauge     | `check`                                  | only where `OUTBOX_RELAY=on`      |
 | `inventory_ledger_reconciliation_last_completed_timestamp_seconds`                                  | gauge     | —                                        | only where `OUTBOX_RELAY=on`      |
 | `inventory_ledger_reconciliations_total`                                                            | counter   | `result`                                 | process running the relay         |
+| `analytics_view_refreshes_total`                                                                    | counter   | `result`                                 | process running the relay         |
+| `analytics_view_refresh_duration_seconds`                                                           | histogram | `view`                                   | process running the relay         |
+| `analytics_views_last_refresh_timestamp_seconds`                                                    | gauge     | `view`                                   | only where `OUTBOX_RELAY=on`      |
 | `outbox_messages_pending`, `outbox_dead_letters`, `outbox_lag_seconds`, `outbox_messages_in_flight` | gauge     | —                                        | only where `OUTBOX_RELAY=on`      |
 
 - `route` is the matched pattern (`/orders/:id`), never the raw URL; unmatched requests are `unmatched`. This keeps the number of series bounded.
@@ -107,7 +110,7 @@ Label values must come from a small fixed set (location codes, topics) — never
 
 ### Alert rules
 
-Prometheus alert rules live in [infra/prometheus/rules/](../../../infra/prometheus/rules/inventory.yml) (`*.yml`), loaded through `rule_files` in `prometheus.yml` and mounted into the container by `compose.yaml`. Now: `InventoryLedgerMismatch`, `InventoryLedgerReconciliationStale` and `InventoryLedgerReconciliationMissing` (an `absent()` rule: the staleness rule needs the series to exist) ([Reconciliation](../inventory/ledger.md#reconciliation)). Alerts show in the Prometheus UI only: delivery to people (Alertmanager, chat, e-mail) is not set up yet, see PLT-10 ([#81](https://github.com/DevAgassi/flower-network/issues/81)).
+Prometheus alert rules live in [infra/prometheus/rules/](../../../infra/prometheus/rules/inventory.yml) (`*.yml`), loaded through `rule_files` in `prometheus.yml` and mounted into the container by `compose.yaml`. Now: `InventoryLedgerMismatch`, `InventoryLedgerReconciliationStale` and `InventoryLedgerReconciliationMissing` (an `absent()` rule: the staleness rule needs the series to exist) ([Reconciliation](../inventory/ledger.md#reconciliation)), `AnalyticsViewsStale` and `AnalyticsViewsMissing` ([Analytics](../analytics/README.md#metrics-and-alerts)). Alerts show in the Prometheus UI only: delivery to people (Alertmanager, chat, e-mail) is not set up yet, see PLT-10 ([#81](https://github.com/DevAgassi/flower-network/issues/81)).
 
 ### Grafana dashboard
 

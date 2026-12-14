@@ -337,6 +337,20 @@
       "when": 1797196182878,
       "tag": "0047_return_refund_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797240537170,
+      "tag": "0048_fair_mattie_franklin",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1797240540280,
+      "tag": "0049_analytics_views",
+      "breakpoints": true
     }
   ]
 }

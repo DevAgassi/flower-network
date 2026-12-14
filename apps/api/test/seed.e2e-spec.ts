@@ -4,7 +4,9 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { sql, type SQL } from 'drizzle-orm';
+import { ANALYTICS_CHECKS } from '../src/analytics/analytics-checks.js';
 import { loadEnv } from '../src/config/env-files.js';
+import { runDataChecks } from '../src/database/data-checks.js';
 import { DATABASE, type Database } from '../src/database/database.module.js';
 import { checkInvariants } from '../src/seed/invariants.js';
 import {
@@ -819,6 +821,68 @@ describe('Seed generator (e2e)', () => {
             where kind = 'sale' and register = 'online' limit 1)
         `),
       ).toContain('fiscal_online_receipt_matches_money');
+    });
+
+    /**
+     * `checkInvariants` refreshes the analytics views first, so corrupting
+     * the documents moves the views with them. The views themselves are
+     * corrupted instead: inside the rolled-back transaction the view is
+     * replaced by a plain table of the same name (DDL is transactional), one
+     * row of it is changed, and the checks run without a refresh.
+     */
+    const analyticsViolatedBy = async (
+      view: string,
+      column: string,
+    ): Promise<string[]> => {
+      const name = sql.identifier(view);
+      const copy = sql.identifier(`${view}_copy`);
+      const col = sql.identifier(column);
+      let violated: string[] = [];
+      await db
+        .transaction(async (tx) => {
+          await tx.execute(sql`create table ${copy} as select * from ${name}`);
+          await tx.execute(sql`drop materialized view ${name}`);
+          await tx.execute(sql`alter table ${copy} rename to ${name}`);
+          await tx.execute(sql`
+            update ${name} set ${col} = ${col} + 1
+            where ctid = (select ctid from ${name} limit 1)
+          `);
+          violated = (await runDataChecks(tx, ANALYTICS_CHECKS))
+            .filter((r) => r.violations > 0)
+            .map((r) => r.name);
+          throw new Rollback();
+        })
+        .catch((err: unknown) => {
+          if (!(err instanceof Rollback)) throw err;
+        });
+      return violated;
+    };
+
+    it('a sales view whose cost differs from the orders', async () => {
+      expect(
+        await analyticsViolatedBy('mv_daily_location_sales', 'cost'),
+      ).toContain('analytics_sales_match_orders');
+    });
+
+    it('a variant view that does not add up to the location view', async () => {
+      expect(
+        await analyticsViolatedBy('mv_daily_variant_sales', 'qty'),
+      ).toContain('analytics_variant_sales_match_location_sales');
+    });
+
+    it('a returns view whose value differs from the returns', async () => {
+      expect(
+        await analyticsViolatedBy(
+          'mv_daily_location_returns',
+          'returned_value',
+        ),
+      ).toContain('analytics_returns_match_documents');
+    });
+
+    it('a waste view whose quantity differs from the documents', async () => {
+      expect(
+        await analyticsViolatedBy('mv_daily_location_waste', 'qty'),
+      ).toContain('analytics_waste_matches_documents');
     });
 
     it('leaves the data valid after the rollbacks', async () => {
