@@ -57,7 +57,7 @@ Other tables:
 
 Code: [`refund-limits.ts`](../../../apps/api/src/payments/refund-limits.ts) (pure `refundLimit`, `checkRefund`). A refund needs the order's `payment_state` to be `paid` or `partially_refunded` (else `order_not_refundable`) and the payment to be `completed` (else `payment_not_refundable`). Every limit is also capped by what is left of the payment (`amount` minus its pending and completed refunds), and is checked under the order's row lock.
 
-- `return`: needs a **received** return of the order (`return_not_received` otherwise). Bound: value of all received returns of the order minus earlier `return` refunds.
+- `return`: needs a **received** return of the order (`return_not_received` otherwise). Bound **per return** (PAY-06): the value of the chosen return minus what its earlier refunds took (`refund_value - refunded`, see [Returned value](#returned-value)). `RefundContext.returnLeft` carries it.
 - `order_cancelled`: order `cancelled` or `pickup_expired`. Bound: everything left of the payment.
 - `overpayment`: any order state. Bound: `payment_total - total` minus earlier `overpayment` refunds. The order stays `paid`.
 - `compensation`: order `completed` or `returned`; a note is required. Bound: everything left of the payment.
@@ -67,6 +67,8 @@ An amount above the bound is `409 refund_limit_exceeded` with `refundable`.
 ### Returned value
 
 Code: [`returned-value.ts`](../../../apps/api/src/orders/returned-value.ts) (pure `returnedValue`), read through `ReturnsService.returnedValue`. It is what the customer paid for the returned pieces: each line's `total` per piece, plus a share of the **order-level adjustments** (bound to neither a line nor a shipment) in proportion to the line totals. It is computed over all received returns of the order at once (pieces of every decision count, `not_returned` too) and rounded down once, so several returns never drift: when everything is back, the value is the goods total exactly. Shipping is not goods; a failed delivery's fee goes back as `compensation`.
+
+**Per return (PAY-06).** On receive, `ReturnsService` stores in `return_authorizations.refund_value` the growth of the order's returned value caused by this return. The values of an order's received returns therefore add up exactly to its returned value (invariant `return_values_add_up`), and the order's total is never split by rounding. `refund_value` is 0 until the return is received. `return_authorizations.refunded` is the sum of the pending and completed refunds with this return; only `RefundsService` changes it, through `ReturnsService.addRefunded` (`+amount` on create, `-amount` when a pending refund fails), as an increment under the return's row lock. Migration `0046_return_refund_queue` adds the columns; `0047_return_refund_backfill` (custom SQL, a plpgsql mirror of `returnedValue`, returns taken in received order) fills them for old returns: `refund_value` per return, and `refunded` by spreading the order's pending and completed `return` refunds over its returns in received order, each up to its value (under the old per-order limit a refund linked to one return could cover another's value). Details: [Returns](../orders/returns.md#data).
 
 ## Flows
 
@@ -133,7 +135,7 @@ Header `Idempotency-Key` (a UUID, required). The key is looked up **twice**: onc
 Tag `refunds`. Code: [`refunds.controller.ts`](../../../apps/api/src/payments/refunds.controller.ts), [`refunds.contract.ts`](../../../apps/api/src/payments/refunds.contract.ts). Money fields are strings of minor units.
 
 - `POST /orders/{number}/refunds`: permission `payments:refund` (owner, admin). Header `Idempotency-Key`. Body: `paymentId`, `amount`, `reason`, `returnId?`, `note?`. `201` the refund. `400` missing key, unknown payment or return, a return missing or given for the wrong reason, a missing note for `compensation`. `401`, `403` no permission or the store is not the user's. `404` unknown order. `409` codes: `refund_limit_exceeded` (`refundable`), `order_not_refundable`, `payment_not_refundable`, `return_not_received`, `refund_unavailable`, `shift_not_open`, `insufficient_cash` (`expectedCash`), `cash_rounds_to_zero`, `idempotency_key_reused`. The response `Refund` carries `cashRounding` (0 for card and online refunds); the admin tells the cashier how much to pay out. `502` `refund_outcome_unknown` (`refundId`).
-- `GET /orders/{number}/refunds`: `orders:read`. The order's refunds, oldest first, and its payments with `refunded`, `refundable` and `limits` per reason (null when the reason is not allowed now). `400`, `401`, `403`, `404`.
+- `GET /orders/{number}/refunds`: `orders:read`. The order's refunds, oldest first, and its payments with `refunded`, `refundable` and `limits` per reason (null when the reason is not allowed now). `limits.return` is the smaller of what is left of the payment and the sum of what is left of the order's received returns; a refund names one return and is bound by that one. `400`, `401`, `403`, `404`.
 - `GET /refunds`: `orders:read`. Cursor page, newest first, limited to the user's stores. Query: `limit`, `cursor`, `state`, `locationId`, `orderNumber`, `returnId`. `403` for a store that is not the user's.
 - `GET /refunds/{id}`: `orders:read`. `400`, `401`, `403`, `404`.
 - `POST /refunds/{id}/resolve`: `payments:refund`. Body: `outcome` (`completed` or `failed`), `note`, `providerRef?`. `200` the refund. `409 refund_not_pending`.
@@ -141,6 +143,8 @@ Tag `refunds`. Code: [`refunds.controller.ts`](../../../apps/api/src/payments/re
 A refund of an online payment that becomes `completed` (the provider's answer or a person's `resolve`) records an online `return` receipt in the same transaction of `RefundsService.settleIn` ([Fiscal](../fiscal/README.md#online-register), FSC-02); a `pending` or `failed` one records none. A counter refund gets its return receipt from the cash shift ([Fiscal](../fiscal/README.md#counter), FSC-01).
 
 A refund carries `orderId` next to `orderNumber` (FSC-01), so the admin can link to the order's [fiscal documents](../fiscal/README.md).
+
+The queue of received returns that still wait for money, and closing a return without a refund, are on the returns API: [Returns](../orders/returns.md#refund-queue-pay-06) (`GET /returns?refundDue=true`, `POST /returns/{id}/waive-refund`). The waive uses the permission `payments:refund`.
 
 Permission `payments:refund` is new: owner and admin ([Roles](../identity/roles.md)). Florists and couriers get `403`.
 
@@ -158,10 +162,17 @@ Every refund state change writes `state_changes` (entity `refund`; actor `null` 
 - `payment_total` stays gross; `refund_total` is separate.
 - Refunds are written only by `RefundsService`; `pos` registers its drawer in payments.
 
+## Decisions (PAY-06)
+
+- The return limit is per return, not per order: staff refund each return on its own and see how much it still has left. The sum over the order stays the same as before, because the values add up exactly.
+- The value is stored on the return when it is received, so it does not change when later returns arrive.
+- A return leaves the queue when it is fully refunded or closed without a refund (waived). Waiving only hides it from the queue: a refund for it stays possible later.
+- Waiving writes no `state_changes` row, no outbox event and no metric: it moves no money and no state.
+- The queue lives in `orders` (it reads returns); the refund writer stays `RefundsService`.
+
 ## Not done yet
 
 - Customer email about a refund (a later NTF feature).
 - Store credit, gift cards, refund to another payment method.
 - Automatic reconciliation of a `pending` refund: LiqPay gives no way to read it.
 - monobank and WayForPay refunds: PAY-04, PAY-05 implement `refund` with their providers.
-- A list of received returns that are not refunded yet (PAY-06, [#206](https://github.com/DevAgassi/flower-network/issues/206); it crosses `orders` and `payments`).

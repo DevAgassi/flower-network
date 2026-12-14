@@ -9,6 +9,16 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+## 2026-12-14 · A per-order limit let a refund cover another return's value (PAY-06)
+
+**Symptom.** To list received returns awaiting a refund, each return needed its own "refunded" sum. Summing the refunds linked to each return would have shown a return as over-refunded and its sibling as still due, although the order's goods were paid back in full.
+
+**Cause.** PAY-03 checked a `return` refund against the whole order (all received returns minus all `return` refunds), while the refund still named one return. A refund linked to RA-1 could use up RA-2's value. The refunded sum per return could not be derived from the links.
+
+**Fix.** Each return stores its own `refund_value` (the growth of the order's returned value when it is received, so the shares add up exactly) and `refunded` (an increment by `RefundsService`). The `return` limit is per return from now on. The backfill `0047` spreads an order's old return refunds over its returns in received order, each up to its value, and `db:verify` compares `refunded` with the refunds per order, not per return.
+
+**Lesson.** When a limit is checked at one level (the order) but the record names a finer one (the return), the finer level cannot be reported later. Check the limit at the level the record names, or do not let the record name it.
+
 ## 2026-12-12 · LiqPay refunds cannot be retried or checked (PAY-03)
 
 **Symptom.** A refund request to LiqPay that timed out left no way to tell whether the customer got the money. Asking again could pay twice, and marking it `failed` could make staff pay a second time.

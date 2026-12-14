@@ -396,7 +396,9 @@ describe('Seed generator (e2e)', () => {
         await violatedBy(sql`
           update return_authorizations
           set state = 'cancelled', cancelled_at = now(), total_cost = null,
-            received_at = null, received_by = null
+            received_at = null, received_by = null, refund_value = 0,
+            refund_waived_at = null, refund_waived_by = null,
+            refund_waive_note = null
           where id = (
             select source_id from stock_movements
             where source_type = 'return' limit 1)
@@ -458,6 +460,26 @@ describe('Seed generator (e2e)', () => {
           where id = (select id from refunds where reason = 'return' limit 1)
         `),
       ).toContain('return_refunds_within_returned_value');
+    });
+
+    it('a return whose refunded sum forgot a refund', async () => {
+      expect(
+        await violatedBy(sql`
+          update return_authorizations set refunded = refunded + 1
+          where id = (select return_authorization_id from refunds
+            where reason = 'return' and state <> 'failed' limit 1)
+        `),
+      ).toContain('return_refunds_within_returned_value');
+    });
+
+    it('a return whose refund value does not add up', async () => {
+      expect(
+        await violatedBy(sql`
+          update return_authorizations set refund_value = refund_value + 1
+          where id = (select id from return_authorizations
+            where state = 'received' limit 1)
+        `),
+      ).toContain('return_values_add_up');
     });
 
     it('a counter refund without its cash operation', async () => {

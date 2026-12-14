@@ -52,6 +52,8 @@ export interface SimContext {
     counter: number;
     cancelled: number;
     pending: number;
+    /** Received returns closed without a refund (PAY-06). */
+    waived: number;
   };
 }
 

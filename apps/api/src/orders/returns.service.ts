@@ -6,7 +6,19 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 import {
   DATABASE,
   type Database,
@@ -14,6 +26,7 @@ import {
 } from '../database/database.module.js';
 import type { AuthenticatedUser } from '../identity/authenticated-user.js';
 import { assertLocationAccess } from '../identity/location-scope.js';
+import { UsersService } from '../identity/users.service.js';
 import { StockLedger } from '../inventory/stock-ledger.service.js';
 import { StockReservations } from '../inventory/stock-reservations.service.js';
 import { LocationsService } from '../locations/locations.service.js';
@@ -40,6 +53,7 @@ import {
   type ReturnItemInput,
   type ReturnOrderLine,
 } from './return-plan.js';
+import { REFUNDABLE_PAYMENT_STATES, refundDueOf } from './return-refund-due.js';
 import { nextReturnState } from './return-state-machine.js';
 import { returnedValue } from './returned-value.js';
 
@@ -83,14 +97,27 @@ export interface ReturnItemView extends ReturnItemRow {
 export interface ReturnView {
   ret: ReturnAuthorizationRow;
   orderNumber: string;
+  /** What is still due to the customer for this return (PAY-06). */
+  refundDue: bigint;
+  /** Name of the user who closed it without a refund, or null (PAY-06). */
+  refundWaivedByName: string | null;
   items: ReturnItemView[];
 }
 
 export interface ReturnSummaryView {
   ret: ReturnAuthorizationRow;
   orderNumber: string;
+  /** What is still due to the customer for this return (PAY-06). */
+  refundDue: bigint;
+  /** Name of the user who closed it without a refund, or null (PAY-06). */
+  refundWaivedByName: string | null;
   itemCount: number;
 }
+
+/** Code of the `409` for waiving the refund of a return that is not received. */
+export const RETURN_NOT_RECEIVED = 'return_not_received';
+/** Code of the `409` for waiving a return with nothing left to refund. */
+export const NOTHING_TO_REFUND = 'nothing_to_refund';
 
 /**
  * Returns (ORD-04): a return authorization is recorded, then received once;
@@ -114,6 +141,7 @@ export class ReturnsService {
     private readonly locations: LocationsService,
     private readonly stateChanges: StateChanges,
     private readonly transitions: OrderTransitions,
+    private readonly users: UsersService,
   ) {}
 
   async list(
@@ -124,6 +152,8 @@ export class ReturnsService {
       state?: ReturnAuthorizationState;
       locationId?: string;
       orderNumber?: string;
+      /** Only received returns awaiting a refund (PAY-06). */
+      refundDue?: boolean;
     },
   ): Promise<{ items: ReturnSummaryView[]; nextCursor: string | null }> {
     if (query.locationId) assertLocationAccess(user, query.locationId);
@@ -140,12 +170,34 @@ export class ReturnsService {
       if (!order) return { items: [], nextCursor: null };
       orderId = order.id;
     }
-    const rows = await this.db
-      .select()
+    const joined = await this.db
+      .select({
+        id: returnAuthorizations.id,
+        ret: returnAuthorizations,
+        orderNumber: orders.number,
+        paymentState: orders.paymentState,
+        paymentTotal: orders.paymentTotal,
+        refundTotal: orders.refundTotal,
+      })
       .from(returnAuthorizations)
+      .innerJoin(orders, eq(orders.id, returnAuthorizations.orderId))
       .where(
         and(
           query.state ? eq(returnAuthorizations.state, query.state) : undefined,
+          // The predicate of the partial index (state, waived, value) first,
+          // then what the order still holds.
+          query.refundDue
+            ? and(
+                eq(returnAuthorizations.state, 'received'),
+                isNull(returnAuthorizations.refundWaivedAt),
+                gt(
+                  returnAuthorizations.refundValue,
+                  returnAuthorizations.refunded,
+                ),
+                inArray(orders.paymentState, [...REFUNDABLE_PAYMENT_STATES]),
+                gt(orders.paymentTotal, orders.refundTotal),
+              )
+            : undefined,
           query.locationId
             ? eq(returnAuthorizations.locationId, query.locationId)
             : undefined,
@@ -158,34 +210,40 @@ export class ReturnsService {
       )
       .orderBy(desc(returnAuthorizations.id))
       .limit(query.limit + 1);
-    const page = toPage(rows, query.limit);
-    const ids = page.items.map((r) => r.id);
-    const orderIds = [...new Set(page.items.map((r) => r.orderId))];
-    const [counts, numbers] = await Promise.all([
-      ids.length
-        ? this.db
-            .select({
-              returnId: returnItems.returnAuthorizationId,
-              count: sql<number>`count(*)::int`,
-            })
-            .from(returnItems)
-            .where(inArray(returnItems.returnAuthorizationId, ids))
-            .groupBy(returnItems.returnAuthorizationId)
-        : [],
-      orderIds.length
-        ? this.db
-            .select({ id: orders.id, number: orders.number })
-            .from(orders)
-            .where(inArray(orders.id, orderIds))
-        : [],
-    ]);
+    const page = toPage(joined, query.limit);
+    const ids = page.items.map((r) => r.ret.id);
+    const counts = ids.length
+      ? await this.db
+          .select({
+            returnId: returnItems.returnAuthorizationId,
+            count: sql<number>`count(*)::int`,
+          })
+          .from(returnItems)
+          .where(inArray(returnItems.returnAuthorizationId, ids))
+          .groupBy(returnItems.returnAuthorizationId)
+      : [];
     const countOf = new Map(counts.map((c) => [c.returnId, c.count]));
-    const numberOf = new Map(numbers.map((o) => [o.id, o.number]));
+    const names = await this.users.namesByIds([
+      ...new Set(
+        page.items
+          .map((r) => r.ret.refundWaivedBy)
+          .filter((id): id is string => id !== null),
+      ),
+    ]);
     return {
-      items: page.items.map((ret) => ({
-        ret,
-        orderNumber: numberOf.get(ret.orderId) ?? '',
-        itemCount: countOf.get(ret.id) ?? 0,
+      items: page.items.map((row) => ({
+        ret: row.ret,
+        orderNumber: row.orderNumber,
+        itemCount: countOf.get(row.ret.id) ?? 0,
+        refundWaivedByName: row.ret.refundWaivedBy
+          ? (names.get(row.ret.refundWaivedBy) ?? null)
+          : null,
+        refundDue: refundDueOf({
+          ...row.ret,
+          orderPaymentState: row.paymentState,
+          orderPaymentTotal: row.paymentTotal,
+          orderRefundTotal: row.refundTotal,
+        }),
       })),
       nextCursor: page.nextCursor,
     };
@@ -328,6 +386,11 @@ export class ReturnsService {
           .set({ cost })
           .where(eq(returnItems.id, item.id));
       }
+      // This return's share of the order's returned value (PAY-06): the
+      // growth of the value it causes, so the shares add up exactly.
+      const refundValue =
+        (await this.returnedValue(tx, order.id, id)) -
+        (await this.returnedValue(tx, order.id));
       const now = new Date();
       const [row] = await tx
         .update(returnAuthorizations)
@@ -336,6 +399,7 @@ export class ReturnsService {
           receivedAt: now,
           receivedBy: user.id,
           totalCost: total,
+          refundValue,
           updatedAt: now,
         })
         .where(eq(returnAuthorizations.id, id))
@@ -374,6 +438,62 @@ export class ReturnsService {
     });
     if (received) {
       this.logger.log(`Return ${id} (RA-${ret.number}) received`);
+    }
+    return this.view(this.db, ret);
+  }
+
+  /**
+   * Closes a received return in the refund queue without a refund (PAY-06).
+   * Only takes it off the queue: a later refund is still allowed. Idempotent:
+   * a waived return is returned as it is (the first note stays). No state
+   * change is recorded (the waive is not a state) and no event is emitted.
+   */
+  async waiveRefund(
+    user: AuthenticatedUser,
+    id: string,
+    note: string,
+  ): Promise<ReturnView> {
+    const { ret, waived } = await this.db.transaction(async (tx) => {
+      const { order, ret: current } = await this.lockBoth(tx, id);
+      assertLocationAccess(user, current.locationId);
+      if (current.refundWaivedAt) return { ret: current, waived: false };
+      if (current.state !== 'received') {
+        throw conflictWithCode(
+          RETURN_NOT_RECEIVED,
+          `Return is ${current.state}, only a received return can be closed without a refund`,
+        );
+      }
+      // The same rule as the queue: nothing left of the return, or an order
+      // that no longer holds the customer's money, leaves nothing to waive.
+      const due = refundDueOf({
+        ...current,
+        orderPaymentState: order.paymentState,
+        orderPaymentTotal: order.paymentTotal,
+        orderRefundTotal: order.refundTotal,
+      });
+      if (due === 0n) {
+        throw conflictWithCode(
+          NOTHING_TO_REFUND,
+          'Nothing is due for this return',
+        );
+      }
+      const now = new Date();
+      const [row] = await tx
+        .update(returnAuthorizations)
+        .set({
+          refundWaivedAt: now,
+          refundWaivedBy: user.id,
+          refundWaiveNote: note,
+          updatedAt: now,
+        })
+        .where(eq(returnAuthorizations.id, id))
+        .returning();
+      return { ret: row!, waived: true };
+    });
+    if (waived) {
+      this.logger.log(
+        `Return ${id} (RA-${ret.number}) closed without a refund`,
+      );
     }
     return this.view(this.db, ret);
   }
@@ -424,12 +544,16 @@ export class ReturnsService {
 
   /**
    * What the customer paid for the goods of every received return of the
-   * order (PAY-03): the upper bound of `return` refunds. Runs in the caller's
-   * transaction, under the order's row lock. Counts the pieces of all
-   * decisions (`not_returned` too) and shares the order-level adjustments;
-   * see `returnedValue`.
+   * order (PAY-03), plus the return `including` when given (the one being
+   * received, PAY-06). Runs in the caller's transaction, under the order's
+   * row lock. Counts the pieces of all decisions (`not_returned` too) and
+   * shares the order-level adjustments; see `returnedValue`.
    */
-  async returnedValue(tx: Transaction, orderId: string): Promise<bigint> {
+  async returnedValue(
+    tx: Transaction,
+    orderId: string,
+    including?: string,
+  ): Promise<bigint> {
     const lines = await tx
       .select({
         id: orderItems.id,
@@ -464,7 +588,12 @@ export class ReturnsService {
       .where(
         and(
           eq(returnAuthorizations.orderId, orderId),
-          eq(returnAuthorizations.state, 'received'),
+          including
+            ? or(
+                eq(returnAuthorizations.state, 'received'),
+                eq(returnAuthorizations.id, including),
+              )
+            : eq(returnAuthorizations.state, 'received'),
         ),
       )
       .groupBy(returnItems.orderItemId);
@@ -489,8 +618,10 @@ export class ReturnsService {
   }
 
   /**
-   * The return a refund names (PAY-03), read in the caller's transaction:
-   * `null` when it does not exist. The caller checks the order and the state.
+   * The return a refund names (PAY-03), read in the caller's transaction
+   * under the order's row lock: `null` when it does not exist. The caller
+   * checks the order and the state. `left` is what may still be refunded for
+   * its goods (PAY-06): `refund_value - refunded`.
    */
   async findForRefund(
     tx: Transaction,
@@ -500,6 +631,7 @@ export class ReturnsService {
     number: number;
     orderId: string;
     state: ReturnAuthorizationState;
+    left: bigint;
   } | null> {
     const [ret] = await tx
       .select({
@@ -507,10 +639,58 @@ export class ReturnsService {
         number: returnAuthorizations.number,
         orderId: returnAuthorizations.orderId,
         state: returnAuthorizations.state,
+        refundValue: returnAuthorizations.refundValue,
+        refunded: returnAuthorizations.refunded,
       })
       .from(returnAuthorizations)
       .where(eq(returnAuthorizations.id, returnId));
-    return ret ?? null;
+    if (!ret) return null;
+    const { refundValue, refunded, ...rest } = ret;
+    return { ...rest, left: refundValue - refunded };
+  }
+
+  /**
+   * Σ over the order's received returns of what is left to refund for their
+   * goods (PAY-06), never below 0 per return: the order-wide `return` limit
+   * of a refund summary. Runs in the caller's transaction.
+   */
+  async refundLeftOfOrder(tx: Transaction, orderId: string): Promise<bigint> {
+    const [row] = await tx
+      .select({
+        left: sql<string>`coalesce(sum(greatest(${returnAuthorizations.refundValue} - ${returnAuthorizations.refunded}, 0)), 0)::text`,
+      })
+      .from(returnAuthorizations)
+      .where(
+        and(
+          eq(returnAuthorizations.orderId, orderId),
+          eq(returnAuthorizations.state, 'received'),
+        ),
+      );
+    return BigInt(row!.left);
+  }
+
+  /**
+   * Moves the refunded sum of a return by `delta` (PAY-06): `+amount` when a
+   * `return` refund is created `pending` or `completed`, `-amount` when a
+   * `pending` one fails. Only `RefundsService` calls it, in the transaction
+   * of that change. An increment, not a recount: a concurrent refund that is
+   * not committed yet cannot be lost.
+   */
+  async addRefunded(
+    tx: Transaction,
+    returnId: string,
+    delta: bigint,
+  ): Promise<void> {
+    if (delta === 0n) return;
+    const updated = await tx
+      .update(returnAuthorizations)
+      .set({
+        refunded: sql`${returnAuthorizations.refunded} + ${delta.toString()}::bigint`,
+        updatedAt: new Date(),
+      })
+      .where(eq(returnAuthorizations.id, returnId))
+      .returning({ id: returnAuthorizations.id });
+    if (!updated.length) throw new Error(`Return ${returnId} not found`);
   }
 
   /**
@@ -628,7 +808,12 @@ export class ReturnsService {
     ret: ReturnAuthorizationRow,
   ): Promise<ReturnView> {
     const [order] = await db
-      .select({ number: orders.number })
+      .select({
+        number: orders.number,
+        paymentState: orders.paymentState,
+        paymentTotal: orders.paymentTotal,
+        refundTotal: orders.refundTotal,
+      })
       .from(orders)
       .where(eq(orders.id, ret.orderId));
     const rows = await db
@@ -642,9 +827,23 @@ export class ReturnsService {
       .innerJoin(orderItems, eq(orderItems.id, returnItems.orderItemId))
       .where(eq(returnItems.returnAuthorizationId, ret.id))
       .orderBy(asc(returnItems.position));
+    const waivedBy = ret.refundWaivedBy
+      ? ((await this.users.namesByIds([ret.refundWaivedBy])).get(
+          ret.refundWaivedBy,
+        ) ?? null)
+      : null;
     return {
       ret,
       orderNumber: order?.number ?? '',
+      refundWaivedByName: waivedBy,
+      refundDue: order
+        ? refundDueOf({
+            ...ret,
+            orderPaymentState: order.paymentState,
+            orderPaymentTotal: order.paymentTotal,
+            orderRefundTotal: order.refundTotal,
+          })
+        : 0n,
       items: rows.map((r) => ({
         ...r.item,
         kind: r.kind,
@@ -670,6 +869,15 @@ function assertReturnable(order: OrderRow): void {
       message: `Cannot return an order that is ${order.state}`,
     });
   }
+}
+
+function conflictWithCode(code: string, message: string): ConflictException {
+  return new ConflictException({
+    statusCode: 409,
+    error: 'Conflict',
+    code,
+    message,
+  });
 }
 
 /** Reason `other` needs an explanation: the note, `400`. */

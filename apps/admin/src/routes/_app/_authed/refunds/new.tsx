@@ -39,7 +39,9 @@ import {
   type AmountProblem,
   MAX_REFUND_NOTE,
   type RefundReason,
+  type ReturnOption,
   allowedReasons,
+  amountLimit,
   amountText,
   limitFor,
   noteRequired,
@@ -47,6 +49,7 @@ import {
   pickPayment,
   pickReason,
   pickReturn,
+  returnLeft,
   returnRequired,
 } from '#/refunds/form';
 import type { Failure } from '#/server/failure';
@@ -176,7 +179,7 @@ function NewRefund() {
 interface RefundFormProps {
   orderNumber: string;
   data: OrderRefunds;
-  returns: { id: string; number: string }[];
+  returns: ReturnOption[];
   wantedReturn: string | undefined;
 }
 
@@ -205,12 +208,13 @@ function RefundForm({
 
   const [paymentId, setPaymentId] = useState(initialPayment?.id ?? '');
   const [reason, setReason] = useState<RefundReason | null>(initialReason);
+  const initialReturn = pickReturn(returns, wantedReturn);
   const [amount, setAmount] = useState(
-    initialPayment ? amountText(initialPayment, initialReason, digits) : '',
+    initialPayment
+      ? amountText(initialPayment, initialReason, digits, initialReturn)
+      : '',
   );
-  const [returnId, setReturnId] = useState(
-    pickReturn(returns, wantedReturn)?.id ?? '',
-  );
+  const [returnId, setReturnId] = useState(initialReturn?.id ?? '');
   const [note, setNote] = useState('');
   const [problem, setProblem] = useState<'amount' | 'return' | 'note' | null>(
     null,
@@ -228,7 +232,9 @@ function RefundForm({
   const inFlight = useRef(false);
 
   const payment = data.payments.find((p) => p.id === paymentId) ?? null;
-  const limit = payment && reason ? limitFor(payment, reason) : null;
+  const chosenReturn = returns.find((ret) => ret.id === returnId) ?? null;
+  const limit =
+    payment && reason ? amountLimit(payment, reason, chosenReturn) : null;
 
   function choosePayment(id: string) {
     setPaymentId(id);
@@ -239,12 +245,20 @@ function RefundForm({
         ? reason
         : pickReason(next, Boolean(wantedReturn));
     setReason(nextReason);
-    setAmount(amountText(next, nextReason, digits));
+    setAmount(amountText(next, nextReason, digits, chosenReturn));
   }
 
   function chooseReason(value: RefundReason) {
     setReason(value);
-    if (payment) setAmount(amountText(payment, value, digits));
+    if (payment) setAmount(amountText(payment, value, digits, chosenReturn));
+  }
+
+  function chooseReturn(id: string) {
+    setReturnId(id);
+    if (payment && reason === 'return') {
+      const next = returns.find((ret) => ret.id === id) ?? null;
+      setAmount(amountText(payment, reason, digits, next));
+    }
   }
 
   async function submit(event: FormEvent) {
@@ -410,7 +424,7 @@ function RefundForm({
               {returns.length === 0 ? (
                 <p className="text-destructive text-sm">{t('noReturns')}</p>
               ) : (
-                <Select value={returnId} onValueChange={setReturnId}>
+                <Select value={returnId} onValueChange={chooseReturn}>
                   <SelectTrigger
                     id="refund-return"
                     aria-invalid={problem === 'return'}
@@ -419,8 +433,15 @@ function RefundForm({
                   </SelectTrigger>
                   <SelectContent>
                     {returns.map((ret) => (
-                      <SelectItem key={ret.id} value={ret.id}>
-                        {ret.number}
+                      <SelectItem
+                        key={ret.id}
+                        value={ret.id}
+                        disabled={returnLeft(ret) === 0n}
+                      >
+                        {t('returnOption', {
+                          number: ret.number,
+                          left: money(returnLeft(ret).toString()),
+                        })}
                       </SelectItem>
                     ))}
                   </SelectContent>

@@ -17,7 +17,7 @@ function ctx(over: {
   order?: Partial<RefundContext['order']>;
   payment?: Partial<RefundContext['payment']>;
   refundedByReason?: Partial<Record<RefundReason, bigint>>;
-  returnedValue?: bigint;
+  returnLeft?: bigint;
 }): RefundContext {
   return {
     order: {
@@ -34,7 +34,7 @@ function ctx(over: {
       ...over.payment,
     },
     refundedByReason: { ...none, ...over.refundedByReason },
-    returnedValue: over.returnedValue ?? 0n,
+    returnLeft: over.returnLeft ?? 0n,
   };
 }
 
@@ -65,17 +65,21 @@ describe('refundLimit', () => {
     ).toMatchObject({ code: 'payment_not_refundable' });
   });
 
-  it('limits a return refund to the returned value minus earlier return refunds', () => {
-    expect(refundLimit('return', ctx({ returnedValue: 3_000n }))).toEqual({
+  it("limits a return refund to what is left of the return's value", () => {
+    expect(refundLimit('return', ctx({ returnLeft: 3_000n }))).toEqual({
       limit: 3_000n,
     });
+    // Earlier return refunds are already out of `returnLeft`.
     expect(
       refundLimit(
         'return',
-        ctx({ returnedValue: 3_000n, refundedByReason: { return: 2_500n } }),
+        ctx({ returnLeft: 500n, refundedByReason: { return: 2_500n } }),
       ),
     ).toEqual({ limit: 500n });
     expect(refundLimit('return', ctx({}))).toEqual({ limit: 0n });
+    expect(refundLimit('return', ctx({ returnLeft: -100n }))).toEqual({
+      limit: 0n,
+    });
   });
 
   it('never goes above what is left of the payment', () => {
@@ -83,7 +87,7 @@ describe('refundLimit', () => {
       refundLimit(
         'return',
         ctx({
-          returnedValue: 10_000n,
+          returnLeft: 10_000n,
           payment: { amount: 6_000n, refunded: 1_000n },
         }),
       ),
@@ -133,14 +137,14 @@ describe('refundLimit', () => {
 
 describe('checkRefund', () => {
   it('passes an amount within the limit', () => {
-    expect(checkRefund('return', 3_000n, ctx({ returnedValue: 3_000n }))).toBe(
+    expect(checkRefund('return', 3_000n, ctx({ returnLeft: 3_000n }))).toBe(
       null,
     );
   });
 
   it('refuses an amount above the limit with the refundable amount', () => {
     expect(
-      checkRefund('return', 3_001n, ctx({ returnedValue: 3_000n })),
+      checkRefund('return', 3_001n, ctx({ returnLeft: 3_000n })),
     ).toMatchObject({ code: 'refund_limit_exceeded', refundable: 3_000n });
   });
 

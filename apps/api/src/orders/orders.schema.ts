@@ -452,6 +452,30 @@ export const returnAuthorizations = pgTable(
     note: text('note'),
     /** Cost of the returned pieces, minor units; set when received. */
     totalCost: bigint('total_cost', { mode: 'bigint' }),
+    /**
+     * What the customer paid for the goods of this return, minor units
+     * (PAY-06): set on receive as the growth of the order's returned value
+     * (`returnedValue` after minus before), so the values of an order's
+     * received returns add up to its returned value exactly. `0` until
+     * received.
+     */
+    refundValue: bigint('refund_value', { mode: 'bigint' })
+      .notNull()
+      .default(sql`0`),
+    /**
+     * Σ `pending` + `completed` refunds with this return, minor units
+     * (PAY-06). Written only by `RefundsService` through
+     * `ReturnsService.addRefunded` (`refunded + delta`, under the order lock
+     * or the refund's row lock).
+     */
+    refunded: bigint('refunded', { mode: 'bigint' })
+      .notNull()
+      .default(sql`0`),
+    /** Closed without a refund (PAY-06): the queue of refunds skips it. */
+    refundWaivedAt: timestamp('refund_waived_at', { withTimezone: true }),
+    refundWaivedBy: uuid('refund_waived_by').references(() => users.id),
+    /** Why no refund is due, up to 500 characters. */
+    refundWaiveNote: text('refund_waive_note'),
     createdBy: uuid('created_by')
       .notNull()
       .references(() => users.id),
@@ -480,6 +504,21 @@ export const returnAuthorizations = pgTable(
       'return_authorizations_cancelled_at',
       sql`(${t.state} = 'cancelled') = (${t.cancelledAt} is not null)`,
     ),
+    check(
+      'return_authorizations_refund_value',
+      sql`${t.refundValue} >= 0 and (${t.state} = 'received' or ${t.refundValue} = 0)`,
+    ),
+    check('return_authorizations_refunded', sql`${t.refunded} >= 0`),
+    check(
+      'return_authorizations_refund_waived',
+      sql`(${t.refundWaivedAt} is null) = (${t.refundWaivedBy} is null) and (${t.refundWaivedAt} is null) = (${t.refundWaiveNote} is null) and (${t.refundWaivedAt} is null or ${t.state} = 'received')`,
+    ),
+    // The queue of received returns awaiting a refund (PAY-06).
+    index('return_authorizations_refund_due_idx')
+      .on(t.locationId, t.id)
+      .where(
+        sql`${t.state} = 'received' and ${t.refundWaivedAt} is null and ${t.refundValue} > ${t.refunded}`,
+      ),
   ],
 );
 

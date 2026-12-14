@@ -1756,6 +1756,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/returns/{id}/waive-refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a received return without a refund
+         * @description Takes the return off the queue of returns awaiting a refund; a refund is still allowed later. Repeating it returns the return unchanged (the first note stays).
+         */
+        post: operations["Returns_waiveRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/returns/{id}/cancel": {
         parameters: {
             query?: never;
@@ -4800,6 +4820,16 @@ export interface components {
             receivedAt: string | null;
             /** Format: date-time */
             cancelledAt: string | null;
+            /** @description What the customer paid for the goods of this return, minor units; set when received, `0` before */
+            refundValue: components["schemas"]["MoneyAmount"];
+            /** @description Sum of the pending and completed refunds of this return */
+            refunded: components["schemas"]["MoneyAmount"];
+            /** @description Still to give back: min(refundValue - refunded, what the order still holds); `0` unless received, not waived and the order holds money */
+            refundDue: components["schemas"]["MoneyAmount"];
+            /** Format: date-time */
+            refundWaivedAt: string | null;
+            refundWaivedBy: components["schemas"]["ReturnStaffRef"] | null;
+            refundWaiveNote: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -4811,6 +4841,12 @@ export interface components {
          * @enum {string}
          */
         ReturnReason: "quality" | "damaged" | "wrong_item" | "delivery_failed" | "changed_mind" | "other";
+        /** @description Who closed it without a refund */
+        ReturnStaffRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         ReturnAuthorization: {
             /** Format: uuid */
             id: string;
@@ -4832,6 +4868,16 @@ export interface components {
             receivedAt: string | null;
             /** Format: date-time */
             cancelledAt: string | null;
+            /** @description What the customer paid for the goods of this return, minor units; set when received, `0` before */
+            refundValue: components["schemas"]["MoneyAmount"];
+            /** @description Sum of the pending and completed refunds of this return */
+            refunded: components["schemas"]["MoneyAmount"];
+            /** @description Still to give back: min(refundValue - refunded, what the order still holds); `0` unless received, not waived and the order holds money */
+            refundDue: components["schemas"]["MoneyAmount"];
+            /** Format: date-time */
+            refundWaivedAt: string | null;
+            refundWaivedBy: components["schemas"]["ReturnStaffRef"] | null;
+            refundWaiveNote: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -4874,6 +4920,10 @@ export interface components {
             reason?: components["schemas"]["ReturnReason"];
             note?: string | null;
             items?: components["schemas"]["ReturnItemInput"][];
+        };
+        /** @description Why no refund is made for this return */
+        WaiveReturnRefundRequest: {
+            note: string;
         };
         SendTestEmail: {
             /**
@@ -12236,6 +12286,8 @@ export interface operations {
                 locationId?: string;
                 /** @description Only returns of this order, e.g. `R123456789` */
                 orderNumber?: string;
+                /** @description `true`: only received returns awaiting a refund (not closed without one, something due, the order still holds money) */
+                refundDue?: "true" | "false";
             };
             header?: never;
             path?: never;
@@ -12515,6 +12567,78 @@ export interface operations {
                 };
             };
             /** @description The return is cancelled, the order is not returnable, a line has no sale record (no_sale_record), or another return took the pieces */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Returns_waiveRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WaiveReturnRefundRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnAuthorization"];
+                };
+            };
+            /** @description No note, or a note too long */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description No refund permission, or another store
+             *
+             *     Requires the `payments:refund` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The return is not received (return_not_received), or nothing is left to refund (nothing_to_refund) */
             409: {
                 headers: {
                     [name: string]: unknown;

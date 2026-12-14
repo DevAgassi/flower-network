@@ -10189,6 +10189,19 @@
               "example": "R123456789"
             },
             "description": "Only returns of this order, e.g. `R123456789`"
+          },
+          {
+            "name": "refundDue",
+            "required": false,
+            "in": "query",
+            "description": "`true`: only received returns awaiting a refund (not closed without one, something due, the order still holds money)",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10602,6 +10615,109 @@
           "returns"
         ],
         "x-required-permission": "orders:return"
+      }
+    },
+    "/returns/{id}/waive-refund": {
+      "post": {
+        "description": "Takes the return off the queue of returns awaiting a refund; a refund is still allowed later. Repeating it returns the return unchanged (the first note stays).",
+        "operationId": "Returns_waiveRefund",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaiveReturnRefundRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnAuthorization"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No note, or a note too long",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No refund permission, or another store\n\nRequires the `payments:refund` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The return is not received (return_not_received), or nothing is left to refund (nothing_to_refund)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Close a received return without a refund",
+        "tags": [
+          "returns"
+        ],
+        "x-required-permission": "payments:refund"
       }
     },
     "/returns/{id}/cancel": {
@@ -21620,6 +21736,48 @@
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           },
+          "refundValue": {
+            "description": "What the customer paid for the goods of this return, minor units; set when received, `0` before",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "refunded": {
+            "description": "Sum of the pending and completed refunds of this return",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "refundDue": {
+            "description": "Still to give back: min(refundValue - refunded, what the order still holds); `0` unless received, not waived and the order holds money",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "refundWaivedAt": {
+            "nullable": true,
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "refundWaivedBy": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReturnStaffRef"
+              }
+            ]
+          },
+          "refundWaiveNote": {
+            "nullable": true,
+            "type": "string"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -21649,6 +21807,12 @@
           "receivedBy",
           "receivedAt",
           "cancelledAt",
+          "refundValue",
+          "refunded",
+          "refundDue",
+          "refundWaivedAt",
+          "refundWaivedBy",
+          "refundWaiveNote",
           "createdAt",
           "updatedAt",
           "itemCount"
@@ -21666,6 +21830,25 @@
           "other"
         ],
         "description": "quality: wilted or poor flowers; damaged: broken in delivery; wrong_item: not what was ordered; delivery_failed: nobody took the courier delivery; changed_mind: the customer does not want it; other: anything else, needs the note"
+      },
+      "ReturnStaffRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "Who closed it without a refund"
       },
       "ReturnAuthorization": {
         "type": "object",
@@ -21730,6 +21913,48 @@
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           },
+          "refundValue": {
+            "description": "What the customer paid for the goods of this return, minor units; set when received, `0` before",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "refunded": {
+            "description": "Sum of the pending and completed refunds of this return",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "refundDue": {
+            "description": "Still to give back: min(refundValue - refunded, what the order still holds); `0` unless received, not waived and the order holds money",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "refundWaivedAt": {
+            "nullable": true,
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "refundWaivedBy": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReturnStaffRef"
+              }
+            ]
+          },
+          "refundWaiveNote": {
+            "nullable": true,
+            "type": "string"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -21760,6 +21985,12 @@
           "receivedBy",
           "receivedAt",
           "cancelledAt",
+          "refundValue",
+          "refunded",
+          "refundDue",
+          "refundWaivedAt",
+          "refundWaivedBy",
+          "refundWaiveNote",
           "createdAt",
           "updatedAt",
           "items"
@@ -21911,6 +22142,20 @@
           }
         },
         "description": "`items` replaces the whole list of items"
+      },
+      "WaiveReturnRefundRequest": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "description": "Why no refund is made for this return"
       },
       "SendTestEmail": {
         "type": "object",

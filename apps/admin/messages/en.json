@@ -195,6 +195,7 @@
     "orderNotRefundable": "This order cannot be refunded now: it must be paid, and the reason must fit the order state.",
     "paymentNotRefundable": "This payment cannot be refunded: it is not completed.",
     "returnNotReceived": "The return is not received yet, or it belongs to another order.",
+    "nothingToRefund": "Nothing is left to refund for this return: it may be refunded already, or the order holds no money.",
     "refundUnavailable": "The provider of this payment cannot refund. Refund it in the provider's cabinet.",
     "refundNotPending": "This refund is no longer pending: someone resolved it meanwhile.",
     "refundKeyReused": "This request was already used for another refund. Fill the form again.",
@@ -1232,7 +1233,8 @@
     "emptyFiltered": "No refunds match these filters.",
     "views": {
       "all": "Refunds",
-      "due": "Refund due"
+      "due": "Refund due",
+      "returns": "Returns awaiting a refund"
     },
     "filters": {
       "state": "State",
@@ -1287,6 +1289,17 @@
       "loadFailed": "The orders could not be loaded.",
       "refund": "Refund"
     },
+    "dueReturns": {
+      "empty": "No received return is waiting for a refund.",
+      "loadFailed": "The returns could not be loaded.",
+      "columns": {
+        "return": "Return",
+        "store": "Store",
+        "receivedAt": "Received",
+        "value": "Value",
+        "due": "Due"
+      }
+    },
     "error": {
       "refundable": "At most {amount} can be refunded.",
       "openPending": "Open the pending refund"
@@ -1327,6 +1340,7 @@
       "noReason": "No reason allows a refund of this payment now.",
       "return": "Received return",
       "returnPlaceholder": "Choose a return",
+      "returnOption": "{number} · {left} left",
       "noReturns": "This order has no received return.",
       "amount": "Amount",
       "atMost": "At most {amount}",
@@ -1459,7 +1473,15 @@
       "receiveDescription": "The goods are back in the shop: stock is posted, costs are fixed and the return can no longer be changed.",
       "cancelTitle": "Cancel {number}?",
       "cancelDescription": "The return is dropped and no stock moves.",
-      "saveBeforeReceive": "Save the changes before receiving."
+      "saveBeforeReceive": "Save the changes before receiving.",
+      "waive": "Close without refund"
+    },
+    "waive": {
+      "title": "Close {number} without a refund?",
+      "description": "The return leaves the list of returns awaiting a refund. A refund is still possible later.",
+      "note": "Why no refund (required)",
+      "noteMissing": "Write a note of up to 500 characters.",
+      "submit": "Close without refund"
     },
     "refunds": {
       "title": "Refunds",
@@ -1473,6 +1495,12 @@
       "createdAt": "Created",
       "receivedAt": "Received",
       "cancelledAt": "Cancelled",
+      "refundValue": "Value",
+      "refunded": "Refunded",
+      "refundDue": "Due",
+      "waived": "Closed without refund",
+      "waivedAt": "{date}, by {by}",
+      "waiveNote": "Reason for closing",
       "sku": "SKU",
       "cost": "Cost",
       "total": "Total cost"

@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import type { AuthenticatedUser } from '../../identity/authenticated-user.js';
 import type { RefundReason } from '../../payments/refund-limits.js';
-import { backdateRefund } from '../backdate.js';
+import { backdateRefund, backdateWaive } from '../backdate.js';
 import type { Random } from '../random.js';
 import { localTime } from './clock.js';
 import type { DayInfo, SimContext } from './context.js';
@@ -63,6 +63,7 @@ async function readReturned(
         where p.order_id = o.id and p.state = 'completed'
           and p.provider ${op} 'pos')
       and not exists (select 1 from refunds r where r.order_id = o.id)
+      and ra.refund_value > ra.refunded
     order by o.id, ra.id
   `);
   return result.rows.map((r) => ({
@@ -70,6 +71,24 @@ async function readReturned(
     number: r.number,
     returnId: r.return_id,
   }));
+}
+
+/**
+ * The limit of a refund that names a return: the payment's limit, capped by
+ * what is left of that return (PAY-06). Other refunds keep the limit.
+ */
+async function limitFor(
+  ctx: SimContext,
+  limit: bigint,
+  returnId: string | null,
+): Promise<bigint> {
+  if (!returnId) return limit;
+  const result = await ctx.db.execute<{ left: string }>(sql`
+    select (refund_value - refunded)::text as "left"
+    from return_authorizations where id = ${returnId}
+  `);
+  const left = BigInt(result.rows[0]?.left ?? '0');
+  return left < limit ? left : limit;
 }
 
 /** Cancelled or expired online orders whose payment was never given back. */
@@ -112,12 +131,18 @@ async function refundOrder(
       (p.limits[reason] ?? 0n) > 0n,
   );
   if (!target) return null;
+  const limit = await limitFor(
+    ctx,
+    target.limits[reason]!,
+    reason === 'return' ? order.returnId : null,
+  );
+  if (limit <= 0n) return null;
   const mark = uuidv7();
   let refund;
   try {
     refund = await services.refunds.create(admin, order.number, randomUUID(), {
       paymentId: target.payment.id,
-      amount: refundAmount(target.limits[reason]!, full),
+      amount: refundAmount(limit, full),
       reason,
       ...(order.returnId ? { returnId: order.returnId } : {}),
     });
@@ -186,10 +211,16 @@ async function refundOrderRaw(
     (p) => p.payment.state === 'completed' && (p.limits[reason] ?? 0n) > 0n,
   );
   if (!target) return;
+  const limit = await limitFor(
+    ctx,
+    target.limits[reason]!,
+    reason === 'return' ? order.returnId : null,
+  );
+  if (limit <= 0n) return;
   try {
     await services.refunds.create(admin, order.number, randomUUID(), {
       paymentId: target.payment.id,
-      amount: refundAmount(target.limits[reason]!, false),
+      amount: refundAmount(limit, false),
       reason,
       ...(order.returnId ? { returnId: order.returnId } : {}),
     });
@@ -268,6 +299,56 @@ export async function runRefunds(ctx: SimContext, day: DayInfo): Promise<void> {
       when(),
     );
     if (id) ctx.refundStats.cancelled++;
+  }
+
+  await runWaives(ctx, day, random, when());
+}
+
+/** Share of the received returns with something due that are closed without a refund. */
+export const WAIVE_SHARE = 0.05;
+/** Reasons staff give for closing a return without a refund. */
+export const WAIVE_NOTES = [
+  'Exchanged for another bouquet at the counter',
+  'The customer declined the refund',
+  'Settled with the customer outside the system',
+  'Compensated with a discount on the next order',
+] as const;
+
+/**
+ * Closes a few received returns that still have something due without a
+ * refund (PAY-06), through `ReturnsService.waiveRefund` as the admin. The
+ * last days force one when the run has none and a return waits.
+ */
+async function runWaives(
+  ctx: SimContext,
+  day: DayInfo,
+  random: Random,
+  at: Date,
+): Promise<void> {
+  // A return is rolled once: on the day it was received (the daily windows
+  // of 24 hours tile), else the share would compound over the days.
+  const due = await ctx.db.execute<{ id: string; fresh: boolean }>(sql`
+    select ra.id,
+      ra.received_at >= ${at}::timestamptz - interval '1 day' as fresh
+    from return_authorizations ra
+    join orders o on o.id = ra.order_id
+    where ra.state = 'received' and ra.received_at < ${at}
+      and ra.refund_waived_at is null and ra.refund_value > ra.refunded
+      and o.payment_state::text in ('paid', 'partially_refunded')
+      and o.payment_total > o.refund_total
+    order by ra.id
+  `);
+  if (!due.rows.length) return;
+  const force = day.daysLeft < FORCE_WITHIN_DAYS && !ctx.refundStats.waived;
+  const chosen = force
+    ? [random.pick(due.rows)]
+    : due.rows.filter((row) => row.fresh && random.chance(WAIVE_SHARE));
+  const admin = ctx.master.admin as AuthenticatedUser;
+  for (const { id } of chosen) {
+    await ctx.services.returns.waiveRefund(admin, id, random.pick(WAIVE_NOTES));
+    await backdateWaive(ctx.db, { returnId: id, at });
+    ctx.refundStats.waived++;
+    ctx.documents++;
   }
 }
 

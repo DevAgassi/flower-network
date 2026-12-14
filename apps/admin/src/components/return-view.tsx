@@ -42,6 +42,25 @@ export function ReturnView({ ret, locationName }: ReturnViewProps) {
     ...(ret.cancelledAt
       ? [[t('cancelledAt'), dateTime(ret.cancelledAt)] as [string, string]]
       : []),
+    ...(ret.state === 'received'
+      ? ([
+          [t('refundValue'), formatMoney(ret.refundValue, currency)],
+          [t('refunded'), formatMoney(ret.refunded, currency)],
+          [t('refundDue'), formatMoney(ret.refundDue, currency)],
+        ] as [string, string][])
+      : []),
+    ...(ret.refundWaivedAt
+      ? ([
+          [
+            t('waived'),
+            t('waivedAt', {
+              date: dateTime(ret.refundWaivedAt),
+              by: ret.refundWaivedBy?.name || '—',
+            }),
+          ],
+          [t('waiveNote'), ret.refundWaiveNote ?? '—'],
+        ] as [string, string][])
+      : []),
   ];
 
   return (

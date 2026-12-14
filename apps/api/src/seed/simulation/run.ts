@@ -84,7 +84,7 @@ export async function simulateHistory(
     online: await createOnlineState(services, db),
     documents: 0,
     returnsReceived: 0,
-    refundStats: { online: 0, counter: 0, cancelled: 0, pending: 0 },
+    refundStats: { online: 0, counter: 0, cancelled: 0, pending: 0, waived: 0 },
   };
   const locationIds = [
     ...master.warehouses.map((w) => w.id),

@@ -104,6 +104,7 @@ Each store receives `onlineOrdersPerStoreDay` online orders a day (`tiny` 3-5, `
 
 - **Online returns** (`runRefunds`, 20:12 network time, right after the returns are received): about 70% (`REFUND_SHARE`) of the received returns of online orders with no refund yet are refunded with reason `return`, the whole limit or half of it (`FULL_SHARE` 50%), through the fake provider.
 - **Counter returns** (`runCounterRefunds`, 19:40 inside the store's open shift, before the 19:50 collection): at most one a day per store, for a return of a counter sale, in the method the customer paid with; a cash refund also writes its `refund` cash operation. An empty drawer skips it.
+- **Closed without refund** (PAY-06): about 5% (`WAIVE_SHARE`) of the received returns that are due are closed without refund, rolled once on the receive day (a return is not rolled again), with one of four fixed notes, then backdated. The demo profile shows a few. Return refunds respect the per-return limit.
 - **Cancelled orders:** about one cancelled or expired paid online order a day is refunded in full with reason `order_cancelled`.
 - **Left open:** the last day leaves one refund `pending` (the provider call is made to throw once). A run with none of these kinds in its last three days (`tiny`) forces one of each.
 
@@ -149,7 +150,7 @@ The demand model is an estimate: it ignores stock-outs that move a buyer to anot
 
 ## Invariants (`pnpm db:verify`)
 
-`pnpm db:verify` runs 77 read-only checks of the data rules; the full list with the rule of each check is in [Seed invariants](seed-invariants.md). A new data rule gets its check in the same pull request (see [Extension rule](#extension-rule)).
+`pnpm db:verify` runs 78 read-only checks of the data rules; the full list with the rule of each check is in [Seed invariants](seed-invariants.md). A new data rule gets its check in the same pull request (see [Extension rule](#extension-rule)).
 
 ## Extension rule
 
