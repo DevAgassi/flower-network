@@ -22,6 +22,12 @@ export default defineConfig({
   test: {
     globals: true,
     root: './',
+    // Every spec file boots its own app, and files run in parallel (one per
+    // core but one): with the default pool of 10 the apps together exceeded
+    // PostgreSQL's 100 connections ("too many clients already"). Five per
+    // app still lets the concurrency tests run their transactions side by
+    // side. A real environment variable wins over the .env files.
+    env: { DATABASE_POOL_MAX: '5' },
     projects: [
       {
         extends: true,

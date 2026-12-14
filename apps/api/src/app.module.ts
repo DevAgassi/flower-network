@@ -1,6 +1,7 @@
 import { Module, StandardSchemaValidationPipe } from '@nestjs/common';
 import { APP_PIPE } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
+import { AnalyticsModule } from './analytics/analytics.module.js';
 import { CartModule } from './cart/cart.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { AppConfigModule } from './config/app-config.module.js';
@@ -57,6 +58,7 @@ import { StorefrontModule } from './storefront/storefront.module.js';
     NotificationsModule,
     SettingsModule,
     CustomersModule,
+    AnalyticsModule,
   ],
   providers: [
     // Validates every parameter declared with a zod schema, e.g.

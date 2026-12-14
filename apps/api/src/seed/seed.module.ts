@@ -9,6 +9,7 @@ import { Outbox } from '@nestjs/outbox';
 import { Registry } from '@prometheus-io/client';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
+import { AnalyticsModule } from '../analytics/analytics.module.js';
 import { CartModule } from '../cart/cart.module.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { FulfillmentModule } from '../fulfillment/fulfillment.module.js';
@@ -144,6 +145,7 @@ export class SeedModule {
         PaymentsModule,
         PosModule,
         SettingsModule,
+        AnalyticsModule,
       ],
       providers: [UsersService, SessionStore],
     };

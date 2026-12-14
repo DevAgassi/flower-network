@@ -284,7 +284,7 @@ The `Issue` column is filled in once the issue is created.
 | PAY-04 | E_PAY_S4 | monobank (Plata by mono) payment provider | PAY-02 | todo | [#167](https://github.com/DevAgassi/flower-network/issues/167) |
 | PAY-05 | E_PAY_S4 | WayForPay payment provider | PAY-02 | todo | [#168](https://github.com/DevAgassi/flower-network/issues/168) |
 | PAY-06 | E_PAY_S4 | Received returns awaiting a refund | PAY-03 | done | [#206](https://github.com/DevAgassi/flower-network/issues/206) |
-| ANL-01 | E_ANL_S4 | Materialized views + concurrent refresh cron | ORD-02, INV-03 | todo | [#76](https://github.com/DevAgassi/flower-network/issues/76) |
+| ANL-01 | E_ANL_S4 | Materialized views + concurrent refresh cron | ORD-02, INV-03 | done | [#76](https://github.com/DevAgassi/flower-network/issues/76) |
 | ANL-02 | E_ANL_S4 | Rollup table via outbox, idempotent increments | PLT-04, ORD-02 | todo | [#77](https://github.com/DevAgassi/flower-network/issues/77) |
 | ANL-03 | E_ANL_S4 | Owner dashboard: sales, margin, waste in UAH | ANL-01, ANL-02 | todo | [#78](https://github.com/DevAgassi/flower-network/issues/78) |
 | INV-08 | E_INV_S4 | Nightly ledger reconciliation job | INV-01 | done | [#79](https://github.com/DevAgassi/flower-network/issues/79) |

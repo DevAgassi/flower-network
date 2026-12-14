@@ -1,4 +1,5 @@
 import type { INestApplicationContext } from '@nestjs/common';
+import { AnalyticsRefresher } from '../analytics/analytics-refresher.service.js';
 import { CartService } from '../cart/cart.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { ProductMediaService } from '../catalog/media.service.js';
@@ -60,6 +61,7 @@ export interface SeedServices {
   posHandovers: PosHandovers;
   returns: ReturnsService;
   reservations: StockReservations;
+  analytics: AnalyticsRefresher;
 }
 
 /** Some modules do not export their services, hence the non-strict lookup. */
@@ -96,5 +98,6 @@ export function resolveServices(app: INestApplicationContext): SeedServices {
     posHandovers: get(PosHandovers),
     returns: get(ReturnsService),
     reservations: get(StockReservations),
+    analytics: get(AnalyticsRefresher),
   };
 }
