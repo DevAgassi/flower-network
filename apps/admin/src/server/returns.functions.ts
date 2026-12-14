@@ -3,7 +3,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { onUnauthorized } from './api';
 import { authMiddleware } from './auth-middleware';
-import { type Failure, failure, returnFailure } from './failure';
+import { type Failure, failure, returnFailure, waiveFailure } from './failure';
 
 export type ReturnAuthorization = ApiSchemas['ReturnAuthorization'];
 export type ReturnAuthorizationSummary =
@@ -54,16 +54,21 @@ export const listReturns = createServerFn({ method: 'GET' })
       orderNumber: orderNumberSchema.optional(),
       cursor: idSchema.optional(),
       limit: z.number().int().min(1).max(200).optional(),
+      /** `true`: the queue of received returns awaiting a refund. */
+      refundDue: z.boolean().optional(),
     }),
   )
-  .handler(async ({ context, data: query }): Promise<ReturnPage> => {
-    const { data, response } = await context.api.GET('/returns', {
-      params: { query },
-    });
-    if (data) return data;
-    onUnauthorized(response);
-    throw new Error(`API responded ${response.status}`);
-  });
+  .handler(
+    async ({ context, data: { refundDue, ...rest } }): Promise<ReturnPage> => {
+      const query = refundDue ? { ...rest, refundDue: 'true' as const } : rest;
+      const { data, response } = await context.api.GET('/returns', {
+        params: { query },
+      });
+      if (data) return data;
+      onUnauthorized(response);
+      throw new Error(`API responded ${response.status}`);
+    },
+  );
 
 /** One return with its items, or null when the API answers 404. */
 export const getReturn = createServerFn({ method: 'GET' })
@@ -146,6 +151,21 @@ export const receiveReturn = createServerFn({ method: 'POST' })
       { params: { path: { id } } },
     );
     if (!data) return returnFailure(response, error, 'documentStatusChanged');
+    return { ok: true, return: data };
+  });
+
+/** Closing without a refund: a 409 is a return that is not received or has nothing due. */
+export const waiveReturnRefund = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(
+    z.object({ id: idSchema, note: z.string().trim().min(1).max(500) }),
+  )
+  .handler(async ({ context, data: { id, note } }): Promise<Saved> => {
+    const { data, error, response } = await context.api.POST(
+      '/returns/{id}/waive-refund',
+      { params: { path: { id } }, body: { note } },
+    );
+    if (!data) return waiveFailure(response, error);
     return { ok: true, return: data };
   });
 

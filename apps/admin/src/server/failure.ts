@@ -40,6 +40,7 @@ export type ApiError =
   | 'orderNotRefundable'
   | 'paymentNotRefundable'
   | 'returnNotReceived'
+  | 'nothingToRefund'
   | 'refundUnavailable'
   | 'refundNotPending'
   | 'refundKeyReused'
@@ -221,6 +222,23 @@ export function returnFailure(
     };
   }
   return failure(response, conflict);
+}
+
+/**
+ * Like `failure`, for closing a return without a refund: `return_not_received`
+ * and `nothing_to_refund` (both 409) get their own messages.
+ */
+export function waiveFailure(
+  response: Response,
+  error: { code?: string } | undefined,
+): Failure {
+  if (response.status === 409 && error?.code === 'return_not_received') {
+    return { ok: false, error: 'returnNotReceived' };
+  }
+  if (response.status === 409 && error?.code === 'nothing_to_refund') {
+    return { ok: false, error: 'nothingToRefund' };
+  }
+  return failure(response, 'documentStatusChanged');
 }
 
 /** The 409 codes of the refund calls and the error each one stands for. */

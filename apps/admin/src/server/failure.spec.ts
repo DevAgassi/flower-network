@@ -2,8 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('./api', () => ({ onUnauthorized: vi.fn() }));
 
-const { failure, mediaFailure, refundFailure, returnFailure, stockFailure } =
-  await import('./failure');
+const {
+  failure,
+  mediaFailure,
+  refundFailure,
+  returnFailure,
+  stockFailure,
+  waiveFailure,
+} = await import('./failure');
 
 const variantId = '0198a0b0-0000-7000-8000-000000000001';
 const status = (code: number) => new Response(null, { status: code });
@@ -221,5 +227,25 @@ describe('refundFailure', () => {
 
   it('throws on a 409 with an unknown code', () => {
     expect(() => refundFailure(status(409), { code: 'other' })).toThrow();
+  });
+});
+
+describe('waiveFailure', () => {
+  it.each([
+    ['return_not_received', 'returnNotReceived'],
+    ['nothing_to_refund', 'nothingToRefund'],
+  ])('maps the 409 code %s to %s', (code, error) => {
+    expect(waiveFailure(status(409), { code })).toEqual({ ok: false, error });
+  });
+
+  it('maps a 400 without a note to invalid and an unknown 409 to a changed document', () => {
+    expect(waiveFailure(status(400), undefined)).toEqual({
+      ok: false,
+      error: 'invalid',
+    });
+    expect(waiveFailure(status(409), { code: 'other' })).toEqual({
+      ok: false,
+      error: 'documentStatusChanged',
+    });
   });
 });

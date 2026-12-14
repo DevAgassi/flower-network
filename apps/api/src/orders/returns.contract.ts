@@ -103,6 +103,26 @@ const returnFields = {
   receivedBy: z.uuid().nullable(),
   receivedAt: z.iso.datetime().nullable(),
   cancelledAt: z.iso.datetime().nullable(),
+  refundValue: moneyAmount.meta({
+    description:
+      'What the customer paid for the goods of this return, minor units; set when received, `0` before',
+  }),
+  refunded: moneyAmount.meta({
+    description: 'Sum of the pending and completed refunds of this return',
+  }),
+  refundDue: moneyAmount.meta({
+    description:
+      'Still to give back: min(refundValue - refunded, what the order still holds); `0` unless received, not waived and the order holds money',
+  }),
+  refundWaivedAt: z.iso.datetime().nullable(),
+  refundWaivedBy: z
+    .object({ id: z.uuid(), name: z.string() })
+    .meta({
+      id: 'ReturnStaffRef',
+      description: 'Who closed it without a refund',
+    })
+    .nullable(),
+  refundWaiveNote: z.string().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 };
@@ -125,7 +145,25 @@ export const listReturnsQuerySchema = z.object({
   state: returnAuthorizationStateSchema.optional(),
   locationId: z.uuid().optional(),
   orderNumber: orderNumberSchema.optional(),
+  refundDue: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional()
+    .meta({
+      description:
+        '`true`: only received returns awaiting a refund (not closed without one, something due, the order still holds money)',
+    }),
 });
+
+export const waiveReturnRefundRequestSchema = z
+  .object({ note: z.string().trim().min(1).max(500) })
+  .meta({
+    id: 'WaiveReturnRefundRequest',
+    description: 'Why no refund is made for this return',
+  });
+export type WaiveReturnRefundRequest = z.output<
+  typeof waiveReturnRefundRequestSchema
+>;
 
 export type ReturnAuthorizationDto = z.infer<typeof returnAuthorizationSchema>;
 export type ReturnAuthorizationPageDto = z.infer<

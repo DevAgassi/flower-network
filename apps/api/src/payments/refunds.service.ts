@@ -470,6 +470,15 @@ export class RefundsService implements OnModuleInit {
         });
       }
     } else {
+      // A failed refund no longer counts against its return (PAY-06). Lock
+      // order: refund, then return; nothing locks them the other way round.
+      if (current.returnAuthorizationId) {
+        await this.returns.addRefunded(
+          tx,
+          current.returnAuthorizationId,
+          -current.amount,
+        );
+      }
       // The reason comes from the provider or from the person who resolved it.
       this.logger.warn(`Refund ${current.id} failed: ${outcome.reason}`);
     }
@@ -608,7 +617,7 @@ export class RefundsService implements OnModuleInit {
         .orderBy(payments.createdAt, payments.id);
       const fresh = await this.transitions.findByNumber(tx, order.number);
       const byReason = await this.refundedByReason(tx, order.id);
-      const returnedValue = await this.returns.returnedValue(tx, order.id);
+      const returnLeft = await this.returns.refundLeftOfOrder(tx, order.id);
       const byPayment = await this.refundedByPayment(tx, order.id);
       return rows.map((payment) => {
         const refunded = byPayment.get(payment.id) ?? 0n;
@@ -616,7 +625,7 @@ export class RefundsService implements OnModuleInit {
           order: fresh,
           payment: { state: payment.state, amount: payment.amount, refunded },
           refundedByReason: byReason,
-          returnedValue,
+          returnLeft,
         };
         const limits = Object.fromEntries(
           REFUND_REASONS.map((reason) => {
@@ -676,7 +685,7 @@ export class RefundsService implements OnModuleInit {
         'A note is required for the reason "compensation"',
       );
     }
-    let returnedValue = 0n;
+    let returnLeft = 0n;
     if (input.reason === 'return') {
       if (!input.returnId) {
         throw new BadRequestException('A return is required for this reason');
@@ -691,7 +700,9 @@ export class RefundsService implements OnModuleInit {
           `The return is ${ret.state}: refund goods that came back`,
         );
       }
-      returnedValue = await this.returns.returnedValue(tx, order.id);
+      // The bound is the chosen return's own value (PAY-06): its shares add
+      // up to the order's returned value, so nothing is lost per order.
+      returnLeft = ret.left;
     } else if (input.returnId) {
       throw new BadRequestException(
         'A return goes only with the reason "return"',
@@ -710,7 +721,7 @@ export class RefundsService implements OnModuleInit {
           (await this.refundedByPayment(tx, order.id)).get(payment.id) ?? 0n,
       },
       refundedByReason: await this.refundedByReason(tx, order.id),
-      returnedValue,
+      returnLeft,
     });
     if (refused) {
       conflict(
@@ -756,6 +767,14 @@ export class RefundsService implements OnModuleInit {
           settledAt: settlement.settledAt,
         })
         .returning();
+      // A pending or completed refund counts against its return (PAY-06).
+      if (row!.returnAuthorizationId) {
+        await this.returns.addRefunded(
+          tx,
+          row!.returnAuthorizationId,
+          row!.amount,
+        );
+      }
       return row!;
     } catch (error) {
       // The same key at another order, committed while this waited.

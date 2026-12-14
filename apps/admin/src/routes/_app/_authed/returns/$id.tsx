@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import {
   Link,
   createFileRoute,
@@ -6,7 +6,7 @@ import {
   useRouter,
 } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFormatMoney } from '@flower/i18n/react';
 import { useTranslations } from 'use-intl';
 import { ConfirmDialog } from '#/components/confirm-dialog';
@@ -21,6 +21,16 @@ import { RefundStateBadge } from '#/components/refund-state-badge';
 import { ReturnView } from '#/components/return-view';
 import { Button } from '#/components/ui/button';
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '#/components/ui/dialog';
+import { Label } from '#/components/ui/label';
+import { Textarea } from '#/components/ui/textarea';
+import {
   Table,
   TableBody,
   TableCell,
@@ -29,6 +39,7 @@ import {
   TableRow,
 } from '#/components/ui/table';
 import { useCurrency } from '#/documents/currency';
+import { MAX_REFUND_NOTE } from '#/refunds/form';
 import { canAccessLocation } from '#/locations/accessible';
 import type { Failure } from '#/server/failure';
 import { listLocations } from '#/server/locations.functions';
@@ -39,6 +50,7 @@ import {
   getReturn,
   receiveReturn,
   updateReturn,
+  waiveReturnRefund,
 } from '#/server/returns.functions';
 
 export const Route = createFileRoute('/_app/_authed/returns/$id')({
@@ -74,10 +86,17 @@ function ReturnDetail() {
   const [failure, setFailure] = useState<Failure | null>(null);
   const [saved, setSaved] = useState(false);
   const [confirm, setConfirm] = useState<Action | null>(null);
+  const [waiving, setWaiving] = useState(false);
 
   const editable =
     ret.state === 'authorized' &&
     me.permissions.includes('orders:return') &&
+    canAccessLocation(me.locations, ret.locationId);
+  // The API rule: something is still due (received, not closed yet, the
+  // order still holds money).
+  const canWaive =
+    BigInt(ret.refundDue) > 0n &&
+    me.permissions.includes('payments:refund') &&
     canAccessLocation(me.locations, ret.locationId);
   const locationName =
     locations.find((location) => location.id === ret.locationId)?.name ??
@@ -187,6 +206,25 @@ function ReturnDetail() {
       ) : (
         <ReturnView ret={ret} locationName={locationName} />
       )}
+      {canWaive && (
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={() => setWaiving(true)}
+          >
+            {t('waive')}
+          </Button>
+        </div>
+      )}
+      <WaiveDialog
+        key={`waive:${ret.id}:${waiving}`}
+        open={waiving}
+        onOpenChange={setWaiving}
+        returnId={ret.id}
+        number={ret.number}
+      />
       {ret.state === 'received' && (
         <ReturnRefunds
           returnId={ret.id}
@@ -295,5 +333,103 @@ function ReturnRefunds({
         </Table>
       )}
     </section>
+  );
+}
+
+/** Closing a received return without a refund: a note is required. */
+function WaiveDialog({
+  open,
+  onOpenChange,
+  returnId,
+  number,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  returnId: string;
+  number: string;
+}) {
+  const t = useTranslations('returns.waive');
+  const common = useTranslations('common');
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const waive = useServerFn(waiveReturnRefund);
+  const [note, setNote] = useState('');
+  const [missing, setMissing] = useState(false);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const text = note.trim();
+    if (text === '' || text.length > MAX_REFUND_NOTE) {
+      setMissing(true);
+      return;
+    }
+    setMissing(false);
+    setPending(true);
+    setFailure(null);
+    try {
+      const result = await waive({ data: { id: returnId, note: text } });
+      if (result.ok) {
+        onOpenChange(false);
+      } else {
+        setFailure(result);
+      }
+      // A 409 means the return changed meanwhile: reload it either way.
+      if (result.ok || result.error !== 'invalid') {
+        await queryClient.invalidateQueries({
+          queryKey: ['refund-due-returns'],
+        });
+        await router.invalidate();
+      }
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <form
+          onSubmit={(event) => void submit(event)}
+          className="flex flex-col gap-4"
+        >
+          <DialogHeader>
+            <DialogTitle>{t('title', { number })}</DialogTitle>
+            <DialogDescription>{t('description')}</DialogDescription>
+          </DialogHeader>
+          <ReturnError failure={failure} />
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="waive-note">{t('note')}</Label>
+            <Textarea
+              id="waive-note"
+              rows={3}
+              maxLength={MAX_REFUND_NOTE}
+              aria-invalid={missing}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+            />
+            {missing && (
+              <p role="alert" className="text-destructive text-sm">
+                {t('noteMissing')}
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={() => onOpenChange(false)}
+            >
+              {common('cancel')}
+            </Button>
+            <Button type="submit" disabled={pending}>
+              {t('submit')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

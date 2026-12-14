@@ -21,7 +21,6 @@ import type { AuthenticatedUser } from '../identity/authenticated-user.js';
 import { apiErrorSchema } from '../openapi/errors.contract.js';
 import { toMoney } from '../openapi/money.contract.js';
 import { MAX_PAGE_SIZE } from '../openapi/pagination.contract.js';
-import type { ReturnAuthorizationRow } from './orders.schema.js';
 import { formatReturnNumber } from './return-plan.js';
 import {
   type CreateReturnRequest,
@@ -36,6 +35,8 @@ import {
   returnIdSchema,
   type UpdateReturnRequest,
   updateReturnRequestSchema,
+  type WaiveReturnRefundRequest,
+  waiveReturnRefundRequestSchema,
 } from './returns.contract.js';
 import {
   ReturnsService,
@@ -105,6 +106,13 @@ export class ReturnsController {
     required: false,
     type: String,
     description: 'Only returns of this order, e.g. `R123456789`',
+  })
+  @ApiQuery({
+    name: 'refundDue',
+    required: false,
+    enum: ['true', 'false'],
+    description:
+      '`true`: only received returns awaiting a refund (not closed without one, something due, the order still holds money)',
   })
   async list(
     @CurrentUser() user: AuthenticatedUser,
@@ -231,6 +239,42 @@ export class ReturnsController {
     return toDto(await this.returns.receive(user, id), canSeeCosts(user));
   }
 
+  @Post(':id/waive-refund')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('payments:refund')
+  @ApiOperation({
+    summary: 'Close a received return without a refund',
+    description:
+      'Takes the return off the queue of returns awaiting a refund; a refund is still allowed later. Repeating it returns the return unchanged (the first note stays).',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    standardSchema: returnAuthorizationSchema,
+  })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST, 'No note, or a note too long'))
+  @ApiResponse(error(HttpStatus.UNAUTHORIZED))
+  @ApiResponse(
+    error(HttpStatus.FORBIDDEN, 'No refund permission, or another store'),
+  )
+  @ApiResponse(error(HttpStatus.NOT_FOUND))
+  @ApiResponse(
+    error(
+      HttpStatus.CONFLICT,
+      'The return is not received (return_not_received), or nothing is left to refund (nothing_to_refund)',
+    ),
+  )
+  async waiveRefund(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', { schema: returnIdSchema }) id: string,
+    @Body({ schema: waiveReturnRefundRequestSchema })
+    body: WaiveReturnRefundRequest,
+  ): Promise<ReturnAuthorizationDto> {
+    return toDto(
+      await this.returns.waiveRefund(user, id, body.note),
+      canSeeCosts(user),
+    );
+  }
+
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
   @RequirePermission('orders:return')
@@ -264,10 +308,13 @@ function money(value: bigint | null, showCosts: boolean): string | null {
 }
 
 function toHeader(
-  ret: ReturnAuthorizationRow,
-  orderNumber: string,
+  view: Pick<
+    ReturnView,
+    'ret' | 'orderNumber' | 'refundDue' | 'refundWaivedByName'
+  >,
   showCosts: boolean,
 ) {
+  const { ret, orderNumber, refundDue } = view;
   return {
     id: ret.id,
     number: formatReturnNumber(ret.number),
@@ -281,6 +328,14 @@ function toHeader(
     receivedBy: ret.receivedBy,
     receivedAt: ret.receivedAt?.toISOString() ?? null,
     cancelledAt: ret.cancelledAt?.toISOString() ?? null,
+    refundValue: toMoney(ret.refundValue),
+    refunded: toMoney(ret.refunded),
+    refundDue: toMoney(refundDue),
+    refundWaivedAt: ret.refundWaivedAt?.toISOString() ?? null,
+    refundWaivedBy: ret.refundWaivedBy
+      ? { id: ret.refundWaivedBy, name: view.refundWaivedByName ?? '' }
+      : null,
+    refundWaiveNote: ret.refundWaiveNote,
     createdAt: ret.createdAt.toISOString(),
     updatedAt: ret.updatedAt.toISOString(),
   };
@@ -288,14 +343,14 @@ function toHeader(
 
 function toSummaryDto(view: ReturnSummaryView, showCosts: boolean) {
   return {
-    ...toHeader(view.ret, view.orderNumber, showCosts),
+    ...toHeader(view, showCosts),
     itemCount: view.itemCount,
   };
 }
 
 function toDto(view: ReturnView, showCosts: boolean): ReturnAuthorizationDto {
   return {
-    ...toHeader(view.ret, view.orderNumber, showCosts),
+    ...toHeader(view, showCosts),
     items: view.items.map((item) => ({
       id: item.id,
       orderItemId: item.orderItemId,

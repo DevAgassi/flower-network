@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type PaymentOption,
   allowedReasons,
+  amountLimit,
   amountText,
   limitFor,
   noteRequired,
@@ -9,6 +10,8 @@ import {
   pickPayment,
   pickReason,
   pickReturn,
+  returnLeft,
+  returnLimit,
   returnRequired,
 } from './form';
 
@@ -178,5 +181,60 @@ describe('pickReturn', () => {
   it('leaves the choice to the user among several or an unknown id', () => {
     expect(pickReturn(returns, undefined)).toBeNull();
     expect(pickReturn(returns, 'zzz')).toBeNull();
+  });
+});
+
+describe('returnLeft', () => {
+  it('is the value minus what was refunded', () => {
+    expect(returnLeft({ refundValue: '25000', refunded: '5000' })).toBe(20000n);
+  });
+
+  it('is never below zero', () => {
+    expect(returnLeft({ refundValue: '100', refunded: '300' })).toBe(0n);
+  });
+});
+
+describe('returnLimit', () => {
+  const p = payment('80000', { return: '30000' });
+
+  it('takes the left of the return when it is smaller than the payment limit', () => {
+    expect(returnLimit(p, { refundValue: '25000', refunded: '0' })).toBe(
+      25000n,
+    );
+  });
+
+  it('takes the payment limit when the return has more left', () => {
+    expect(returnLimit(p, { refundValue: '90000', refunded: '10000' })).toBe(
+      30000n,
+    );
+  });
+
+  it('is the payment limit while no return is chosen', () => {
+    expect(returnLimit(p, null)).toBe(30000n);
+  });
+
+  it('is null when the return has nothing left or the payment takes no return', () => {
+    expect(returnLimit(p, { refundValue: '500', refunded: '500' })).toBeNull();
+    expect(
+      returnLimit(payment('1', { return: null }), {
+        refundValue: '500',
+        refunded: '0',
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('amountLimit and amountText with a return', () => {
+  const p = payment('80000', { return: '30000', compensation: '80000' });
+  const ret = { refundValue: '25050', refunded: '0' };
+
+  it('limits reason return by its return only', () => {
+    expect(amountLimit(p, 'return', ret)).toBe(25050n);
+    expect(amountLimit(p, 'compensation', ret)).toBe(80000n);
+  });
+
+  it('prefills the limit of the chosen return', () => {
+    expect(amountText(p, 'return', 2, ret)).toBe('250.50');
+    expect(amountText(p, 'compensation', 2, ret)).toBe('800.00');
   });
 });

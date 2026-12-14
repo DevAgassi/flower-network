@@ -51,6 +51,49 @@ export function limitFor(
   return value > 0n ? value : null;
 }
 
+/** The part of a received return the form reads. */
+export interface ReturnOption {
+  id: string;
+  number: string;
+  refundValue: string;
+  refunded: string;
+}
+
+/** What is left to refund for a return, minor units, never below zero. */
+export function returnLeft(
+  ret: Pick<ReturnOption, 'refundValue' | 'refunded'>,
+): bigint {
+  const left = BigInt(ret.refundValue) - BigInt(ret.refunded);
+  return left > 0n ? left : 0n;
+}
+
+/**
+ * The limit of reason `return`: what the payment takes, and no more than is
+ * left of the chosen return. Without a chosen return it is the payment's own
+ * limit; null when the reason is not allowed or the return has nothing left.
+ */
+export function returnLimit(
+  payment: Pick<PaymentOption, 'limits'>,
+  ret: Pick<ReturnOption, 'refundValue' | 'refunded'> | null,
+): bigint | null {
+  const limit = limitFor(payment, 'return');
+  if (limit === null || ret === null) return limit;
+  const left = returnLeft(ret);
+  if (left === 0n) return null;
+  return left < limit ? left : limit;
+}
+
+/** The limit of the amount: per return for reason `return`, else `limitFor`. */
+export function amountLimit(
+  payment: Pick<PaymentOption, 'limits'>,
+  reason: RefundReason,
+  ret: Pick<ReturnOption, 'refundValue' | 'refunded'> | null,
+): bigint | null {
+  return reason === 'return'
+    ? returnLimit(payment, ret)
+    : limitFor(payment, reason);
+}
+
 /** The reasons the payment accepts now, in the order of the select. */
 export function allowedReasons(
   payment: Pick<PaymentOption, 'limits'>,
@@ -77,9 +120,10 @@ export function amountText(
   payment: Pick<PaymentOption, 'limits'>,
   reason: RefundReason | null,
   fractionDigits: number,
+  ret: Pick<ReturnOption, 'refundValue' | 'refunded'> | null = null,
 ): string {
   if (reason === null) return '';
-  const limit = limitFor(payment, reason);
+  const limit = amountLimit(payment, reason, ret);
   return limit === null ? '' : minorToDecimal(limit, fractionDigits);
 }
 

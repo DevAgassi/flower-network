@@ -28,11 +28,12 @@ import { accessibleLocations } from '#/locations/accessible';
 import { REFUND_STATES } from '#/refunds/form';
 import { listLocations } from '#/server/locations.functions';
 import { listRefundDueOrders, listRefunds } from '#/server/refunds.functions';
+import { listReturns } from '#/server/returns.functions';
 
 const ORDER_NUMBER = /^R[0-9]{9}$/;
 
 const searchSchema = z.object({
-  view: z.literal('due').optional().catch(undefined),
+  view: z.enum(['due', 'returns']).optional().catch(undefined),
   state: z.enum(REFUND_STATES).optional().catch(undefined),
   locationId: z.uuid().optional().catch(undefined),
   orderNumber: z.string().regex(ORDER_NUMBER).optional().catch(undefined),
@@ -65,6 +66,8 @@ function RefundsScreen() {
       ? [...accessible, selected]
       : accessible;
   const due = search.view === 'due';
+  const returnsView = search.view === 'returns';
+  const queue = due || returnsView;
 
   function setSearch(next: Partial<typeof search>) {
     void navigate({ search: (current) => ({ ...current, ...next }) });
@@ -100,8 +103,8 @@ function RefundsScreen() {
       </div>
       <div className="flex flex-wrap items-center gap-2" role="group">
         <Button
-          variant={due ? 'outline' : 'secondary'}
-          aria-pressed={!due}
+          variant={queue ? 'outline' : 'secondary'}
+          aria-pressed={!queue}
           onClick={() => setSearch({ view: undefined })}
         >
           {t('views.all')}
@@ -113,9 +116,16 @@ function RefundsScreen() {
         >
           {t('views.due')}
         </Button>
+        <Button
+          variant={returnsView ? 'secondary' : 'outline'}
+          aria-pressed={returnsView}
+          onClick={() => setSearch({ view: 'returns' })}
+        >
+          {t('views.returns')}
+        </Button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {!due && (
+        {!queue && (
           <Select
             value={search.state ?? ANY}
             onValueChange={(value) =>
@@ -158,7 +168,7 @@ function RefundsScreen() {
             ))}
           </SelectContent>
         </Select>
-        {!due && (
+        {!queue && (
           <form onSubmit={applyOrderNumber} className="flex items-center gap-2">
             <Input
               aria-label={t('filters.orderNumber')}
@@ -179,7 +189,9 @@ function RefundsScreen() {
             onClick={() => {
               setOrderNumber('');
               setOrderNumberInvalid(false);
-              void navigate({ search: due ? { view: 'due' } : {} });
+              void navigate({
+                search: search.view ? { view: search.view } : {},
+              });
             }}
           >
             {t('filters.clear')}
@@ -194,6 +206,12 @@ function RefundsScreen() {
       {due ? (
         <DueOrders
           locationId={search.locationId}
+          canRefund={me.permissions.includes('payments:refund')}
+        />
+      ) : returnsView ? (
+        <DueReturns
+          locationId={search.locationId}
+          locations={locations}
           canRefund={me.permissions.includes('payments:refund')}
         />
       ) : (
@@ -398,6 +416,129 @@ function DueOrders({
             variant="outline"
             disabled={orders.isFetchingNextPage}
             onClick={() => void orders.fetchNextPage()}
+          >
+            {common('showMore')}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The "Returns awaiting a refund" view: received returns whose goods are not refunded yet. */
+function DueReturns({
+  locationId,
+  locations,
+  canRefund,
+}: {
+  locationId: string | undefined;
+  locations: { id: string; name: string }[];
+  canRefund: boolean;
+}) {
+  const t = useTranslations('refunds');
+  const common = useTranslations('common');
+  const format = useFormatter();
+  const formatMoney = useFormatMoney();
+  const currency = useCurrency();
+  const list = useServerFn(listReturns);
+
+  const returns = useInfiniteQuery({
+    queryKey: ['refund-due-returns', locationId],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      list({ data: { refundDue: true, locationId, cursor: pageParam } }),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+  });
+  const items = returns.data?.pages.flatMap((page) => page.items) ?? [];
+  const dateTime = (iso: string) =>
+    format.dateTime(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' });
+
+  if (returns.isPending) return null;
+  if (returns.isError) {
+    return (
+      <div className="flex items-center gap-2">
+        <p className="text-destructive">{t('dueReturns.loadFailed')}</p>
+        <Button variant="outline" onClick={() => void returns.refetch()}>
+          {common('retry')}
+        </Button>
+      </div>
+    );
+  }
+  if (items.length === 0) {
+    return <p className="text-muted-foreground">{t('dueReturns.empty')}</p>;
+  }
+  return (
+    <>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t('dueReturns.columns.return')}</TableHead>
+            <TableHead>{t('columns.order')}</TableHead>
+            <TableHead>{t('dueReturns.columns.store')}</TableHead>
+            <TableHead>{t('dueReturns.columns.receivedAt')}</TableHead>
+            <TableHead className="text-right">
+              {t('dueReturns.columns.value')}
+            </TableHead>
+            <TableHead className="text-right">
+              {t('columns.refunded')}
+            </TableHead>
+            <TableHead className="text-right">
+              {t('dueReturns.columns.due')}
+            </TableHead>
+            <TableHead />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {items.map((ret) => (
+            <TableRow key={ret.id}>
+              <TableCell className="font-medium">
+                <Link
+                  to="/returns/$id"
+                  params={{ id: ret.id }}
+                  className="underline-offset-4 hover:underline"
+                >
+                  {ret.number}
+                </Link>
+              </TableCell>
+              <TableCell>{ret.orderNumber}</TableCell>
+              <TableCell>
+                {locations.find((l) => l.id === ret.locationId)?.name ??
+                  ret.locationId.slice(0, 8)}
+              </TableCell>
+              <TableCell>
+                {ret.receivedAt ? dateTime(ret.receivedAt) : '—'}
+              </TableCell>
+              <TableCell className="text-right">
+                {formatMoney(ret.refundValue, currency)}
+              </TableCell>
+              <TableCell className="text-right">
+                {formatMoney(ret.refunded, currency)}
+              </TableCell>
+              <TableCell className="text-right">
+                {formatMoney(ret.refundDue, currency)}
+              </TableCell>
+              <TableCell>
+                {canRefund && (
+                  <Button asChild variant="outline" size="sm">
+                    <Link
+                      to="/refunds/new"
+                      search={{ order: ret.orderNumber, return: ret.id }}
+                    >
+                      {t('due.refund')}
+                    </Link>
+                  </Button>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {returns.hasNextPage && (
+        <div>
+          <Button
+            variant="outline"
+            disabled={returns.isFetchingNextPage}
+            onClick={() => void returns.fetchNextPage()}
           >
             {common('showMore')}
           </Button>

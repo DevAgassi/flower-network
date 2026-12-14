@@ -7,7 +7,7 @@ audience: [admin, owner]
 
 # Refund a customer
 
-Open **Refunds** in the menu. Only the owner and admins can refund; florists and couriers can see refunds but not create them. The page has two views: **Refunds** (the list) and **Refund due** (orders that still owe the customer money).
+Open **Refunds** in the menu. Only the owner and admins can refund; florists and couriers can see refunds but not create them. The page has three views: **Refunds** (the list), **Refund due** (orders that still owe the customer money) and **Returns awaiting a refund** (received returns the customer has not been paid for).
 
 A refund sends money back for **one payment**, the way it came. An online payment goes back to the customer's card through the payment provider. A payment made at the counter goes back at the counter: cash from the drawer, a card payment on the shop's card terminal. Online money never goes back in cash.
 
@@ -17,7 +17,15 @@ A refund sends money back for **one payment**, the way it came. An online paymen
 2. Press **Refund** in the **Refunds** block. The form opens with the order and the return filled in.
 3. Choose the payment, check the amount and press **Refund**.
 
-The form shows the most you can refund: the value of the goods that came back, minus what was refunded for earlier returns. Shipping is not part of it. Refund part of it first and the rest later if you need to.
+The form shows the most you can refund for **this return**: the value of its goods, minus what was already refunded for it (and never more than is left of the payment). Shipping is not part of it. Refund part of it first and the rest later if you need to. In the return picker each return shows what is left (for example "RA-12 · 20.00 left"); a return with nothing left cannot be chosen.
+
+## Work the queue of returns
+
+1. Open **Refunds** and switch to **Returns awaiting a refund**. It lists received returns that still wait for money: the return, the order, the store, when it was received, its value, what was refunded and what is **due**.
+2. Press **Refund** on a row. The form opens with the order and the return filled in. Choose the payment and press **Refund** (see above).
+3. If the customer will not be paid back, open the return on the **Returns** page and press **Close without refund**. Write the reason in the required note and confirm. The return leaves the queue, and the page shows who closed it and why.
+
+Closing a return only removes it from the queue. If you change your mind, you can still refund it later. A return leaves the queue by itself when it is refunded in full. Only the owner and admins can close a return without a refund.
 
 ## Refund a cancelled order or a double payment
 

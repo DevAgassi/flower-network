@@ -249,6 +249,12 @@ export async function backdateRefund(
         settled_at = case when settled_at is not null then ${at}::timestamptz end
       where id = ${refundId}
     `);
+    // A return refund moves the refunded sum of its return (PAY-06).
+    await tx.execute(sql`
+      update return_authorizations set updated_at = ${at}
+      where id = (
+        select return_authorization_id from refunds where id = ${refundId})
+    `);
     await tx.execute(sql`
       update cash_operations set created_at = ${at} where refund_id = ${refundId}
     `);
@@ -264,6 +270,21 @@ export async function backdateRefund(
           and entity_type = 'order')
     `);
   });
+}
+
+/**
+ * Moves the time of closing a return without a refund (PAY-06) to `at`: the
+ * waive writes no `state_changes` row, so only the return itself is stamped.
+ */
+export async function backdateWaive(
+  db: Database,
+  step: { returnId: string; at: Date },
+): Promise<void> {
+  await db.execute(sql`
+    update return_authorizations
+    set refund_waived_at = ${step.at}, updated_at = ${step.at}
+    where id = ${step.returnId}
+  `);
 }
 
 /** What a step of an online order did (see `backdateOrderStep`). */

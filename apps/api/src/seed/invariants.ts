@@ -1191,19 +1191,47 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'return_refunds_within_returned_value',
     description:
-      'the pending and completed refunds with reason return of an order add up to at most the value of the goods in its received returns (pieces x line total, order-level adjustments shared in proportion, as returnedValue computes it), and each points at a received return of the same order (PAY-03)',
+      'the refunded sums of an order received returns add up to its pending and completed return refunds, and each return stays within its refund_value; every return refund points at a received return of the same order (PAY-03, PAY-06). Per order, not per return: the PAY-06 backfill spread refunds made under the old per-order limit over the returns in the order they were received',
     query: sql`
-      select o.id as order_id, rr.refunded, v.value, 'refunds exceed the returned value' as problem
+      select ra.order_id, ra.id as return_id, ra.refunded, ra.refund_value, null as refunds,
+        'refunded exceeds the value of the return' as problem
+      from return_authorizations ra
+      where ra.refunded > ra.refund_value
+      union all
+      select o.order_id, null, o.refunded, null, coalesce(s.amount, 0),
+        'the refunded sums of the returns do not match the return refunds of the order'
       from (
-        -- Only orders with a return refund: the value subqueries are heavy.
-        select distinct r.order_id as id from refunds r
-        where r.reason::text = 'return' and r.state::text in ('pending', 'completed')
+        select ra.order_id, sum(ra.refunded) as refunded
+        from return_authorizations ra
+        group by ra.order_id
       ) o
-      cross join lateral (
-        select sum(r.amount) as refunded from refunds r
-        where r.order_id = o.id and r.reason::text = 'return'
-          and r.state::text in ('pending', 'completed')
-      ) rr
+      left join (
+        select r.order_id, sum(r.amount) as amount
+        from refunds r
+        where r.reason::text = 'return' and r.state::text in ('pending', 'completed')
+        group by r.order_id
+      ) s on s.order_id = o.order_id
+      where o.refunded <> coalesce(s.amount, 0)
+      union all
+      select r.order_id, r.return_authorization_id, r.amount, null, null, 'return refund of a return that is not received or is foreign'
+      from refunds r
+      left join return_authorizations ra on ra.id = r.return_authorization_id
+      where r.reason::text = 'return' and r.state::text <> 'failed'
+        and (ra.id is null or ra.order_id <> r.order_id or ra.state <> 'received')
+    `,
+  },
+  {
+    name: 'return_values_add_up',
+    description:
+      'the refund_value of an order received returns add up to the value of the goods in them: pieces x line total, order-level adjustments shared in proportion, rounded down once, as returnedValue computes it (PAY-06)',
+    query: sql`
+      select o.id as order_id, o.shares, v.value, 'refund values do not add up to the returned value' as problem
+      from (
+        select ra.order_id as id, sum(ra.refund_value) as shares
+        from return_authorizations ra
+        where ra.state = 'received'
+        group by ra.order_id
+      ) o
       cross join lateral (
         select
           case when t.lines_total > 0 and t.lines_total + t.shared > 0
@@ -1227,13 +1255,7 @@ export const INVARIANTS: readonly Invariant[] = [
           where l.order_id = o.id
         ) t
       ) v
-      where rr.refunded > v.value + 0.0001
-      union all
-      select r.order_id, r.amount, null, 'return refund of a return that is not received or is foreign'
-      from refunds r
-      left join return_authorizations ra on ra.id = r.return_authorization_id
-      where r.reason::text = 'return' and r.state::text <> 'failed'
-        and (ra.id is null or ra.order_id <> r.order_id or ra.state <> 'received')
+      where o.shares <> floor(v.value + 0.0001)
     `,
   },
   {

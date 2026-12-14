@@ -1,0 +1,10 @@
+ALTER TABLE "return_authorizations" ADD COLUMN "refund_value" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "return_authorizations" ADD COLUMN "refunded" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "return_authorizations" ADD COLUMN "refund_waived_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "return_authorizations" ADD COLUMN "refund_waived_by" uuid;--> statement-breakpoint
+ALTER TABLE "return_authorizations" ADD COLUMN "refund_waive_note" text;--> statement-breakpoint
+ALTER TABLE "return_authorizations" ADD CONSTRAINT "return_authorizations_refund_waived_by_users_id_fk" FOREIGN KEY ("refund_waived_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "return_authorizations_refund_due_idx" ON "return_authorizations" USING btree ("location_id","id") WHERE "return_authorizations"."state" = 'received' and "return_authorizations"."refund_waived_at" is null and "return_authorizations"."refund_value" > "return_authorizations"."refunded";--> statement-breakpoint
+ALTER TABLE "return_authorizations" ADD CONSTRAINT "return_authorizations_refund_value" CHECK ("return_authorizations"."refund_value" >= 0 and ("return_authorizations"."state" = 'received' or "return_authorizations"."refund_value" = 0));--> statement-breakpoint
+ALTER TABLE "return_authorizations" ADD CONSTRAINT "return_authorizations_refunded" CHECK ("return_authorizations"."refunded" >= 0);--> statement-breakpoint
+ALTER TABLE "return_authorizations" ADD CONSTRAINT "return_authorizations_refund_waived" CHECK (("return_authorizations"."refund_waived_at" is null) = ("return_authorizations"."refund_waived_by" is null) and ("return_authorizations"."refund_waived_at" is null) = ("return_authorizations"."refund_waive_note" is null) and ("return_authorizations"."refund_waived_at" is null or "return_authorizations"."state" = 'received'));

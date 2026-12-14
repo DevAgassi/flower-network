@@ -2,8 +2,8 @@ import type { OrderRow } from '../orders/orders.schema.js';
 
 /**
  * Why money goes back (PAY-03). Each reason has its own upper bound:
- * - `return`: goods came back (a received return of the order); up to the
- *   value of every received return minus the earlier `return` refunds;
+ * - `return`: goods came back (a received return of the order); up to what
+ *   is left of that return's value (`refund_value - refunded`, PAY-06);
  * - `order_cancelled`: the order was cancelled or its pickup expired after
  *   it was paid (or a payment landed late); up to everything paid;
  * - `overpayment`: more was paid than the order costs (a double charge);
@@ -32,8 +32,12 @@ export interface RefundContext {
   };
   /** Earlier refunds of the order, per reason. */
   refundedByReason: Readonly<Record<RefundReason, bigint>>;
-  /** `returnedValue` of every received return of the order. */
-  returnedValue: bigint;
+  /**
+   * What is left to refund of the returned goods (PAY-06): for a refund, the
+   * chosen return's `refund_value - refunded`; for a summary of the order,
+   * the sum of that over its received returns. `0` when nothing came back.
+   */
+  returnLeft: bigint;
 }
 
 export type RefundRefusal =
@@ -82,7 +86,7 @@ export function refundLimit(
   let reasonLeft: bigint;
   switch (reason) {
     case 'return':
-      reasonLeft = ctx.returnedValue - ctx.refundedByReason.return;
+      reasonLeft = ctx.returnLeft;
       break;
     case 'order_cancelled':
       if (!CANCELLED_STATES.has(order.state)) {

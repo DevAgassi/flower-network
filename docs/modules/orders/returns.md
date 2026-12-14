@@ -13,7 +13,7 @@ Code: [`returns.service.ts`](../../../apps/api/src/orders/returns.service.ts) (`
 
 ## Data
 
-**`return_authorizations`**: `id` (UUIDv7), `number` (identity column, shown as `RA-<n>`), `order_id`, `location_id` (copied from the order, whose location never changes, ADR-2), `state`, `reason`, `note`, `total_cost` (minor units, set on receive), `created_by`, `received_by`, `received_at`, `cancelled_at`, `created_at`, `updated_at`.
+**`return_authorizations`**: `id` (UUIDv7), `number` (identity column, shown as `RA-<n>`), `order_id`, `location_id` (copied from the order, whose location never changes, ADR-2), `state`, `reason`, `note`, `total_cost` (minor units, set on receive), `refund_value`, `refunded`, `refund_waived_at`, `refund_waived_by`, `refund_waive_note`, `created_by`, `received_by`, `received_at`, `cancelled_at`, `created_at`, `updated_at`.
 
 - Enum `return_authorization_state`: `authorized` (default), `received`, `cancelled`.
 - Enum `return_reason`: `quality`, `damaged`, `wrong_item`, `delivery_failed`, `changed_mind`, `other`.
@@ -21,6 +21,9 @@ Code: [`returns.service.ts`](../../../apps/api/src/orders/returns.service.ts) (`
 - CHECK `return_authorizations_received_fields`: `total_cost`, `received_at` and `received_by` are set exactly when the state is `received`.
 - CHECK `return_authorizations_cancelled_at`: `cancelled_at` is set exactly when the state is `cancelled`.
 - Unique index on `number`; indexes `(order_id, id)`, `(location_id, id)`, `(state, id)`.
+- PAY-06 columns (migrations `0046_return_refund_queue`, `0047_return_refund_backfill`): `refund_value` is what the customer may get back for this return, set on receive as the growth of the order's `returnedValue` (the values of an order's received returns add up exactly; 0 until received). `refunded` is the sum of the pending and completed refunds with this return; only `RefundsService` writes it, through `ReturnsService.addRefunded`, under the return's row lock. `refund_waived_at`, `refund_waived_by` and `refund_waive_note` record "closed without refund".
+- CHECK `return_authorizations_refund_value` (`refund_value >= 0`), `return_authorizations_refunded` (`0 <= refunded`), `return_authorizations_refund_waived` (the three waive columns are set together). Partial index `return_authorizations_refund_due_idx` serves the queue.
+- The backfill `0047` is custom SQL: a plpgsql mirror of `returnedValue`, taking an order's returns in received order. `refunded` is filled by spreading the order's pending and completed `return` refunds over its returns in that order, each up to its value: before PAY-06 the limit was per order, so a refund linked to one return could cover another's value.
 
 **`return_items`**: `id`, `return_authorization_id` (cascade delete), `position`, `order_item_id`, `qty`, `decision`, `cost` (null until received, and null for `not_returned`).
 
@@ -72,7 +75,7 @@ A returned piece comes back as a new batch with that unit cost and date. Pieces 
 - Order event **`return`**: `in_delivery`, `completed` → **`returned`** (terminal), system only. `ReturnsService.receive` applies it through `OrderTransitions.changeState` when `isFullyReturned` holds: the `restock` and `write_off` items of all received returns cover every line quantity. `not_returned` items do not count.
 - The shipment follows (event `return`, `shipped` or `delivered` → `returned`): [States and transitions](order-states.md#fulfilment-state), [Shipments](../fulfillment/shipments.md#states).
 - A partial return leaves the order state as it is.
-- Receiving does not move money: payment state and order totals do not change. The customer is paid back by a separate [refund](../payments/refunds.md) with reason `return`, linked to the received return and bounded by the value of the returned goods (`ReturnsService.returnedValue`, over all received returns of the order). No stock consequence in `OrderTransitions` for `return`: the movements are the return's own.
+- Receiving does not move money: payment state and order totals do not change. The customer is paid back by a separate [refund](../payments/refunds.md) with reason `return`, linked to the received return and bounded by the value of that return (`refund_value - refunded`; the value comes from `ReturnsService.returnedValue` over all received returns of the order). No stock consequence in `OrderTransitions` for `return`: the movements are the return's own.
 - The transition emits the existing outbox message `orders.state-changed` (not for channel `pos`). No new event.
 
 ## Validation and error codes
@@ -115,7 +118,19 @@ Controller [`returns.controller.ts`](../../../apps/api/src/orders/returns.contro
 - `POST /returns/{id}/receive`: `orders:return`. The goods are back. `200`, `400` (archived location, an item not valid any more), `401`, `403`, `404`, `409`.
 - `POST /returns/{id}/cancel`: `orders:return`. `200`, `400`, `401`, `403`, `404`, `409`.
 
+- `GET /returns?refundDue=true`: `orders:read`. Only the [refund queue](#refund-queue-pay-06).
+- `POST /returns/{id}/waive-refund`: `payments:refund` (owner, admin). Body `{ note }` (1 to 500 characters). `200` the return, `400`, `401`, `403`, `404`, `409` codes `return_not_received`, `nothing_to_refund` (`refundDue` is 0: nothing left of the return's value, or the order no longer holds the customer's money). A repeat answers `200` unchanged and keeps the first note.
+
 Permissions: `orders:return` is held by the owner, admin and florist, not by the courier ([Roles](../identity/roles.md)). Costs (`totalCost`, item `cost`) are `null` without `inventory:costs`. The response carries `number` as `RA-<n>`, `orderNumber` and `itemCount` in the list.
+
+## Refund queue (PAY-06)
+
+Code: pure [`return-refund-due.ts`](../../../apps/api/src/orders/return-refund-due.ts), `ReturnsService`. Return views (list and one) carry `refundValue`, `refunded`, `refundDue`, `refundWaivedAt`, `refundWaivedBy` (`{ id, name }` or `null`) and `refundWaiveNote`.
+
+- `refundDue` is `min(refundValue - refunded, payment_total - refund_total)`, and 0 unless the return is received, not waived, and the order still holds money.
+- `GET /returns?refundDue=true` lists the returns that match: received, not waived, `refund_value > refunded`, the order's `payment_state` is `paid` or `partially_refunded` and `payment_total > refund_total`.
+- `POST /returns/{id}/waive-refund` takes a return off the queue ("closed without refund", for example the customer refused the money). It does not forbid a refund later. It writes no `state_changes` row, no outbox event and no metric.
+- The refund itself is made in [Refunds](../payments/refunds.md#reasons-and-limits); the admin opens the form with the order and the return filled in. Staff steps: [Refund a customer](../payments/guides/refunds.md).
 
 ## Decisions (ORD-04)
 
@@ -133,11 +148,11 @@ Permissions: `orders:return` is held by the owner, admin and florist, not by the
 
 ## Seed and invariants
 
-The demo simulation books returns and failed deliveries; `pnpm db:verify` checks four rules: see [Seed data](../platform/seed-data.md#returns); refunds of returns are seeded too ([Refunds](../payments/refunds.md)).
+The demo simulation books returns and failed deliveries; `pnpm db:verify` checks the return rules: see [Seed data](../platform/seed-data.md#returns); refunds of returns are seeded too ([Refunds](../payments/refunds.md)).
 
 ## Not done yet
 
-- A list of received returns that are not refunded yet (PAY-06, [#206](https://github.com/DevAgassi/flower-network/issues/206)).
+- Automatic refund of a received return, and a customer notice that it is waiting.
 - Exchanges (return one bouquet, give another).
 - Customer-initiated return requests on the storefront, customer emails about a return.
 - A return window (days after the sale), approval by an admin, per-role limits.
