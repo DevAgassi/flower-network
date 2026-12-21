@@ -37,6 +37,14 @@ describe('visibleNavItems', () => {
     expect(visibleNavItems([]).map((item) => item.to)).toEqual(['/', '/docs']);
   });
 
+  it('shows the dashboard with analytics:read, right after Home', () => {
+    expect(visibleNavItems(['analytics:read']).map((item) => item.to)).toEqual([
+      '/',
+      '/analytics',
+      '/docs',
+    ]);
+  });
+
   it('shows Staff with staff:read', () => {
     expect(visibleNavItems(['staff:read']).map((item) => item.to)).toEqual([
       '/',

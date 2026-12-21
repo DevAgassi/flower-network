@@ -13644,6 +13644,105 @@
         ],
         "x-required-permission": "pos:shifts"
       }
+    },
+    "/analytics/dashboard": {
+      "get": {
+        "description": "Business days in the network time zone, at most 366. Sales are live (real-time rollup); returns, waste and top lists come from the daily views and are as of `refreshedAt`. Limited to the stores the user works with.",
+        "operationId": "Analytics_get",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First business day (YYYY-MM-DD); default 29 days before `to`",
+            "schema": {
+              "description": "First business day of the period (YYYY-MM-DD, network time zone); default 29 days before `to`",
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last business day, inclusive (YYYY-MM-DD); default today",
+            "schema": {
+              "description": "Last business day of the period, inclusive (YYYY-MM-DD); default today in the network time zone",
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "locationId",
+            "required": false,
+            "in": "query",
+            "description": "Only this store; omit for every store the user may access",
+            "schema": {
+              "description": "Only this store; omit for every store the user may access",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsDashboard"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad date, `from` after `to`, or a period over 366 days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the store\n\nRequires the `analytics:read` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sales, margin and waste of a period",
+        "tags": [
+          "analytics"
+        ],
+        "x-required-permission": "analytics:read"
+      }
     }
   },
   "info": {
@@ -13850,6 +13949,7 @@
           "pos:sell",
           "pos:shifts",
           "fiscal:read",
+          "analytics:read",
           "payments:refund",
           "settings:manage",
           "promotions:manage"
@@ -24502,6 +24602,648 @@
         "required": [
           "items",
           "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "AnalyticsDashboard": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "Today in the network time zone"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "refreshedAt": {
+            "nullable": true,
+            "description": "Returns, waste and the top lists are as of this time (the oldest refresh of their views); null before the first refresh. Sales are live",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AnalyticsFigures"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsDay"
+            },
+            "description": "Every day of the period, oldest first"
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsLocation"
+            },
+            "description": "Stores with any figure in the period"
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsChannelSales"
+            },
+            "description": "Both channels, also when empty"
+          },
+          "wasteReasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsWasteReason"
+            },
+            "description": "Reasons with waste in the period, by cost"
+          },
+          "topVariants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsTopVariant"
+            },
+            "description": "Up to 10 by line total"
+          },
+          "topWasteVariants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsTopWasteVariant"
+            },
+            "description": "Up to 10 by waste cost"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "today",
+          "timeZone",
+          "currency",
+          "refreshedAt",
+          "totals",
+          "days",
+          "locations",
+          "channels",
+          "wasteReasons",
+          "topVariants",
+          "topWasteVariants"
+        ],
+        "additionalProperties": false
+      },
+      "AnalyticsFigures": {
+        "type": "object",
+        "properties": {
+          "ordersCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Orders whose sale was posted"
+          },
+          "itemsQty": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Pieces sold"
+          },
+          "goodsRevenue": {
+            "description": "Goods after every discount (item total + adjustments)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "shippingRevenue": {
+            "description": "Delivery charged; not part of the margin",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "cost": {
+            "description": "FIFO cost of the sold goods",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "returnsCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Returns received"
+          },
+          "returnedValue": {
+            "description": "Value of the received returns",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "returnedCost": {
+            "description": "Cost of the returned goods",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "wasteQty": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Pieces that left stock unsold"
+          },
+          "wasteCost": {
+            "description": "Batch cost of the waste",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "netRevenue": {
+            "description": "goodsRevenue - returnedValue",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "costOfSales": {
+            "description": "cost - returnedCost",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "margin": {
+            "description": "netRevenue - costOfSales",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ordersCount",
+          "itemsQty",
+          "goodsRevenue",
+          "shippingRevenue",
+          "cost",
+          "returnsCount",
+          "returnedValue",
+          "returnedCost",
+          "wasteQty",
+          "wasteCost",
+          "netRevenue",
+          "costOfSales",
+          "margin"
+        ],
+        "additionalProperties": false
+      },
+      "AnalyticsDay": {
+        "type": "object",
+        "properties": {
+          "businessDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "ordersCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Orders whose sale was posted"
+          },
+          "itemsQty": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Pieces sold"
+          },
+          "goodsRevenue": {
+            "description": "Goods after every discount (item total + adjustments)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "shippingRevenue": {
+            "description": "Delivery charged; not part of the margin",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "cost": {
+            "description": "FIFO cost of the sold goods",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "returnsCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Returns received"
+          },
+          "returnedValue": {
+            "description": "Value of the received returns",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "returnedCost": {
+            "description": "Cost of the returned goods",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "wasteQty": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Pieces that left stock unsold"
+          },
+          "wasteCost": {
+            "description": "Batch cost of the waste",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "netRevenue": {
+            "description": "goodsRevenue - returnedValue",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "costOfSales": {
+            "description": "cost - returnedCost",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "margin": {
+            "description": "netRevenue - costOfSales",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          }
+        },
+        "required": [
+          "businessDate",
+          "ordersCount",
+          "itemsQty",
+          "goodsRevenue",
+          "shippingRevenue",
+          "cost",
+          "returnsCount",
+          "returnedValue",
+          "returnedCost",
+          "wasteQty",
+          "wasteCost",
+          "netRevenue",
+          "costOfSales",
+          "margin"
+        ],
+        "additionalProperties": false
+      },
+      "AnalyticsLocation": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "ordersCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Orders whose sale was posted"
+          },
+          "itemsQty": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Pieces sold"
+          },
+          "goodsRevenue": {
+            "description": "Goods after every discount (item total + adjustments)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "shippingRevenue": {
+            "description": "Delivery charged; not part of the margin",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "cost": {
+            "description": "FIFO cost of the sold goods",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "returnsCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Returns received"
+          },
+          "returnedValue": {
+            "description": "Value of the received returns",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "returnedCost": {
+            "description": "Cost of the returned goods",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "wasteQty": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Pieces that left stock unsold"
+          },
+          "wasteCost": {
+            "description": "Batch cost of the waste",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "netRevenue": {
+            "description": "goodsRevenue - returnedValue",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "costOfSales": {
+            "description": "cost - returnedCost",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "margin": {
+            "description": "netRevenue - costOfSales",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          }
+        },
+        "required": [
+          "locationId",
+          "ordersCount",
+          "itemsQty",
+          "goodsRevenue",
+          "shippingRevenue",
+          "cost",
+          "returnsCount",
+          "returnedValue",
+          "returnedCost",
+          "wasteQty",
+          "wasteCost",
+          "netRevenue",
+          "costOfSales",
+          "margin"
+        ],
+        "additionalProperties": false
+      },
+      "AnalyticsChannelSales": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/AnalyticsChannel"
+          },
+          "ordersCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Orders whose sale was posted"
+          },
+          "itemsQty": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Pieces sold"
+          },
+          "goodsRevenue": {
+            "description": "Goods after every discount (item total + adjustments)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "shippingRevenue": {
+            "description": "Delivery charged; not part of the margin",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "cost": {
+            "description": "FIFO cost of the sold goods",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          }
+        },
+        "required": [
+          "channel",
+          "ordersCount",
+          "itemsQty",
+          "goodsRevenue",
+          "shippingRevenue",
+          "cost"
+        ],
+        "additionalProperties": false
+      },
+      "AnalyticsChannel": {
+        "type": "string",
+        "enum": [
+          "online",
+          "pos"
+        ]
+      },
+      "AnalyticsWasteReason": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/WasteReason"
+          },
+          "qty": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "cost": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
+          "averageAgeHours": {
+            "type": "number",
+            "description": "Average hours between receipt of the batch and the waste, one decimal"
+          }
+        },
+        "required": [
+          "reason",
+          "qty",
+          "cost",
+          "averageAgeHours"
+        ],
+        "additionalProperties": false
+      },
+      "WasteReason": {
+        "type": "string",
+        "enum": [
+          "wilted",
+          "damaged",
+          "supplier_defect",
+          "lost",
+          "internal_use",
+          "other",
+          "returned",
+          "transfer_loss",
+          "count_shortage"
+        ]
+      },
+      "AnalyticsTopVariant": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "nullable": true,
+            "description": "Null for custom bouquets, which have no variant",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "sku": {
+            "nullable": true,
+            "type": "string"
+          },
+          "productName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "qty": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lineTotal": {
+            "description": "Lines after their own discounts, before order-level ones",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "cost": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          }
+        },
+        "required": [
+          "variantId",
+          "sku",
+          "productName",
+          "qty",
+          "lineTotal",
+          "cost"
+        ],
+        "additionalProperties": false
+      },
+      "AnalyticsTopWasteVariant": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "nullable": true,
+            "description": "Null for custom bouquets, which have no variant",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "sku": {
+            "nullable": true,
+            "type": "string"
+          },
+          "productName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "qty": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "cost": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          }
+        },
+        "required": [
+          "variantId",
+          "sku",
+          "productName",
+          "qty",
+          "cost"
         ],
         "additionalProperties": false
       }

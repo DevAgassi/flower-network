@@ -4,6 +4,7 @@ import {
   Banknote,
   BookOpen,
   Boxes,
+  ChartColumn,
   ClipboardCheck,
   Flower2,
   FolderTree,
@@ -29,6 +30,7 @@ export type Permission = ApiSchemas['Permission'];
 export interface NavItem {
   to:
     | '/'
+    | '/analytics'
     | '/pos'
     | '/pos/shifts'
     | '/fiscal'
@@ -52,6 +54,7 @@ export interface NavItem {
   /** Key inside the `nav` namespace of the catalog. */
   labelKey:
     | 'home'
+    | 'analytics'
     | 'pos'
     | 'posShifts'
     | 'fiscal'
@@ -74,6 +77,7 @@ export interface NavItem {
     | 'docs';
   /** Key inside the `home` namespace: the card description of the section. Not set for Home itself. */
   descriptionKey?:
+    | 'descriptions.analytics'
     | 'descriptions.pos'
     | 'descriptions.posShifts'
     | 'descriptions.fiscal'
@@ -106,6 +110,14 @@ export interface NavItem {
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { to: '/', labelKey: 'home', icon: House },
+  {
+    to: '/analytics',
+    labelKey: 'analytics',
+    descriptionKey: 'descriptions.analytics',
+    icon: ChartColumn,
+    permission: 'analytics:read',
+    guide: 'modules/analytics/guides/owner-dashboard',
+  },
   {
     to: '/pos',
     labelKey: 'pos',

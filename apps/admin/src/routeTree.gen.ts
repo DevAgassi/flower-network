@@ -14,6 +14,7 @@ import { Route as AppAuthedRouteImport } from './routes/_app/_authed'
 import { Route as AppLoginRouteImport } from './routes/_app/login'
 import { Route as AppAuthedIndexRouteImport } from './routes/_app/_authed/index'
 import { Route as AppAuthedSplatRouteImport } from './routes/_app/_authed/$'
+import { Route as AppAuthedAnalyticsRouteImport } from './routes/_app/_authed/analytics'
 import { Route as AppAuthedAssembliesRouteImport } from './routes/_app/_authed/assemblies'
 import { Route as AppAuthedDocsRouteImport } from './routes/_app/_authed/docs'
 import { Route as AppAuthedFiscalRouteImport } from './routes/_app/_authed/fiscal'
@@ -103,6 +104,11 @@ const AppAuthedIndexRoute = AppAuthedIndexRouteImport.update({
 const AppAuthedSplatRoute = AppAuthedSplatRouteImport.update({
   id: '/$',
   path: '/$',
+  getParentRoute: () => AppAuthedRoute,
+} as any)
+const AppAuthedAnalyticsRoute = AppAuthedAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
   getParentRoute: () => AppAuthedRoute,
 } as any)
 const AppAuthedAssembliesRoute = AppAuthedAssembliesRouteImport.update({
@@ -455,6 +461,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AppAuthedIndexRoute
   '/login': typeof AppLoginRoute
   '/$': typeof AppAuthedSplatRoute
+  '/analytics': typeof AppAuthedAnalyticsRoute
   '/assemblies': typeof AppAuthedAssembliesRouteWithChildren
   '/docs': typeof AppAuthedDocsRouteWithChildren
   '/fiscal': typeof AppAuthedFiscalRouteWithChildren
@@ -527,6 +534,7 @@ export interface FileRoutesByTo {
   '/': typeof AppAuthedIndexRoute
   '/login': typeof AppLoginRoute
   '/$': typeof AppAuthedSplatRoute
+  '/analytics': typeof AppAuthedAnalyticsRoute
   '/option-types': typeof AppAuthedOptionTypesRoute
   '/settings': typeof AppAuthedSettingsRoute
   '/api/pos/feed': typeof ApiPosFeedRoute
@@ -583,6 +591,7 @@ export interface FileRoutesById {
   '/_app/_authed': typeof AppAuthedRouteWithChildren
   '/_app/login': typeof AppLoginRoute
   '/_app/_authed/$': typeof AppAuthedSplatRoute
+  '/_app/_authed/analytics': typeof AppAuthedAnalyticsRoute
   '/_app/_authed/assemblies': typeof AppAuthedAssembliesRouteWithChildren
   '/_app/_authed/docs': typeof AppAuthedDocsRouteWithChildren
   '/_app/_authed/fiscal': typeof AppAuthedFiscalRouteWithChildren
@@ -658,6 +667,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/$'
+    | '/analytics'
     | '/assemblies'
     | '/docs'
     | '/fiscal'
@@ -730,6 +740,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/$'
+    | '/analytics'
     | '/option-types'
     | '/settings'
     | '/api/pos/feed'
@@ -785,6 +796,7 @@ export interface FileRouteTypes {
     | '/_app/_authed'
     | '/_app/login'
     | '/_app/_authed/$'
+    | '/_app/_authed/analytics'
     | '/_app/_authed/assemblies'
     | '/_app/_authed/docs'
     | '/_app/_authed/fiscal'
@@ -895,6 +907,13 @@ declare module '@tanstack/react-router' {
       path: '/$'
       fullPath: '/$'
       preLoaderRoute: typeof AppAuthedSplatRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
+    '/_app/_authed/analytics': {
+      id: '/_app/_authed/analytics'
+      path: '/analytics'
+      fullPath: '/analytics'
+      preLoaderRoute: typeof AppAuthedAnalyticsRouteImport
       parentRoute: typeof AppAuthedRoute
     }
     '/_app/_authed/assemblies': {
@@ -1638,6 +1657,7 @@ const AppAuthedWriteOffsRouteWithChildren =
 
 interface AppAuthedRouteChildren {
   AppAuthedSplatRoute: typeof AppAuthedSplatRoute
+  AppAuthedAnalyticsRoute: typeof AppAuthedAnalyticsRoute
   AppAuthedAssembliesRoute: typeof AppAuthedAssembliesRouteWithChildren
   AppAuthedDocsRoute: typeof AppAuthedDocsRouteWithChildren
   AppAuthedFiscalRoute: typeof AppAuthedFiscalRouteWithChildren
@@ -1662,6 +1682,7 @@ interface AppAuthedRouteChildren {
 
 const AppAuthedRouteChildren: AppAuthedRouteChildren = {
   AppAuthedSplatRoute: AppAuthedSplatRoute,
+  AppAuthedAnalyticsRoute: AppAuthedAnalyticsRoute,
   AppAuthedAssembliesRoute: AppAuthedAssembliesRouteWithChildren,
   AppAuthedDocsRoute: AppAuthedDocsRouteWithChildren,
   AppAuthedFiscalRoute: AppAuthedFiscalRouteWithChildren,
