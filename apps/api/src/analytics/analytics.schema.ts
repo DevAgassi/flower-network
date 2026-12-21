@@ -39,6 +39,43 @@ export const analyticsViewRefreshes = pgTable(
 
 export type AnalyticsViewRefresh = typeof analyticsViewRefreshes.$inferSelect;
 
+/**
+ * Real-time sales rollup (ANL-02): sales per 15-minute UTC bucket, location
+ * and channel, incremented by `RealtimeSales` from `orders.sale-posted`. The
+ * same figures as `mv_daily_location_sales`, without its refresh lag. Buckets
+ * are in UTC so a time-zone change needs no rebuild: every current UTC offset
+ * is a multiple of 15 minutes, so a bucket never straddles a local midnight,
+ * and readers group buckets into business days with the network time zone.
+ */
+export const realtimeLocationSales = pgTable(
+  'realtime_location_sales',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    /** Start of the bucket: `date_bin('15 minutes', posted_at, '2000-01-01 UTC')`. */
+    bucketStart: timestamp('bucket_start', { withTimezone: true }).notNull(),
+    // No foreign key, like the views: derived data, checked by db:verify.
+    locationId: uuid('location_id').notNull(),
+    channel: orderChannel('channel').notNull(),
+    ordersCount: integer('orders_count').notNull(),
+    itemsQty: bigint('items_qty', { mode: 'bigint' }).notNull(),
+    goodsRevenue: bigint('goods_revenue', { mode: 'bigint' }).notNull(),
+    shippingRevenue: bigint('shipping_revenue', { mode: 'bigint' }).notNull(),
+    cost: bigint('cost', { mode: 'bigint' }).notNull(),
+  },
+  (t) => [
+    uniqueIndex('realtime_location_sales_bucket_unique').on(
+      t.bucketStart,
+      t.locationId,
+      t.channel,
+    ),
+    check('realtime_location_sales_orders_count', sql`${t.ordersCount} > 0`),
+  ],
+);
+
+export type RealtimeLocationSale = typeof realtimeLocationSales.$inferSelect;
+
 // The views below are created by the custom migration `analytics_views`
 // (`.existing()`: declared for typed reads only, drizzle-kit ignores them).
 

@@ -864,6 +864,25 @@ describe('Seed generator (e2e)', () => {
       ).toContain('analytics_sales_match_orders');
     });
 
+    it('a rollup row that differs from the sales view', async () => {
+      let violated: string[] = [];
+      await db
+        .transaction(async (tx) => {
+          await tx.execute(sql`
+            update realtime_location_sales set cost = cost + 1
+            where id = (select id from realtime_location_sales limit 1)
+          `);
+          violated = (await runDataChecks(tx, ANALYTICS_CHECKS))
+            .filter((r) => r.violations > 0)
+            .map((r) => r.name);
+          throw new Rollback();
+        })
+        .catch((err: unknown) => {
+          if (!(err instanceof Rollback)) throw err;
+        });
+      expect(violated).toContain('analytics_realtime_sales_match_views');
+    });
+
     it('a variant view that does not add up to the location view', async () => {
       expect(
         await analyticsViolatedBy('mv_daily_variant_sales', 'qty'),

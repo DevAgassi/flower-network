@@ -18,11 +18,11 @@ sequenceDiagram
   participant DB as PostgreSQL
 
   UI->>API: Idempotency-Key, locationId, lines, bouquets, paymentMethod, expectedTotal
-  API->>DB: BEGIN; advisory lock on the key; sale with this key? return it
+  API->>DB: BEGIN, advisory lock on the key, sale with this key? return it
   API->>DB: store active? shift row FOR SHARE (none: 409 shift_not_open)
   API->>DB: order (channel pos, placed) + items + pickup shipment, reserve stock (FOR UPDATE)
   API->>DB: total = expectedTotal? else 409 pos_total_changed
-  API->>DB: payment pos_cash / pos_card, completed, order paid; cash operation (payment)
+  API->>DB: payment pos_cash / pos_card, completed, order paid, cash operation (payment)
   API->>DB: event sell: order completed, shipment delivered, reservations consumed (sale_pos, FIFO cost)
   API->>DB: COMMIT
   API-->>UI: 201 the sale

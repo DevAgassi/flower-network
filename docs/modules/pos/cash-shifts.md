@@ -20,13 +20,13 @@ sequenceDiagram
   F->>API: POST /pos/locations/{id}/shift { openingCash }
   API->>DB: insert cash_shifts (one open shift per store)
   F->>API: POST /pos/sales
-  API->>DB: BEGIN; shift row FOR SHARE (none: 409 shift_not_open)
+  API->>DB: BEGIN, shift row FOR SHARE (none: 409 shift_not_open)
   API->>DB: order + payment + sell + cash_operations (kind payment)
   API->>DB: COMMIT
   F->>API: POST /pos/shifts/{id}/operations { cash_out, amount, reason }
-  API->>DB: shift FOR UPDATE; amount <= expected cash; insert operation
+  API->>DB: shift FOR UPDATE, amount <= expected cash, insert operation
   F->>API: POST /pos/shifts/{id}/close { countedCash, note? }
-  API->>DB: shift FOR UPDATE (waits for sales in flight); store expected and counted
+  API->>DB: shift FOR UPDATE (waits for sales in flight), store expected and counted
   API-->>F: the closed shift with its summary (Z-report)
 ```
 

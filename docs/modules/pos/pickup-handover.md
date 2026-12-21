@@ -22,10 +22,10 @@ sequenceDiagram
   F->>API: GET /orders/{number}
   API-->>F: lines, recipient, card message, totals
   F->>API: POST /pos/pickups/{number}/handover { payment: { method, amount } }
-  API->>DB: BEGIN; read the order (404 / 403)
+  API->>DB: BEGIN, read the order (404 / 403)
   API->>DB: paying? the store's open shift FOR SHARE (none: 409 shift_not_open)
   API->>DB: order FOR UPDATE: ready_for_pickup? paid matches the body? amount = outstanding?
-  API->>DB: payment pos_cash / pos_card, completed; order paid; cash operation (payment)
+  API->>DB: payment pos_cash / pos_card, completed, order paid, cash operation (payment)
   API->>DB: event complete: order completed, shipment delivered, reservations consumed (sale_online, FIFO cost)
   API->>DB: COMMIT
   API-->>F: 200 the order + the payment (null when it was paid online)

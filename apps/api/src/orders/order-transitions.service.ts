@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Outbox } from '@nestjs/outbox';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { StockReservations } from '../inventory/stock-reservations.service.js';
 import { LocationsService } from '../locations/locations.service.js';
 import type { Database, Transaction } from '../database/database.module.js';
@@ -23,7 +23,9 @@ import type { AppOutbox } from '../outbox/outbox.module.js';
 import { Promotions } from '../pricing/promotions.service.js';
 import { StateChanges } from '../state-changes/state-changes.service.js';
 import {
+  ORDER_SALE_POSTED_TOPIC,
   ORDER_STATE_CHANGED_TOPIC,
+  type OrderSalePostedPayload,
   type OrderStateChangedPayload,
 } from './order-events.js';
 import { OrderNotifier } from './order-notifier.service.js';
@@ -191,6 +193,7 @@ export class OrderTransitions {
         'sale_pos',
       );
       await this.setCosts(tx, orderId, costs);
+      await this.publishSale(tx, updated!, costs);
     } else if (
       event === 'dispatch' ||
       (event === 'complete' && method === 'pickup')
@@ -203,6 +206,7 @@ export class OrderTransitions {
         'sale_online',
       );
       await this.setCosts(tx, orderId, costs);
+      await this.publishSale(tx, updated!, costs);
     }
     return updated!;
   }
@@ -439,6 +443,46 @@ export class OrderTransitions {
       null,
     );
     return updated!;
+  }
+
+  /**
+   * Publishes `orders.sale-posted` (ANL-02) in the transaction that posted the
+   * sale. `costs` is what `consume` returned: empty when the order reserved
+   * nothing, i.e. wrote no sale movement, and then nothing is published (the
+   * views do not count such an order either). Reads after `setCosts`, so the
+   * cost is the FIFO cost just written; `now()` is the transaction time, the
+   * `created_at` default of the sale movements.
+   */
+  private async publishSale(
+    tx: Transaction,
+    order: OrderRow,
+    costs: ReadonlyMap<string, bigint>,
+  ): Promise<void> {
+    if (!costs.size) return;
+    const [lines] = await tx
+      .select({
+        qty: sql<string>`coalesce(sum(${orderItems.qty}), 0)::text`,
+        cost: sql<string>`coalesce(sum(${orderItems.cost}), 0)::text`,
+        // JSON of a timestamptz keeps the microseconds (a JS Date would not).
+        postedAt: sql<string>`to_json(now()) #>> '{}'`,
+      })
+      .from(orderItems)
+      .where(eq(orderItems.orderId, order.id));
+    const payload: OrderSalePostedPayload = {
+      orderId: order.id,
+      locationId: order.locationId,
+      channel: order.channel,
+      postedAt: lines!.postedAt,
+      itemsQty: Number(lines!.qty),
+      goodsRevenue: (order.itemTotal + order.adjustmentTotal).toString(),
+      shippingRevenue: order.shipmentTotal.toString(),
+      cost: lines!.cost,
+    };
+    await this.outbox.add(tx, {
+      topic: ORDER_SALE_POSTED_TOPIC,
+      key: order.id,
+      payload,
+    });
   }
 
   /** Fills `cost` and `unit_cost` (half up) of the items the sale consumed. */

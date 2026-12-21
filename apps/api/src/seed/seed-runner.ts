@@ -127,6 +127,11 @@ export async function runSeed(
   );
   await backdateStockRows(db);
   logger.log(`History done: ${documents} documents`);
+  // The rollup is rebuilt from the documents: the seed has no outbox.
+  const rollupRows = await db.transaction((tx) =>
+    services.realtimeSales.rebuildFromDocuments(tx),
+  );
+  logger.log(`Realtime sales rollup: ${rollupRows} rows`);
   // Last: the views read the finished, backdated history and the settings.
   const refresh = await services.analytics.refresh({ wait: true });
   if (refresh.status !== 'refreshed') {
