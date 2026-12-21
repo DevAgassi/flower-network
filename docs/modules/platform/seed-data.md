@@ -88,7 +88,7 @@ Each store receives `onlineOrdersPerStoreDay` online orders a day (`tiny` 3-5, `
 
 **Courier windows.** Courier orders use only windows that start at 16:00 or later (Monday to Saturday 16-18 and 18-20; Sunday has none, so Sunday's orders are pickups). Earlier windows would need the whole day executed as one timeline. `DeliverySlotsService.book` refuses a slot that has started, so the order is placed into an upcoming slot and the backdating moves the booking: `booked - 1` on the upcoming row (deleted when empty), `booked + 1` on the row of the simulated window (inserted when missing), and the shipment's slot reference and times. The seed counts its own bookings per window and never exceeds the schedule capacity.
 
-**Outbox and mail.** The seed has no outbox. Its `Outbox` stub discards the two topics online orders add (`orders.state-changed`, `notifications.requested`, so nothing reaches the POS feed or a mail server) and still throws for any other topic. The notification rows of an order step are written as already `sent` at the step time.
+**Outbox and mail.** The seed has no outbox. Its `Outbox` stub discards the topics orders add (`orders.state-changed`, `notifications.requested`, so nothing reaches the POS feed or a mail server; `orders.sale-posted`, because the seed rebuilds the real-time rollup itself) and still throws for any other topic. The notification rows of an order step are written as already `sent` at the step time.
 
 ## Returns
 
@@ -150,7 +150,7 @@ The demand model is an estimate: it ignores stock-outs that move a buyer to anot
 
 ## Invariants (`pnpm db:verify`)
 
-At the end of a run the seed refreshes the [analytics views](../analytics/README.md#refresh) (an explicit refresh that waits for the lock), so they show the simulated history. `db:verify` has four `analytics_*` checks; it refreshes the views inside a transaction it rolls back.
+At the end of a run the seed refreshes the [analytics views](../analytics/README.md#refresh) (an explicit refresh that waits for the lock), so they show the simulated history. Before that, after the history is backdated, it rebuilds the [real-time sales rollup](../analytics/README.md#real-time-rollup) from the documents (log line `Realtime sales rollup: N rows`); the stub discards `orders.sale-posted`. `db:verify` has five `analytics_*` checks; it refreshes the views inside a transaction it rolls back.
 
 `pnpm db:verify` runs 82 read-only checks of the data rules; the full list with the rule of each check is in [Seed invariants](seed-invariants.md). A new data rule gets its check in the same pull request (see [Extension rule](#extension-rule)).
 

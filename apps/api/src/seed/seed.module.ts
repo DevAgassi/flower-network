@@ -25,7 +25,10 @@ import { InventoryModule } from '../inventory/inventory.module.js';
 import { LocationsModule } from '../locations/locations.module.js';
 import { FISCAL_DOCUMENT_RECORDED_TOPIC } from '../fiscal/fiscal-provider.js';
 import { NOTIFICATIONS_REQUESTED_TOPIC } from '../notifications/notification-channel.js';
-import { ORDER_STATE_CHANGED_TOPIC } from '../orders/order-events.js';
+import {
+  ORDER_SALE_POSTED_TOPIC,
+  ORDER_STATE_CHANGED_TOPIC,
+} from '../orders/order-events.js';
 import { OrdersModule } from '../orders/orders.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { PricingModule } from '../pricing/pricing.module.js';
@@ -71,9 +74,12 @@ class SeedDatabaseModule implements OnApplicationShutdown {
  * notification rows written as sent (`backdateOrderStep`), which is what the
  * history would show. Fiscal documents are registered by the seed itself, one
  * store at a time (`registerShiftDocuments`), so their wake-up is not needed.
+ * `orders.sale-posted` is discarded too: the real-time sales rollup is rebuilt
+ * from the finished documents at the end of the seed (`RealtimeSales`).
  */
 const DISCARDED_TOPICS: ReadonlySet<string> = new Set([
   ORDER_STATE_CHANGED_TOPIC,
+  ORDER_SALE_POSTED_TOPIC,
   NOTIFICATIONS_REQUESTED_TOPIC,
   FISCAL_DOCUMENT_RECORDED_TOPIC,
 ]);

@@ -8,7 +8,8 @@ import type { DataCheck } from '../database/data-checks.js';
  * back first, so the checks never write. Each query selects the rows that
  * differ; a side that is missing counts as zero (a full join), so an order
  * without lines, which has a sales row but no variant row, is not a
- * difference.
+ * difference. The real-time rollup check holds when the outbox is drained: a
+ * waiting `orders.sale-posted` message counts as a difference until consumed.
  */
 export const ANALYTICS_CHECKS: readonly DataCheck[] = [
   {
@@ -47,6 +48,37 @@ export const ANALYTICS_CHECKS: readonly DataCheck[] = [
           coalesce(v.shipping_revenue, 0), coalesce(v.cost, 0))
         is distinct from (coalesce(o.orders_count, 0), coalesce(o.goods_revenue, 0),
           coalesce(o.shipping_revenue, 0), coalesce(o.cost, 0))
+    `,
+  },
+  {
+    name: 'analytics_realtime_sales_match_views',
+    description:
+      'per business day, location and channel, the buckets of realtime_location_sales grouped by the network time zone equal mv_daily_location_sales (holds when the outbox is drained: a waiting orders.sale-posted message is a difference until consumed)',
+    query: sql`
+      select coalesce(d.business_date, v.business_date) as business_date,
+        coalesce(d.location_id, v.location_id) as location_id,
+        coalesce(d.channel, v.channel) as channel,
+        d.orders_count, v.orders_count as expected_orders_count,
+        d.items_qty, v.items_qty as expected_items_qty,
+        d.goods_revenue, v.goods_revenue as expected_goods_revenue,
+        d.shipping_revenue, v.shipping_revenue as expected_shipping_revenue,
+        d.cost, v.cost as expected_cost
+      from (
+        select (r.bucket_start at time zone s.time_zone)::date as business_date,
+          r.location_id, r.channel,
+          sum(r.orders_count)::bigint as orders_count, sum(r.items_qty)::bigint as items_qty,
+          sum(r.goods_revenue)::bigint as goods_revenue,
+          sum(r.shipping_revenue)::bigint as shipping_revenue, sum(r.cost)::bigint as cost
+        from realtime_location_sales r cross join settings s
+        where s.singleton
+        group by 1, 2, 3
+      ) d
+      full join mv_daily_location_sales v
+        on v.business_date = d.business_date and v.location_id = d.location_id and v.channel = d.channel
+      where (coalesce(d.orders_count, 0), coalesce(d.items_qty, 0), coalesce(d.goods_revenue, 0),
+          coalesce(d.shipping_revenue, 0), coalesce(d.cost, 0))
+        is distinct from (coalesce(v.orders_count, 0), coalesce(v.items_qty, 0),
+          coalesce(v.goods_revenue, 0), coalesce(v.shipping_revenue, 0), coalesce(v.cost, 0))
     `,
   },
   {

@@ -25,7 +25,7 @@ sequenceDiagram
   API->>R: SUBSCRIBE pos:orders (one connection per process)
   API-->>F: event: ready
   F->>A: refetch the queue
-  API->>DB: BEGIN; OrderTransitions.changeState; outbox.add(orders.state-changed); COMMIT
+  API->>DB: BEGIN, OrderTransitions.changeState, outbox.add(orders.state-changed), COMMIT
   W->>DB: claim the message
   W->>R: PUBLISH pos:orders { locationId, number, state, ... }
   R-->>API: message
@@ -41,6 +41,8 @@ sequenceDiagram
 Payload ([`order-events.ts`](../../../apps/api/src/orders/order-events.ts)): `orderId`, `number`, `locationId`, `channel`, `event`, `previousState`, `state`, `shipmentMethod` (`pickup`, `courier`, or null when the event touched no shipment), `occurredAt` (ISO timestamp).
 
 Orders of channel `pos` (the `sell` event) publish nothing: a counter sale never waits in a queue, and the seed writes thousands of them.
+
+`orders.state-changed` is online-only. A second message, `orders.sale-posted`, is added for every posted sale of both channels; the analytics rollup reads it, not the feed ([Analytics](../analytics/README.md#real-time-rollup)).
 
 ## Fan-out
 

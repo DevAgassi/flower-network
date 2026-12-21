@@ -351,6 +351,13 @@
       "when": 1797240540280,
       "tag": "0049_analytics_views",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797875253422,
+      "tag": "0050_realtime_location_sales",
+      "breakpoints": true
     }
   ]
 }
