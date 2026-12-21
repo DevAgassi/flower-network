@@ -6,6 +6,7 @@ import {
   Boxes,
   ChartColumn,
   ClipboardCheck,
+  Contact,
   Flower2,
   FolderTree,
   House,
@@ -45,6 +46,7 @@ export interface NavItem {
     | '/write-offs'
     | '/returns'
     | '/refunds'
+    | '/customers'
     | '/assemblies'
     | '/goods-receipts'
     | '/suppliers'
@@ -69,6 +71,7 @@ export interface NavItem {
     | 'writeOffs'
     | 'returns'
     | 'refunds'
+    | 'customers'
     | 'assemblies'
     | 'goodsReceipts'
     | 'suppliers'
@@ -92,6 +95,7 @@ export interface NavItem {
     | 'descriptions.writeOffs'
     | 'descriptions.returns'
     | 'descriptions.refunds'
+    | 'descriptions.customers'
     | 'descriptions.assemblies'
     | 'descriptions.goodsReceipts'
     | 'descriptions.suppliers'
@@ -229,6 +233,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: Banknote,
     permission: 'orders:read',
     guide: 'modules/payments/guides/refunds',
+  },
+  {
+    to: '/customers',
+    labelKey: 'customers',
+    descriptionKey: 'descriptions.customers',
+    icon: Contact,
+    permission: 'customers:read',
+    guide: 'modules/customers/guides/customers-screen',
   },
   {
     to: '/assemblies',

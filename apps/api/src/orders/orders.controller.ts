@@ -269,6 +269,14 @@ export class OrdersController {
     description:
       '`true`: only orders that still owe the customer money (cancelled or expired and not refunded in full, or paid above their total)',
   })
+  @ApiQuery({
+    name: 'customerId',
+    required: false,
+    type: String,
+    format: 'uuid',
+    description:
+      'Only orders of this customer account: placed while signed in, and guest orders with its email',
+  })
   async list(
     @CurrentUser() user: AuthenticatedUser,
     @Query({ schema: listOrdersQuerySchema }) query: ListOrdersQuery,

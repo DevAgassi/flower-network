@@ -38,6 +38,7 @@
     "writeOffs": "Write-offs",
     "returns": "Returns",
     "refunds": "Refunds",
+    "customers": "Customers",
     "pos": "POS",
     "posShifts": "Shifts",
     "fiscal": "Fiscal documents",
@@ -80,6 +81,7 @@
       "writeOffs": "Take wilted, damaged or lost pieces off stock with a reason.",
       "returns": "Goods that come back from an order: record them, then put them on the shelf or write them off.",
       "refunds": "Money sent back to customers: refunds of returns, cancelled orders, double payments and complaints.",
+      "customers": "Storefront customer accounts: find a customer and see their orders.",
       "pos": "Sell at the counter: build a ticket, take cash or card payment.",
       "posShifts": "Cash shifts of the stores: open, close, history and differences.",
       "fiscal": "Fiscal receipts and shift documents sent to the tax service: state, numbers and errors.",
@@ -778,6 +780,36 @@
         "copyFailed": "Could not copy. Select the codes and copy them by hand.",
         "downloadCsv": "Download CSV"
       }
+    }
+  },
+  "customers": {
+    "title": "Customers",
+    "search": "Search by email, name or phone",
+    "empty": "There are no customer accounts yet.",
+    "emptyFiltered": "No customers match the search.",
+    "loadFailed": "Could not load the customers.",
+    "never": "Never signed in",
+    "columns": {
+      "name": "Name",
+      "email": "Email",
+      "phone": "Phone",
+      "signedUp": "Signed up",
+      "lastSignIn": "Last sign-in"
+    },
+    "detail": {
+      "language": "Language",
+      "orders": "Orders",
+      "ordersEmpty": "This customer has no orders yet.",
+      "ordersFailed": "Could not load the orders."
+    },
+    "orders": {
+      "number": "Order",
+      "placedAt": "Placed",
+      "store": "Store",
+      "channel": "Channel",
+      "state": "State",
+      "paymentState": "Payment",
+      "total": "Total"
     }
   },
   "suppliers": {

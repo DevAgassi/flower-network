@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { emailSchema, phoneSchema } from '../openapi/contact.contract.js';
+import { pageSchema, paginationQuery } from '../openapi/pagination.contract.js';
 
 /** Header that carries the customer token; never `Authorization` (staff). */
 export const CUSTOMER_TOKEN_HEADER = 'x-customer-token';
@@ -86,3 +87,40 @@ export const updateCustomerSchema = z
     description: 'Omitted fields stay as they are; `null` clears a field',
   });
 export type UpdateCustomerBody = z.infer<typeof updateCustomerSchema>;
+
+export const listCustomersQuerySchema = z.object({
+  ...paginationQuery,
+  q: z.string().trim().min(1).max(100).optional().meta({
+    description:
+      'Part of the email or the name (case-insensitive); with 3 or more digits also matches the phone digits, ignoring spaces and signs',
+  }),
+});
+export type ListCustomersQuery = z.infer<typeof listCustomersQuerySchema>;
+
+export const customerRecordSchema = z
+  .object({
+    id: z.uuid(),
+    email: z.string(),
+    name: z.string().nullable(),
+    phone: z.string().nullable(),
+    locale: z.string().nullable().meta({
+      description: 'The chosen language; null when not chosen',
+    }),
+    createdAt: z.iso.datetime(),
+    lastLoginAt: z.iso.datetime().nullable().meta({
+      description: 'Null before the first sign-in',
+    }),
+  })
+  .meta({
+    id: 'CustomerRecord',
+    description: 'A customer account as staff see it',
+  });
+export type CustomerRecordDto = z.infer<typeof customerRecordSchema>;
+
+export const customerRecordPageSchema = pageSchema(
+  customerRecordSchema,
+  'CustomerRecordPage',
+);
+export type CustomerRecordPageDto = z.infer<typeof customerRecordPageSchema>;
+
+export const customerIdSchema = z.uuid();

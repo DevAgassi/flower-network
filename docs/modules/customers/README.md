@@ -23,6 +23,7 @@ Roadmap: IAM-03 ([#67](https://github.com/DevAgassi/flower-network/issues/67)) i
 | Guards, `@CustomerAuth()`, `@OptionalCustomer()` | [`customer.guard.ts`](../../../apps/api/src/customers/customer.guard.ts)                                                                                                           |
 | Profile, deletion                                | [`customers.service.ts`](../../../apps/api/src/customers/customers.service.ts)                                                                                                     |
 | Endpoints                                        | [`customer-auth.controller.ts`](../../../apps/api/src/customers/customer-auth.controller.ts), [`customers.controller.ts`](../../../apps/api/src/customers/customers.controller.ts) |
+| Staff read (IAM-08)                              | [`customers-staff.controller.ts`](../../../apps/api/src/customers/customers-staff.controller.ts), [`customer-search.ts`](../../../apps/api/src/customers/customer-search.ts)       |
 | Contracts                                        | [`customers.contract.ts`](../../../apps/api/src/customers/customers.contract.ts)                                                                                                   |
 
 Tests: unit specs next to the code, [`customers.e2e-spec.ts`](../../../apps/api/test/customers.e2e-spec.ts) (needs PostgreSQL; Redis is a fake in [`fake-redis.ts`](../../../apps/api/test/fake-redis.ts)).
@@ -84,6 +85,18 @@ Tags `customer-auth` and `customers`. Customer routes are `@Public()` for the st
 
 **Deleting the account** deletes the row and ends all sessions. The orders stay with `customer_id = null`. Signing in again with the same email creates a new account, which sees the old guest orders by email.
 
+## Staff read API and admin screen
+
+IAM-08 ([#186](https://github.com/DevAgassi/flower-network/issues/186)). Staff with `customers:read` (owner, admin; not florist or courier, see [roles](../identity/roles.md)) read customer accounts. It is read-only: staff cannot edit or delete an account; the customer does it in their own account.
+
+- `GET /customers`: cursor page of `CustomerRecord`, newest account first. Query: `limit`, `cursor`, `q`. `q` is 1-100 characters, trimmed: part of the email or the name, case-insensitive, with `%` and `_` literal (`likePattern`, in [`like-pattern.ts`](../../../apps/api/src/database/like-pattern.ts), shared with catalog, storefront, orders and procurement). With 3 or more digits in `q`, the phone is also searched for those digits; non-digits are ignored on both sides. `400`, `401`, `403`.
+- `GET /customers/{id}`: one record. `404` unknown, `400` not a uuid, `401`, `403`.
+- `CustomerRecord`: `id`, `email`, `name`, `phone`, `locale`, `createdAt`, `lastLoginAt` (null before the first sign-in).
+- `GET /orders?customerId=<uuid>` (`orders:read`) lists the customer's orders: [Orders](../orders/orders.md#orders-of-a-customer).
+- `CustomersModule` exports `CustomersService` for read-only use by other modules (`find`). The orders module reads customers only through it.
+
+Admin screen: the menu item **Customers** (`customers:read`). `/customers` is the list with a search (`?q=` in the URL) and **Show more**. `/customers/$id` shows the profile and the customer's orders (number, placed at, store, channel, state, payment state, total). The orders are not links: there is no admin orders screen yet. Guide: [Find a customer](guides/customers-screen.md).
+
 ## Orders linking
 
 - `POST /orders` accepts an optional `X-Customer-Token` and sets `orders.customer_id`. An invalid, expired or missing token places a guest order, never an error (`OptionalCustomerGuard`). The contact in the body stays required.
@@ -113,7 +126,6 @@ Planned ([ROADMAP](../../../ROADMAP.md), epic E_IAM_S4):
 - IAM-05: sign-in by phone with a one-time link by SMS or Viber (after NTF-03, the SMS / Viber channel).
 - IAM-06: saved delivery addresses and recipients.
 - IAM-07: a cart tied to the account; until then the cart stays per browser.
-- IAM-08: customers screen in the admin.
 
 Not planned yet: marketing consent and loyalty.
 

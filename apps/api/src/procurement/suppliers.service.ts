@@ -12,6 +12,7 @@ import {
   type Database,
   type Transaction,
 } from '../database/database.module.js';
+import { likePattern } from '../database/like-pattern.js';
 import { toPage } from '../openapi/pagination.contract.js';
 import {
   type Supplier,
@@ -38,11 +39,6 @@ export interface SupplierChanges {
   email?: string | null;
   address?: string | null;
   note?: string | null;
-}
-
-/** `%` and `_` in a search term are literal characters, not wildcards. */
-function likePattern(term: string): string {
-  return `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
 /**

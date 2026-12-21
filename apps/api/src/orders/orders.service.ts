@@ -24,7 +24,9 @@ import {
 } from 'drizzle-orm';
 import { AppConfigService } from '../config/app-config.module.js';
 import { CartService, hashCartToken } from '../cart/cart.service.js';
-import { CatalogService, likePattern } from '../catalog/catalog.service.js';
+import { CatalogService } from '../catalog/catalog.service.js';
+import { CustomersService } from '../customers/customers.service.js';
+import { likePattern } from '../database/like-pattern.js';
 import {
   DATABASE,
   type Database,
@@ -181,6 +183,22 @@ export function randomOrderNumber(): string {
 }
 
 /**
+ * The orders of a customer: the ones placed while signed in and the guest
+ * orders (no customer) with the customer's verified email as the contact.
+ * Shared by `/orders/mine` and the staff filter `customerId`, so both give
+ * the same set.
+ */
+function customerOrdersCondition(customer: { id: string; email: string }): SQL {
+  return or(
+    eq(orders.customerId, customer.id),
+    and(
+      isNull(orders.customerId),
+      sql`lower(${orders.contactEmail}) = ${customer.email.toLowerCase()}`,
+    ),
+  )!;
+}
+
+/**
  * Orders (ORD-01): placing a cart as an order with a snapshot of its lines
  * and adjustments, the guest view by token, the staff reads and staff
  * transitions. States are initialised here and changed only through
@@ -205,6 +223,7 @@ export class OrdersService implements OnModuleInit {
     private readonly users: UsersService,
     private readonly config: AppConfigService,
     private readonly locations: LocationsService,
+    private readonly customers: CustomersService,
   ) {}
 
   onModuleInit(): void {
@@ -883,13 +902,7 @@ export class OrdersService implements OnModuleInit {
       .from(orders)
       .where(
         and(
-          or(
-            eq(orders.customerId, customer.id),
-            and(
-              isNull(orders.customerId),
-              sql`lower(${orders.contactEmail}) = ${customer.email.toLowerCase()}`,
-            ),
-          ),
+          customerOrdersCondition(customer),
           query.cursor ? lt(orders.id, query.cursor) : undefined,
         ),
       )
@@ -920,17 +933,26 @@ export class OrdersService implements OnModuleInit {
       state?: OrderState;
       /** Only orders that still owe the customer money (PAY-03). */
       refundDue?: boolean;
+      /** Orders of this customer account: its own and guest ones by email. */
+      customerId?: string;
     },
   ): Promise<{ items: OrderRow[]; nextCursor: string | null }> {
     if (query.locationId) assertLocationAccess(user, query.locationId);
     const scope = user.locations;
     if (scope !== 'all' && !scope.length)
       return { items: [], nextCursor: null };
+    let customerFilter: SQL | undefined;
+    if (query.customerId) {
+      const customer = await this.customers.find(query.customerId);
+      if (!customer) return { items: [], nextCursor: null };
+      customerFilter = customerOrdersCondition(customer);
+    }
     const rows = await this.db
       .select()
       .from(orders)
       .where(
         and(
+          customerFilter,
           query.state ? eq(orders.state, query.state) : undefined,
           query.locationId
             ? eq(orders.locationId, query.locationId)
