@@ -7,21 +7,21 @@ audience: [developer]
 
 # Analytics
 
-Sales, returns and waste per store and per day, read from materialized views instead of the live tables, plus a real-time sales rollup for "today". The owner dashboard (ANL-03) reads them; ANL-01 builds the views and keeps them current, ANL-02 keeps the rollup current from the outbox.
+Sales, returns and waste per store and per day, read from materialized views instead of the live tables, plus a real-time sales rollup for "today". The owner dashboard (ANL-03) reads them through `GET /analytics/dashboard`; ANL-01 builds the views and keeps them current, ANL-02 keeps the rollup current from the outbox.
 
 Roadmap: ANL-01 ([#76](https://github.com/DevAgassi/flower-network/issues/76)), ANL-02 ([#77](https://github.com/DevAgassi/flower-network/issues/77)), ANL-03 ([#78](https://github.com/DevAgassi/flower-network/issues/78)) in [ROADMAP.md](../../../ROADMAP.md) · Design: [Analytics](../../architecture.md#analytics)
 
 ## Pieces
 
-| Piece                                                        | Code                                                                                                                                                                                                                 |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Four views, `analytics_view_refreshes`                       | [`analytics.schema.ts`](../../../apps/api/src/analytics/analytics.schema.ts), migration `0049_analytics_views.sql`                                                                                                   |
-| `AnalyticsRefresher` (cron, lock, metrics)                   | [`analytics-refresher.service.ts`](../../../apps/api/src/analytics/analytics-refresher.service.ts), [`analytics.module.ts`](../../../apps/api/src/analytics/analytics.module.ts)                                     |
-| `db:verify` checks                                           | [`analytics-checks.ts`](../../../apps/api/src/analytics/analytics-checks.ts)                                                                                                                                         |
-| `realtime_location_sales`, `RealtimeSales` (outbox consumer) | [`realtime-sales.service.ts`](../../../apps/api/src/analytics/realtime-sales.service.ts), [`analytics.schema.ts`](../../../apps/api/src/analytics/analytics.schema.ts), migration `0050_realtime_location_sales.sql` |
-| Prometheus alerts                                            | [`analytics.yml`](../../../infra/prometheus/rules/analytics.yml)                                                                                                                                                     |
-
-There is no API yet: the read endpoints and their permission come with the dashboard (ANL-03). Nothing reads the rollup yet either.
+| Piece                                                        | Code                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Four views, `analytics_view_refreshes`                       | [`analytics.schema.ts`](../../../apps/api/src/analytics/analytics.schema.ts), migration `0049_analytics_views.sql`                                                                                                                                                                                                                                         |
+| `AnalyticsRefresher` (cron, lock, metrics)                   | [`analytics-refresher.service.ts`](../../../apps/api/src/analytics/analytics-refresher.service.ts), [`analytics.module.ts`](../../../apps/api/src/analytics/analytics.module.ts)                                                                                                                                                                           |
+| `db:verify` checks                                           | [`analytics-checks.ts`](../../../apps/api/src/analytics/analytics-checks.ts)                                                                                                                                                                                                                                                                               |
+| `realtime_location_sales`, `RealtimeSales` (outbox consumer) | [`realtime-sales.service.ts`](../../../apps/api/src/analytics/realtime-sales.service.ts), [`analytics.schema.ts`](../../../apps/api/src/analytics/analytics.schema.ts), migration `0050_realtime_location_sales.sql`                                                                                                                                       |
+| Dashboard endpoint, `AnalyticsDashboard`                     | [`analytics.controller.ts`](../../../apps/api/src/analytics/analytics.controller.ts), [`analytics.contract.ts`](../../../apps/api/src/analytics/analytics.contract.ts), [`analytics-dashboard.service.ts`](../../../apps/api/src/analytics/analytics-dashboard.service.ts), [`dashboard-figures.ts`](../../../apps/api/src/analytics/dashboard-figures.ts) |
+| Admin screen `/analytics`                                    | [`analytics.tsx`](../../../apps/admin/src/routes/_app/_authed/analytics.tsx), [`analytics.functions.ts`](../../../apps/admin/src/server/analytics.functions.ts), [`period.ts`](../../../apps/admin/src/analytics/period.ts); guide: [Owner dashboard](guides/owner-dashboard.md)                                                                           |
+| Prometheus alerts                                            | [`analytics.yml`](../../../infra/prometheus/rules/analytics.yml)                                                                                                                                                                                                                                                                                           |
 
 ## Exception to module isolation
 
@@ -82,6 +82,18 @@ The views are at most 10 minutes old. For "today" the rollup `realtime_location_
 - **Check:** `analytics_realtime_sales_match_views` (below).
 - Returns and waste are not real time: they stay in the views.
 
+## Read API
+
+`GET /analytics/dashboard`, tag `analytics`, session only. Permission `analytics:read` (owner, admin; not florist, courier).
+
+- **Query:** `from` and `to` are business dates (`YYYY-MM-DD`, inclusive); default is the 30 days ending today in `settings.time_zone`. `locationId` limits the answer to one store (compared in lower case). At most 366 days.
+- **Errors:** 400 for a bad date, a date outside 2000-01-01..2099-12-31 (valid ISO dates such as year 0 would fail in PostgreSQL), `from` after `to` or a period over 366 days; 403 for a store outside the user's scope. Without `locationId` the answer covers only the stores the user may access.
+- **Response:** `from`, `to`, `today`, `timeZone`, `currency`, `refreshedAt`, `totals`, `days` (every day of the period, zero-filled), `locations`, `channels` (both channels always), `wasteReasons` (`qty`, `cost`, `averageAgeHours` rounded half up to one decimal), `topVariants` (10 by line total, before order-level discounts; `variantId` null is the custom bouquets) and `topWasteVariants` (10 by waste cost).
+- **Formulas:** net revenue = goods revenue − returned value; cost of sales = cost − returned cost; margin = net revenue − cost of sales. Shipping revenue and waste are shown apart, so the margin is before shipping and before waste.
+- **Sources:** sales come from the rollup `realtime_location_sales` for the whole period, not only today. Returns, waste and the top lists come from the views. `refreshedAt` is the oldest refresh time of `mv_daily_location_returns`, `mv_daily_location_waste` and `mv_daily_variant_sales`; it is null until all three were refreshed once. Everything is read in one repeatable-read, read-only transaction. Variant names come from `CatalogService.variantSummaries` (`AnalyticsModule` imports `CatalogModule`).
+- **Why the rollup for the whole period:** joining the views (history) with the rollup (today) needs a cut-off, and a sale whose transaction started before midnight but committed after a refresh would fall into neither part. The reader groups buckets into business days with `(bucket_start AT TIME ZONE tz)::date` and selects `bucket_start` between the UTC instants of the local midnights.
+- **Admin screen:** `/analytics`, the menu item right after Home. Filters are URL search params (`from`, `to`, `locationId`); presets today, last 7 days, last 30 days and this month are computed from the API's `today`; the store list includes archived stores. It shows KPI cards (net revenue, margin and margin %, cost of sales, orders, waste cost and pieces), the note "Sales are live. Returns and waste as of …", a refresh button, and tables by day, store and channel, waste by reason, top variants and top waste.
+
 ## Data checks
 
 `pnpm db:verify` runs five `analytics_*` checks ([`analytics-checks.ts`](../../../apps/api/src/analytics/analytics-checks.ts)) that compare the views with the documents: `analytics_sales_match_orders`, `analytics_variant_sales_match_location_sales`, `analytics_returns_match_documents`, `analytics_waste_matches_documents`, and `analytics_realtime_sales_match_views` (the rollup grouped by business day equals `mv_daily_location_sales`; it holds when the outbox is drained, a waiting `orders.sale-posted` message counts as a difference). Refreshing writes, but `db:verify` is read-only: it refreshes the views (a plain `REFRESH`) inside a transaction that it rolls back, and runs the checks in it. Given a `Transaction`, the same is a savepoint. A plain `REFRESH` holds an exclusive lock on each view until the rollback, so on a live database readers and the scheduled refresh wait for `db:verify` to finish (seconds on the demo data). The list: [Seed invariants](../platform/seed-invariants.md). The seed refreshes the views once at the end of a run ([Seed data](../platform/seed-data.md)).
@@ -91,7 +103,7 @@ The views are at most 10 minutes old. For "today" the rollup `realtime_location_
 - A full refresh every 10 minutes suits a city network. When the duration histogram shows it is too slow, move to an incremental refresh or partitioning.
 - Old buckets of the rollup are never deleted. Add retention (or roll them into the views' grain) when the table grows noticeably.
 - Real-time returns and waste: now only the views hold them.
-- The read API, permission and dashboard: ANL-03 ([#78](https://github.com/DevAgassi/flower-network/issues/78)).
+- If retention of the rollup is added, the dashboard reader must switch dates older than the retention to `mv_daily_location_sales`; today it reads the rollup for the whole period.
 - Allocating order-level discounts to variants is not done: `line_total` stays before them.
 
 ## Journal

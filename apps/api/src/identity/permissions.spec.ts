@@ -42,6 +42,13 @@ describe('permission matrix', () => {
     expect(permissionsOf('courier')).not.toContain('fiscal:read');
   });
 
+  it('lets owner and admin read analytics, florist and courier not', () => {
+    expect(permissionsOf('owner')).toContain('analytics:read');
+    expect(permissionsOf('admin')).toContain('analytics:read');
+    expect(permissionsOf('florist')).not.toContain('analytics:read');
+    expect(permissionsOf('courier')).not.toContain('analytics:read');
+  });
+
   it('lets owner, admin and florist read stock, courier not', () => {
     expect(permissionsOf('owner')).toContain('inventory:read');
     expect(permissionsOf('admin')).toContain('inventory:read');

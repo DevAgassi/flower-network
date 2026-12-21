@@ -2342,6 +2342,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/analytics/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sales, margin and waste of a period
+         * @description Business days in the network time zone, at most 366. Sales are live (real-time rollup); returns, waste and top lists come from the daily views and are as of `refreshedAt`. Limited to the stores the user works with.
+         */
+        get: operations["Analytics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2409,7 +2429,7 @@ export interface components {
          */
         StaffRole: "owner" | "admin" | "florist" | "courier";
         /** @enum {string} */
-        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "orders:fulfil" | "orders:cancel" | "orders:return" | "pos:sell" | "pos:shifts" | "fiscal:read" | "payments:refund" | "settings:manage" | "promotions:manage";
+        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "orders:fulfil" | "orders:cancel" | "orders:return" | "pos:sell" | "pos:shifts" | "fiscal:read" | "analytics:read" | "payments:refund" | "settings:manage" | "promotions:manage";
         ApiError: {
             /** @example 401 */
             statusCode: number;
@@ -5699,6 +5719,173 @@ export interface components {
              * @description Pass as `cursor` to get the next page; null on the last
              */
             nextCursor: string | null;
+        };
+        AnalyticsDashboard: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /**
+             * Format: date
+             * @description Today in the network time zone
+             */
+            today: string;
+            timeZone: string;
+            currency: string;
+            /**
+             * Format: date-time
+             * @description Returns, waste and the top lists are as of this time (the oldest refresh of their views); null before the first refresh. Sales are live
+             */
+            refreshedAt: string | null;
+            totals: components["schemas"]["AnalyticsFigures"];
+            /** @description Every day of the period, oldest first */
+            days: components["schemas"]["AnalyticsDay"][];
+            /** @description Stores with any figure in the period */
+            locations: components["schemas"]["AnalyticsLocation"][];
+            /** @description Both channels, also when empty */
+            channels: components["schemas"]["AnalyticsChannelSales"][];
+            /** @description Reasons with waste in the period, by cost */
+            wasteReasons: components["schemas"]["AnalyticsWasteReason"][];
+            /** @description Up to 10 by line total */
+            topVariants: components["schemas"]["AnalyticsTopVariant"][];
+            /** @description Up to 10 by waste cost */
+            topWasteVariants: components["schemas"]["AnalyticsTopWasteVariant"][];
+        };
+        AnalyticsFigures: {
+            /** @description Orders whose sale was posted */
+            ordersCount: number;
+            /** @description Pieces sold */
+            itemsQty: number;
+            /** @description Goods after every discount (item total + adjustments) */
+            goodsRevenue: components["schemas"]["MoneyAmount"];
+            /** @description Delivery charged; not part of the margin */
+            shippingRevenue: components["schemas"]["MoneyAmount"];
+            /** @description FIFO cost of the sold goods */
+            cost: components["schemas"]["MoneyAmount"];
+            /** @description Returns received */
+            returnsCount: number;
+            /** @description Value of the received returns */
+            returnedValue: components["schemas"]["MoneyAmount"];
+            /** @description Cost of the returned goods */
+            returnedCost: components["schemas"]["MoneyAmount"];
+            /** @description Pieces that left stock unsold */
+            wasteQty: number;
+            /** @description Batch cost of the waste */
+            wasteCost: components["schemas"]["MoneyAmount"];
+            /** @description goodsRevenue - returnedValue */
+            netRevenue: components["schemas"]["MoneyAmount"];
+            /** @description cost - returnedCost */
+            costOfSales: components["schemas"]["MoneyAmount"];
+            /** @description netRevenue - costOfSales */
+            margin: components["schemas"]["MoneyAmount"];
+        };
+        AnalyticsDay: {
+            /** Format: date */
+            businessDate: string;
+            /** @description Orders whose sale was posted */
+            ordersCount: number;
+            /** @description Pieces sold */
+            itemsQty: number;
+            /** @description Goods after every discount (item total + adjustments) */
+            goodsRevenue: components["schemas"]["MoneyAmount"];
+            /** @description Delivery charged; not part of the margin */
+            shippingRevenue: components["schemas"]["MoneyAmount"];
+            /** @description FIFO cost of the sold goods */
+            cost: components["schemas"]["MoneyAmount"];
+            /** @description Returns received */
+            returnsCount: number;
+            /** @description Value of the received returns */
+            returnedValue: components["schemas"]["MoneyAmount"];
+            /** @description Cost of the returned goods */
+            returnedCost: components["schemas"]["MoneyAmount"];
+            /** @description Pieces that left stock unsold */
+            wasteQty: number;
+            /** @description Batch cost of the waste */
+            wasteCost: components["schemas"]["MoneyAmount"];
+            /** @description goodsRevenue - returnedValue */
+            netRevenue: components["schemas"]["MoneyAmount"];
+            /** @description cost - returnedCost */
+            costOfSales: components["schemas"]["MoneyAmount"];
+            /** @description netRevenue - costOfSales */
+            margin: components["schemas"]["MoneyAmount"];
+        };
+        AnalyticsLocation: {
+            /** Format: uuid */
+            locationId: string;
+            /** @description Orders whose sale was posted */
+            ordersCount: number;
+            /** @description Pieces sold */
+            itemsQty: number;
+            /** @description Goods after every discount (item total + adjustments) */
+            goodsRevenue: components["schemas"]["MoneyAmount"];
+            /** @description Delivery charged; not part of the margin */
+            shippingRevenue: components["schemas"]["MoneyAmount"];
+            /** @description FIFO cost of the sold goods */
+            cost: components["schemas"]["MoneyAmount"];
+            /** @description Returns received */
+            returnsCount: number;
+            /** @description Value of the received returns */
+            returnedValue: components["schemas"]["MoneyAmount"];
+            /** @description Cost of the returned goods */
+            returnedCost: components["schemas"]["MoneyAmount"];
+            /** @description Pieces that left stock unsold */
+            wasteQty: number;
+            /** @description Batch cost of the waste */
+            wasteCost: components["schemas"]["MoneyAmount"];
+            /** @description goodsRevenue - returnedValue */
+            netRevenue: components["schemas"]["MoneyAmount"];
+            /** @description cost - returnedCost */
+            costOfSales: components["schemas"]["MoneyAmount"];
+            /** @description netRevenue - costOfSales */
+            margin: components["schemas"]["MoneyAmount"];
+        };
+        AnalyticsChannelSales: {
+            channel: components["schemas"]["AnalyticsChannel"];
+            /** @description Orders whose sale was posted */
+            ordersCount: number;
+            /** @description Pieces sold */
+            itemsQty: number;
+            /** @description Goods after every discount (item total + adjustments) */
+            goodsRevenue: components["schemas"]["MoneyAmount"];
+            /** @description Delivery charged; not part of the margin */
+            shippingRevenue: components["schemas"]["MoneyAmount"];
+            /** @description FIFO cost of the sold goods */
+            cost: components["schemas"]["MoneyAmount"];
+        };
+        /** @enum {string} */
+        AnalyticsChannel: "online" | "pos";
+        AnalyticsWasteReason: {
+            reason: components["schemas"]["WasteReason"];
+            qty: number;
+            cost: components["schemas"]["MoneyAmount"];
+            /** @description Average hours between receipt of the batch and the waste, one decimal */
+            averageAgeHours: number;
+        };
+        /** @enum {string} */
+        WasteReason: "wilted" | "damaged" | "supplier_defect" | "lost" | "internal_use" | "other" | "returned" | "transfer_loss" | "count_shortage";
+        AnalyticsTopVariant: {
+            /**
+             * Format: uuid
+             * @description Null for custom bouquets, which have no variant
+             */
+            variantId: string | null;
+            sku: string | null;
+            productName: string | null;
+            qty: number;
+            /** @description Lines after their own discounts, before order-level ones */
+            lineTotal: components["schemas"]["MoneyAmount"];
+            cost: components["schemas"]["MoneyAmount"];
+        };
+        AnalyticsTopWasteVariant: {
+            /**
+             * Format: uuid
+             * @description Null for custom bouquets, which have no variant
+             */
+            variantId: string | null;
+            sku: string | null;
+            productName: string | null;
+            qty: number;
+            cost: components["schemas"]["MoneyAmount"];
         };
     };
     responses: never;
@@ -14516,6 +14703,62 @@ export interface operations {
             };
             /** @description No such shift */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Analytics_get: {
+        parameters: {
+            query?: {
+                /** @description First business day (YYYY-MM-DD); default 29 days before `to` */
+                from?: string;
+                /** @description Last business day, inclusive (YYYY-MM-DD); default today */
+                to?: string;
+                /** @description Only this store; omit for every store the user may access */
+                locationId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsDashboard"];
+                };
+            };
+            /** @description Bad date, `from` after `to`, or a period over 366 days */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description No access to the store
+             *
+             *     Requires the `analytics:read` permission
+             */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -66,7 +66,7 @@ A module folder is created by the first feature of that module. Folder names are
 - **Notifications:** [Overview](modules/notifications/README.md) · [Check email delivery](modules/notifications/guides/owner.md) · [Journal](modules/notifications/journal.md)
 - **Fulfillment:** [Overview](modules/fulfillment/README.md) · [Shipments](modules/fulfillment/shipments.md) · [Delivery zones and rates](modules/fulfillment/delivery-zones.md) · [Delivery time slots](modules/fulfillment/delivery-slots.md) · [Journal](modules/fulfillment/journal.md)
 - **Procurement:** [Overview](modules/procurement/README.md) · [Suppliers](modules/procurement/suppliers.md) · [Goods receipts](modules/procurement/goods-receipts.md) · [Journal](modules/procurement/journal.md)
-- **Analytics:** [Overview](modules/analytics/README.md) · [Journal](modules/analytics/journal.md)
+- **Analytics:** [Overview](modules/analytics/README.md) · [Owner dashboard](modules/analytics/guides/owner-dashboard.md) · [Journal](modules/analytics/journal.md)
 - **Apps:** [API and worker](apps/api.md) · [Web](apps/web.md) · [Admin](apps/admin.md)
 - **Process:** [Workflow](process/workflow.md) · [CI](process/ci.md) · [Subagents](process/agents.md) · [Subagent log](process/agents-log.md) · [Journal](process/journal.md)
 

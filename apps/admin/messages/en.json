@@ -23,6 +23,7 @@
   "nav": {
     "menu": "Main navigation",
     "home": "Home",
+    "analytics": "Dashboard",
     "staff": "Staff",
     "account": "Account",
     "signOut": "Sign out",
@@ -66,6 +67,7 @@
     "sections": "Sections you can open",
     "empty": "There are no sections for your role yet.",
     "descriptions": {
+      "analytics": "Sales, margin and waste of the network by day, store and channel.",
       "products": "Products, their variants and categories.",
       "categories": "Category trees: what the products are grouped by.",
       "locations": "Stores and warehouses, their address and opening hours.",
@@ -1808,6 +1810,84 @@
         "title": "Order handed over",
         "back": "Back to pickups"
       }
+    }
+  },
+  "analytics": {
+    "title": "Dashboard",
+    "description": "Sales, margin and waste for a period, in the network currency.",
+    "empty": "Nothing in this period.",
+    "refresh": "Refresh",
+    "customBouquets": "Custom bouquets",
+    "topVariantsNote": "Line totals are before order-level discounts.",
+    "filters": {
+      "store": "Store",
+      "allStores": "All stores",
+      "archived": "archived",
+      "from": "From",
+      "to": "To"
+    },
+    "presets": {
+      "today": "Today",
+      "last7": "Last 7 days",
+      "last30": "Last 30 days",
+      "thisMonth": "This month"
+    },
+    "kpi": {
+      "netRevenue": "Net revenue",
+      "margin": "Margin",
+      "marginPercent": "{percent}% of net revenue",
+      "marginPercentNone": "—",
+      "costOfSales": "Cost of sales",
+      "orders": "Orders",
+      "wasteCost": "Waste",
+      "wastePieces": "{count, plural, one {# piece} other {# pieces}}"
+    },
+    "freshness": {
+      "asOf": "Sales are live. Returns and waste as of {time}.",
+      "never": "Sales are live. Returns and waste: not refreshed yet."
+    },
+    "sections": {
+      "days": "By day",
+      "stores": "By store",
+      "channels": "By channel",
+      "wasteReasons": "Waste by reason",
+      "topVariants": "Top variants by sales",
+      "topWaste": "Top variants by waste"
+    },
+    "columns": {
+      "day": "Day",
+      "store": "Store",
+      "channel": "Channel",
+      "orders": "Orders",
+      "items": "Items",
+      "goodsRevenue": "Goods revenue",
+      "returns": "Returns",
+      "netRevenue": "Net revenue",
+      "costOfSales": "Cost of sales",
+      "margin": "Margin",
+      "wasteCost": "Waste cost",
+      "shipping": "Shipping",
+      "cost": "Cost",
+      "reason": "Reason",
+      "pieces": "Pieces",
+      "averageAge": "Average age, h",
+      "variant": "Product",
+      "lineTotal": "Line total"
+    },
+    "channels": {
+      "online": "Online",
+      "pos": "Counter"
+    },
+    "wasteReasons": {
+      "wilted": "Wilted",
+      "damaged": "Damaged",
+      "supplier_defect": "Supplier defect",
+      "lost": "Lost",
+      "internal_use": "Internal use",
+      "other": "Other",
+      "returned": "Returned and written off",
+      "transfer_loss": "Transfer loss",
+      "count_shortage": "Count shortage"
     }
   },
   "fiscal": {
