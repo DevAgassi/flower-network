@@ -36,6 +36,7 @@ import { LocationsService } from '../locations/locations.service.js';
 import { apiErrorSchema } from '../openapi/errors.contract.js';
 import { toMoney } from '../openapi/money.contract.js';
 import { MAX_PAGE_SIZE } from '../openapi/pagination.contract.js';
+import { RateLimit } from '../rate-limit/rate-limit.decorators.js';
 
 const error = (status: HttpStatus, description?: string) =>
   ({ status, description, standardSchema: apiErrorSchema }) as const;
@@ -62,6 +63,7 @@ export class StorefrontController {
   ) {}
 
   @Get('taxonomies')
+  @RateLimit(['read'])
   @Public()
   @ApiOperation({
     summary: 'Category trees',
@@ -82,6 +84,7 @@ export class StorefrontController {
   }
 
   @Get('option-types')
+  @RateLimit(['read'])
   @Public()
   @ApiOperation({
     summary: 'Option types and their values',
@@ -102,6 +105,7 @@ export class StorefrontController {
   }
 
   @Get('products')
+  @RateLimit(['read', 'search'])
   @Public()
   @ApiOperation({
     summary: 'Products for the storefront, newest first',
@@ -174,6 +178,7 @@ export class StorefrontController {
   }
 
   @Get('products/:slug')
+  @RateLimit(['read'])
   @Public()
   @ApiOperation({
     summary: 'One product by its slug',
@@ -203,6 +208,7 @@ export class StorefrontController {
   }
 
   @Get('sitemap')
+  @RateLimit(['read'])
   @Public()
   @ApiOperation({
     summary: 'Visible products for the sitemap, newest first',

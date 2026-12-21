@@ -9,6 +9,22 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### `Retry-After` from Redis `TTL` sent clients back too early
+
+- **When:** 2026-12-21 · PLT-22 (#220)
+- **Symptom:** found in review: the e2e test that waits `Retry-After` seconds and expects a new window could still get `429`, and with less than 0.5 s left a 15-minute group answered `Retry-After: 900`.
+- **Cause:** Redis `TTL` rounds the remaining time to the nearest second (1.4 s → 1, 0.3 s → 0), and the limiter treated `0` as "no expiry" and fell back to the full window. The in-memory `FakeRedis` rounded up, so unit tests could not see it.
+- **Fix:** the limiter reads `PTTL` and rounds up ([`rate-limiter.ts`](../../../apps/api/src/rate-limit/rate-limiter.ts)); the e2e test ends a window with `PEXPIRE` instead of racing a 2-second one.
+- **Lesson:** when a client must not come back early, read the remaining time in milliseconds and round up; a fake of an external service must copy its rounding, or test against the real one.
+
+### Per-address limits would have throttled every storefront visitor together
+
+- **When:** 2026-12-21 · PLT-22 (#220)
+- **Symptom:** found in design, before any limit shipped: the storefront server called the API without `X-Forwarded-For` except for account calls, so the API saw one address for all visitors.
+- **Cause:** a server-rendered frontend is a proxy. Only the account calls forwarded the visitor's address; cart, catalog, checkout and sitemap calls carried the storefront server's own address. Any per-address limit would have counted all visitors as one client.
+- **Fix:** `visitorApi()` ([`visitor-api.server.ts`](../../../apps/web/src/lib/visitor-api.server.ts)) on every call made for a visitor sends `X-Forwarded-For`; production `TRUST_PROXY` must list the storefront server ([Rate limits](rate-limits.md#the-storefront-must-forward-the-visitors-address)).
+- **Lesson:** before limiting by client address, check that every hop forwards it; a server-rendered frontend is a proxy.
+
 ### The full e2e run ran out of database connections
 
 - **When:** 2026-12-14 · ANL-01 (#76)

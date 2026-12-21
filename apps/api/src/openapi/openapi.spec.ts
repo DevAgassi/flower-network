@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { OpenAPIObject } from '@nestjs/swagger';
 import { AppModule } from '../app.module.js';
+import { RATE_LIMIT_GROUPS } from '../rate-limit/rate-limit.policy.js';
 import { buildOpenApiDocument, operationId } from './openapi.js';
 import { serializeOpenApi } from './serialize.js';
 
@@ -90,6 +91,53 @@ describe('OpenAPI document', () => {
     );
 
     expect(unsecured.sort()).toEqual(publicOperations.sort());
+  });
+
+  it('has a rate-limit decision on every public operation and on no other', () => {
+    interface Op {
+      security?: unknown[];
+      'x-rate-limit'?: { groups?: string[]; exempt?: string };
+      responses: Record<
+        string,
+        { headers?: Record<string, unknown> } | undefined
+      >;
+    }
+    const operations = Object.entries(document.paths).flatMap(([path, item]) =>
+      Object.entries(item).map(([method, op]) => ({
+        name: `${method.toUpperCase()} ${path}`,
+        op: op as Op,
+      })),
+    );
+    const isPublic = (op: Op) => !op.security?.length;
+    const exempt: string[] = [];
+
+    for (const { name, op } of operations.filter((o) => isPublic(o.op))) {
+      const decision = op['x-rate-limit'];
+      expect(decision, `${name} has no x-rate-limit`).toBeDefined();
+      if (decision?.exempt !== undefined) {
+        expect(typeof decision.exempt).toBe('string');
+        expect(decision.exempt).not.toBe('');
+        exempt.push(name);
+        continue;
+      }
+      expect(decision?.groups?.length, `${name} has no groups`).toBeGreaterThan(
+        0,
+      );
+      for (const group of decision?.groups ?? []) {
+        expect(RATE_LIMIT_GROUPS as readonly string[]).toContain(group);
+      }
+      expect(
+        op.responses['429']?.headers?.['Retry-After'],
+        `${name} documents no 429 with Retry-After`,
+      ).toBeDefined();
+    }
+    expect(exempt.sort()).toEqual([
+      'GET /health',
+      'POST /payments/webhooks/{provider}',
+    ]);
+    for (const { name, op } of operations.filter((o) => !isPublic(o.op))) {
+      expect(op['x-rate-limit'], `${name} is a staff route`).toBeUndefined();
+    }
   });
 
   it('documents 403 on every operation that requires a permission', () => {

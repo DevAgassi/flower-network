@@ -77,6 +77,7 @@ Why not Argon2id: `crypto.argon2` exists since Node 24.7 but is still experiment
 ## Login limits
 
 - 5 failed logins for an email, or 20 from an IP, within 15 minutes → `429` until the window (started by the first failure) passes — even with the right password.
+- Besides, the `login` group of the [rate limits](../platform/rate-limits.md) allows 60 requests per 15 minutes per address, failed or not.
 - A successful login resets the email's counter. Email counters use a SHA-256 of the email as key: no personal data in key names.
 - Unknown email, wrong password and disabled user all answer the same `401 Invalid email or password` after the same amount of hashing work, so emails cannot be discovered.
 - `request.ip` is the client address. Behind the admin server (and any reverse proxy) it comes from `X-Forwarded-For` only through the proxies listed in `TRUST_PROXY` ([Configuration](../platform/configuration.md#trust_proxy)); a header from any other peer is ignored. Without the list every staff member would share the admin server's address and 20 typos network-wide would lock everyone out. The admin appends the address it received the request from to the header. In development every client is loopback, so all resolve to `::1`; production must list the addresses of the admin server and the reverse proxy.

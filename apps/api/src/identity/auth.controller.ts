@@ -29,6 +29,7 @@ import {
   type UpdateMeRequest,
   updateMeRequestSchema,
 } from './identity.contract.js';
+import { RateLimit } from '../rate-limit/rate-limit.decorators.js';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -37,6 +38,10 @@ export class AuthController {
 
   @Public()
   @Post('login')
+  @RateLimit(
+    ['login'],
+    'Also after too many failed attempts for this email or IP, for 15 minutes.',
+  )
   @ApiOperation({ summary: 'Sign in a staff user and start a session' })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -49,12 +54,6 @@ export class AuthController {
   @ApiResponse({
     status: HttpStatus.UNAUTHORIZED,
     description: 'Wrong email or password (the same for both)',
-    standardSchema: apiErrorSchema,
-  })
-  @ApiResponse({
-    status: HttpStatus.TOO_MANY_REQUESTS,
-    description:
-      'Too many failed attempts for this email or IP; retry in 15 minutes',
     standardSchema: apiErrorSchema,
   })
   async login(

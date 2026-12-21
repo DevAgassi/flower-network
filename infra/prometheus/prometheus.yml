@@ -11,9 +11,10 @@ scrape_configs:
 
   # Apps run on the host during development (pnpm dev). A target is DOWN while
   # its process is not running, e.g. the worker unless `dev:worker` is started.
+  # The API serves /metrics on API_METRICS_PORT, not on its public port.
   - job_name: api
     static_configs:
-      - targets: ['host.docker.internal:3001']
+      - targets: ['host.docker.internal:9465']
 
   - job_name: worker
     static_configs:

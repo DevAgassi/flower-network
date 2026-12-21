@@ -1,29 +1,19 @@
-import { apiClient } from '#/lib/api.server';
+import { visitorApi } from '#/lib/visitor-api.server';
 import {
   deleteCookie,
   getCookie,
-  getRequestHeader,
-  getRequestIP,
   setCookie,
   setResponseHeader,
 } from '@tanstack/react-start/server';
 import { getServerEnv } from '#/env.server';
 import { CUSTOMER_COOKIE, customerCookieOptions } from './customer-cookie';
-import { forwardedFor } from './forwarded-for';
 
 // Server only: shared by the account and checkout server functions. Never
 // re-export from a `*.functions.ts` file (the client build would pull env.server).
 
-/**
- * Typed API client for the current request. Always sends X-Forwarded-For: the
- * API sees the real client address (logs, metrics), not the storefront
- * server's.
- */
+/** Typed API client for the current request (see `visitorApi`). */
 export function customerApi() {
-  const headers: Record<string, string> = {};
-  const xff = forwardedFor(getRequestHeader('x-forwarded-for'), getRequestIP());
-  if (xff) headers['X-Forwarded-For'] = xff;
-  return apiClient({ headers });
+  return visitorApi();
 }
 
 export function privateResponse(): void {

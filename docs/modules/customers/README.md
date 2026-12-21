@@ -55,7 +55,7 @@ Counted in Redis, a window starts with the first request and lasts 15 minutes. O
 | -------------------- | ----- |
 | Links sent per email | 3     |
 
-A blocked request counts too. There is no verification limit (a 256-bit token cannot be guessed) and no per-IP limit: shared addresses (CGNAT) would let one visitor block others. Bot protection for the sign-in form (a captcha) is planned as IAM-04. The storefront's server functions still send `X-Forwarded-For` ([`forwarded-for.ts`](../../../apps/web/src/account/forwarded-for.ts)); the API honours it only through the proxies in [`TRUST_PROXY`](../platform/configuration.md#trust_proxy).
+A blocked request counts too. There is no verification limit per email (a 256-bit token cannot be guessed). Per address, the `link-send` group allows 20 links per 15 minutes (all public routes: [Rate limits](../platform/rate-limits.md)); it is generous because shared addresses (CGNAT) would let one visitor block others. `verify` and `logout` count only under the `write` group. Bot protection for the sign-in form (a captcha) is planned as IAM-04. The storefront's server functions send `X-Forwarded-For` on every API call ([`forwarded-for.ts`](../../../apps/web/src/lib/forwarded-for.ts)); the API honours it only through the proxies in [`TRUST_PROXY`](../platform/configuration.md#trust_proxy).
 
 The link TTL must be at least the window (a unit test asserts it), see the decision below.
 

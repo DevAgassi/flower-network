@@ -54,7 +54,7 @@ Response `Availability` `{ items: AvailabilityItem[] }`; an item is `{ variantId
 
 - Exact quantities are public: the storefront shows "3 left" and the cart needs the number.
 - No `inventory.stock_changed` event: there is no consumer. STF-02 chose a pull (`availableVariantIds` per request, no projection); the first consumer (storefront cache invalidation, or a projection once one store holds tens of thousands of in-stock variants) adds it.
-- No cache and no rate limiting yet.
+- No cache. Rate limit: the `read` group, 600 per minute per address ([Rate limits](../platform/rate-limits.md)).
 
 ## Not done yet
 

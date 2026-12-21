@@ -82,7 +82,6 @@ describe('Staff authentication (e2e)', () => {
       .set('Authorization', 'Bearer not-a-real-token')
       .expect(401);
     await request(app.getHttpServer()).get('/health').expect(200);
-    await request(app.getHttpServer()).get('/metrics').expect(200);
   });
 
   it('signs in, identifies the user and signs out', async () => {

@@ -12,6 +12,7 @@ import {
   MAX_AVAILABILITY_VARIANTS,
 } from './availability.contract.js';
 import { AvailabilityService } from './availability.service.js';
+import { RateLimit } from '../rate-limit/rate-limit.decorators.js';
 
 const error = (status: HttpStatus, description?: string) =>
   ({ status, description, standardSchema: apiErrorSchema }) as const;
@@ -27,6 +28,7 @@ export class AvailabilityController {
   ) {}
 
   @Get()
+  @RateLimit(['read'])
   @Public()
   @ApiOperation({
     summary: 'Availability of variants in the active stores',

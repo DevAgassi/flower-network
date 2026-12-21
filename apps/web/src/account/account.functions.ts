@@ -1,4 +1,5 @@
 import { type ApiSchemas } from '@flower/api-client';
+import { apiFailure } from '#/lib/api.server';
 import { exactLocale } from '@flower/i18n';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
@@ -45,10 +46,6 @@ export type MyOrdersResult =
 
 const localeInput = z.object({ locale: z.string().max(35) });
 
-function failed(path: string, status: number): Error {
-  return new Error(`API ${path} responded ${status}`);
-}
-
 function headers(token: string) {
   return { [CUSTOMER_TOKEN_HEADER]: token };
 }
@@ -74,7 +71,7 @@ export const requestLink = createServerFn({ method: 'POST' })
     if (response.status === 202) return { ok: true };
     const error = authErrorCode(response.status);
     if (error === 'unknown')
-      throw failed('/customer-auth/link', response.status);
+      throw apiFailure('/customer-auth/link', response.status);
     return { ok: false, error };
   });
 
@@ -96,7 +93,7 @@ export const confirmLink = createServerFn({ method: 'POST' })
     }
     const error = authErrorCode(response.status);
     if (error === 'unknown') {
-      throw failed('/customer-auth/verify', response.status);
+      throw apiFailure('/customer-auth/verify', response.status);
     }
     return { ok: false, error };
   });
@@ -114,7 +111,7 @@ export const getCustomer = createServerFn({ method: 'GET' }).handler(
       dropCustomerToken();
       return null;
     }
-    if (!data) throw failed('/customers/me', response.status);
+    if (!data) throw apiFailure('/customers/me', response.status);
     return data;
   },
 );
@@ -154,7 +151,7 @@ export const updateProfile = createServerFn({ method: 'POST' })
       return { ok: false, error: 'signed_out' };
     }
     if (response.status === 400) return { ok: false, error: 'invalid' };
-    throw failed('/customers/me', response.status);
+    throw apiFailure('/customers/me', response.status);
   });
 
 /** Ends the session; the cookie is cleared even when the API call fails. */
@@ -183,7 +180,7 @@ export const deleteAccount = createServerFn({ method: 'POST' }).handler(
       dropCustomerToken();
       return;
     }
-    throw failed('/customers/me', response.status);
+    throw apiFailure('/customers/me', response.status);
   },
 );
 
@@ -204,7 +201,7 @@ export const listMyOrders = createServerFn({ method: 'GET' })
       dropCustomerToken();
       return { status: 'signed_out' };
     }
-    if (!page) throw failed('/orders/mine', response.status);
+    if (!page) throw apiFailure('/orders/mine', response.status);
     const env = getServerEnv();
     const tag = exactLocale(data.locale, env.LOCALES) ?? env.DEFAULT_LOCALE;
     const [format, settings] = await Promise.all([

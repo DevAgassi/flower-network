@@ -1,5 +1,5 @@
 import type { ApiSchemas } from '@flower/api-client';
-import { apiClient } from '#/lib/api.server';
+import { visitorApi } from '#/lib/visitor-api.server';
 
 // Server only: the network settings (time zone, currency, default language)
 // from the public `GET /settings`, kept in this process for a minute.
@@ -14,7 +14,9 @@ let cached: { value: NetworkSettings; expiresAt: number } | undefined;
 let loading: Promise<NetworkSettings> | undefined;
 
 async function load(): Promise<NetworkSettings> {
-  const api = apiClient();
+  // Shared by every visitor: the refresh is made for whoever misses the cache;
+  // outside a request (no visitor) no X-Forwarded-For is sent.
+  const api = visitorApi();
   try {
     const { data, response } = await api.GET('/settings');
     if (!data) throw new Error(`API responded ${response.status}`);

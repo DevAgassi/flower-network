@@ -4,6 +4,7 @@ import { z } from 'zod';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
+import { MetricsServer } from './../src/observability/metrics.js';
 import { Public } from './../src/identity/auth.decorators.js';
 import { setupApiDocs } from './../src/openapi/openapi.js';
 
@@ -62,19 +63,24 @@ describe('Health (e2e)', () => {
     expect(generated.headers['x-request-id']).toMatch(/^[\da-f-]{36}$/);
   });
 
-  it('GET /metrics exposes runtime, HTTP and outbox metrics', async () => {
+  it('serves /metrics on the metrics server with runtime, HTTP and outbox metrics', async () => {
     await request(app.getHttpServer()).get('/health').expect(200);
 
-    const response = await request(app.getHttpServer())
-      .get('/metrics')
-      .expect(200)
-      .expect('Content-Type', /text\/plain/);
+    const port = await app.get(MetricsServer).listen(0);
+    const response = await fetch(`http://127.0.0.1:${port}/metrics`);
+    const text = await response.text();
 
-    expect(response.text).toContain('process_cpu_user_seconds_total');
-    expect(response.text).toMatch(
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toMatch(/text\/plain/);
+    expect(text).toContain('process_cpu_user_seconds_total');
+    expect(text).toMatch(
       /http_request_duration_seconds_count\{method="GET",route="\/health",status="200"\} \d+/,
     );
-    expect(response.text).toContain('outbox_messages_pending');
+    expect(text).toContain('outbox_messages_pending');
+  });
+
+  it('does not serve GET /metrics on the public API port', async () => {
+    await request(app.getHttpServer()).get('/metrics').expect(404);
   });
 
   it('rejects a body that fails its zod schema with 400 listing every problem', async () => {

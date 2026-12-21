@@ -30,7 +30,10 @@
         "summary": "Liveness and dependency checks",
         "tags": [
           "health"
-        ]
+        ],
+        "x-rate-limit": {
+          "exempt": "Liveness and readiness probes call it all the time"
+        }
       }
     },
     "/auth/login": {
@@ -79,7 +82,16 @@
             }
           },
           "429": {
-            "description": "Too many failed attempts for this email or IP; retry in 15 minutes",
+            "description": "Too many requests from this address (limit group: login); retry after `Retry-After` seconds. Also after too many failed attempts for this email or IP, for 15 minutes.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -92,7 +104,12 @@
         "summary": "Sign in a staff user and start a session",
         "tags": [
           "auth"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "login"
+          ]
+        }
       }
     },
     "/auth/logout": {
@@ -948,12 +965,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "Active stores with hours",
         "tags": [
           "storefront"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
       }
     },
     "/products": {
@@ -3628,12 +3669,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "Category trees",
         "tags": [
           "storefront"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
       }
     },
     "/storefront/option-types": {
@@ -3673,12 +3738,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "Option types and their values",
         "tags": [
           "storefront"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
       }
     },
     "/storefront/products": {
@@ -3788,12 +3877,37 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read, search); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "Products for the storefront, newest first",
         "tags": [
           "storefront"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read",
+            "search"
+          ]
+        }
       }
     },
     "/storefront/products/{slug}": {
@@ -3853,12 +3967,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "One product by its slug",
         "tags": [
           "storefront"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
       }
     },
     "/storefront/sitemap": {
@@ -3911,12 +4049,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "Visible products for the sitemap, newest first",
         "tags": [
           "storefront"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
       }
     },
     "/locations/{locationId}/stock": {
@@ -6733,12 +6895,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "Availability of variants in the active stores",
         "tags": [
           "inventory"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
       }
     },
     "/suppliers": {
@@ -8369,12 +8555,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: cart-create); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "Create an empty cart",
         "tags": [
           "cart"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "cart-create"
+          ]
+        }
       },
       "get": {
         "description": "Public. Reading does not extend the expiry.",
@@ -8420,12 +8630,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "The cart with live prices, availability and issues",
         "tags": [
           "cart"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
       }
     },
     "/cart/shipping-rates": {
@@ -8503,12 +8737,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "Delivery options of the cart for an address",
         "tags": [
           "cart"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
       }
     },
     "/cart/delivery-slots": {
@@ -8566,12 +8824,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "Delivery slots of the cart store",
         "tags": [
           "cart"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
       }
     },
     "/cart/location": {
@@ -8628,12 +8910,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "Choose the store to buy from",
         "tags": [
           "cart"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
       }
     },
     "/cart/coupon": {
@@ -8701,12 +9007,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: coupon); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "Apply a coupon code",
         "tags": [
           "cart"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "coupon"
+          ]
+        }
       },
       "delete": {
         "description": "Also succeeds when the cart has no code.",
@@ -8752,12 +9082,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "Remove the coupon code",
         "tags": [
           "cart"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
       }
     },
     "/cart/items/{variantId}": {
@@ -8835,12 +9189,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "Set the quantity of a line (adds it when missing)",
         "tags": [
           "cart"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
       },
       "delete": {
         "description": "Also succeeds when the line is not in the cart.",
@@ -8896,12 +9274,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "Remove a line",
         "tags": [
           "cart"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
       }
     },
     "/locations/{id}/delivery-zones": {
@@ -9493,12 +9895,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: order-create); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "Place the cart as an order",
         "tags": [
           "orders"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "order-create"
+          ]
+        }
       },
       "get": {
         "description": "Cursor page of summaries; limited to the locations the user works with.",
@@ -9676,12 +10102,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "The order behind a guest token",
         "tags": [
           "orders"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
       }
     },
     "/orders/mine": {
@@ -9754,12 +10204,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "The signed-in customer's orders, newest first",
         "tags": [
           "orders"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
       }
     },
     "/orders/{number}": {
@@ -10887,7 +11361,7 @@
     },
     "/customer-auth/link": {
       "post": {
-        "description": "Public. Emails a link valid for 15 minutes and for one use; earlier links stay valid. The answer is the same whether the account exists. At most 3 links per email in 15 minutes.",
+        "description": "Public. Emails a link valid for 15 minutes and for one use; earlier links stay valid. The answer is the same whether the account exists.",
         "operationId": "CustomerAuth_requestLink",
         "parameters": [],
         "requestBody": {
@@ -10915,7 +11389,16 @@
             }
           },
           "429": {
-            "description": "Too many links for this email",
+            "description": "Too many requests from this address (limit group: link-send); retry after `Retry-After` seconds. Also at most 3 links per email in 15 minutes.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -10928,12 +11411,17 @@
         "summary": "Send a one-time sign-in link to an email",
         "tags": [
           "customer-auth"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "link-send"
+          ]
+        }
       }
     },
     "/customer-auth/verify": {
       "post": {
-        "description": "Public. An unknown, used or expired link answers `401`. The token is 256 random bits, so there is no attempt limit.",
+        "description": "Public. An unknown, used or expired link answers `401`. The token is 256 random bits, so there is no attempt limit beyond the general `write` limit.",
         "operationId": "CustomerAuth_verify",
         "parameters": [],
         "requestBody": {
@@ -10976,12 +11464,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "Sign in with the link token; the first sign-in creates the account",
         "tags": [
           "customer-auth"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
       }
     },
     "/customer-auth/logout": {
@@ -11011,12 +11523,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "End the current customer session",
         "tags": [
           "customer-auth"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
       }
     },
     "/customers/me": {
@@ -11053,12 +11589,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "The signed-in customer",
         "tags": [
           "customers"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
       },
       "patch": {
         "operationId": "Customers_update",
@@ -11113,12 +11673,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "Update name, phone or language",
         "tags": [
           "customers"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
       },
       "delete": {
         "description": "Ends all sessions of the customer. Their orders stay as guest orders, reachable by their links.",
@@ -11147,12 +11731,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "Delete the account",
         "tags": [
           "customers"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
       }
     },
     "/settings": {
@@ -11170,12 +11778,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "Network settings",
         "tags": [
           "settings"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
       },
       "patch": {
         "description": "Partial body. The currency cannot change once any money is recorded (409 with `code: currency_locked`); the other fields can always change. Set `defaultLocale` to `null` to use the app default.",
@@ -11273,12 +11905,36 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "summary": "Payment methods available at checkout",
         "tags": [
           "payments"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
       }
     },
     "/orders/guest/payments": {
@@ -11351,6 +12007,25 @@
               }
             }
           },
+          "429": {
+            "description": "Too many requests from this address (limit group: payment-start); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "502": {
             "description": "The payment provider failed; try again",
             "content": {
@@ -11365,7 +12040,12 @@
         "summary": "Pay the order online",
         "tags": [
           "payments"
-        ]
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "payment-start"
+          ]
+        }
       }
     },
     "/payments/webhooks/{provider}": {
@@ -11420,7 +12100,10 @@
         "summary": "Payment provider webhook",
         "tags": [
           "payments"
-        ]
+        ],
+        "x-rate-limit": {
+          "exempt": "Provider callbacks are signed and must never be lost: a missed one loses a payment state"
+        }
       }
     },
     "/orders/{number}/payments": {

@@ -307,6 +307,14 @@ export const envSchema = z
     // 'off' on API-only instances when separate worker processes publish
     // outbox messages; the worker itself refuses to start with 'off'.
     OUTBOX_RELAY: optional(z.enum(['on', 'off'])).transform((v) => v ?? 'on'),
+    // Limits of the public API routes (PLT-22). 'off' only outside production
+    // (e2e tests, load tests on a staging copy); refused in production.
+    RATE_LIMITS: optional(z.enum(['on', 'off'])).transform((v) => v ?? 'on'),
+    // Port of the API's /metrics server: off the public PORT, so only the
+    // internal network (Prometheus) reaches it.
+    API_METRICS_PORT: optional(
+      z.coerce.number().int().min(1).max(65535),
+    ).transform((v) => v ?? 9465),
     // Default depends on the mode: 'silent' under Vitest, otherwise 'info'.
     LOG_LEVEL: optional(z.enum(LOG_LEVELS)),
     // Payment providers (ADR-4), comma-separated, the first is the default.
@@ -343,7 +351,7 @@ export const envSchema = z
     STOREFRONT_URL: optional(z.url({ protocol: /^https?$/ })),
     // Where traces are sent (OTLP/HTTP). Not set outside development = tracing off.
     OTEL_EXPORTER_OTLP_ENDPOINT: optional(z.url({ protocol: /^https?$/ })),
-    // Port of the worker's /metrics server (the API serves /metrics on PORT).
+    // Port of the worker's /metrics server (the API's: API_METRICS_PORT).
     METRICS_PORT: optional(z.coerce.number().int().min(1).max(65535)).transform(
       (v) => v ?? 9464,
     ),
@@ -457,6 +465,13 @@ export const envSchema = z
         code: 'custom',
         path: ['PAYMENT_PROVIDERS'],
         message: '"fake" is not allowed in production',
+      });
+    }
+    if (env.RATE_LIMITS === 'off') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RATE_LIMITS'],
+        message: '"off" is not allowed in production',
       });
     }
     if (env.FISCAL_PROVIDER === 'stub') {

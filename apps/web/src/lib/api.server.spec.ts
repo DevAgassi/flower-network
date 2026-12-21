@@ -4,7 +4,15 @@ vi.mock('#/env.server', () => ({
   getServerEnv: () => ({ API_URL: 'http://api.test' }),
 }));
 
-import { ApiUnavailableError, apiClient, isApiUnavailable } from './api.server';
+import {
+  ApiRateLimitedError,
+  ApiUnavailableError,
+  RETRY_AFTER_SECONDS,
+  apiClient,
+  apiFailure,
+  isApiRateLimited,
+  isApiUnavailable,
+} from './api.server';
 
 const json = (status: number, body: unknown = {}) =>
   new Response(JSON.stringify(body), {
@@ -136,6 +144,37 @@ describe('apiClient', () => {
     expect(error).toEqual({ message: 'gw' });
   });
 
+  it('throws ApiRateLimitedError with the API Retry-After on a 429 to a GET', async () => {
+    const api = apiClient({
+      fetch: async () =>
+        new Response('{}', { status: 429, headers: { 'Retry-After': '42' } }),
+    });
+    const error = await api.GET('/settings' as never).catch((e: unknown) => e);
+    expect(isApiRateLimited(error)).toBe(true);
+    expect((error as ApiRateLimitedError).retryAfterSeconds).toBe(42);
+    expect(isApiUnavailable(error)).toBe(false);
+  });
+
+  it('falls back to the default Retry-After when the 429 has none', async () => {
+    const api = apiClient({ fetch: async () => json(429) });
+    const error = await api.GET('/settings' as never).catch((e: unknown) => e);
+    expect((error as ApiRateLimitedError).retryAfterSeconds).toBe(
+      RETRY_AFTER_SECONDS,
+    );
+  });
+
+  it('returns a 429 to a POST as it is', async () => {
+    const api = apiClient({
+      fetch: async () => json(429, { message: 'slow' }),
+    });
+    const { error, response } = await api.POST(
+      '/customer-auth/link' as never,
+      { body: {} } as never,
+    );
+    expect(response.status).toBe(429);
+    expect(error).toEqual({ message: 'slow' });
+  });
+
   it('does not abort a POST', async () => {
     const api = apiClient({
       timeoutMs: 20,
@@ -146,5 +185,18 @@ describe('apiClient', () => {
     });
     const { data } = await api.POST('/orders' as never, { body: {} } as never);
     expect(data).toEqual({ done: true });
+  });
+});
+
+describe('apiFailure', () => {
+  it('is an ApiRateLimitedError for a 429 and a plain error otherwise', () => {
+    const limited = apiFailure('/cart', 429);
+    expect(limited).toBeInstanceOf(ApiRateLimitedError);
+    expect((limited as ApiRateLimitedError).retryAfterSeconds).toBe(
+      RETRY_AFTER_SECONDS,
+    );
+    const other = apiFailure('/cart', 500);
+    expect(isApiRateLimited(other)).toBe(false);
+    expect(other.message).toBe('API /cart responded 500');
   });
 });

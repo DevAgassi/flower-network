@@ -19,6 +19,7 @@ import {
   updateSettingsRequestSchema,
 } from './settings.contract.js';
 import { SettingsService, type SettingsView } from './settings.service.js';
+import { RateLimit } from '../rate-limit/rate-limit.decorators.js';
 
 const error = (status: HttpStatus, description?: string) =>
   ({ status, description, standardSchema: apiErrorSchema }) as const;
@@ -30,6 +31,7 @@ export class SettingsController {
   constructor(private readonly settings: SettingsService) {}
 
   @Get()
+  @RateLimit(['read'])
   @Public()
   @ApiOperation({
     summary: 'Network settings',

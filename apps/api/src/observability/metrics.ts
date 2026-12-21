@@ -1,19 +1,14 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import {
-  Controller,
-  Get,
-  Header,
   Injectable,
   Logger,
   type NestMiddleware,
   type OnApplicationShutdown,
   type OnModuleDestroy,
   type OnModuleInit,
-  Res,
 } from '@nestjs/common';
 import { OutboxEvents, OutboxRelay } from '@nestjs/outbox';
-import { ApiExcludeController } from '@nestjs/swagger';
 import {
   collectDefaultMetrics,
   Counter,
@@ -24,7 +19,6 @@ import {
 import type { NextFunction, Request, Response } from 'express';
 import type { Subscription } from 'rxjs';
 import { AppConfigService } from '../config/app-config.module.js';
-import { Public } from '../identity/auth.decorators.js';
 
 /** One registry per process; every metric of the app registers here. */
 export function createRegistry(): Registry {
@@ -217,24 +211,10 @@ export class OutboxMetrics implements OnModuleInit, OnModuleDestroy {
   }
 }
 
-/** GET /metrics on the API, in the Prometheus text format. Not part of the API contract. */
-@Public()
-@ApiExcludeController()
-@Controller('metrics')
-export class MetricsController {
-  constructor(private readonly registry: Registry) {}
-
-  @Get()
-  @Header('Cache-Control', 'no-store')
-  async metrics(@Res({ passthrough: true }) res: Response): Promise<string> {
-    res.type(this.registry.contentType);
-    return this.registry.metrics();
-  }
-}
-
 /**
- * /metrics for processes without an HTTP server (the worker). Started
- * explicitly with listen(); closed on shutdown.
+ * /metrics on a port of its own, for the API (`API_METRICS_PORT`) and the
+ * worker (`METRICS_PORT`). Not on the public API port: the deployment does
+ * not publish this one. Started explicitly with listen(); closed on shutdown.
  */
 @Injectable()
 export class MetricsServer implements OnApplicationShutdown {

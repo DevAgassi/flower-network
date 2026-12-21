@@ -25,6 +25,7 @@ Roadmap: PLT-01…PLT-18 in [ROADMAP.md](../../../ROADMAP.md) · Architecture: [
 | Seed data, invariants | [`apps/api/src/seed/`](../../../apps/api/src/seed/)                                                                                 | [Seed data](seed-data.md), [Seed invariants](seed-invariants.md) |
 | Localization          | [`packages/i18n/`](../../../packages/i18n/), [`apps/web/src/i18n/`](../../../apps/web/src/i18n/)                                    | [Localization](localization.md)                                  |
 | Network settings      | [`apps/api/src/settings/`](../../../apps/api/src/settings/)                                                                         | [Network settings](settings.md)                                  |
+| Rate limits           | [`apps/api/src/rate-limit/`](../../../apps/api/src/rate-limit/)                                                                     | [Rate limits](rate-limits.md)                                    |
 | Health check          | [`apps/api/src/health/`](../../../apps/api/src/health/)                                                                             | [API and worker](../../apps/api.md#health-check)                 |
 
 ## How it fits together

@@ -27,7 +27,13 @@ export default defineConfig({
     // PostgreSQL's 100 connections ("too many clients already"). Five per
     // app still lets the concurrency tests run their transactions side by
     // side. A real environment variable wins over the .env files.
-    env: { DATABASE_POOL_MAX: '5' },
+    env: {
+      DATABASE_POOL_MAX: '5',
+      // Every spec shares the client address 127.0.0.1, so the real limits
+      // would trip across files. test/rate-limits.e2e-spec.ts replaces the
+      // policy with small limits.
+      RATE_LIMITS: 'off',
+    },
     projects: [
       {
         extends: true,

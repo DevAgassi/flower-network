@@ -49,6 +49,7 @@ import {
 } from './payments.contract.js';
 import type { PaymentRow } from './payments.schema.js';
 import { PaymentsService } from './payments.service.js';
+import { NoRateLimit, RateLimit } from '../rate-limit/rate-limit.decorators.js';
 
 const error = (status: HttpStatus, description?: string) =>
   ({ status, description, standardSchema: apiErrorSchema }) as const;
@@ -83,6 +84,7 @@ export class PaymentsController {
   ) {}
 
   @Get('payments/methods')
+  @RateLimit(['read'])
   @Public()
   @ApiOperation({
     summary: 'Payment methods available at checkout',
@@ -95,6 +97,7 @@ export class PaymentsController {
   }
 
   @Post('orders/guest/payments')
+  @RateLimit(['payment-start'])
   @Public()
   @ApiHeader({
     name: 'X-Order-Token',
@@ -132,6 +135,9 @@ export class PaymentsController {
   }
 
   @Post('payments/webhooks/:provider')
+  @NoRateLimit(
+    'Provider callbacks are signed and must never be lost: a missed one loses a payment state',
+  )
   @Public()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
