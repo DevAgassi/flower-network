@@ -17,6 +17,7 @@ import {
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { DATABASE, type Database } from '../database/database.module.js';
+import { likePattern } from '../database/like-pattern.js';
 import { ContentLocales } from '../i18n/content-locales.js';
 import {
   localizedColumn,
@@ -44,11 +45,7 @@ import {
   taxonTranslations,
   variantOptionValues,
 } from './catalog.schema.js';
-import {
-  inTaxonSubtree,
-  likePattern,
-  sellableVariants,
-} from './catalog.service.js';
+import { inTaxonSubtree, sellableVariants } from './catalog.service.js';
 import {
   MEDIA_TRANSLATIONS,
   OPTION_TYPE_TRANSLATIONS,

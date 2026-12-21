@@ -298,6 +298,7 @@ The `Issue` column is filled in once the issue is created.
 | PLT-21 | E_PLT_S4 | Seed: online orders through checkout | PLT-20, POS-05 | done | [#196](https://github.com/DevAgassi/flower-network/issues/196) |
 | PLT-22 | E_PLT_S4 | Rate limits on public API routes; private `/metrics` | PLT-05, IAM-03 | done | [#220](https://github.com/DevAgassi/flower-network/issues/220) |
 | ADM-05 | E_ADM_S4 | Edit documentation in the admin: saving a page opens a GitHub pull request with the change | ADM-04 | todo | [#114](https://github.com/DevAgassi/flower-network/issues/114) |
+| ADM-08 | E_ADM_S4 | Orders screen in the admin: list, detail, transitions | ORD-02, ADM-01 | todo | [#225](https://github.com/DevAgassi/flower-network/issues/225) |
 | AI-01 | E_AI_S4 | AI foundation: provider settings, assistant tools, MCP server | STF-01, INV-07, CAT-04 | todo | [#115](https://github.com/DevAgassi/flower-network/issues/115) |
 | AI-02 | E_AI_S4 | Storefront AI chat (hidden while AI is off) | AI-01, PLT-15 | todo | [#116](https://github.com/DevAgassi/flower-network/issues/116) |
 | AI-03 | E_AI_S4 | Assistant eval set: choose model and settings by measured quality and cost | AI-02 | todo | [#117](https://github.com/DevAgassi/flower-network/issues/117) |
@@ -308,5 +309,5 @@ The `Issue` column is filled in once the issue is created.
 | IAM-05 | E_IAM_S4 | Customer sign-in by phone: one-time link by SMS / Viber | IAM-03, NTF-03 | todo | [#183](https://github.com/DevAgassi/flower-network/issues/183) |
 | IAM-06 | E_IAM_S4 | Saved delivery addresses and recipients in the customer account | IAM-03, FUL-04 | todo | [#184](https://github.com/DevAgassi/flower-network/issues/184) |
 | IAM-07 | E_IAM_S4 | Cart tied to the customer account (across devices) | IAM-03, CRT-01 | todo | [#185](https://github.com/DevAgassi/flower-network/issues/185) |
-| IAM-08 | E_IAM_S4 | Customers screen in the admin: list, search, orders | IAM-03, ADM-01 | todo | [#186](https://github.com/DevAgassi/flower-network/issues/186) |
+| IAM-08 | E_IAM_S4 | Customers screen in the admin: list, search, orders | IAM-03, ADM-01 | done | [#186](https://github.com/DevAgassi/flower-network/issues/186) |
 | STF-04 | E_STF_S4 | Storefront error page when the API is unreachable | STF-01 | done | [#193](https://github.com/DevAgassi/flower-network/issues/193) |

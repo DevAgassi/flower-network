@@ -13,6 +13,7 @@ import {
 } from './customer.guard.js';
 import { CustomersController } from './customers.controller.js';
 import { CustomersService } from './customers.service.js';
+import { CustomersStaffController } from './customers-staff.controller.js';
 
 /**
  * Storefront customers (IAM-03): the optional account, a passwordless sign-in
@@ -21,7 +22,12 @@ import { CustomersService } from './customers.service.js';
  */
 @Module({
   imports: [NotificationsModule, SettingsModule],
-  controllers: [CustomerAuthController, CustomersController],
+  // The staff controller goes last: `/customers/me` must win over `/customers/:id`.
+  controllers: [
+    CustomerAuthController,
+    CustomersController,
+    CustomersStaffController,
+  ],
   providers: [
     CustomersService,
     CustomerLinks,
@@ -32,6 +38,11 @@ import { CustomersService } from './customers.service.js';
     CustomerGuard,
     OptionalCustomerGuard,
   ],
-  exports: [CustomerGuard, OptionalCustomerGuard, CustomerAuthentication],
+  exports: [
+    CustomerGuard,
+    OptionalCustomerGuard,
+    CustomerAuthentication,
+    CustomersService,
+  ],
 })
 export class CustomersModule {}

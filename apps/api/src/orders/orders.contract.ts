@@ -400,6 +400,10 @@ export const listOrdersQuerySchema = z.object({
   ...paginationQuery,
   locationId: z.uuid().optional(),
   state: orderStateSchema.optional(),
+  customerId: z.uuid().optional().meta({
+    description:
+      'Only orders of this customer account: placed while signed in, and guest orders with its email',
+  }),
   refundDue: z
     .enum(['true', 'false'])
     .transform((v) => v === 'true')

@@ -29,6 +29,7 @@ import {
   type Database,
   type Transaction,
 } from '../database/database.module.js';
+import { likePattern } from '../database/like-pattern.js';
 import { ContentLocales } from '../i18n/content-locales.js';
 import {
   readTranslations,
@@ -162,11 +163,6 @@ export interface VariantInput {
 export function sellableVariants<T extends ProductVariant>(variants: T[]): T[] {
   const options = variants.filter((v) => !v.isMaster);
   return options.length ? options : variants.filter((v) => v.isMaster);
-}
-
-/** `%` and `_` in a search term are literal characters, not wildcards. */
-export function likePattern(term: string): string {
-  return `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
 /**

@@ -5,9 +5,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
+import { and, desc, eq, lt, sql } from 'drizzle-orm';
 import { AppConfigService } from '../config/app-config.module.js';
 import { DATABASE, type Database } from '../database/database.module.js';
+import { toPage } from '../openapi/pagination.contract.js';
+import { customerSearchCondition } from './customer-search.js';
 import { CustomerSessionStore } from './customer-session.store.js';
 import type { UpdateCustomerBody } from './customers.contract.js';
 import { type CustomerRow, customers } from './customers.schema.js';
@@ -21,6 +23,30 @@ export class CustomersService {
     private readonly config: AppConfigService,
   ) {}
 
+  /**
+   * Customers, newest first (UUIDv7 keyset). Other modules read customers
+   * only through this service, never from the table.
+   */
+  async list(query: {
+    limit: number;
+    cursor?: string;
+    q?: string;
+  }): Promise<{ items: CustomerRow[]; nextCursor: string | null }> {
+    const rows = await this.db
+      .select()
+      .from(customers)
+      .where(
+        and(
+          query.q ? customerSearchCondition(query.q) : undefined,
+          query.cursor ? lt(customers.id, query.cursor) : undefined,
+        ),
+      )
+      .orderBy(desc(customers.id))
+      .limit(query.limit + 1);
+    return toPage(rows, query.limit);
+  }
+
+  /** One customer or undefined; the read method other modules use. */
   async find(id: string): Promise<CustomerRow | undefined> {
     const [row] = await this.db
       .select()
