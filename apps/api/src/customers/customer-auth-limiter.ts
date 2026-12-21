@@ -19,9 +19,10 @@ const tooMany = (message: string) =>
 
 /**
  * Limit of the customer sign-in: links sent per email within a window that
- * starts with the first one. There is no per-IP limit (shared addresses would
- * let one visitor block others; bot protection is a separate feature) and
- * verification has no limit: a 256-bit token cannot be guessed.
+ * starts with the first one. The per-address limit is the `link-send` group
+ * of the rate-limit guard (it caps mail to many different addresses from one
+ * client); verification has no attempt limit beyond `write`: a 256-bit token
+ * cannot be guessed.
  */
 @Injectable()
 export class CustomerAuthLimiter {

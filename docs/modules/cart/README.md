@@ -61,7 +61,7 @@ flowchart LR
 - Linking a cart to a customer account and merging a guest cart into it: not planned; the order links to the signed-in customer at placement (IAM-03).
 - The storefront cart and checkout pages: [Storefront](../storefront/README.md#cart-and-checkout) (STF-03). Delivery is chosen at placement ([Orders](../orders/orders.md)); the cart only previews it.
 - Reserving stock at checkout: ORD-03. The order itself is placed by [`POST /orders`](../orders/orders.md) (ORD-01), which calls `checkout` and `complete`.
-- Rate limiting of the public endpoints; admin view of carts; abandoned-cart reminders.
+- Admin view of carts; abandoned-cart reminders.
 - A Redis `CartRepository`: Stage 4 load tests decide.
 
 See also: [Journal](journal.md).

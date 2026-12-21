@@ -9,6 +9,7 @@ import {
   storefrontLocationListSchema,
 } from './locations.contract.js';
 import { LocationsService } from './locations.service.js';
+import { RateLimit } from '../rate-limit/rate-limit.decorators.js';
 
 const storefrontLocaleQuerySchema = z.object(localeQuery);
 
@@ -19,6 +20,7 @@ export class StorefrontLocationsController {
   constructor(private readonly locations: LocationsService) {}
 
   @Get('locations')
+  @RateLimit(['read'])
   @Public()
   @ApiOperation({
     summary: 'Active stores with hours',

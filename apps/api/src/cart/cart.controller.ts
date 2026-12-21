@@ -51,6 +51,7 @@ import {
   variantIdParamSchema,
 } from './cart.contract.js';
 import { CartService, MAX_CART_LINES } from './cart.service.js';
+import { RateLimit } from '../rate-limit/rate-limit.decorators.js';
 
 const error = (status: HttpStatus, description?: string) =>
   ({ status, description, standardSchema: apiErrorSchema }) as const;
@@ -86,6 +87,7 @@ export class CartController {
   constructor(private readonly carts: CartService) {}
 
   @Post()
+  @RateLimit(['cart-create'])
   @ApiOperation({
     summary: 'Create an empty cart',
     description:
@@ -105,6 +107,7 @@ export class CartController {
   }
 
   @Get()
+  @RateLimit(['read'])
   @tokenHeader
   @ApiOperation({
     summary: 'The cart with live prices, availability and issues',
@@ -118,6 +121,7 @@ export class CartController {
   }
 
   @Get('shipping-rates')
+  @RateLimit(['read'])
   @tokenHeader
   @ApiOperation({
     summary: 'Delivery options of the cart for an address',
@@ -163,6 +167,7 @@ export class CartController {
   }
 
   @Get('delivery-slots')
+  @RateLimit(['read'])
   @tokenHeader
   @ApiOperation({
     summary: 'Delivery slots of the cart store',
@@ -190,6 +195,7 @@ export class CartController {
   }
 
   @Put('location')
+  @RateLimit(['write'])
   @tokenHeader
   @ApiOperation({ summary: 'Choose the store to buy from' })
   @ApiResponse({ status: HttpStatus.OK, standardSchema: cartSchema })
@@ -209,6 +215,7 @@ export class CartController {
   }
 
   @Put('coupon')
+  @RateLimit(['coupon'])
   @tokenHeader
   @ApiOperation({
     summary: 'Apply a coupon code',
@@ -231,6 +238,7 @@ export class CartController {
   }
 
   @Delete('coupon')
+  @RateLimit(['write'])
   @tokenHeader
   @ApiOperation({
     summary: 'Remove the coupon code',
@@ -244,6 +252,7 @@ export class CartController {
   }
 
   @Put('items/:variantId')
+  @RateLimit(['write'])
   @tokenHeader
   @ApiOperation({
     summary: 'Set the quantity of a line (adds it when missing)',
@@ -264,6 +273,7 @@ export class CartController {
   }
 
   @Delete('items/:variantId')
+  @RateLimit(['write'])
   @tokenHeader
   @ApiOperation({
     summary: 'Remove a line',

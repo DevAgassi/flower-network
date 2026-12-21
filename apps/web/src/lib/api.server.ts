@@ -36,11 +36,46 @@ export function isApiUnavailable(error: unknown): error is ApiUnavailableError {
 }
 
 /**
+ * The API refused a call over a rate limit (`429`, PLT-22): it did nothing.
+ * Thrown for a read; a write gets it from `apiFailure` when its caller has no
+ * answer of its own for a `429` (the sign-in link form has one).
+ */
+export class ApiRateLimitedError extends Error {
+  override name = 'ApiRateLimitedError';
+
+  constructor(
+    message: string,
+    /** The API's `Retry-After`, or `RETRY_AFTER_SECONDS` when unknown. */
+    readonly retryAfterSeconds: number = RETRY_AFTER_SECONDS,
+  ) {
+    super(message);
+  }
+}
+
+export function isApiRateLimited(error: unknown): error is ApiRateLimitedError {
+  return error instanceof ApiRateLimitedError;
+}
+
+/** The error to throw for an API answer the caller does not handle. */
+export function apiFailure(path: string, status: number): Error {
+  const message = `API ${path} responded ${status}`;
+  return status === 429 ? new ApiRateLimitedError(message) : new Error(message);
+}
+
+/** Seconds of a `Retry-After` header, or undefined if it is not a positive integer. */
+function retryAfterSeconds(header: string | null): number | undefined {
+  const seconds = Number(header);
+  return Number.isInteger(seconds) && seconds > 0 ? seconds : undefined;
+}
+
+/**
  * Typed API client of the web server (`API_URL`). Failures to reach the API
  * throw `ApiUnavailableError`: a network failure, a read that does not finish
  * within the timeout, or a 502/503/504 to a read. A write that gets a
  * 502/503/504 is returned as it is: the API may have done the work, so the
- * caller decides. A request the caller aborted rethrows the caller's error.
+ * caller decides. A 429 to a read throws `ApiRateLimitedError` with the API's
+ * `Retry-After`; to a write it is returned (the caller may have its own
+ * answer). A request the caller aborted rethrows the caller's error.
  */
 export function apiClient(options: ApiClientOptions = {}): ApiClient {
   const { timeoutMs = API_READ_TIMEOUT_MS, ...clientOptions } = options;
@@ -98,6 +133,13 @@ export function apiClient(options: ApiClientOptions = {}): ApiClient {
       // Writes are returned as they are, whatever the status.
       if (!read) return;
       try {
+        if (response.status === 429) {
+          await response.body?.cancel().catch(() => undefined);
+          throw new ApiRateLimitedError(
+            `${describe(request)} responded 429`,
+            retryAfterSeconds(response.headers.get('retry-after')),
+          );
+        }
         if (UNAVAILABLE_STATUSES.has(response.status)) {
           await response.body?.cancel().catch(() => undefined);
           throw new ApiUnavailableError(

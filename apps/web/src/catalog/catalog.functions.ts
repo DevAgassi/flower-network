@@ -1,5 +1,6 @@
 import type { ApiSchemas } from '@flower/api-client';
-import { apiClient } from '#/lib/api.server';
+import { apiFailure } from '#/lib/api.server';
+import { visitorApi } from '#/lib/visitor-api.server';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { moneyFormatter } from '#/i18n/money.server';
@@ -27,11 +28,7 @@ export type Product = Omit<ApiProduct, 'variants'> & {
   variants: (ApiProduct['variants'][number] & { priceText: string })[];
 };
 
-const api = () => apiClient();
-
-function failed(path: string, status: number): Error {
-  return new Error(`API ${path} responded ${status}`);
-}
+const api = () => visitorApi();
 
 const localeInput = z.object({ locale: z.string().max(35) });
 
@@ -41,7 +38,7 @@ export const getTaxonomies = createServerFn({ method: 'GET' })
     const { data: body, response } = await api().GET('/storefront/taxonomies', {
       params: { query: { locale: data.locale } },
     });
-    if (!body) throw failed('/storefront/taxonomies', response.status);
+    if (!body) throw apiFailure('/storefront/taxonomies', response.status);
     return body.items;
   });
 
@@ -52,7 +49,7 @@ export const getOptionTypes = createServerFn({ method: 'GET' })
       '/storefront/option-types',
       { params: { query: { locale: data.locale } } },
     );
-    if (!body) throw failed('/storefront/option-types', response.status);
+    if (!body) throw apiFailure('/storefront/option-types', response.status);
     return body.items;
   });
 
@@ -81,7 +78,7 @@ export const listProducts = createServerFn({ method: 'GET' })
         },
       },
     });
-    if (!body) throw failed('/storefront/products', response.status);
+    if (!body) throw apiFailure('/storefront/products', response.status);
     const format = await moneyFormatter(data.locale);
     return {
       nextCursor: body.nextCursor,
@@ -106,7 +103,7 @@ export const getProduct = createServerFn({ method: 'GET' })
       },
     );
     if (response.status === 404) return null;
-    if (!body) throw failed('/storefront/products/{slug}', response.status);
+    if (!body) throw apiFailure('/storefront/products/{slug}', response.status);
     const format = await moneyFormatter(data.locale);
     return {
       ...body,
@@ -128,7 +125,7 @@ export const getActiveStores = createServerFn({ method: 'GET' })
     const { data: body, response } = await api().GET('/storefront/locations', {
       params: { query: { locale: data.locale } },
     });
-    if (!body) throw failed('/storefront/locations', response.status);
+    if (!body) throw apiFailure('/storefront/locations', response.status);
     return body.items;
   });
 
@@ -148,10 +145,10 @@ export const getVariantStock = createServerFn({ method: 'GET' })
       }),
     ]);
     if (!availability.data) {
-      throw failed('/availability', availability.response.status);
+      throw apiFailure('/availability', availability.response.status);
     }
     if (!stores.data) {
-      throw failed('/storefront/locations', stores.response.status);
+      throw apiFailure('/storefront/locations', stores.response.status);
     }
     const byStore = new Map(stores.data.items.map((s) => [s.id, s]));
     const rows = availability.data.items[0]?.locations ?? [];

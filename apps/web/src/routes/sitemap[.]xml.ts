@@ -3,11 +3,8 @@ import { pickDefaultLocale } from '@flower/i18n';
 import { categorySplat } from '#/catalog/catalog-paths';
 import { getServerEnv } from '#/env.server';
 import { getNetworkSettings } from '#/i18n/network-settings';
-import {
-  apiClient,
-  isApiUnavailable,
-  RETRY_AFTER_SECONDS,
-} from '#/lib/api.server';
+import { isApiUnavailable, RETRY_AFTER_SECONDS } from '#/lib/api.server';
+import { visitorApi } from '#/lib/visitor-api.server';
 import { buildSitemap, type SitemapPage } from '#/seo/seo';
 
 /**
@@ -16,7 +13,7 @@ import { buildSitemap, type SitemapPage } from '#/seo/seo';
  * paths are the same in every locale, so the base content is read.
  */
 async function sitemapPages(): Promise<SitemapPage[]> {
-  const api = apiClient();
+  const api = visitorApi();
   const { data: trees, response } = await api.GET('/storefront/taxonomies');
   if (!trees)
     throw new Error(`API /storefront/taxonomies responded ${response.status}`);

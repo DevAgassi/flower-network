@@ -21,6 +21,7 @@ import {
   verifyLinkSchema,
 } from './customers.contract.js';
 import { toCustomerDto } from './customers.controller.js';
+import { RateLimit } from '../rate-limit/rate-limit.decorators.js';
 
 const error = (status: HttpStatus, description?: string) =>
   ({ status, description, standardSchema: apiErrorSchema }) as const;
@@ -32,18 +33,16 @@ export class CustomerAuthController {
   constructor(private readonly auth: CustomerAuthService) {}
 
   @Post('link')
+  @RateLimit(['link-send'], 'Also at most 3 links per email in 15 minutes.')
   @Public()
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({
     summary: 'Send a one-time sign-in link to an email',
     description:
-      'Public. Emails a link valid for 15 minutes and for one use; earlier links stay valid. The answer is the same whether the account exists. At most 3 links per email in 15 minutes.',
+      'Public. Emails a link valid for 15 minutes and for one use; earlier links stay valid. The answer is the same whether the account exists.',
   })
   @ApiResponse({ status: HttpStatus.ACCEPTED, description: 'Link queued' })
   @ApiResponse(error(HttpStatus.BAD_REQUEST))
-  @ApiResponse(
-    error(HttpStatus.TOO_MANY_REQUESTS, 'Too many links for this email'),
-  )
   async requestLink(
     @Body({ schema: requestLinkSchema }) body: RequestLinkBody,
   ): Promise<void> {
@@ -51,12 +50,13 @@ export class CustomerAuthController {
   }
 
   @Post('verify')
+  @RateLimit(['write'])
   @Public()
   @ApiOperation({
     summary:
       'Sign in with the link token; the first sign-in creates the account',
     description:
-      'Public. An unknown, used or expired link answers `401`. The token is 256 random bits, so there is no attempt limit.',
+      'Public. An unknown, used or expired link answers `401`. The token is 256 random bits, so there is no attempt limit beyond the general `write` limit.',
   })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -77,6 +77,7 @@ export class CustomerAuthController {
   }
 
   @Post('logout')
+  @RateLimit(['write'])
   @CustomerAuth()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'End the current customer session' })

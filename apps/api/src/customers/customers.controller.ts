@@ -20,6 +20,7 @@ import {
 } from './customers.contract.js';
 import type { CustomerRow } from './customers.schema.js';
 import { CustomersService } from './customers.service.js';
+import { RateLimit } from '../rate-limit/rate-limit.decorators.js';
 
 export function toCustomerDto(row: CustomerRow): CustomerDto {
   return {
@@ -38,6 +39,7 @@ export class CustomersController {
   constructor(private readonly customers: CustomersService) {}
 
   @Get('me')
+  @RateLimit(['read'])
   @CustomerAuth()
   @ApiOperation({ summary: 'The signed-in customer' })
   @ApiResponse({ status: HttpStatus.OK, standardSchema: customerSchema })
@@ -49,6 +51,7 @@ export class CustomersController {
   }
 
   @Patch('me')
+  @RateLimit(['write'])
   @CustomerAuth()
   @ApiOperation({ summary: 'Update name, phone or language' })
   @ApiResponse({ status: HttpStatus.OK, standardSchema: customerSchema })
@@ -65,6 +68,7 @@ export class CustomersController {
   }
 
   @Delete('me')
+  @RateLimit(['write'])
   @CustomerAuth()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({

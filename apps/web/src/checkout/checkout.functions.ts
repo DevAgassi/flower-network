@@ -1,5 +1,6 @@
 import type { ApiSchemas } from '@flower/api-client';
-import { apiClient } from '#/lib/api.server';
+import { apiFailure } from '#/lib/api.server';
+import { visitorApi } from '#/lib/visitor-api.server';
 import { createServerFn } from '@tanstack/react-start';
 import {
   deleteCookie,
@@ -30,7 +31,7 @@ import {
 // cart token stays in its httpOnly cookie; the order token is returned on
 // purpose, it is the status link.
 
-const api = () => apiClient();
+const api = () => visitorApi();
 
 const TOKEN_HEADER = 'X-Cart-Token';
 
@@ -43,10 +44,6 @@ const localeInput = z.object({ locale: z.string().max(35) });
 function contentLocale(locale: string): string {
   const env = getServerEnv();
   return exactLocale(locale, env.LOCALES) ?? env.DEFAULT_LOCALE;
-}
-
-function failed(path: string, status: number): Error {
-  return new Error(`API ${path} responded ${status}`);
 }
 
 function privateResponse(): void {
@@ -115,9 +112,9 @@ export const getShippingOptions = createServerFn({ method: 'GET' })
       return { status: 'no_cart' };
     }
     if (!rates.data) {
-      throw failed('/cart/shipping-rates', rates.response.status);
+      throw apiFailure('/cart/shipping-rates', rates.response.status);
     }
-    if (!cart.data) throw failed('/cart', cart.response.status);
+    if (!cart.data) throw apiFailure('/cart', cart.response.status);
     const format = await moneyFormatter(data.locale);
     const km = new Intl.NumberFormat(contentLocale(data.locale), {
       style: 'unit',
@@ -171,7 +168,7 @@ export const getDeliverySlots = createServerFn({ method: 'GET' })
     if ([404, 409, 400].includes(response.status)) {
       return { status: 'no_cart' };
     }
-    if (!body) throw failed('/cart/delivery-slots', response.status);
+    if (!body) throw apiFailure('/cart/delivery-slots', response.status);
     const { timeZone } = await getNetworkSettings();
     return {
       status: 'ok',
@@ -186,7 +183,7 @@ export const getPaymentMethods = createServerFn({ method: 'GET' }).handler(
   async (): Promise<('online' | 'in_store')[]> => {
     privateResponse();
     const { data, response } = await api().GET('/payments/methods');
-    if (!data) throw failed('/payments/methods', response.status);
+    if (!data) throw apiFailure('/payments/methods', response.status);
     return data.methods;
   },
 );
@@ -223,7 +220,7 @@ export const startPayment = createServerFn({ method: 'POST' })
       if ([400, 404, 409, 502].includes(response.status)) {
         return { ok: false, redirectUrl: null };
       }
-      throw failed('/orders/guest/payments', response.status);
+      throw apiFailure('/orders/guest/payments', response.status);
     }
     return {
       ok: payment.state !== 'failed',
@@ -328,7 +325,7 @@ export const placeOrder = createServerFn({ method: 'POST' })
         message,
       };
     }
-    throw failed('/orders', response.status);
+    throw apiFailure('/orders', response.status);
   });
 
 // -------------------------------------------------------------- guest order
@@ -387,7 +384,7 @@ export const getGuestOrder = createServerFn({ method: 'GET' })
       params: { header: { 'X-Order-Token': data.token } },
     });
     if (response.status === 404 || response.status === 400) return null;
-    if (!order) throw failed('/orders/guest', response.status);
+    if (!order) throw apiFailure('/orders/guest', response.status);
     const awaitingPayment =
       order.paymentMethod === 'online' &&
       order.state === 'placed' &&

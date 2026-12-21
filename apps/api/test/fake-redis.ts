@@ -22,13 +22,24 @@ export class FakeRedis {
     return found;
   }
 
-  /** TTL in seconds, -1 without expiry, -2 for a missing key. */
+  /**
+   * TTL in seconds, -1 without expiry, -2 for a missing key. Rounded to the
+   * nearest second like Redis (`(ms + 500) / 1000`), so code that needs the
+   * exact remaining time must use `pttl`.
+   */
   ttl(key: string): number {
     const found = this.entry(key);
     if (!found) return -2;
     return found.expiresAt === undefined
       ? -1
-      : Math.ceil((found.expiresAt - Date.now()) / 1000);
+      : Math.floor((found.expiresAt - Date.now() + 500) / 1000);
+  }
+
+  /** TTL in milliseconds, -1 without expiry, -2 for a missing key. */
+  pttl(key: string): number {
+    const found = this.entry(key);
+    if (!found) return -2;
+    return found.expiresAt === undefined ? -1 : found.expiresAt - Date.now();
   }
 
   keys(): string[] {
@@ -192,6 +203,10 @@ class FakeMulti {
 
   del(...keys: string[]): this {
     return this.add(() => this.redis.del(...keys));
+  }
+
+  pttl(key: string): this {
+    return this.add(async () => this.redis.pttl(key));
   }
 
   sadd(key: string, ...members: string[]): this {

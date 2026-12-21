@@ -28,6 +28,8 @@ describe('parseEnv', () => {
       REDIS_URL: DEVELOPMENT_REDIS_URL,
       DATABASE_POOL_MAX: 10,
       OUTBOX_RELAY: 'on',
+      RATE_LIMITS: 'on',
+      API_METRICS_PORT: 9465,
       NOTIFICATION_CHANNELS: ['email'],
       SMTP_URL: DEVELOPMENT_SMTP_URL,
       MAIL_FROM: DEVELOPMENT_MAIL_FROM,
@@ -96,6 +98,8 @@ describe('parseEnv', () => {
       REDIS_URL: 'rediss://cache:6380',
       DATABASE_POOL_MAX: 25,
       OUTBOX_RELAY: 'off',
+      RATE_LIMITS: 'on',
+      API_METRICS_PORT: 9465,
       NOTIFICATION_CHANNELS: ['email'],
       SMTP_URL: 'smtp://mail.example.com:587',
       MAIL_FROM: 'Shop <no-reply@example.com>',
@@ -121,6 +125,30 @@ describe('parseEnv', () => {
       S3_FORCE_PATH_STYLE: false,
       S3_PUBLIC_URL: 'https://media.example.com',
     });
+  });
+
+  it('refuses RATE_LIMITS=off in production and accepts it elsewhere', () => {
+    expect(parseEnv({ NODE_ENV: 'test', RATE_LIMITS: 'off' })).toMatchObject({
+      RATE_LIMITS: 'off',
+    });
+    expect(() =>
+      parseEnv({
+        NODE_ENV: 'production',
+        DATABASE_URL: DEVELOPMENT_DATABASE_URL,
+        REDIS_URL: DEVELOPMENT_REDIS_URL,
+        ...PRODUCTION_S3,
+        RATE_LIMITS: 'off',
+      }),
+    ).toThrow(/RATE_LIMITS/);
+  });
+
+  it('refuses an API_METRICS_PORT out of range', () => {
+    expect(() => parseEnv({ NODE_ENV: 'test', API_METRICS_PORT: '0' })).toThrow(
+      /API_METRICS_PORT/,
+    );
+    expect(() =>
+      parseEnv({ NODE_ENV: 'test', API_METRICS_PORT: '70000' }),
+    ).toThrow(/API_METRICS_PORT/);
   });
 
   it('requires DATABASE_URL and REDIS_URL in production', () => {

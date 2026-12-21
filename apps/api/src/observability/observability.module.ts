@@ -13,7 +13,6 @@ import {
   createRegistry,
   HttpMetrics,
   HttpMetricsMiddleware,
-  MetricsController,
   MetricsServer,
   OutboxMetrics,
 } from './metrics.js';
@@ -36,7 +35,6 @@ import { shutdownTracing } from './tracing.js';
         }),
     }),
   ],
-  controllers: [MetricsController],
   providers: [
     { provide: Registry, useFactory: createRegistry },
     HttpMetrics,

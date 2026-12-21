@@ -5,6 +5,7 @@ import { AppModule } from '../app.module.js';
 import { runOrExit, STARTUP_LOG_LEVELS } from '../bootstrap.js';
 import { AppConfigService } from '../config/app-config.module.js';
 import { applyTrustProxy } from '../http/trust-proxy.js';
+import { MetricsServer } from '../observability/metrics.js';
 import { setupApiDocs } from '../openapi/openapi.js';
 
 /** HTTP API. Also runs the outbox relay unless OUTBOX_RELAY=off. */
@@ -25,4 +26,8 @@ await runOrExit(async () => {
     setupApiDocs(app);
   }
   await app.listen(config.get('PORT', { infer: true }));
+  // Metrics on a port that is not published; /metrics is not on PORT.
+  await app
+    .get(MetricsServer)
+    .listen(config.get('API_METRICS_PORT', { infer: true }));
 });

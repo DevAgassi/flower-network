@@ -65,6 +65,7 @@ import {
 } from './orders.contract.js';
 import { orderState } from './orders.schema.js';
 import { type OrderView, OrdersService } from './orders.service.js';
+import { RateLimit } from '../rate-limit/rate-limit.decorators.js';
 
 const error = (status: HttpStatus, description?: string) =>
   ({ status, description, standardSchema: apiErrorSchema }) as const;
@@ -96,6 +97,7 @@ export class OrdersController {
   constructor(private readonly orders: OrdersService) {}
 
   @Post()
+  @RateLimit(['order-create'])
   @Public()
   @UseGuards(OptionalCustomerGuard)
   @ApiHeader({
@@ -156,6 +158,7 @@ export class OrdersController {
 
   // Before `:number`, so `guest` is not read as an order number.
   @Get('guest')
+  @RateLimit(['read'])
   @Public()
   @ApiHeader({
     name: 'X-Order-Token',
@@ -175,6 +178,7 @@ export class OrdersController {
 
   // Before `:number`, so `mine` is not read as an order number.
   @Get('mine')
+  @RateLimit(['read'])
   @CustomerAuth()
   @ApiOperation({
     summary: "The signed-in customer's orders, newest first",

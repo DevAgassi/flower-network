@@ -1,5 +1,6 @@
 import type { ApiSchemas } from '@flower/api-client';
-import { apiClient } from '#/lib/api.server';
+import { apiFailure } from '#/lib/api.server';
+import { visitorApi } from '#/lib/visitor-api.server';
 import { createServerFn } from '@tanstack/react-start';
 import {
   deleteCookie,
@@ -36,16 +37,12 @@ export type {
 } from './cart-logic';
 export type StoreLocation = ApiSchemas['StorefrontLocation'];
 
-const api = () => apiClient();
+const api = () => visitorApi();
 
 const localeInput = z.object({ locale: z.string().max(35) });
 const variantInput = localeInput.extend({ variantId: z.uuid() });
 
 const TOKEN_HEADER = 'X-Cart-Token';
-
-function failed(path: string, status: number): Error {
-  return new Error(`API ${path} responded ${status}`);
-}
 
 function privateResponse(): void {
   setResponseHeader('Cache-Control', 'private, no-store');
@@ -92,7 +89,7 @@ export const getCart = createServerFn({ method: 'GET' })
       dropToken();
       return null;
     }
-    if (!cart) throw failed('/cart', response.status);
+    if (!cart) throw apiFailure('/cart', response.status);
     return view(cart, data.locale);
   });
 
@@ -112,7 +109,7 @@ async function putItem(
     });
   const fresh = async (): Promise<string> => {
     const created = await createCart();
-    if (!('cart' in created)) throw failed('/cart', created.status);
+    if (!('cart' in created)) throw apiFailure('/cart', created.status);
     return created.token;
   };
   let current = await put(getCookie(CART_COOKIE) ?? (await fresh()));
@@ -124,7 +121,7 @@ async function putItem(
   if (cart) return { ok: true, cart: await view(cart, locale) };
   const error = cartWriteError('item', response.status);
   if (error) return { ok: false, error };
-  throw failed('/cart/items/{variantId}', response.status);
+  throw apiFailure('/cart/items/{variantId}', response.status);
 }
 
 export const setCartItem = createServerFn({ method: 'POST' })
@@ -174,7 +171,7 @@ export const removeCartItem = createServerFn({ method: 'POST' })
       dropToken();
       return null;
     }
-    if (!cart) throw failed('/cart/items/{variantId}', response.status);
+    if (!cart) throw apiFailure('/cart/items/{variantId}', response.status);
     return view(cart, data.locale);
   });
 
@@ -195,7 +192,7 @@ export const applyCoupon = createServerFn({ method: 'POST' })
     });
     if (cart) return { ok: true, cart: await view(cart, data.locale) };
     const reason = couponRefusal(response.status, error);
-    if (!reason) throw failed('/cart/coupon', response.status);
+    if (!reason) throw apiFailure('/cart/coupon', response.status);
     if (reason === 'no_cart') dropToken();
     return { ok: false, reason };
   });
@@ -214,7 +211,7 @@ export const removeCoupon = createServerFn({ method: 'POST' })
       dropToken();
       return null;
     }
-    if (!cart) throw failed('/cart/coupon', response.status);
+    if (!cart) throw apiFailure('/cart/coupon', response.status);
     return view(cart, data.locale);
   });
 
@@ -232,7 +229,7 @@ export const setCartLocation = createServerFn({ method: 'POST' })
       if (cart) return { ok: true, cart: await view(cart, data.locale) };
       // 404 means either a gone cart or a store that is not active.
       if (response.status !== 404 && response.status !== 400) {
-        throw failed('/cart/location', response.status);
+        throw apiFailure('/cart/location', response.status);
       }
       const { response: probe } = await api().GET('/cart', {
         params: { header: { [TOKEN_HEADER]: token } },
@@ -247,7 +244,7 @@ export const setCartLocation = createServerFn({ method: 'POST' })
     }
     const error = cartWriteError('location', created.status);
     if (error) return { ok: false, error };
-    throw failed('/cart', created.status);
+    throw apiFailure('/cart', created.status);
   });
 
 /** Active stores with name and address in the page locale. */
@@ -258,6 +255,6 @@ export const getStoreLocations = createServerFn({ method: 'GET' })
     const { data: body, response } = await api().GET('/storefront/locations', {
       params: { query: { locale: data.locale } },
     });
-    if (!body) throw failed('/storefront/locations', response.status);
+    if (!body) throw apiFailure('/storefront/locations', response.status);
     return body.items;
   });

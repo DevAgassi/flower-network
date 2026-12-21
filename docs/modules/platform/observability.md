@@ -15,7 +15,7 @@ Code: [`apps/api/src/observability/`](../../../apps/api/src/observability/) · I
 | ------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | Logs    | The terminal of `pnpm dev` (pretty); stdout JSON in production                                    | `nestjs-pino` (pino 10)                      |
 | Traces  | Jaeger UI http://localhost:16686, service `flower-api`                                            | OpenTelemetry (`@opentelemetry/sdk-trace` 3) |
-| Metrics | Grafana http://localhost:3030 → Flower Network → API overview; raw: http://localhost:3001/metrics | `@prometheus-io/client`                      |
+| Metrics | Grafana http://localhost:3030 → Flower Network → API overview; raw: http://localhost:9465/metrics | `@prometheus-io/client`                      |
 
 ## Logs
 
@@ -73,27 +73,29 @@ The instrumentations patch libraries as they load, so anything imported earlier 
 
 ## Metrics
 
-`GET /metrics` on the API (port `PORT`) and on the worker (port `METRICS_PORT`, default 9464), in the Prometheus text format. Prometheus scrapes both every 15 s ([infra/prometheus/prometheus.yml](../../../infra/prometheus/prometheus.yml)).
+`GET /metrics` on a server of its own, in the Prometheus text format: for the API on `API_METRICS_PORT` (default 9465), for the worker on `METRICS_PORT` (default 9464). The API's `PORT` does not serve it, and the deployment must not publish the metrics ports. Both servers listen on all interfaces (Prometheus runs in another container), so the port must be closed to the internet by the deployment (not published, or firewalled). Prometheus scrapes both every 15 s (the API target is `host.docker.internal:9465`) ([infra/prometheus/prometheus.yml](../../../infra/prometheus/prometheus.yml)).
 
-| Metric                                                                                              | Type      | Labels                                   | Where                             |
-| --------------------------------------------------------------------------------------------------- | --------- | ---------------------------------------- | --------------------------------- |
-| `process_*`, `nodejs_*`                                                                             | various   | —                                        | every process                     |
-| `http_request_duration_seconds`                                                                     | histogram | `method`, `route`, `status`              | API                               |
-| `outbox_messages_published_total`                                                                   | counter   | `topic`                                  | process running the relay         |
-| `outbox_publish_duration_seconds`                                                                   | histogram | `topic`                                  | process running the relay         |
-| `outbox_messages_retried_total`                                                                     | counter   | `topic`                                  | process running the relay         |
-| `outbox_messages_dead_lettered_total`                                                               | counter   | `topic`, `reason`                        | process running the relay         |
-| `outbox_leases_lost_total`                                                                          | counter   | —                                        | process running the relay         |
-| `pos_feed_streams`                                                                                  | gauge     | —                                        | API (open POS feed streams)       |
-| `pos_feed_events_total`                                                                             | counter   | —                                        | API (events sent to streams)      |
-| `fiscal_documents_registrations_total`                                                              | counter   | `provider`, `register`, `kind`, `result` | API and worker (fiscal registrar) |
-| `inventory_ledger_mismatches`                                                                       | gauge     | `check`                                  | only where `OUTBOX_RELAY=on`      |
-| `inventory_ledger_reconciliation_last_completed_timestamp_seconds`                                  | gauge     | —                                        | only where `OUTBOX_RELAY=on`      |
-| `inventory_ledger_reconciliations_total`                                                            | counter   | `result`                                 | process running the relay         |
-| `analytics_view_refreshes_total`                                                                    | counter   | `result`                                 | process running the relay         |
-| `analytics_view_refresh_duration_seconds`                                                           | histogram | `view`                                   | process running the relay         |
-| `analytics_views_last_refresh_timestamp_seconds`                                                    | gauge     | `view`                                   | only where `OUTBOX_RELAY=on`      |
-| `outbox_messages_pending`, `outbox_dead_letters`, `outbox_lag_seconds`, `outbox_messages_in_flight` | gauge     | —                                        | only where `OUTBOX_RELAY=on`      |
+| Metric                                                                                              | Type      | Labels                                   | Where                                       |
+| --------------------------------------------------------------------------------------------------- | --------- | ---------------------------------------- | ------------------------------------------- |
+| `process_*`, `nodejs_*`                                                                             | various   | —                                        | every process                               |
+| `http_request_duration_seconds`                                                                     | histogram | `method`, `route`, `status`              | API                                         |
+| `outbox_messages_published_total`                                                                   | counter   | `topic`                                  | process running the relay                   |
+| `outbox_publish_duration_seconds`                                                                   | histogram | `topic`                                  | process running the relay                   |
+| `outbox_messages_retried_total`                                                                     | counter   | `topic`                                  | process running the relay                   |
+| `outbox_messages_dead_lettered_total`                                                               | counter   | `topic`, `reason`                        | process running the relay                   |
+| `outbox_leases_lost_total`                                                                          | counter   | —                                        | process running the relay                   |
+| `rate_limit_rejections_total`                                                                       | counter   | `group`                                  | API ([Rate limits](rate-limits.md#metrics)) |
+| `rate_limit_failures_total`                                                                         | counter   | —                                        | API                                         |
+| `pos_feed_streams`                                                                                  | gauge     | —                                        | API (open POS feed streams)                 |
+| `pos_feed_events_total`                                                                             | counter   | —                                        | API (events sent to streams)                |
+| `fiscal_documents_registrations_total`                                                              | counter   | `provider`, `register`, `kind`, `result` | API and worker (fiscal registrar)           |
+| `inventory_ledger_mismatches`                                                                       | gauge     | `check`                                  | only where `OUTBOX_RELAY=on`                |
+| `inventory_ledger_reconciliation_last_completed_timestamp_seconds`                                  | gauge     | —                                        | only where `OUTBOX_RELAY=on`                |
+| `inventory_ledger_reconciliations_total`                                                            | counter   | `result`                                 | process running the relay                   |
+| `analytics_view_refreshes_total`                                                                    | counter   | `result`                                 | process running the relay                   |
+| `analytics_view_refresh_duration_seconds`                                                           | histogram | `view`                                   | process running the relay                   |
+| `analytics_views_last_refresh_timestamp_seconds`                                                    | gauge     | `view`                                   | only where `OUTBOX_RELAY=on`                |
+| `outbox_messages_pending`, `outbox_dead_letters`, `outbox_lag_seconds`, `outbox_messages_in_flight` | gauge     | —                                        | only where `OUTBOX_RELAY=on`                |
 
 - `route` is the matched pattern (`/orders/:id`), never the raw URL; unmatched requests are `unmatched`. This keeps the number of series bounded.
 - Outbox counters come from the package's `OutboxEvents` stream; backlog gauges run one `relay.stats()` query per scrape. API instances with `OUTBOX_RELAY=off` do not report the gauges, so the same backlog is not counted twice.

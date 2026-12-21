@@ -12,6 +12,7 @@ import {
   type HealthResponse,
   healthResponseSchema,
 } from './health.contract.js';
+import { NoRateLimit } from '../rate-limit/rate-limit.decorators.js';
 
 /**
  * Liveness and dependency checks. Returns 503 with the same body when any
@@ -28,6 +29,7 @@ export class HealthController {
   ) {}
 
   @Get()
+  @NoRateLimit('Liveness and readiness probes call it all the time')
   @ApiOperation({ summary: 'Liveness and dependency checks' })
   @ApiResponse({
     status: HttpStatus.OK,
