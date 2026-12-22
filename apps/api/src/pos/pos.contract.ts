@@ -380,7 +380,7 @@ export const posPickupsQuerySchema = z.object({
   ...paginationQuery,
   q: z.string().trim().min(1).max(100).optional().meta({
     description:
-      'Matches the order number (prefix), the contact or recipient name (contains) and, with at least 3 digits, the digits of the contact or recipient phone (contains); case-insensitive; omit to list everything',
+      'Matches the order number (prefix), the contact or recipient name (contains) and, for a term written like a phone (digits, spaces, signs) with 3 or more digits, the digits of the contact or recipient phone (contains); case-insensitive; omit to list everything',
   }),
 });
 export type PosPickupsQuery = z.infer<typeof posPickupsQuerySchema>;

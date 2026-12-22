@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, eq, ilike, inArray, or } from 'drizzle-orm';
 import type { Database, Transaction } from '../database/database.module.js';
+import { likePattern } from '../database/like-pattern.js';
+import { phoneContains } from '../database/phone-search.js';
 import { DeliverySlotsService } from './delivery-slots.service.js';
 import {
   type ShipmentMethod,
@@ -251,16 +253,11 @@ export class ShipmentsService {
 
   /**
    * Ids of the orders whose pickup shipment at the store has a recipient
-   * matching the search (POS-05): `namePattern` is an `ilike` pattern for the
-   * name, `phoneDigits` (when given) is contained in the digits of the phone.
+   * matching `q` (POS-05): a part of the name or of the phone (`phoneContains`).
    */
   async pickupOrderIdsByRecipient(
     db: Database | Transaction,
-    input: {
-      locationId: string;
-      namePattern: string;
-      phoneDigits?: string;
-    },
+    input: { locationId: string; q: string },
   ): Promise<string[]> {
     const rows = await db
       .select({ orderId: shipments.orderId })
@@ -270,10 +267,8 @@ export class ShipmentsService {
           eq(shipments.locationId, input.locationId),
           eq(shipments.method, 'pickup'),
           or(
-            sql`${shipments.recipientName} ilike ${input.namePattern}`,
-            input.phoneDigits
-              ? sql`regexp_replace(${shipments.recipientPhone}, '\\D', '', 'g') like ${`%${input.phoneDigits}%`}`
-              : undefined,
+            ilike(shipments.recipientName, likePattern(input.q)),
+            phoneContains(shipments.recipientPhone, input.q),
           ),
         ),
       );

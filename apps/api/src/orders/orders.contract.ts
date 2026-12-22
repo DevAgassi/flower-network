@@ -340,6 +340,10 @@ export const staffOrderSchema = z
       description:
         'The buyer; null for a counter sale (channel `pos`): a walk-in customer is anonymous',
     }),
+    customerId: z.uuid().nullable().meta({
+      description:
+        'The customer account the order was placed from; null for a guest order, a counter sale and after the account was deleted',
+    }),
     shipment: staffShipmentSchema,
     items: z.array(staffOrderItemSchema),
   })
@@ -398,8 +402,13 @@ export type CustomerOrdersQuery = z.infer<typeof customerOrdersQuerySchema>;
 
 export const listOrdersQuerySchema = z.object({
   ...paginationQuery,
+  q: z.string().trim().min(1).max(100).optional().meta({
+    description:
+      "A part of the order number, the buyer's name or email (case-insensitive) or, for a term of 3 or more digits without letters, of the buyer's phone",
+  }),
   locationId: z.uuid().optional(),
   state: orderStateSchema.optional(),
+  channel: orderChannelSchema.optional(),
   customerId: z.uuid().optional().meta({
     description:
       'Only orders of this customer account: placed while signed in, and guest orders with its email',

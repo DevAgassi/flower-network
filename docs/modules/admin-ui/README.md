@@ -40,6 +40,8 @@ sequenceDiagram
 - A write-off line has a reason and an optional pinned batch (loaded from the location's open batches). The assembly kit picker asks `GET /products` for `kitType=stocked`, and the draft shows the API's "Components needed" preview.
 - `stockFailure` keeps `insufficient_batch_stock` shortages next to `insufficient_stock`. A batch shortage is named by the line with the same `batchId`, with the batch date taken from the loaded batches when known. For an assembly, short variants are components and are named from the components preview.
 
+- Orders (ADM-08): `/orders` lists and searches, `/orders/$number` shows one order with its payments, refunds, returns and history. [`orders/actions.ts`](../../../apps/admin/src/orders/actions.ts) suggests the next step from the state, the shipment method and the payment; the API decides, and a `409` reloads the page with the reason. The counter queue sends its steps through the same server function (`transitionOrder`). Every order number in the admin is an [`OrderLink`](../../../apps/admin/src/components/order-link.tsx).
+
 ## Guides
 
 - [Sign in and out](guides/sign-in.md): all staff roles.
@@ -58,6 +60,7 @@ sequenceDiagram
 - [Write off goods](../inventory/guides/write-offs.md): florist, admin and owner.
 - [Assemble bouquets](../inventory/guides/assemblies.md): florist, admin and owner.
 - [Manage promotions and coupon codes](../pricing/guides/promotions.md): owner and admin.
+- [Find and follow an order](../orders/guides/orders-screen.md): owner, admin and florist.
 - [Find a customer](../customers/guides/customers-screen.md): owner and admin.
 
 ## Journal

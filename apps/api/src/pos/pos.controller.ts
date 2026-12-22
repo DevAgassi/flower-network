@@ -292,7 +292,7 @@ export class PosController {
     required: false,
     type: String,
     description:
-      'Order number prefix, name, or phone digits (3+); case-insensitive; omit to list everything',
+      'Order number prefix, name, or 3 or more digits of a phone, without letters; case-insensitive; omit to list everything',
   })
   @ApiQuery(CURSOR_QUERY[0])
   @ApiQuery(CURSOR_QUERY[1])

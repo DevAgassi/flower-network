@@ -466,6 +466,16 @@ describe('Staff read of customers (e2e)', () => {
       expect(numbersOf(body)).toEqual([accountOrder, guestOrder].sort());
       expect(numbersOf(body)).not.toContain(strangerOrder);
 
+      // The order names the account it was placed from; a guest order none (ADM-08).
+      const placed = await asStaff(ownerToken)
+        .get(`/orders/${accountOrder}`)
+        .expect(200);
+      expect(placed.body.customerId).toBe(id);
+      const guest = await asStaff(ownerToken)
+        .get(`/orders/${guestOrder}`)
+        .expect(200);
+      expect(guest.body.customerId).toBeNull();
+
       // The same set the customer sees.
       const mine = await http()
         .get('/orders/mine')

@@ -1,5 +1,7 @@
+import type { ReactNode } from 'react';
 import { useFormatMoney } from '@flower/i18n/react';
 import { useFormatter, useTranslations } from 'use-intl';
+import { OrderLink } from '#/components/order-link';
 import {
   Table,
   TableBody,
@@ -30,8 +32,8 @@ export function ReturnView({ ret, locationName }: ReturnViewProps) {
     format.dateTime(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' });
   const showCosts = ret.totalCost !== null;
 
-  const fields: [string, string][] = [
-    [t('order'), ret.orderNumber],
+  const fields: [string, ReactNode][] = [
+    [t('order'), <OrderLink key="order" number={ret.orderNumber} />],
     [t('location'), locationName],
     [form('reason'), reasons(ret.reason)],
     [form('note'), ret.note ?? '—'],

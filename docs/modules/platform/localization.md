@@ -148,7 +148,7 @@ Public endpoints take the content locale as a `locale` query parameter, not `Acc
 
 - Changing `defaultLocale` in [settings](settings.md) moves no text: the base columns stay as they are, in whatever language they were written.
 - Not translated yet: the cart (it holds ids only), order snapshots (they keep the base name), notifications and search. Those features decide it.
-- No admin screen edits translations yet; proposed follow-up ADM-08.
+- No admin screen edits translations yet.
 
 Seed data: [Seed data](seed-data.md#what-is-generated).
 
@@ -168,7 +168,7 @@ Add strings (developer):
 
 ## Not done yet
 
-- Admin screens for content translations (proposed ADM-08); translated cart, orders, notifications and search.
+- Admin screens for content translations; translated cart, orders, notifications and search.
 - Customer locale: IAM-03.
 - The API returns error codes, not texts; frontends translate them. Documents in `docs/` stay English.
 

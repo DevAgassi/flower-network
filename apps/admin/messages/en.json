@@ -36,6 +36,7 @@
     "stockTransfers": "Transfers",
     "stockCounts": "Stock counts",
     "writeOffs": "Write-offs",
+    "orders": "Orders",
     "returns": "Returns",
     "refunds": "Refunds",
     "customers": "Customers",
@@ -79,6 +80,7 @@
       "stockTransfers": "Move goods between locations and review shortfalls.",
       "stockCounts": "Count the shelf and bring the stock back in line.",
       "writeOffs": "Take wilted, damaged or lost pieces off stock with a reason.",
+      "orders": "Every order of your stores: find one, see its history, move it on or cancel it.",
       "returns": "Goods that come back from an order: record them, then put them on the shelf or write them off.",
       "refunds": "Money sent back to customers: refunds of returns, cancelled orders, double payments and complaints.",
       "customers": "Storefront customer accounts: find a customer and see their orders.",
@@ -780,6 +782,157 @@
         "copyFailed": "Could not copy. Select the codes and copy them by hand.",
         "downloadCsv": "Download CSV"
       }
+    }
+  },
+  "orders": {
+    "title": "Orders",
+    "search": "Search by number, name, email or phone",
+    "empty": "There are no orders yet.",
+    "emptyFiltered": "No orders match the filters.",
+    "loadFailed": "Could not load the orders.",
+    "filters": {
+      "store": "Store",
+      "anyStore": "Any store",
+      "state": "State",
+      "anyState": "Any state",
+      "channel": "Channel",
+      "anyChannel": "Any channel",
+      "clear": "Clear filters"
+    },
+    "columns": {
+      "number": "Order",
+      "placedAt": "Placed",
+      "store": "Store",
+      "buyer": "Buyer",
+      "channel": "Channel",
+      "state": "State",
+      "payment": "Payment",
+      "total": "Total"
+    },
+    "actions": {
+      "confirm": "Confirm",
+      "start_assembly": "Start assembly",
+      "mark_ready": "Ready for pickup",
+      "dispatch": "Hand to courier",
+      "complete": "Complete"
+    },
+    "hints": {
+      "awaitingPayment": "The order waits for the online payment. It is confirmed by itself once paid.",
+      "payAtCounter": "The order is ready and not paid yet: take the payment and hand it over at the counter.",
+      "notPaid": "The order holds no payment, so it cannot be completed. Check its refunds."
+    },
+    "errors": {
+      "stale": "The order has changed meanwhile, so the step was not done. Below is its current state.",
+      "paymentRequired": "The order is not paid, so it cannot be completed. Below is its current state.",
+      "insufficientStock": "The store does not hold enough stock for this order, so the step was not done. Check the stock of its lines.",
+      "failed": "The server did not answer, so the step may or may not be done. Check the state below before trying again."
+    },
+    "detail": {
+      "title": "Order {number}",
+      "working": "Working...",
+      "cancel": "Cancel order",
+      "cancelTitle": "Cancel order {number}?",
+      "cancelDescription": "The goods go back on sale. This cannot be undone.",
+      "cancelPaidDescription": "The goods go back on sale. This cannot be undone. The money is not returned by itself: make a refund after cancelling.",
+      "owesMoney": "This order is closed, but the payment has not gone back in full. A refund is due.",
+      "openCounter": "Open the counter",
+      "newReturn": "New return",
+      "newRefund": "New refund"
+    },
+    "view": {
+      "state": "State",
+      "payment": "Payment",
+      "paymentMethod": "Payment method",
+      "paymentMethods": {
+        "online": "Online",
+        "in_store": "In the store"
+      },
+      "placedAt": "Placed",
+      "payBefore": "Pay before",
+      "store": "Store",
+      "channel": "Channel",
+      "buyer": "Buyer",
+      "phone": "Phone",
+      "email": "Email",
+      "account": "Customer account",
+      "openAccount": "Open the account",
+      "findAccount": "Find by email",
+      "delivery": "Delivery",
+      "method": "Method",
+      "methods": {
+        "pickup": "Pickup",
+        "courier": "Courier"
+      },
+      "shipmentState": "Delivery state",
+      "address": "Address",
+      "slot": "Delivery time",
+      "pickupUntil": "Pickup until",
+      "recipient": "Recipient",
+      "anonymous": "Anonymous",
+      "anonymousHint": "Do not tell the recipient who sent the order.",
+      "card": "Card message",
+      "lines": "Lines",
+      "columns": {
+        "product": "Product",
+        "sku": "SKU",
+        "qty": "Quantity",
+        "price": "Price",
+        "discount": "Discount",
+        "total": "Total",
+        "cost": "Cost"
+      },
+      "goods": "Goods",
+      "total": "Total",
+      "paid": "Paid",
+      "refunded": "Refunded"
+    },
+    "money": {
+      "payments": "Payments",
+      "noPayments": "No payments yet.",
+      "refunds": "Refunds",
+      "method": "Method",
+      "state": "State",
+      "amount": "Amount",
+      "refunded": "Refunded",
+      "number": "Number",
+      "createdAt": "Created",
+      "reason": "Reason"
+    },
+    "returns": {
+      "title": "Returns",
+      "number": "Number",
+      "reason": "Reason",
+      "state": "State",
+      "refundDue": "Refund due"
+    },
+    "history": {
+      "title": "History",
+      "when": "When",
+      "what": "What",
+      "change": "State",
+      "who": "Who",
+      "system": "System",
+      "entities": {
+        "order": "Order",
+        "order_payment": "Payment of the order",
+        "payment": "Payment attempt",
+        "shipment": "Delivery",
+        "return": "Return",
+        "refund": "Refund"
+      }
+    },
+    "shipmentStates": {
+      "pending": "Not ready",
+      "ready": "Ready for pickup",
+      "shipped": "With courier",
+      "delivered": "Handed over",
+      "cancelled": "Cancelled",
+      "returned": "Returned"
+    },
+    "paymentRecordStates": {
+      "pending": "Pending",
+      "completed": "Completed",
+      "failed": "Failed"
     }
   },
   "customers": {

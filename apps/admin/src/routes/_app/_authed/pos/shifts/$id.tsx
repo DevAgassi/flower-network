@@ -5,6 +5,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useFormatMoney } from '@flower/i18n/react';
 import { useFormatter, useTranslations } from 'use-intl';
+import { OrderLink } from '#/components/order-link';
 import { CloseShiftForm } from '#/components/shifts/close-shift-form';
 import { ShiftReport } from '#/components/shifts/shift-report';
 import { Badge } from '#/components/ui/badge';
@@ -180,7 +181,11 @@ function ShiftDetail() {
                     </TableCell>
                     <TableCell>{operation.reason ?? ''}</TableCell>
                     {/* No admin order page exists yet: the number is plain text. */}
-                    <TableCell>{operation.orderNumber ?? ''}</TableCell>
+                    <TableCell>
+                      {operation.orderNumber && (
+                        <OrderLink number={operation.orderNumber} />
+                      )}
+                    </TableCell>
                     <TableCell>{operation.user.name}</TableCell>
                   </TableRow>
                 ))}

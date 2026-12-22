@@ -1904,7 +1904,7 @@ export interface paths {
         };
         /**
          * Customer accounts, newest first
-         * @description Cursor page; `q` searches the email, the name and, from 3 digits, the phone.
+         * @description Cursor page; `q` searches the email, the name or, from 3 digits without letters, the phone.
          */
         get: operations["CustomersStaff_list"];
         put?: never;
@@ -4663,6 +4663,8 @@ export interface components {
             /** Format: date-time */
             placedAt: string;
         };
+        /** @enum {string} */
+        OrderChannel: "online" | "pos";
         OrderPage: {
             items: components["schemas"]["OrderSummary"][];
             /**
@@ -4688,8 +4690,6 @@ export interface components {
             /** Format: date-time */
             placedAt: string;
         };
-        /** @enum {string} */
-        OrderChannel: "online" | "pos";
         StaffOrder: {
             /** @example R123456789 */
             number: string;
@@ -4728,6 +4728,11 @@ export interface components {
             channel: components["schemas"]["OrderChannel"];
             /** @description The buyer; null for a counter sale (channel `pos`): a walk-in customer is anonymous */
             contact: components["schemas"]["OrderContact"] | null;
+            /**
+             * Format: uuid
+             * @description The customer account the order was placed from; null for a guest order, a counter sale and after the account was deleted
+             */
+            customerId: string | null;
             shipment: components["schemas"]["StaffShipment"];
             items: components["schemas"]["StaffOrderItem"][];
         };
@@ -5533,6 +5538,11 @@ export interface components {
             channel: components["schemas"]["OrderChannel"];
             /** @description The buyer; null for a counter sale (channel `pos`): a walk-in customer is anonymous */
             contact: components["schemas"]["OrderContact"] | null;
+            /**
+             * Format: uuid
+             * @description The customer account the order was placed from; null for a guest order, a counter sale and after the account was deleted
+             */
+            customerId: string | null;
             shipment: components["schemas"]["StaffShipment"];
             items: components["schemas"]["StaffOrderItem"][];
             payment: components["schemas"]["StaffPayment"];
@@ -12278,10 +12288,14 @@ export interface operations {
                 limit?: number;
                 /** @description `nextCursor` of the previous page */
                 cursor?: string;
+                /** @description Search, 1–100 characters: a part of the order number, the buyer's name or email (case-insensitive) or, for a term of 3 or more digits without letters, of the buyer's phone (spaces and signs ignored) */
+                q?: string;
                 /** @description Only orders of this store */
                 locationId?: string;
                 /** @description Only orders in this state */
                 state?: "placed" | "confirmed" | "assembling" | "ready_for_pickup" | "in_delivery" | "completed" | "cancelled" | "pickup_expired" | "returned";
+                /** @description Only orders of this channel: `online` (the website) or `pos` (counter sales) */
+                channel?: "online" | "pos";
                 /** @description Only orders of this customer account: placed while signed in, and guest orders with its email */
                 customerId?: string;
                 /** @description `true`: only orders that still owe the customer money (cancelled or expired and not refunded in full, or paid above their total) */
@@ -13500,7 +13514,7 @@ export interface operations {
                 limit?: number;
                 /** @description `nextCursor` of the previous page */
                 cursor?: string;
-                /** @description Part of the email or the name; with 3 or more digits also the phone digits */
+                /** @description Part of the email or the name, or 3 or more digits of the phone, without letters */
                 q?: string;
             };
             header?: never;
@@ -14476,7 +14490,7 @@ export interface operations {
                 limit?: number;
                 /** @description `nextCursor` of the previous page */
                 cursor?: string;
-                /** @description Order number prefix, name, or phone digits (3+); case-insensitive; omit to list everything */
+                /** @description Order number prefix, name, or 3 or more digits of a phone, without letters; case-insensitive; omit to list everything */
                 q?: string;
             };
             header?: never;

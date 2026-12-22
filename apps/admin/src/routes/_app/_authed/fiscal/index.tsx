@@ -5,6 +5,7 @@ import { useFormatMoney } from '@flower/i18n/react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { z } from 'zod';
 import { FiscalStateBadge } from '#/components/fiscal-state-badge';
+import { OrderLink } from '#/components/order-link';
 import { Button } from '#/components/ui/button';
 import { Label } from '#/components/ui/label';
 import {
@@ -313,7 +314,11 @@ function FiscalList() {
                   )}
                   <TableCell>{registers(document.register)}</TableCell>
                   <TableCell>{kinds(document.kind)}</TableCell>
-                  <TableCell>{document.orderNumber ?? ''}</TableCell>
+                  <TableCell>
+                    {document.orderNumber && (
+                      <OrderLink number={document.orderNumber} />
+                    )}
+                  </TableCell>
                   <TableCell>
                     {document.method ? methods(document.method) : ''}
                   </TableCell>

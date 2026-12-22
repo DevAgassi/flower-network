@@ -49,8 +49,9 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         <FormError error={error} />
         <AlertDialogFooter>
+          {/* Not "Cancel": next to "Cancel order" it reads as the action itself. */}
           <AlertDialogCancel disabled={pending}>
-            {common('cancel')}
+            {common('back')}
           </AlertDialogCancel>
           <Button
             variant={destructive ? 'destructive' : 'default'}

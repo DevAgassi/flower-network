@@ -79,7 +79,7 @@ Tag `pos`, permission `pos:sell`, `401` without a session. Money fields are stri
 
 `PosPickup`: `number`, `contactName`, `contactPhone`, `recipientName`, `recipientPhone` (null without a recipient), `isAnonymous`, `paymentMethod`, `paymentState`, `total`, `outstanding`, `itemCount` (the number of order lines), `pickupExpiresAt`, `placedAt`.
 
-`q` matches, case-insensitive: the order number (prefix), the contact or recipient name (contains) and, when it has at least 3 digits, the digits of the contact or recipient phone (contains). `%` and `_` are literal.
+`q` matches, case-insensitive: the order number (prefix), the contact or recipient name (contains) and, when it is written like a phone (no letters, at least 3 digits), the digits of the contact or recipient phone (contains). `%` and `_` are literal.
 
 [`OrdersService.readyPickups`](../../../apps/api/src/orders/orders.service.ts) reads the page. The recipient lives in `shipments` (module `fulfillment`), so the name and phone come through `ShipmentsService.recipientsForOrders`, and the search by recipient through `ShipmentsService.pickupOrderIdsByRecipient`, not by a join.
 

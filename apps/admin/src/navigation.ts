@@ -6,6 +6,7 @@ import {
   Boxes,
   ChartColumn,
   ClipboardCheck,
+  ClipboardList,
   Contact,
   Flower2,
   FolderTree,
@@ -34,6 +35,7 @@ export interface NavItem {
     | '/analytics'
     | '/pos'
     | '/pos/shifts'
+    | '/orders'
     | '/fiscal'
     | '/products'
     | '/taxonomies'
@@ -59,6 +61,7 @@ export interface NavItem {
     | 'analytics'
     | 'pos'
     | 'posShifts'
+    | 'orders'
     | 'fiscal'
     | 'products'
     | 'categories'
@@ -83,6 +86,7 @@ export interface NavItem {
     | 'descriptions.analytics'
     | 'descriptions.pos'
     | 'descriptions.posShifts'
+    | 'descriptions.orders'
     | 'descriptions.fiscal'
     | 'descriptions.products'
     | 'descriptions.categories'
@@ -137,6 +141,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: Vault,
     permission: 'pos:shifts',
     guide: 'modules/pos/guides/cash-shifts',
+  },
+  {
+    to: '/orders',
+    labelKey: 'orders',
+    descriptionKey: 'descriptions.orders',
+    icon: ClipboardList,
+    permission: 'orders:read',
+    guide: 'modules/orders/guides/orders-screen',
   },
   {
     to: '/fiscal',
