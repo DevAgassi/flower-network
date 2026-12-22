@@ -69,6 +69,19 @@ describe('Seed generator (e2e)', () => {
     expect(first.kits.madeToOrder).toBeGreaterThan(0);
   });
 
+  it('fills the address books of the customers with a profile (IAM-06)', async () => {
+    const { rows } = await db.execute<{ name: string | null; n: string }>(sql`
+      select c.name, count(a.id) as n
+      from customers c left join customer_addresses a on a.customer_id = c.id
+      group by c.id, c.name
+    `);
+    expect(rows).toHaveLength(3);
+    for (const { name, n } of rows) {
+      if (name === null) expect(Number(n)).toBe(0);
+      else expect(Number(n)).toBeGreaterThan(0);
+    }
+  });
+
   it('simulates receipts, transfers, write-offs and counts', () => {
     expect(first.receipts.posted).toBeGreaterThan(0);
     expect(first.transfers.closed).toBeGreaterThan(0);
@@ -472,6 +485,17 @@ describe('Seed generator (e2e)', () => {
             where reason = 'return' and state <> 'failed' limit 1)
         `),
       ).toContain('return_refunds_within_returned_value');
+    });
+
+    it('an address book over its limit (IAM-06)', async () => {
+      expect(
+        await violatedBy(sql`
+          insert into customer_recipients (id, customer_id, name, phone)
+          select gen_random_uuid(), (select id from customers limit 1),
+            'Recipient ' || n, '+380 50 000 00 00'
+          from generate_series(1, 21) n
+        `),
+      ).toContain('address_book_within_limit');
     });
 
     it('a return whose refund value does not add up', async () => {

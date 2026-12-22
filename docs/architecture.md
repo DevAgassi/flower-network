@@ -88,7 +88,7 @@ Each module is a folder in `apps/api/src/` with its docs in `docs/modules/<modul
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `platform`      | outbox, logging, configuration, health checks ([docs](modules/platform/README.md))                                                                                                            |
 | `identity`      | staff users, authentication, roles, staff-to-location links ([docs](modules/identity/README.md))                                                                                              |
-| `customers`     | customer accounts and sign-in, guest orders ([docs](modules/customers/README.md))                                                                                                             |
+| `customers`     | customer accounts and sign-in, address book, guest orders ([docs](modules/customers/README.md))                                                                                               |
 | `locations`     | stores and warehouses, coordinates, opening hours ([docs](modules/locations/README.md))                                                                                                       |
 | `catalog`       | products, variants, taxons, prices, media, bouquet composition ([docs](modules/catalog/README.md))                                                                                            |
 | `procurement`   | suppliers, goods receipts, cost ([docs](modules/procurement/README.md))                                                                                                                       |
@@ -103,7 +103,7 @@ Each module is a folder in `apps/api/src/` with its docs in `docs/modules/<modul
 | `fiscal`        | software cash register (PRRO): `FiscalProvider` (stub and Checkbox), fiscal documents of the counter and the online register registered in order per queue ([docs](modules/fiscal/README.md)) |
 | `analytics`     | materialized views, rollup tables, owner dashboard. ANL-01 to ANL-03 built ([docs](modules/analytics/README.md))                                                                              |
 
-Supporting folders in `apps/api/src/` that are not business modules: `settings` ([docs](modules/platform/settings.md)), `i18n` ([docs](modules/platform/localization.md)), `state-changes` (history of order, payment, shipment and return transitions), `storage` (S3), `storefront` ([docs](modules/storefront/README.md)), `observability`, `openapi`, `health`, `database`, `outbox`, `redis` and `config`. Returns ([Returns](modules/orders/returns.md)) and refunds ([Refunds](modules/payments/refunds.md)) are built; customer addresses are planned in IAM-06 ([#184](https://github.com/DevAgassi/flower-network/issues/184)).
+Supporting folders in `apps/api/src/` that are not business modules: `settings` ([docs](modules/platform/settings.md)), `i18n` ([docs](modules/platform/localization.md)), `state-changes` (history of order, payment, shipment and return transitions), `storage` (S3), `storefront` ([docs](modules/storefront/README.md)), `observability`, `openapi`, `health`, `database`, `outbox`, `redis` and `config`. Returns ([Returns](modules/orders/returns.md)) and refunds ([Refunds](modules/payments/refunds.md)) are built.
 
 ## Analytics
 

@@ -84,6 +84,7 @@ STF-03. Code: [`cart/`](../../../apps/web/src/cart/), [`checkout/`](../../../app
 ### Checkout
 
 - The form takes the contact (name, phone, optional email), pickup or courier, and for a courier the address and a pin on a Leaflet map. Tiles come from `MAP_TILE_URL` ([configuration](../platform/configuration.md#variables)). There is no geocoding: the customer types the address and places the pin.
+- **Address book** (IAM-06, [Customers](../customers/README.md#address-book)). A signed-in customer can pick a saved address (fills the text and moves the pin) and a saved recipient (fills name and phone); nothing is picked for them. The chosen entry is derived from the fields (`findSavedAddress`, `findSavedRecipient`), so any edit makes it a new one. **Save to my account** stores the typed address or recipient at once, apart from placing the order, so a failed save never fails an order.
 - Shipping options are re-read from the API when the pin moves, debounced 300 ms; a latest-request guard drops answers of older requests.
 - Delivery slots are grouped by day in the network time zone. Distance, money and slot texts are formatted on the server (same CLDR reason as prices).
 - Optional recipient (name, phone), card message and the anonymous flag ([Shipments](../fulfillment/shipments.md)).
@@ -102,7 +103,7 @@ IAM-03 ([#67](https://github.com/DevAgassi/flower-network/issues/67)). Optional:
 - The customer token lives in the httpOnly cookie `flower_customer`: `SameSite=Lax`, `Path=/`, 30 days, `Secure` on https ([`customer-cookie.ts`](../../../apps/web/src/account/customer-cookie.ts)). Only server functions ([`account.functions.ts`](../../../apps/web/src/account/account.functions.ts)) and the server-only helper [`customer-session.server.ts`](../../../apps/web/src/account/customer-session.server.ts) read it and send it as `X-Customer-Token`. A `401` clears it; `signOut` always clears it, even when the API call fails.
 - `/{locale}/account/sign-in`: email, then "check your email" (the link is valid 15 minutes) with "send again". A `redirect` param is accepted only as a same-site relative path (`safeRedirectPath`) and goes to the API as `returnTo`.
 - `/{locale}/account/sign-in/confirm#<token>` (file `sign-in_.confirm.tsx`; the underscore keeps it from nesting in the sign-in page): reads the token from the fragment after mount and removes it from the address bar (`history.replaceState`). It signs in only when the visitor presses the button (mail scanners open links), then goes to the sanitized `returnTo` or the account. An invalid or used link shows a message and a link to request a new one; a visitor who is already signed in goes on to the account. `noindex`.
-- `/{locale}/account`: profile (name, phone, language), the orders with links to `/{locale}/orders/{token}` and "load more", sign out, and delete account with a confirmation.
+- `/{locale}/account`: profile (name, phone, language), saved addresses and recipients with add, edit and delete ([`address-book.tsx`](../../../apps/web/src/account/address-book.tsx), [`address-book.functions.ts`](../../../apps/web/src/account/address-book.functions.ts); the address form uses the map of the checkout, which starts at a store of the network), the orders with links to `/{locale}/orders/{token}` and "load more", sign out, and delete account with a confirmation. Both this page and checkout use `staleReloadMode: 'blocking'`: they start their fields from loader data, so a return by a link must never render the data of the last visit ([journal](journal.md)).
 - The header link ("Sign in" or "Account") is fetched on the client after hydration (`useCustomerQuery`), so catalog pages stay cacheable, like the cart badge.
 - Checkout prefills the initial form state (name, phone, email) from the profile and places the order with the token, sent by the server function.
 - Account pages are `noindex`; the server functions answer `Cache-Control: private, no-store`. Texts in `en` and `uk`. Functional UI only.
@@ -144,7 +145,7 @@ STF-04. Code: [`lib/api.server.ts`](../../../apps/web/src/lib/api.server.ts), [`
 - No remembered "my store" (cookie or account), no geolocation or nearest store.
 - No availability on listing cards, no facet counts per store, no sorting by availability.
 - "{count} left" has no plural forms in the `en` and `uk` catalogs.
-- No geocoding or address search at checkout, and no saved addresses or recipients (not even for a signed-in customer).
+- No geocoding or address search, at checkout or in the address book.
 - Add to cart can lose an increment on two quick clicks (no atomic increment endpoint).
 - The `409` mapping depends on the API's message text: the API returns no error codes, so a reworded message degrades to `unknown`.
 - Sorting other than newest first; a manual order of products in a taxon and its admin screen; a price range filter.

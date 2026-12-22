@@ -154,6 +154,31 @@ function phone(value: string): FieldError | undefined {
   return PHONE_PATTERN.test(trimmed) ? undefined : 'invalid';
 }
 
+/** A delivery address needs its text and its point on the map (also in the address book, IAM-06). */
+export function validateAddress(entry: {
+  address: string;
+  point: CheckoutForm['point'];
+}): Partial<Record<'address' | 'point', FieldError>> {
+  const address = text(entry.address, MAX_ADDRESS);
+  return {
+    ...(address ? { address } : {}),
+    ...(entry.point ? {} : { point: 'required' as const }),
+  };
+}
+
+/** A recipient needs a name and a phone (also in the address book, IAM-06). */
+export function validateRecipient(entry: {
+  name: string;
+  phone: string;
+}): Partial<Record<'name' | 'phone', FieldError>> {
+  const nameError = text(entry.name, MAX_NAME);
+  const phoneError = phone(entry.phone);
+  return {
+    ...(nameError ? { name: nameError } : {}),
+    ...(phoneError ? { phone: phoneError } : {}),
+  };
+}
+
 /** Field -> error code for everything the form can already see is wrong; the API stays the judge. */
 export function validateCheckout(
   form: CheckoutForm,
@@ -173,13 +198,16 @@ export function validateCheckout(
   }
   if (form.paymentOptions.length === 0) errors.payment = 'required';
   if (form.method === 'courier') {
-    set('address', text(form.address, MAX_ADDRESS));
-    if (!form.point) errors.point = 'required';
+    Object.assign(errors, validateAddress(form));
     if (form.slotsRequired && !form.slotStart) errors.slot = 'required';
   }
   if (form.hasRecipient) {
-    set('recipientName', text(form.recipientName, MAX_NAME));
-    set('recipientPhone', phone(form.recipientPhone));
+    const recipient = validateRecipient({
+      name: form.recipientName,
+      phone: form.recipientPhone,
+    });
+    set('recipientName', recipient.name);
+    set('recipientPhone', recipient.phone);
   }
   if (form.cardMessage.length > MAX_CARD_MESSAGE) {
     errors.cardMessage = 'too_long';

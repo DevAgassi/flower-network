@@ -6,6 +6,7 @@ import { customers } from '../customers/customers.schema.js';
 import { generatePassword } from '../identity/password.js';
 import { settings } from '../settings/settings.schema.js';
 import { backdateMasterData, backdateStockRows } from './backdate.js';
+import { createAddressBooks } from './master-address-books.js';
 import { createMasterData } from './master-data.js';
 import { PROFILES, type ProfileName } from './profiles.js';
 import { Random } from './random.js';
@@ -112,6 +113,12 @@ export async function runSeed(
     `Master data: ${master.warehouses.length + master.stores.length} locations, ${master.variants.length} stockable variants, ${master.kits} kits`,
   );
   await createCustomers(db, profile.customers, today);
+  const saved = await createAddressBooks(
+    services,
+    db,
+    random.fork('address-books'),
+  );
+  logger.log(`${saved} saved addresses and recipients`);
   await backdateMasterData(
     db,
     localTime(timeZone, addDays(today, -days - 1), 10),

@@ -6,6 +6,7 @@ import { CatalogService } from '../catalog/catalog.service.js';
 import { ProductMediaService } from '../catalog/media.service.js';
 import { OptionTypeService } from '../catalog/option-types.service.js';
 import { TaxonomyService } from '../catalog/taxonomy.service.js';
+import { AddressBookService } from '../customers/address-book.service.js';
 import { DeliverySlotsService } from '../fulfillment/delivery-slots.service.js';
 import { DeliveryZonesService } from '../fulfillment/delivery-zones.service.js';
 import { FiscalDocuments } from '../fiscal/fiscal-documents.service.js';
@@ -33,6 +34,7 @@ import { SuppliersService } from '../procurement/suppliers.service.js';
 
 /** The services the seed writes through: the same ones the HTTP layer calls. */
 export interface SeedServices {
+  addressBook: AddressBookService;
   locations: LocationsService;
   deliveryZones: DeliveryZonesService;
   deliverySlots: DeliverySlotsService;
@@ -71,6 +73,7 @@ export function resolveServices(app: INestApplicationContext): SeedServices {
   const get = <T>(token: new (...args: never[]) => T): T =>
     app.get(token, { strict: false });
   return {
+    addressBook: get(AddressBookService),
     locations: get(LocationsService),
     deliveryZones: get(DeliveryZonesService),
     deliverySlots: get(DeliverySlotsService),

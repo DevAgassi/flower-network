@@ -7,26 +7,27 @@ audience: [developer]
 
 # Customers
 
-The optional storefront account (ADR-3). A customer can still order as a guest with a phone number; an account adds one place to see their orders and a prefilled checkout. Sign-in is passwordless: a one-time link sent by email. A customer is never a staff user (those are `users`, see [Identity](../identity/README.md)).
+The optional storefront account (ADR-3). A customer can still order as a guest with a phone number; an account adds one place to see their orders, saved delivery addresses and recipients, and a prefilled checkout. Sign-in is passwordless: a one-time link sent by email. A customer is never a staff user (those are `users`, see [Identity](../identity/README.md)).
 
-Roadmap: IAM-03 ([#67](https://github.com/DevAgassi/flower-network/issues/67)) in [ROADMAP.md](../../../ROADMAP.md) · Decision: [ADR-3](../../decisions/ADR-003-guest-orders-and-customer-accounts.md)
+Roadmap: IAM-03 ([#67](https://github.com/DevAgassi/flower-network/issues/67)), IAM-06 ([#184](https://github.com/DevAgassi/flower-network/issues/184), address book) in [ROADMAP.md](../../../ROADMAP.md) · Decision: [ADR-3](../../decisions/ADR-003-guest-orders-and-customer-accounts.md)
 
 ## Pieces
 
-| Piece                                            | Code                                                                                                                                                                               |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Table `customers`                                | [`customers.schema.ts`](../../../apps/api/src/customers/customers.schema.ts)                                                                                                       |
-| Sign-in links (Redis)                            | [`customer-links.ts`](../../../apps/api/src/customers/customer-links.ts)                                                                                                           |
-| Limits (Redis)                                   | [`customer-auth-limiter.ts`](../../../apps/api/src/customers/customer-auth-limiter.ts)                                                                                             |
-| Sessions (Redis)                                 | [`customer-session.store.ts`](../../../apps/api/src/customers/customer-session.store.ts)                                                                                           |
-| Sign-in flow                                     | [`customer-auth.service.ts`](../../../apps/api/src/customers/customer-auth.service.ts)                                                                                             |
-| Guards, `@CustomerAuth()`, `@OptionalCustomer()` | [`customer.guard.ts`](../../../apps/api/src/customers/customer.guard.ts)                                                                                                           |
-| Profile, deletion                                | [`customers.service.ts`](../../../apps/api/src/customers/customers.service.ts)                                                                                                     |
-| Endpoints                                        | [`customer-auth.controller.ts`](../../../apps/api/src/customers/customer-auth.controller.ts), [`customers.controller.ts`](../../../apps/api/src/customers/customers.controller.ts) |
-| Staff read (IAM-08)                              | [`customers-staff.controller.ts`](../../../apps/api/src/customers/customers-staff.controller.ts), [`customer-search.ts`](../../../apps/api/src/customers/customer-search.ts)       |
-| Contracts                                        | [`customers.contract.ts`](../../../apps/api/src/customers/customers.contract.ts)                                                                                                   |
+| Piece                                            | Code                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Table `customers`                                | [`customers.schema.ts`](../../../apps/api/src/customers/customers.schema.ts)                                                                                                                                                                                                                                                                               |
+| Sign-in links (Redis)                            | [`customer-links.ts`](../../../apps/api/src/customers/customer-links.ts)                                                                                                                                                                                                                                                                                   |
+| Limits (Redis)                                   | [`customer-auth-limiter.ts`](../../../apps/api/src/customers/customer-auth-limiter.ts)                                                                                                                                                                                                                                                                     |
+| Sessions (Redis)                                 | [`customer-session.store.ts`](../../../apps/api/src/customers/customer-session.store.ts)                                                                                                                                                                                                                                                                   |
+| Sign-in flow                                     | [`customer-auth.service.ts`](../../../apps/api/src/customers/customer-auth.service.ts)                                                                                                                                                                                                                                                                     |
+| Guards, `@CustomerAuth()`, `@OptionalCustomer()` | [`customer.guard.ts`](../../../apps/api/src/customers/customer.guard.ts)                                                                                                                                                                                                                                                                                   |
+| Profile, deletion                                | [`customers.service.ts`](../../../apps/api/src/customers/customers.service.ts)                                                                                                                                                                                                                                                                             |
+| Endpoints                                        | [`customer-auth.controller.ts`](../../../apps/api/src/customers/customer-auth.controller.ts), [`customers.controller.ts`](../../../apps/api/src/customers/customers.controller.ts)                                                                                                                                                                         |
+| Staff read (IAM-08)                              | [`customers-staff.controller.ts`](../../../apps/api/src/customers/customers-staff.controller.ts), [`customer-search.ts`](../../../apps/api/src/customers/customer-search.ts)                                                                                                                                                                               |
+| Address book (IAM-06)                            | [`address-book.service.ts`](../../../apps/api/src/customers/address-book.service.ts), [`address-book.controller.ts`](../../../apps/api/src/customers/address-book.controller.ts), [`address-book.contract.ts`](../../../apps/api/src/customers/address-book.contract.ts), [`address-book-match.ts`](../../../apps/api/src/customers/address-book-match.ts) |
+| Contracts                                        | [`customers.contract.ts`](../../../apps/api/src/customers/customers.contract.ts)                                                                                                                                                                                                                                                                           |
 
-Tests: unit specs next to the code, [`customers.e2e-spec.ts`](../../../apps/api/test/customers.e2e-spec.ts) (needs PostgreSQL; Redis is a fake in [`fake-redis.ts`](../../../apps/api/test/fake-redis.ts)).
+Tests: unit specs next to the code, [`address-book.e2e-spec.ts`](../../../apps/api/test/address-book.e2e-spec.ts) and [`customers.e2e-spec.ts`](../../../apps/api/test/customers.e2e-spec.ts) (needs PostgreSQL; Redis is a fake in [`fake-redis.ts`](../../../apps/api/test/fake-redis.ts)).
 
 ## Model
 
@@ -83,7 +84,29 @@ Tags `customer-auth` and `customers`. Customer routes are `@Public()` for the st
 
 `PATCH /customers/me`: each field omitted (unchanged) or `null` (clears it); `name` is trimmed, 1–200; `phone` uses the shared phone schema; `locale` must be one of `LOCALES` (else `400`). An empty body returns the profile; unknown keys are ignored.
 
-**Deleting the account** deletes the row and ends all sessions. The orders stay with `customer_id = null`. Signing in again with the same email creates a new account, which sees the old guest orders by email.
+**Deleting the account** deletes the row with its [address book](#address-book) and ends all sessions. The orders stay with `customer_id = null`. Signing in again with the same email creates a new account, which sees the old guest orders by email.
+
+## Address book
+
+IAM-06 ([#184](https://github.com/DevAgassi/flower-network/issues/184)). Two independent lists of a customer: delivery addresses and recipients. At checkout an entry only fills the form fields. An order never refers to an entry: the shipment keeps its own copy ([Shipments](../fulfillment/shipments.md)), so changing or deleting an entry never changes a placed order.
+
+- `customer_addresses`: `label?` (≤ 100, "Home"), `address` (≤ 500), `latitude` and `longitude` (always set: zone, cost and route depend on the point).
+- `customer_recipients`: `name` (≤ 200), `phone` (≤ 32). This is personal data of a person without an account: it is saved only when the customer asks for it.
+- Both have `customer_id` with `ON DELETE CASCADE`, so they go with the account.
+
+| Method   | Path                                                  | What                                                |
+| -------- | ----------------------------------------------------- | --------------------------------------------------- |
+| `GET`    | `/customers/me/addresses`, `/customers/me/recipients` | `{ items }`, newest first, the whole list           |
+| `POST`   | `/customers/me/addresses`, `/customers/me/recipients` | `201` the entry; `400`; `409` when the list is full |
+| `PUT`    | `/customers/me/addresses/{id}`, `…/recipients/{id}`   | replaces the whole entry; `400`, `404`              |
+| `DELETE` | `/customers/me/addresses/{id}`, `…/recipients/{id}`   | `204`; `404`                                        |
+
+- All need `X-Customer-Token`. An entry of another customer is `404`, like an unknown one.
+- **Limit:** 20 entries per list (`MAX_SAVED_ENTRIES`), so the lists have no pagination. An addition locks the customer row first (`FOR NO KEY UPDATE`), so parallel requests cannot pass the limit or save a duplicate. The lock is not `FOR UPDATE` because an order being placed holds `FOR KEY SHARE` on the same row through its foreign key, and the two must not block each other.
+- **Duplicates:** `POST` returns the existing entry, also when the list is full. Addresses are equal when the point is the same and the text differs only in case and spaces; a label in the body renames the existing entry. Recipients are equal when the phone digits are the same and the name differs only in case and spaces.
+- **`PUT`, not `PATCH`:** the text and the point belong together, so a request cannot change one and silently keep the other.
+- Staff do not see the address book; they see the address and recipient of an order.
+- There is no default address: a wrong prefilled one costs a bouquet and a courier trip, so the customer always chooses.
 
 ## Staff read API and admin screen
 
@@ -124,11 +147,8 @@ Planned ([ROADMAP](../../../ROADMAP.md), epic E_IAM_S4):
 
 - IAM-04: captcha on the sign-in form.
 - IAM-05: sign-in by phone with a one-time link by SMS or Viber (after NTF-03, the SMS / Viber channel).
-- IAM-06: saved delivery addresses and recipients.
 - IAM-07: a cart tied to the account; until then the cart stays per browser.
 
 Not planned yet: marketing consent and loyalty.
-
-- The [seed](../platform/seed-data.md#what-is-generated) creates customers without orders.
 
 Storefront side: [Account](../storefront/README.md#account).

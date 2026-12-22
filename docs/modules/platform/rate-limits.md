@@ -27,9 +27,9 @@ Automated attacks probe internet-facing applications at machine speed: bursts of
 
 Limits are per client address ([`DEFAULT_GROUP_LIMITS`](../../../apps/api/src/rate-limit/rate-limit.policy.ts)).
 
-- `read`: 600 per 1 min. `GET` of `/storefront/*`, `/settings`, `/payments/methods`, `/availability`, `/cart`, `/cart/shipping-rates`, `/cart/delivery-slots`, `/orders/guest`, `/orders/mine`, `/customers/me`.
+- `read`: 600 per 1 min. `GET` of `/storefront/*`, `/settings`, `/payments/methods`, `/availability`, `/cart`, `/cart/shipping-rates`, `/cart/delivery-slots`, `/orders/guest`, `/orders/mine`, `/customers/me`, `/customers/me/addresses`, `/customers/me/recipients`.
 - `search`: 60 per 1 min. `GET /storefront/products`, in addition to `read`, and only with a non-empty `q` (plain catalog pages are `read` only).
-- `write`: 120 per 1 min. `PUT /cart/location`, `PUT` and `DELETE /cart/items/{variantId}`, `DELETE /cart/coupon`, `PATCH` and `DELETE /customers/me`, `POST /customer-auth/verify`, `POST /customer-auth/logout`.
+- `write`: 120 per 1 min. `PUT /cart/location`, `PUT` and `DELETE /cart/items/{variantId}`, `DELETE /cart/coupon`, `PATCH` and `DELETE /customers/me`, `POST`, `PUT` and `DELETE` of `/customers/me/addresses` and `/customers/me/recipients`, `POST /customer-auth/verify`, `POST /customer-auth/logout`.
 - `cart-create`: 60 per 1 h. `POST /cart`.
 - `coupon`: 20 per 15 min. `PUT /cart/coupon`.
 - `order-create`: 20 per 10 min. `POST /orders`.

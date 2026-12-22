@@ -7,9 +7,10 @@ export interface MapPoint {
 }
 
 interface Props {
-  /** The store: the map starts here and shows a marker. */
-  store: MapPoint;
-  storeName: string;
+  /** Where the map starts when there is no point yet. */
+  center: MapPoint;
+  /** Set when `center` is the store of the order: it gets a marker with this name. */
+  storeName?: string;
   point: MapPoint | null;
   onPointChange: (point: MapPoint) => void;
   tileUrl: string;
@@ -22,11 +23,12 @@ const START_ZOOM = 12;
 
 /**
  * Map where the customer places the delivery pin: a click sets it, a drag
- * moves it. Leaflet touches `window`, so it is loaded in an effect, never
- * during server rendering.
+ * moves it, and a point set from outside (a saved address) moves it too.
+ * Leaflet touches `window`, so it is loaded in an effect, never during server
+ * rendering.
  */
 export function DeliveryMap({
-  store,
+  center,
   storeName,
   point,
   onPointChange,
@@ -34,10 +36,11 @@ export function DeliveryMap({
   attribution,
   label,
 }: Props) {
+  const { latitude: centerLatitude, longitude: centerLongitude } = center;
   const container = useRef<HTMLDivElement>(null);
-  const map = useRef<LeafletMap | null>(null);
   const pin = useRef<Marker | null>(null);
-  const leaflet = useRef<typeof import('leaflet') | null>(null);
+  /** Shows the pin at a point, or removes it; null until the map is ready. */
+  const showPin = useRef<((point: MapPoint | null) => void) | null>(null);
   // Always the latest callback and point, without re-creating the map.
   const onChange = useRef(onPointChange);
   const current = useRef(point);
@@ -48,35 +51,39 @@ export function DeliveryMap({
 
   useEffect(() => {
     let cancelled = false;
+    let instance: LeafletMap | null = null;
     void (async () => {
       const [L] = await Promise.all([
         import('leaflet'),
         import('leaflet/dist/leaflet.css'),
       ]);
       if (cancelled || !container.current) return;
-      leaflet.current = L;
-      const instance = L.map(container.current).setView(
-        [store.latitude, store.longitude],
+      const store: [number, number] = [centerLatitude, centerLongitude];
+      const at = current.current;
+      const map = L.map(container.current).setView(
+        at ? [at.latitude, at.longitude] : store,
         START_ZOOM,
       );
-      map.current = instance;
-      L.tileLayer(tileUrl, { attribution, maxZoom: 19 }).addTo(instance);
-      L.circleMarker([store.latitude, store.longitude], {
-        radius: 9,
-        color: '#166534',
-        fillColor: '#22c55e',
-        fillOpacity: 0.9,
-      })
-        .bindTooltip(storeName)
-        .addTo(instance);
+      instance = map;
+      L.tileLayer(tileUrl, { attribution, maxZoom: 19 }).addTo(map);
+      if (storeName) {
+        L.circleMarker(store, {
+          radius: 9,
+          color: '#166534',
+          fillColor: '#22c55e',
+          fillOpacity: 0.9,
+        })
+          .bindTooltip(storeName)
+          .addTo(map);
+      }
 
-      const place = (lat: number, lng: number) => {
+      const place = (at: MapPoint) => {
         if (pin.current) {
-          pin.current.setLatLng([lat, lng]);
+          pin.current.setLatLng([at.latitude, at.longitude]);
           return;
         }
         // A divIcon: the default image icons break under bundlers.
-        const marker = L.marker([lat, lng], {
+        const marker = L.marker([at.latitude, at.longitude], {
           draggable: true,
           icon: L.divIcon({
             className: '',
@@ -84,32 +91,47 @@ export function DeliveryMap({
             iconSize: [22, 22],
             iconAnchor: [11, 11],
           }),
-        }).addTo(instance);
+        }).addTo(map);
         marker.on('dragend', () => {
-          const { lat: la, lng: ln } = marker.getLatLng();
-          onChange.current({ latitude: la, longitude: ln });
+          const { lat, lng } = marker.getLatLng();
+          onChange.current({ latitude: lat, longitude: lng });
         });
         pin.current = marker;
       };
-      if (current.current) {
-        place(current.current.latitude, current.current.longitude);
-      }
-      instance.on('click', (event) => {
-        place(event.latlng.lat, event.latlng.lng);
-        onChange.current({
+      showPin.current = (at) => {
+        if (!at) {
+          pin.current?.remove();
+          pin.current = null;
+          return;
+        }
+        const shown = pin.current?.getLatLng();
+        // The customer's own click or drag: the pin is already there.
+        if (shown?.lat === at.latitude && shown.lng === at.longitude) return;
+        place(at);
+        map.panTo([at.latitude, at.longitude]);
+      };
+      if (current.current) place(current.current);
+      map.on('click', (event) => {
+        const at = {
           latitude: event.latlng.lat,
           longitude: event.latlng.lng,
-        });
+        };
+        place(at);
+        onChange.current(at);
       });
     })();
     return () => {
       cancelled = true;
-      map.current?.remove();
-      map.current = null;
+      instance?.remove();
+      showPin.current = null;
       pin.current = null;
     };
-    // The map is created once per store and tile source.
-  }, [store.latitude, store.longitude, storeName, tileUrl, attribution]);
+    // The map is created once per center and tile source.
+  }, [centerLatitude, centerLongitude, storeName, tileUrl, attribution]);
+
+  useEffect(() => {
+    showPin.current?.(point);
+  }, [point]);
 
   return (
     <div
