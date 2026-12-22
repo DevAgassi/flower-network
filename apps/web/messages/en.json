@@ -310,8 +310,14 @@
       "sentHint": "We sent a sign-in link to {email}. It is valid for 15 minutes and works once.",
       "sendAgain": "Send again",
       "changeEmail": "Change email",
+      "captcha": {
+        "checking": "Checking that you are not a robot…",
+        "failed": "The robot check did not work. Turn off your content blocker for this page or try again.",
+        "retry": "Try again"
+      },
       "errors": {
         "too_many_requests": "Too many links requested, try again later",
+        "captcha": "The robot check did not pass, try again",
         "link_invalid": "The link is invalid or has expired",
         "invalid": "Check the entered data",
         "unknown": "Something went wrong, try again"

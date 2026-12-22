@@ -51,12 +51,23 @@ function headers(token: string) {
   return { [CUSTOMER_TOKEN_HEADER]: token };
 }
 
+/** The captcha the sign-in form has to show (IAM-04); `siteKey` null = none. */
+export const getCaptcha = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<{ siteKey: string | null }> => {
+    privateResponse();
+    const { data, response } = await api().GET('/customer-auth/captcha');
+    if (!data) throw apiFailure('/customer-auth/captcha', response.status);
+    return { siteKey: data.siteKey };
+  },
+);
+
 /** Sends a one-time sign-in link to the email. */
 export const requestLink = createServerFn({ method: 'POST' })
   .validator(
     localeInput.extend({
       email: z.string().trim().min(3).max(254),
       returnTo: z.string().max(2000).optional(),
+      captchaToken: z.string().min(1).max(2048).optional(),
     }),
   )
   .handler(async ({ data }): Promise<AuthResult> => {
@@ -67,6 +78,7 @@ export const requestLink = createServerFn({ method: 'POST' })
         locale: data.locale,
         // Sanitized again: the API accepts only a same-site path.
         returnTo: safeRedirectPath(data.returnTo) ?? undefined,
+        captchaToken: data.captchaToken,
       },
     });
     if (response.status === 202) return { ok: true };

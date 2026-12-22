@@ -2,8 +2,9 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { requestLink } from '#/account/account.functions';
+import { getCaptcha, requestLink } from '#/account/account.functions';
 import { type AuthErrorCode, safeRedirectPath } from '#/account/account-logic';
+import { useCaptcha } from '#/account/use-captcha';
 import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
 import { seoHead } from '#/seo/seo';
 
@@ -14,6 +15,7 @@ export const Route = createFileRoute('/$locale/account/sign-in')({
   validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
     redirect: safeRedirectPath(search.redirect) ?? undefined,
   }),
+  loader: () => getCaptcha(),
   head: ({ matches }) => {
     const data = localeDataOf(matches);
     if (!data) return {};
@@ -37,10 +39,12 @@ function SignIn() {
   const [email, setEmail] = useState('');
   const [error, setError] = useState<AuthErrorCode | null>(null);
   const [busy, setBusy] = useState(false);
+  const { siteKey } = Route.useLoaderData();
+  const captcha = useCaptcha(siteKey, locale);
 
   async function submit(event?: React.FormEvent) {
     event?.preventDefault();
-    if (busy) return;
+    if (busy || !captcha.ready) return;
     setBusy(true);
     setError(null);
     try {
@@ -50,6 +54,7 @@ function SignIn() {
           email,
           locale,
           returnTo: safeRedirectPath(redirect) ?? undefined,
+          captchaToken: captcha.token,
         },
       });
       if (result.ok) setSent(true);
@@ -57,6 +62,7 @@ function SignIn() {
     } catch {
       setError('unknown');
     } finally {
+      captcha.renew();
       setBusy(false);
     }
   }
@@ -76,7 +82,7 @@ function SignIn() {
           <p>{t('sentHint', { email })}</p>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || !captcha.ready}
             onClick={() => void submit()}
             className="mt-4 rounded bg-neutral-900 px-5 py-2 text-white disabled:opacity-40"
           >
@@ -111,13 +117,15 @@ function SignIn() {
           </label>
           <button
             type="submit"
-            disabled={busy}
+            disabled={busy || !captcha.ready}
             className="mt-4 rounded bg-neutral-900 px-5 py-2 text-white disabled:opacity-40"
           >
             {t('sendLink')}
           </button>
         </form>
       )}
+      {/* Outside both views, so the widget survives the switch between them. */}
+      {captcha.widget}
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CAPTCHA_PROVIDER_NAMES } from '../config/env.schema.js';
 import { emailSchema, phoneSchema } from '../openapi/contact.contract.js';
 import { pageSchema, paginationQuery } from '../openapi/pagination.contract.js';
 
@@ -33,9 +34,29 @@ export const requestLinkSchema = z
         'Language of the email; one of the configured locales. Defaults to the network language',
     }),
     returnTo: returnToSchema.optional(),
+    captchaToken: z
+      .string()
+      .regex(/^[\x21-\x7e]{1,2048}$/)
+      .optional()
+      .meta({
+        description:
+          'One-time token of the captcha widget; required while `GET /customer-auth/captcha` names a provider',
+      }),
   })
   .meta({ id: 'CustomerLinkRequest' });
 export type RequestLinkBody = z.infer<typeof requestLinkSchema>;
+
+export const captchaWidgetSchema = z
+  .object({
+    provider: z.enum(CAPTCHA_PROVIDER_NAMES).meta({
+      description: '`none`: the form needs no captcha',
+    }),
+    siteKey: z.string().nullable().meta({
+      description: 'Public key of the widget; null with `none`',
+    }),
+  })
+  .meta({ id: 'CaptchaWidget' });
+export type CaptchaWidgetDto = z.infer<typeof captchaWidgetSchema>;
 
 export const verifyLinkSchema = z
   .object({

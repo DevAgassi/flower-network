@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CaptchaModule } from '../captcha/captcha.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { AddressBookController } from './address-book.controller.js';
@@ -24,7 +25,7 @@ import { CustomersStaffController } from './customers-staff.controller.js';
  * `OptionalCustomerGuard`.
  */
 @Module({
-  imports: [NotificationsModule, SettingsModule],
+  imports: [CaptchaModule, NotificationsModule, SettingsModule],
   // The staff controller goes last: `/customers/me` must win over `/customers/:id`.
   controllers: [
     CustomerAuthController,

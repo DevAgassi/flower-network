@@ -70,6 +70,7 @@ apps/api/src/
   observability/          OpenTelemetry tracing, pino logging, Prometheus metrics (GET /metrics)
   openapi/                OpenAPI builder, /docs (dev only), generator
   health/                 GET /health (database, outbox)
+  captcha/                Captcha over CaptchaProvider (Turnstile): check of the customer sign-in form
   rate-limit/             public route limits: @RateLimit groups, Redis counters, global RateLimitGuard
   <module>/               business modules (locations, catalog, …): one folder each, docs in docs/modules/<module>/
 apps/api/test/            e2e tests

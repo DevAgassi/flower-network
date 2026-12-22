@@ -33,6 +33,9 @@ export default defineConfig({
       // would trip across files. test/rate-limits.e2e-spec.ts replaces the
       // policy with small limits.
       RATE_LIMITS: 'off',
+      // A developer's captcha keys must not reach the sign-in specs;
+      // test/captcha.e2e-spec.ts replaces the provider.
+      CAPTCHA_PROVIDER: 'none',
     },
     projects: [
       {

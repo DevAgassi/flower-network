@@ -9,7 +9,7 @@ audience: [developer]
 
 The optional storefront account (ADR-3). A customer can still order as a guest with a phone number; an account adds one place to see their orders, saved delivery addresses and recipients, and a prefilled checkout. Sign-in is passwordless: a one-time link sent by email. A customer is never a staff user (those are `users`, see [Identity](../identity/README.md)).
 
-Roadmap: IAM-03 ([#67](https://github.com/DevAgassi/flower-network/issues/67)), IAM-06 ([#184](https://github.com/DevAgassi/flower-network/issues/184), address book), IAM-07 ([#185](https://github.com/DevAgassi/flower-network/issues/185), the [cart of the account](../cart/cart.md#account-cart)) in [ROADMAP.md](../../../ROADMAP.md) · Decision: [ADR-3](../../decisions/ADR-003-guest-orders-and-customer-accounts.md)
+Roadmap: IAM-03 ([#67](https://github.com/DevAgassi/flower-network/issues/67)), IAM-06 ([#184](https://github.com/DevAgassi/flower-network/issues/184), address book), IAM-07 ([#185](https://github.com/DevAgassi/flower-network/issues/185), the [cart of the account](../cart/cart.md#account-cart)), IAM-04 ([#181](https://github.com/DevAgassi/flower-network/issues/181), [captcha](#captcha)) in [ROADMAP.md](../../../ROADMAP.md) · Decision: [ADR-3](../../decisions/ADR-003-guest-orders-and-customer-accounts.md)
 
 ## Pieces
 
@@ -17,6 +17,7 @@ Roadmap: IAM-03 ([#67](https://github.com/DevAgassi/flower-network/issues/67)), 
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Table `customers`                                | [`customers.schema.ts`](../../../apps/api/src/customers/customers.schema.ts)                                                                                                                                                                                                                                                                               |
 | Sign-in links (Redis)                            | [`customer-links.ts`](../../../apps/api/src/customers/customer-links.ts)                                                                                                                                                                                                                                                                                   |
+| Captcha (IAM-04)                                 | [`captcha/`](../../../apps/api/src/captcha/)                                                                                                                                                                                                                                                                                                               |
 | Limits (Redis)                                   | [`customer-auth-limiter.ts`](../../../apps/api/src/customers/customer-auth-limiter.ts)                                                                                                                                                                                                                                                                     |
 | Sessions (Redis)                                 | [`customer-session.store.ts`](../../../apps/api/src/customers/customer-session.store.ts)                                                                                                                                                                                                                                                                   |
 | Sign-in flow                                     | [`customer-auth.service.ts`](../../../apps/api/src/customers/customer-auth.service.ts)                                                                                                                                                                                                                                                                     |
@@ -27,7 +28,7 @@ Roadmap: IAM-03 ([#67](https://github.com/DevAgassi/flower-network/issues/67)), 
 | Address book (IAM-06)                            | [`address-book.service.ts`](../../../apps/api/src/customers/address-book.service.ts), [`address-book.controller.ts`](../../../apps/api/src/customers/address-book.controller.ts), [`address-book.contract.ts`](../../../apps/api/src/customers/address-book.contract.ts), [`address-book-match.ts`](../../../apps/api/src/customers/address-book-match.ts) |
 | Contracts                                        | [`customers.contract.ts`](../../../apps/api/src/customers/customers.contract.ts)                                                                                                                                                                                                                                                                           |
 
-Tests: unit specs next to the code, [`address-book.e2e-spec.ts`](../../../apps/api/test/address-book.e2e-spec.ts) and [`customers.e2e-spec.ts`](../../../apps/api/test/customers.e2e-spec.ts) (needs PostgreSQL; Redis is a fake in [`fake-redis.ts`](../../../apps/api/test/fake-redis.ts)).
+Tests: unit specs next to the code, [`address-book.e2e-spec.ts`](../../../apps/api/test/address-book.e2e-spec.ts) and [`customers.e2e-spec.ts`](../../../apps/api/test/customers.e2e-spec.ts), [`captcha.e2e-spec.ts`](../../../apps/api/test/captcha.e2e-spec.ts) (need PostgreSQL and Redis; the unit specs use a fake Redis, [`fake-redis.ts`](../../../apps/api/test/fake-redis.ts)).
 
 ## Model
 
@@ -37,8 +38,8 @@ The email is the login. It is verified by the link, so the first successful sign
 
 ## Sign-in flow
 
-1. `POST /customer-auth/link { email, locale?, returnTo? }` answers `202` whether or not the account exists. The email is lowercased; `locale` must be one of `LOCALES` (else `400`), default: network language (settings, then `DEFAULT_LOCALE`). `returnTo` is optional: a same-site relative path (≤ 2000 characters, one leading `/`, no `//`, no backslash, no control characters), else `400`.
-2. The service counts the request in the [limit](#limits), makes a token, stores it in Redis and, in one database transaction, queues the mail (`Notifications.enqueue`, template `customer.sign_in_link`, variables `url` and `minutes`). The link is `STOREFRONT_URL/<locale>/account/sign-in/confirm#<token>`. The token is stored **before the commit**: a mail is never delivered without a stored link.
+1. `POST /customer-auth/link { email, locale?, returnTo?, captchaToken? }` answers `202` whether or not the account exists. The email is lowercased; `locale` must be one of `LOCALES` (else `400`), default: network language (settings, then `DEFAULT_LOCALE`). `returnTo` is optional: a same-site relative path (≤ 2000 characters, one leading `/`, no `//`, no backslash, no control characters), else `400`.
+2. The service checks the [captcha](#captcha) (`403`), counts the request in the [limit](#limits), makes a token, stores it in Redis and, in one database transaction, queues the mail (`Notifications.enqueue`, template `customer.sign_in_link`, variables `url` and `minutes`). The link is `STOREFRONT_URL/<locale>/account/sign-in/confirm#<token>`. The token is stored **before the commit**: a mail is never delivered without a stored link.
 3. The confirm page reads the token from the fragment and, when the visitor presses the button, calls `POST /customer-auth/verify { token }`. On success it creates or finds the customer and a session and answers `201 { token, expiresAt, customer, returnTo? }`. A malformed token (not 43 base64url characters) is `400`; an unknown, used or expired link is `401 Invalid or expired link`.
 
 ### Links
@@ -57,9 +58,22 @@ Counted in Redis, a window starts with the first request and lasts 15 minutes. O
 | -------------------- | ----- |
 | Links sent per email | 3     |
 
-A blocked request counts too. There is no verification limit per email (a 256-bit token cannot be guessed). Per address, the `link-send` group allows 20 links per 15 minutes (all public routes: [Rate limits](../platform/rate-limits.md)); it is generous because shared addresses (CGNAT) would let one visitor block others. `verify` and `logout` count only under the `write` group. Bot protection for the sign-in form (a captcha) is planned as IAM-04. The storefront's server functions send `X-Forwarded-For` on every API call ([`forwarded-for.ts`](../../../apps/web/src/lib/forwarded-for.ts)); the API honours it only through the proxies in [`TRUST_PROXY`](../platform/configuration.md#trust_proxy).
+A blocked request counts too. There is no verification limit per email (a 256-bit token cannot be guessed). Per address, the `link-send` group allows 20 links per 15 minutes (all public routes: [Rate limits](../platform/rate-limits.md)); it is generous because shared addresses (CGNAT) would let one visitor block others. `verify` and `logout` count only under the `write` group. The storefront's server functions send `X-Forwarded-For` on every API call ([`forwarded-for.ts`](../../../apps/web/src/lib/forwarded-for.ts)); the API honours it only through the proxies in [`TRUST_PROXY`](../platform/configuration.md#trust_proxy).
 
 The link TTL must be at least the window (a unit test asserts it), see the decision below.
+
+### Captcha
+
+The limits stop one client. The captcha stops many addresses with a few requests each, which would send our mail to strangers and ruin the reputation of the sending domain. Code: [`captcha/`](../../../apps/api/src/captcha/).
+
+- `CAPTCHA_PROVIDER` ([configuration](../platform/configuration.md#variables)) is `turnstile` (Cloudflare Turnstile) or `none`. A provider implements `CaptchaProvider`, so a second one is one class.
+- `GET /customer-auth/captcha` answers `{ provider, siteKey }`; `siteKey` is null with `none`. The storefront has no captcha settings of its own.
+- With a provider, `POST /customer-auth/link` needs the widget's `captchaToken`. Missing, wrong, expired (5 minutes) or already used: always the same `403`. A token that is not 1-2048 printable characters is `400`.
+- The token is checked **after** the locale, because checking spends it, and **before** the per-email limit, so a script without a token cannot use up the links of someone else's email.
+- **When Turnstile gives no verdict the request goes through**: no answer in 5 seconds, a network error, a `5xx`, an answer that is not a verdict (for example an HTML page), `internal-error` or our key refused. The limits still hold, `captcha_checks_total{result="unavailable"}` counts it and an error is logged at most once a minute. Every other answer rejects the token, so a crafted token cannot look like an outage. A missing token is refused even during an outage.
+- The visitor's address is not sent to siteverify. The visitor's browser does contact Cloudflare, but only on the sign-in page.
+
+To turn it on: in the Cloudflare dashboard create a Turnstile widget (mode Managed) with the storefront's host name, then set `CAPTCHA_PROVIDER=turnstile`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` for the API and the worker (they share one environment check) and restart them. The site itself does not have to be on Cloudflare. If Turnstile is down for visitors, so that the widget gives them no token, `CAPTCHA_PROVIDER=none` and a restart open the form again. Locally use the [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) from `.env.example`.
 
 ## Sessions
 
@@ -72,15 +86,16 @@ The link TTL must be at least the window (a unit test asserts it), see the decis
 
 Tags `customer-auth` and `customers`. Customer routes are `@Public()` for the staff guard and carry `@CustomerAuth()` (`CustomerGuard`, `401` without a valid token). In `openapi.json` they have no `security` entry but a required `X-Customer-Token` header, and they are in the public list of [`openapi.spec.ts`](../../../apps/api/src/openapi/openapi.spec.ts).
 
-| Method   | Path                    | Access   | What                                                                                            |
-| -------- | ----------------------- | -------- | ----------------------------------------------------------------------------------------------- |
-| `POST`   | `/customer-auth/link`   | public   | send a link → `202`; `400`, `429`                                                               |
-| `POST`   | `/customer-auth/verify` | public   | `201 { token, expiresAt, customer, returnTo? }`; `400` malformed token, `401` any other failure |
-| `POST`   | `/customer-auth/logout` | customer | ends the current session → `204`                                                                |
-| `GET`    | `/customers/me`         | customer | `{ id, email, name, phone, locale }`                                                            |
-| `PATCH`  | `/customers/me`         | customer | `{ name?, phone?, locale? }` → profile; `400`                                                   |
-| `DELETE` | `/customers/me`         | customer | deletes the account → `204`                                                                     |
-| `GET`    | `/orders/mine`          | customer | the customer's orders, cursor page ([Orders](../orders/orders.md#orders-of-a-customer))         |
+| Method   | Path                     | Access   | What                                                                                            |
+| -------- | ------------------------ | -------- | ----------------------------------------------------------------------------------------------- |
+| `GET`    | `/customer-auth/captcha` | public   | the captcha of the form: `{ provider, siteKey }`                                                |
+| `POST`   | `/customer-auth/link`    | public   | send a link → `202`; `400`, `403` captcha, `429`                                                |
+| `POST`   | `/customer-auth/verify`  | public   | `201 { token, expiresAt, customer, returnTo? }`; `400` malformed token, `401` any other failure |
+| `POST`   | `/customer-auth/logout`  | customer | ends the current session → `204`                                                                |
+| `GET`    | `/customers/me`          | customer | `{ id, email, name, phone, locale }`                                                            |
+| `PATCH`  | `/customers/me`          | customer | `{ name?, phone?, locale? }` → profile; `400`                                                   |
+| `DELETE` | `/customers/me`          | customer | deletes the account → `204`                                                                     |
+| `GET`    | `/orders/mine`           | customer | the customer's orders, cursor page ([Orders](../orders/orders.md#orders-of-a-customer))         |
 
 `PATCH /customers/me`: each field omitted (unchanged) or `null` (clears it); `name` is trimmed, 1–200; `phone` uses the shared phone schema; `locale` must be one of `LOCALES` (else `400`). An empty body returns the profile; unknown keys are ignored.
 
@@ -138,6 +153,8 @@ Admin screen: the menu item **Customers** (`customers:read`). `/customers` is th
 
 - **Email link, no passwords:** nothing to leak and no reset flow. Phone sign-in needs a verified phone, i.e. an SMS or Viber channel, which does not exist yet (ADR-5: email first).
 - **A link, not a 6-digit code.** The first version used a code. A short code can be guessed, so it needs an attempt cap per email, and a cap that anyone can exhaust lets a stranger lock the owner out. A 256-bit token cannot be guessed, so there is no attempt cap to exhaust. Earlier links stay valid when a new one is requested and live at least as long as the sending window, so whenever the per-email limit is reached, the mailbox already holds a valid link: nobody can lock the owner out.
+- **Turnstile, not reCAPTCHA** (IAM-04): free, usually without a puzzle, and no advertising profile of the visitor.
+- **An outage of the captcha service does not stop sign-in** (IAM-04): the captcha is the second defence, the limits are the first.
 - **Redis for links and sessions, nothing in PostgreSQL:** both are short-lived and expire by TTL.
 - **Same answer everywhere:** `202` for any email, one `401` for every failed verification, so the API does not reveal accounts or the reason.
 - **Own header, not `Authorization`:** a customer token can never reach the staff guard.
@@ -147,7 +164,6 @@ Admin screen: the menu item **Customers** (`customers:read`). `/customers` is th
 
 Planned ([ROADMAP](../../../ROADMAP.md), epic E_IAM_S4):
 
-- IAM-04: captcha on the sign-in form.
 - IAM-05: sign-in by phone with a one-time link by SMS or Viber (after NTF-03, the SMS / Viber channel).
 
 Not planned yet: marketing consent and loyalty.

@@ -5,6 +5,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Captcha } from '../captcha/captcha.service.js';
 import { AppConfigService } from '../config/app-config.module.js';
 import { DATABASE, type Database } from '../database/database.module.js';
 import { Notifications } from '../notifications/notifications.service.js';
@@ -13,6 +14,7 @@ import { CustomerAuthLimiter } from './customer-auth-limiter.js';
 import { CustomerLinks, LINK_TTL_SECONDS } from './customer-links.js';
 import { CustomerSessionStore } from './customer-session.store.js';
 import { CustomersService } from './customers.service.js';
+import type { RequestLinkBody } from './customers.contract.js';
 import type { CustomerRow } from './customers.schema.js';
 
 /** Emails are stored and compared lowercased. */
@@ -27,6 +29,7 @@ export const normalizeEmail = (email: string): string =>
 export class CustomerAuthService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
+    private readonly captcha: Captcha,
     private readonly links: CustomerLinks,
     private readonly limiter: CustomerAuthLimiter,
     private readonly sessions: CustomerSessionStore,
@@ -38,14 +41,16 @@ export class CustomerAuthService {
 
   /**
    * Sends a new sign-in link; earlier links stay valid. Answers the same
-   * whether the account exists. `429` over the per-email limit; `400` for an
-   * unsupported locale.
+   * whether the account exists. `400` for an unsupported locale; `403` when
+   * the captcha is on and the token does not pass; `429` over the per-email
+   * limit.
    */
-  async requestLink(
-    rawEmail: string,
-    localeTag: string | undefined,
-    returnTo: string | undefined,
-  ): Promise<void> {
+  async requestLink({
+    email: rawEmail,
+    locale: localeTag,
+    returnTo,
+    captchaToken,
+  }: RequestLinkBody): Promise<void> {
     const email = normalizeEmail(rawEmail);
     let requested: string | undefined;
     if (localeTag !== undefined) {
@@ -55,6 +60,9 @@ export class CustomerAuthService {
       );
       if (!requested) throw new BadRequestException('Unsupported locale');
     }
+    // Before the per-email limit: a script without a valid token must not use
+    // up the links of someone else's email.
+    await this.captcha.assertHuman(captchaToken);
     await this.limiter.consumeSend(email);
 
     const token = await this.links.create(email, returnTo);

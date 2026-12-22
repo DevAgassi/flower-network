@@ -8,7 +8,7 @@ import {
   parseEnv,
 } from './env.schema.js';
 
-/** The variables production needs besides the database and Redis URLs (object storage, email). */
+/** The variables production needs besides the database and Redis URLs (object storage, email, captcha). */
 const PRODUCTION_S3 = {
   S3_BUCKET: 'shop-media',
   S3_ACCESS_KEY: 'key',
@@ -17,6 +17,7 @@ const PRODUCTION_S3 = {
   SMTP_URL: 'smtp://mail.example.com:587',
   MAIL_FROM: 'Shop <no-reply@example.com>',
   STOREFRONT_URL: 'https://shop.example.com',
+  CAPTCHA_PROVIDER: 'none',
 };
 
 describe('parseEnv', () => {
@@ -33,6 +34,7 @@ describe('parseEnv', () => {
       NOTIFICATION_CHANNELS: ['email'],
       SMTP_URL: DEVELOPMENT_SMTP_URL,
       MAIL_FROM: DEVELOPMENT_MAIL_FROM,
+      CAPTCHA_PROVIDER: 'none',
       PAYMENT_PROVIDERS: ['fake'],
       FISCAL_PROVIDER: 'stub',
       LIQPAY_SANDBOX: false,
@@ -103,6 +105,7 @@ describe('parseEnv', () => {
       NOTIFICATION_CHANNELS: ['email'],
       SMTP_URL: 'smtp://mail.example.com:587',
       MAIL_FROM: 'Shop <no-reply@example.com>',
+      CAPTCHA_PROVIDER: 'none',
       PAYMENT_PROVIDERS: [],
       FISCAL_PROVIDER: 'none',
       LIQPAY_SANDBOX: false,
@@ -248,6 +251,59 @@ describe('parseEnv', () => {
       ).toThrow(/FISCAL_PROVIDER: "stub" is not allowed in production/);
       expect(() => parseEnv({ FISCAL_PROVIDER: 'unknown' })).toThrow(
         /FISCAL_PROVIDER/,
+      );
+    });
+  });
+
+  describe('CAPTCHA_PROVIDER', () => {
+    const production = {
+      NODE_ENV: 'production',
+      DATABASE_URL: DEVELOPMENT_DATABASE_URL,
+      REDIS_URL: DEVELOPMENT_REDIS_URL,
+      ...PRODUCTION_S3,
+    };
+    const turnstile = {
+      CAPTCHA_PROVIDER: 'turnstile',
+      TURNSTILE_SITE_KEY: '0x4AAAAAAAsite',
+      TURNSTILE_SECRET_KEY: '0x4AAAAAAAsecret',
+    };
+    const testKeys = {
+      CAPTCHA_PROVIDER: 'turnstile',
+      TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+      TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
+    };
+
+    it('defaults to none outside production; an empty value is not set', () => {
+      expect(parseEnv({}).CAPTCHA_PROVIDER).toBe('none');
+      expect(parseEnv({ CAPTCHA_PROVIDER: '' }).CAPTCHA_PROVIDER).toBe('none');
+      expect(() => parseEnv({ CAPTCHA_PROVIDER: 'recaptcha' })).toThrow(
+        /CAPTCHA_PROVIDER/,
+      );
+    });
+
+    it('must be chosen in production, none included', () => {
+      expect(() => parseEnv({ ...production, CAPTCHA_PROVIDER: '' })).toThrow(
+        /CAPTCHA_PROVIDER: is required in production/,
+      );
+      expect(parseEnv(production).CAPTCHA_PROVIDER).toBe('none');
+      expect(parseEnv({ ...production, ...turnstile })).toMatchObject(
+        turnstile,
+      );
+    });
+
+    it('requires both Turnstile keys', () => {
+      expect(() => parseEnv({ CAPTCHA_PROVIDER: 'turnstile' })).toThrow(
+        /TURNSTILE_SITE_KEY: is required[\s\S]*TURNSTILE_SECRET_KEY: is required/,
+      );
+    });
+
+    it("refuses Cloudflare's test keys in production, without printing them", () => {
+      expect(parseEnv(testKeys)).toMatchObject(testKeys);
+      expect(() => parseEnv({ ...production, ...testKeys })).toThrow(
+        /TURNSTILE_SITE_KEY: is a public test key[\s\S]*TURNSTILE_SECRET_KEY: is a public test key/,
+      );
+      expect(() => parseEnv({ ...production, ...testKeys })).not.toThrow(
+        /1x0000/,
       );
     });
   });
