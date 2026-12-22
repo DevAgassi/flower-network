@@ -69,6 +69,8 @@
     "title": "Cart",
     "empty": "Your cart is empty.",
     "browse": "Browse products",
+    "signInHint": "Have an account? Your saved cart is there.",
+    "signIn": "Sign in",
     "sku": "SKU {sku}",
     "unitPrice": "{price} each",
     "quantity": "Quantity",
@@ -175,6 +177,7 @@
     },
     "errors": {
       "cart_not_ready": "Your cart has changed and cannot be ordered as is.",
+      "cart_changed": "Your cart or its prices have changed. Check the summary and place the order again.",
       "no_delivery": "This store does not deliver.",
       "address_required": "Set the delivery point on the map.",
       "out_of_zone": "The delivery point is outside the delivery area.",

@@ -2,16 +2,16 @@ import type { ApiSchemas } from '@flower/api-client';
 import { apiFailure } from '#/lib/api.server';
 import { visitorApi } from '#/lib/visitor-api.server';
 import { createServerFn } from '@tanstack/react-start';
-import {
-  deleteCookie,
-  getCookie,
-  setCookie,
-  setResponseHeader,
-} from '@tanstack/react-start/server';
+import { setResponseHeader } from '@tanstack/react-start/server';
 import { z } from 'zod';
-import { getServerEnv } from '#/env.server';
 import { moneyFormatter } from '#/i18n/money.server';
-import { CART_COOKIE, cartCookieOptions } from './cart-cookie';
+import {
+  type CartAccess,
+  cartAccess,
+  cartGone,
+  cartHeaders,
+  openCart,
+} from './cart-access.server';
 import {
   type CartView,
   type CartWriteResult,
@@ -23,9 +23,10 @@ import {
   toCartView,
 } from './cart-logic';
 
-// Server functions over the cart API (STF-03). The cart token lives in an
-// httpOnly cookie, is read and written only here and never returned to the
-// client. Every response is private: the cart is per visitor.
+// Server functions over the cart API (STF-03). A guest's cart token and a
+// customer's session token live in httpOnly cookies; `cart-access.server.ts`
+// decides which of them reaches the cart (IAM-07). Neither is ever returned to
+// the client. Every response is private: the cart is per visitor.
 
 export type {
   CartErrorCode,
@@ -42,30 +43,8 @@ const api = () => visitorApi();
 const localeInput = z.object({ locale: z.string().max(35) });
 const variantInput = localeInput.extend({ variantId: z.uuid() });
 
-const TOKEN_HEADER = 'X-Cart-Token';
-
 function privateResponse(): void {
   setResponseHeader('Cache-Control', 'private, no-store');
-}
-
-function storeToken(token: string): void {
-  setCookie(CART_COOKIE, token, cartCookieOptions(getServerEnv().SITE_URL));
-}
-
-function dropToken(): void {
-  deleteCookie(CART_COOKIE, { path: '/' });
-}
-
-/** Creates a cart (optionally with a store), keeps its token in the cookie. */
-async function createCart(
-  locationId?: string,
-): Promise<{ cart: ApiSchemas['Cart']; token: string } | { status: number }> {
-  const { data, response } = await api().POST('/cart', {
-    body: locationId ? { locationId } : {},
-  });
-  if (!data) return { status: response.status };
-  storeToken(data.token);
-  return { cart: data.cart, token: data.token };
 }
 
 async function view(
@@ -75,45 +54,47 @@ async function view(
   return toCartView(cart, await moneyFormatter(locale));
 }
 
-/** The visitor's cart; null without a cookie or when the API forgot the cart (the cookie is then cleared). */
+/** The visitor's cart; null when there is none, or the API forgot it. */
 export const getCart = createServerFn({ method: 'GET' })
   .validator(localeInput)
   .handler(async ({ data }): Promise<CartView | null> => {
     privateResponse();
-    const token = getCookie(CART_COOKIE);
-    if (!token) return null;
+    const access = await cartAccess();
+    if (!access) return null;
     const { data: cart, response } = await api().GET('/cart', {
-      params: { header: { [TOKEN_HEADER]: token } },
+      params: { header: cartHeaders(access) },
     });
-    if (response.status === 404 || response.status === 400) {
-      dropToken();
-      return null;
-    }
-    if (!cart) throw apiFailure('/cart', response.status);
-    return view(cart, data.locale);
+    if (cart) return view(cart, data.locale);
+    if (cartGone(access, response.status)) return null;
+    throw apiFailure('/cart', response.status);
   });
 
 /**
- * Sets the quantity of a line (1–99), creating the cart when the visitor has
+ * Sets the quantity of a line (1–99), opening a cart when the visitor has
  * none or the old one is gone.
  */
 async function putItem(
+  access: CartAccess | null,
   locale: string,
   variantId: string,
   qty: number,
 ): Promise<CartWriteResult> {
-  const put = (token: string) =>
+  const put = (to: CartAccess) =>
     api().PUT('/cart/items/{variantId}', {
-      params: { path: { variantId }, header: { [TOKEN_HEADER]: token } },
+      params: { path: { variantId }, header: cartHeaders(to) },
       body: { qty },
     });
-  const fresh = async (): Promise<string> => {
-    const created = await createCart();
-    if (!('cart' in created)) throw apiFailure('/cart', created.status);
-    return created.token;
+  const fresh = async (): Promise<CartAccess> => {
+    const opened = await openCart(access);
+    if (!opened.cart) throw apiFailure('/cart', opened.status);
+    return opened.access;
   };
-  let current = await put(getCookie(CART_COOKIE) ?? (await fresh()));
-  if (current.response.status === 404) {
+  let current = await put(access ?? (await fresh()));
+  if (
+    current.response.status === 404 ||
+    // The session ended: `openCart` drops its cookie and opens a guest cart.
+    current.response.status === 401
+  ) {
     // The cart expired or was completed: start a new one.
     current = await put(await fresh());
   }
@@ -130,7 +111,7 @@ export const setCartItem = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }): Promise<CartWriteResult> => {
     privateResponse();
-    return putItem(data.locale, data.variantId, data.qty);
+    return putItem(await cartAccess(), data.locale, data.variantId, data.qty);
   });
 
 /** Adds `qty` pieces to the line: current quantity + `qty`, capped at 99. */
@@ -141,38 +122,40 @@ export const addToCart = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<CartWriteResult> => {
     privateResponse();
     let current = 0;
-    const token = getCookie(CART_COOKIE);
-    if (token) {
+    const access = await cartAccess();
+    if (access) {
       const { data: cart } = await api().GET('/cart', {
-        params: { header: { [TOKEN_HEADER]: token } },
+        params: { header: cartHeaders(access) },
       });
       current =
         cart?.items.find((i) => i.variantId === data.variantId)?.qty ?? 0;
     }
-    return putItem(data.locale, data.variantId, cappedQty(current, data.qty));
+    return putItem(
+      access,
+      data.locale,
+      data.variantId,
+      cappedQty(current, data.qty),
+    );
   });
 
 export const removeCartItem = createServerFn({ method: 'POST' })
   .validator(variantInput)
   .handler(async ({ data }): Promise<CartView | null> => {
     privateResponse();
-    const token = getCookie(CART_COOKIE);
-    if (!token) return null;
+    const access = await cartAccess();
+    if (!access) return null;
     const { data: cart, response } = await api().DELETE(
       '/cart/items/{variantId}',
       {
         params: {
           path: { variantId: data.variantId },
-          header: { [TOKEN_HEADER]: token },
+          header: cartHeaders(access),
         },
       },
     );
-    if (response.status === 404) {
-      dropToken();
-      return null;
-    }
-    if (!cart) throw apiFailure('/cart/items/{variantId}', response.status);
-    return view(cart, data.locale);
+    if (cart) return view(cart, data.locale);
+    if (cartGone(access, response.status)) return null;
+    throw apiFailure('/cart/items/{variantId}', response.status);
   });
 
 /** Applies a promo code; a refusal is a typed result with the reason, nothing is thrown. */
@@ -180,20 +163,23 @@ export const applyCoupon = createServerFn({ method: 'POST' })
   .validator(localeInput.extend({ code: z.string().trim().min(1).max(64) }))
   .handler(async ({ data }): Promise<CouponWriteResult> => {
     privateResponse();
-    const token = getCookie(CART_COOKIE);
-    if (!token) return { ok: false, reason: 'no_cart' };
+    const access = await cartAccess();
+    if (!access) return { ok: false, reason: 'no_cart' };
     const {
       data: cart,
       response,
       error,
     } = await api().PUT('/cart/coupon', {
-      params: { header: { [TOKEN_HEADER]: token } },
+      params: { header: cartHeaders(access) },
       body: { code: data.code },
     });
     if (cart) return { ok: true, cart: await view(cart, data.locale) };
+    // A 400 here is the code, not the cart.
+    if (response.status !== 400 && cartGone(access, response.status)) {
+      return { ok: false, reason: 'no_cart' };
+    }
     const reason = couponRefusal(response.status, error);
     if (!reason) throw apiFailure('/cart/coupon', response.status);
-    if (reason === 'no_cart') dropToken();
     return { ok: false, reason };
   });
 
@@ -202,49 +188,46 @@ export const removeCoupon = createServerFn({ method: 'POST' })
   .validator(localeInput)
   .handler(async ({ data }): Promise<CartView | null> => {
     privateResponse();
-    const token = getCookie(CART_COOKIE);
-    if (!token) return null;
+    const access = await cartAccess();
+    if (!access) return null;
     const { data: cart, response } = await api().DELETE('/cart/coupon', {
-      params: { header: { [TOKEN_HEADER]: token } },
+      params: { header: cartHeaders(access) },
     });
-    if (response.status === 404) {
-      dropToken();
-      return null;
-    }
-    if (!cart) throw apiFailure('/cart/coupon', response.status);
-    return view(cart, data.locale);
+    if (cart) return view(cart, data.locale);
+    if (cartGone(access, response.status)) return null;
+    throw apiFailure('/cart/coupon', response.status);
   });
 
-/** Chooses the store of the cart, creating the cart when needed. */
+/** Chooses the store of the cart, opening a cart when needed. */
 export const setCartLocation = createServerFn({ method: 'POST' })
   .validator(localeInput.extend({ locationId: z.uuid() }))
   .handler(async ({ data }): Promise<CartWriteResult> => {
     privateResponse();
-    const token = getCookie(CART_COOKIE);
-    if (token) {
+    const access = await cartAccess();
+    if (access) {
       const { data: cart, response } = await api().PUT('/cart/location', {
-        params: { header: { [TOKEN_HEADER]: token } },
+        params: { header: cartHeaders(access) },
         body: { locationId: data.locationId },
       });
       if (cart) return { ok: true, cart: await view(cart, data.locale) };
-      // 404 means either a gone cart or a store that is not active.
-      if (response.status !== 404 && response.status !== 400) {
+      // 404 means either a gone cart or a store that is not active; a 401 is
+      // an ended session, which `openCart` below turns into a guest cart.
+      if (response.status === 404 || response.status === 400) {
+        const { response: probe } = await api().GET('/cart', {
+          params: { header: cartHeaders(access) },
+        });
+        if (probe.ok) return { ok: false, error: 'location_unavailable' };
+      } else if (response.status !== 401) {
         throw apiFailure('/cart/location', response.status);
       }
-      const { response: probe } = await api().GET('/cart', {
-        params: { header: { [TOKEN_HEADER]: token } },
-      });
-      if (probe.status !== 404)
-        return { ok: false, error: 'location_unavailable' };
-      dropToken();
     }
-    const created = await createCart(data.locationId);
-    if ('cart' in created) {
-      return { ok: true, cart: await view(created.cart, data.locale) };
+    const opened = await openCart(access, data.locationId);
+    if (opened.cart) {
+      return { ok: true, cart: await view(opened.cart, data.locale) };
     }
-    const error = cartWriteError('location', created.status);
+    const error = cartWriteError('location', opened.status);
     if (error) return { ok: false, error };
-    throw apiFailure('/cart', created.status);
+    throw apiFailure('/cart', opened.status);
   });
 
 /** Active stores with name and address in the page locale. */

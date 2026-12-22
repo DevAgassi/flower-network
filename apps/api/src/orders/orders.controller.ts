@@ -21,7 +21,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { Request } from 'express';
-import { CART_TOKEN_HEADER, cartTokenSchema } from '../cart/cart.contract.js';
+import { type CartOwner, Owner } from '../cart/cart-owner.js';
 import {
   CurrentUser,
   Public,
@@ -70,26 +70,27 @@ import { RateLimit } from '../rate-limit/rate-limit.decorators.js';
 const error = (status: HttpStatus, description?: string) =>
   ({ status, description, standardSchema: apiErrorSchema }) as const;
 
-/** A token header parsed by `schema`; `400` when missing or malformed. */
-function tokenFrom(header: string, schema: typeof cartTokenSchema) {
-  return createParamDecorator((_data: unknown, ctx: ExecutionContext) => {
-    const value = ctx.switchToHttp().getRequest<Request>().headers[header];
-    const parsed = schema.safeParse(value);
+/** The order token header; `400` when missing or malformed. */
+const OrderToken = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext) => {
+    const value = ctx.switchToHttp().getRequest<Request>().headers[
+      ORDER_TOKEN_HEADER
+    ];
+    const parsed = orderTokenSchema.safeParse(value);
     if (!parsed.success) {
-      throw new BadRequestException(`Missing or malformed ${header} header`);
+      throw new BadRequestException(
+        `Missing or malformed ${ORDER_TOKEN_HEADER} header`,
+      );
     }
     return parsed.data;
-  });
-}
-
-const CartToken = tokenFrom(CART_TOKEN_HEADER, cartTokenSchema);
-const OrderToken = tokenFrom(ORDER_TOKEN_HEADER, orderTokenSchema);
+  },
+);
 
 /**
- * Orders. Placing and the guest view are public — the cart token or the order
- * token is the credential. Staff reads need `orders:read`, transitions
- * `orders:fulfil`, cancelling `orders:cancel`; all are limited to the user's
- * locations.
+ * Orders. Placing and the guest view are public — the cart token, the
+ * customer token or the order token is the credential. Staff reads need
+ * `orders:read`, transitions `orders:fulfil`, cancelling `orders:cancel`; all
+ * are limited to the user's locations.
  */
 @ApiTags('orders')
 @Controller('orders')
@@ -102,25 +103,32 @@ export class OrdersController {
   @UseGuards(OptionalCustomerGuard)
   @ApiHeader({
     name: 'X-Cart-Token',
-    required: true,
-    description: 'The token `POST /cart` returned; also the idempotency key',
+    required: false,
+    description:
+      'Guest cart: the token `POST /cart` returned; also the idempotency key',
   })
   @ApiHeader({
     name: 'X-Customer-Token',
     required: false,
     description:
-      'The customer token: the order is linked to the account. A missing, invalid or ended token places a guest order, never an error',
+      'The customer token: the order is linked to the account. Without `X-Cart-Token` the cart of the account is ordered and the body needs `cart`; an invalid or ended token is then `401`. With `X-Cart-Token` an invalid token places a guest order, never an error',
   })
   @ApiOperation({
     summary: 'Place the cart as an order',
     description:
-      'Public. Re-checks the cart in one transaction, snapshots names, SKUs and prices, and deletes the cart. A courier delivery is priced by the delivery zone of the store that covers the given point (computed again here, never taken from the client); the cost is part of the totals and frozen with the order. Idempotent per cart: repeating the call with the same cart token returns the same order. The order token is the guest link; keep it and send it as `X-Order-Token`.',
+      'Public. Re-checks the cart in one transaction, snapshots names, SKUs and prices, and deletes the cart. A courier delivery is priced by the delivery zone of the store that covers the given point (computed again here, never taken from the client); the cost is part of the totals and frozen with the order. Idempotent per cart: repeating the call with the same cart (guest token, or `cart.id` of the account) returns the same order. The order token is the guest link; keep it and send it as `X-Order-Token`.',
   })
   @ApiResponse({
     status: HttpStatus.CREATED,
     standardSchema: placedOrderSchema,
   })
   @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(
+    error(
+      HttpStatus.UNAUTHORIZED,
+      'No `X-Cart-Token`, and the customer session is not valid',
+    ),
+  )
   @ApiResponse(
     error(
       HttpStatus.NOT_FOUND,
@@ -130,16 +138,16 @@ export class OrdersController {
   @ApiResponse(
     error(
       HttpStatus.CONFLICT,
-      'The cart is not ready (the message lists the issues), or courier delivery is not available for the address, or the delivery slot is missing, unknown, too soon or full, or `online` is chosen while online payment is off',
+      'The cart is not ready (the message lists the issues), or it is not the one in `cart.revision` (`code: CART_CHANGED`), or courier delivery is not available for the address, or the delivery slot is missing, unknown, too soon or full, or `online` is chosen while online payment is off',
     ),
   )
   async place(
-    @CartToken() cartToken: string,
+    @Owner() owner: CartOwner,
     @Body({ schema: placeOrderRequestSchema }) body: PlaceOrderRequest,
     @OptionalCustomer() customer: AuthenticatedCustomer | undefined,
   ): Promise<PlacedOrderDto> {
     const { token, view } = await this.orders.placeFromCart(
-      cartToken,
+      { owner, seen: body.cart },
       body.contact,
       body.shipment.method === 'courier'
         ? {

@@ -76,7 +76,11 @@ STF-03. Code: [`cart/`](../../../apps/web/src/cart/), [`checkout/`](../../../app
 ### Cart
 
 - The cart token lives in the httpOnly cookie `flower_cart`: `SameSite=Lax`, `Path=/`, 30 days, `Secure` when `SITE_URL` is https ([`cart-cookie.ts`](../../../apps/web/src/cart/cart-cookie.ts)). Only server functions read and write it; the token never reaches the browser's scripts.
-- The cart is created lazily, by the first write (add to cart). A visitor without a cookie has no cart. When the API answers `404` (or `400`) for the token, the cookie is cleared and the visitor starts empty; a write on a gone cart starts a new one.
+- **Which cart** (IAM-07). [`cart-access.server.ts`](../../../apps/web/src/cart/cart-access.server.ts) is the one place that decides it; every cart and checkout server function asks it. Signed out: the guest cart of the cookie. Signed in: the [cart of the account](../cart/cart.md#account-cart), sent with the customer token only.
+- Both cookies present (the visitor has just signed in): the first cart request merges the guest cart into the account (`POST /cart/merge`) and drops `flower_cart` after the API answered. A failed merge keeps both cookies, so the next request repeats it. Merging at sign-in instead would lose the guest cart when that one call failed.
+- The API ended the session (`401`): `flower_customer` is dropped and the visitor goes on as a guest.
+- The cart is created lazily, by the first write (add to cart). When the API answers `404` (or `400`) for a guest token, the cookie is cleared and the visitor starts empty; a write on a gone cart opens a new one.
+- Sign-in, sign-out and account deletion refresh the badge. Sign-out first moves a guest cart that an earlier merge failed on, so its lines wait in the account; if that fails too, the cart stays with the browser. Account deletion also drops the guest cart cookie. The cart page uses `staleReloadMode: 'blocking'`, so it never shows the cart of a customer who has signed out. An empty cart offers a signed-out visitor to sign in.
 - The header badge fetches the cart on the client only, after hydration (`useCartQuery`), so catalog pages still do not read cookies and stay cacheable.
 - Add to cart reads the cart, then sets the line to current + quantity, capped at 99 (`PUT /cart/items/{variantId}`). The API has no atomic increment, so two quick clicks can lose one increment.
 - All cart and checkout server functions answer `Cache-Control: private, no-store`.
@@ -91,6 +95,7 @@ STF-03. Code: [`cart/`](../../../apps/web/src/cart/), [`checkout/`](../../../app
 - **Payment step** (PAY-01). The methods come from `GET /payments/methods` (`getPaymentMethods`); `paymentOptions` offers `online` only when the API lists it and `in_store` only for pickup, and `defaultPaymentMethod` picks online first. A courier order with no online payment available shows an explanation and the submit button is disabled (`deliveryNeedsOnline`). The chosen method goes in `POST /orders` as `paymentMethod`.
 - After an `online` order is placed, the checkout starts the payment at once (`startPayment`, `POST /orders/guest/payments`) and then opens the status page. If the provider answers with a redirect URL, the browser goes there, but only when the URL is `http` or `https` (`safeRedirectUrl`, never `javascript:` or the like); otherwise the status page opens. A failed start is not fatal: the status page offers "Pay now".
 - `409` (and `400`) from `POST /orders` is mapped by `checkoutErrorCode` from the API message text to a localized code (`cart_not_ready` (also for the `Insufficient stock` refusal of the reservation), `out_of_zone`, `below_minimum`, `slot_unavailable`, …); unknown messages become `invalid` (`400`) or `unknown`.
+- The order names the cart on the screen (`cart: { id, revision }`). `409 CART_CHANGED`, and a cart that is gone without an order (`404`: expired, or merged into the account), become `cart_changed`: the page loads the cart again, keeps the typed fields, shows a message, and the customer presses the button again; without a cart to order the loader leads to the cart page. A cart already ordered on another device opens that order ([idempotency](../orders/orders.md#idempotency)). A session that ended meanwhile (`signed_out`) leads to the sign-in page and back to the checkout.
 
 ### Order status page
 
@@ -105,7 +110,7 @@ IAM-03 ([#67](https://github.com/DevAgassi/flower-network/issues/67)). Optional:
 - `/{locale}/account/sign-in/confirm#<token>` (file `sign-in_.confirm.tsx`; the underscore keeps it from nesting in the sign-in page): reads the token from the fragment after mount and removes it from the address bar (`history.replaceState`). It signs in only when the visitor presses the button (mail scanners open links), then goes to the sanitized `returnTo` or the account. An invalid or used link shows a message and a link to request a new one; a visitor who is already signed in goes on to the account. `noindex`.
 - `/{locale}/account`: profile (name, phone, language), saved addresses and recipients with add, edit and delete ([`address-book.tsx`](../../../apps/web/src/account/address-book.tsx), [`address-book.functions.ts`](../../../apps/web/src/account/address-book.functions.ts); the address form uses the map of the checkout, which starts at a store of the network), the orders with links to `/{locale}/orders/{token}` and "load more", sign out, and delete account with a confirmation. Both this page and checkout use `staleReloadMode: 'blocking'`: they start their fields from loader data, so a return by a link must never render the data of the last visit ([journal](journal.md)).
 - The header link ("Sign in" or "Account") is fetched on the client after hydration (`useCustomerQuery`), so catalog pages stay cacheable, like the cart badge.
-- Checkout prefills the initial form state (name, phone, email) from the profile and places the order with the token, sent by the server function.
+- Checkout prefills the initial form state (name, phone, email) from the profile and orders the cart of the account.
 - Account pages are `noindex`; the server functions answer `Cache-Control: private, no-store`. Texts in `en` and `uk`. Functional UI only.
 
 ## SEO
@@ -147,7 +152,7 @@ STF-04. Code: [`lib/api.server.ts`](../../../apps/web/src/lib/api.server.ts), [`
 - "{count} left" has no plural forms in the `en` and `uk` catalogs.
 - No geocoding or address search, at checkout or in the address book.
 - Add to cart can lose an increment on two quick clicks (no atomic increment endpoint).
-- The `409` mapping depends on the API's message text: the API returns no error codes, so a reworded message degrades to `unknown`.
+- The `409` mapping depends on the API's message text (only `CART_CHANGED` has a code), so a reworded message degrades to `unknown`.
 - Sorting other than newest first; a manual order of products in a taxon and its admin screen; a price range filter.
 - Responsive images, a resizer or CDN; `Cache-Control` and CDN setup.
 - Per-locale slugs and redirects from old slugs.

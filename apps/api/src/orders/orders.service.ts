@@ -8,6 +8,7 @@ import {
   Injectable,
   NotFoundException,
   type OnModuleInit,
+  UnauthorizedException,
 } from '@nestjs/common';
 import {
   and,
@@ -23,7 +24,12 @@ import {
   sql,
 } from 'drizzle-orm';
 import { AppConfigService } from '../config/app-config.module.js';
-import { CartService, hashCartToken } from '../cart/cart.service.js';
+import type { CartOwner } from '../cart/cart-owner.js';
+import {
+  CartService,
+  hashCartToken,
+  type SeenCart,
+} from '../cart/cart.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { CustomersService } from '../customers/customers.service.js';
 import { likePattern } from '../database/like-pattern.js';
@@ -245,12 +251,17 @@ export class OrdersService implements OnModuleInit {
    * from `CartService.checkout`), delivery options of the cart's store
    * (`409` when the chosen method is not available), snapshot, totals from
    * the same quote plus the delivery cost, the shipment with its frozen
-   * rates, cart deleted. The cart token is the
-   * idempotency key: once the order exists, the same token returns it
-   * instead of `404` (with its own shipment, whatever a retry asked for).
+   * rates, cart deleted. The cart is the idempotency key, a guest cart by its
+   * token and the cart of an account by `seen.id` (IAM-07): once the order
+   * exists, the same cart returns it instead of `404` (with its own shipment,
+   * whatever a retry asked for). `seen` is required for an account's cart;
+   * with it a cart changed since is `409 CART_CHANGED`.
+   *
+   * `customerId` links the order of a guest cart to an account; the order of
+   * an account's cart is always linked to that account.
    */
   async placeFromCart(
-    cartToken: string,
+    { owner, seen }: { owner: CartOwner; seen?: SeenCart },
     contact: OrderContact,
     shipment: ShipmentChoice,
     paymentMethod: OrderPaymentMethod,
@@ -269,19 +280,40 @@ export class OrdersService implements OnModuleInit {
     if (paymentMethod === 'online' && !(await this.onlinePayment.available())) {
       throw new ConflictException('Online payment is not available');
     }
-    const cartTokenHash = hashCartToken(cartToken);
+    let cartTokenHash: string | null = null;
+    let placedFromCart: SQL | undefined;
+    let buyerId = customerId;
+    if ('customerId' in owner) {
+      if (!seen) {
+        throw new BadRequestException(
+          'The cart of an account needs `cart` (id and revision)',
+        );
+      }
+      buyerId = owner.customerId;
+      placedFromCart = and(
+        eq(orders.cartId, seen.id),
+        eq(orders.customerId, owner.customerId),
+      );
+    } else {
+      cartTokenHash = hashCartToken(owner.token);
+      placedFromCart = eq(orders.cartTokenHash, cartTokenHash);
+    }
     return this.db.transaction(async (tx) => {
+      // First, before the cart: deleting the account locks the customer, then
+      // its cart, so the other order would deadlock with it.
+      const linked = buyerId ? await this.customers.hold(tx, buyerId) : false;
+      if ('customerId' in owner && !linked) {
+        throw new UnauthorizedException('Sign in required');
+      }
       let checkout;
       try {
-        checkout = await this.carts.checkout(cartToken, tx);
+        checkout = await this.carts.checkout(owner, tx, seen);
       } catch (err) {
         if (!(err instanceof NotFoundException)) throw err;
         // Gone: either never existed or already placed (a retry, or a
-        // concurrent submit that waited on the cart lock).
-        const [placed] = await tx
-          .select()
-          .from(orders)
-          .where(eq(orders.cartTokenHash, cartTokenHash));
+        // concurrent submit that waited on the cart lock, also from another
+        // device of the account).
+        const [placed] = await tx.select().from(orders).where(placedFromCart);
         if (!placed) throw err;
         return { token: placed.token, view: await this.view(tx, placed) };
       }
@@ -351,8 +383,10 @@ export class OrdersService implements OnModuleInit {
         token,
         channel: 'online',
         locationId: checkout.locationId,
+        cartId: checkout.cartId,
         cartTokenHash,
-        customerId: customerId ?? null,
+        // An account deleted meanwhile: a guest order, never an error.
+        customerId: linked ? buyerId! : null,
         locale,
         placedAt,
         paymentMethod,
@@ -575,6 +609,7 @@ export class OrdersService implements OnModuleInit {
       token: randomBytes(32).toString('base64url'),
       channel: 'pos',
       locationId: input.locationId,
+      cartId: null,
       cartTokenHash: null,
       customerId: null,
       locale: null,

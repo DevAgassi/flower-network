@@ -378,7 +378,10 @@ describe('Cart (e2e)', () => {
     const a = await newVariant();
     const b = await newVariant();
     const { token } = await newCart();
-    const stored = await repo.find(hashCartToken(token), new Date());
+    const stored = await repo.find(
+      { tokenHash: hashCartToken(token) },
+      new Date(),
+    );
     const expiry = new Date(Date.now() + 60_000);
 
     expect(
@@ -398,7 +401,10 @@ describe('Cart (e2e)', () => {
     const a = await newVariant();
     const b = await newVariant();
     const { token } = await newCart();
-    const stored = await repo.find(hashCartToken(token), new Date());
+    const stored = await repo.find(
+      { tokenHash: hashCartToken(token) },
+      new Date(),
+    );
     const expiry = new Date(Date.now() + 60_000);
 
     // The cart row lock serializes the two: exactly one new line gets in.
@@ -414,7 +420,10 @@ describe('Cart (e2e)', () => {
     const repo = app.get<CartRepository>(CART_REPOSITORY);
     const rose = await newVariant();
     const { token } = await newCart();
-    const stored = await repo.find(hashCartToken(token), new Date());
+    const stored = await repo.find(
+      { tokenHash: hashCartToken(token) },
+      new Date(),
+    );
     await db
       .update(carts)
       .set({ expiresAt: new Date(Date.now() - 1000) })
@@ -497,7 +506,7 @@ describe('Cart (e2e)', () => {
         .update(prices)
         .set({ amount: 13_000n })
         .where(eq(prices.variantId, rose.id));
-      const result = await service.checkout(token, tx);
+      const result = await service.checkout({ token }, tx);
       await service.complete(result.cartId, tx);
       return result;
     });
@@ -511,10 +520,10 @@ describe('Cart (e2e)', () => {
     const { token: short } = await newCart(SHOP);
     await cart(short).set(tulip.id, 3).expect(200);
     await expect(
-      db.transaction((tx) => service.checkout(short, tx)),
+      db.transaction((tx) => service.checkout({ token: short }, tx)),
     ).rejects.toMatchObject({ status: 409 });
     await expect(
-      db.transaction((tx) => service.checkout('B'.repeat(43), tx)),
+      db.transaction((tx) => service.checkout({ token: 'B'.repeat(43) }, tx)),
     ).rejects.toMatchObject({ status: 404 });
   });
 });

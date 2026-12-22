@@ -5,6 +5,7 @@ import type { Database } from '../database/database.module.js';
 import { customers } from '../customers/customers.schema.js';
 import { generatePassword } from '../identity/password.js';
 import { settings } from '../settings/settings.schema.js';
+import { createAccountCarts } from './account-carts.js';
 import { backdateMasterData, backdateStockRows } from './backdate.js';
 import { createAddressBooks } from './master-address-books.js';
 import { createMasterData } from './master-data.js';
@@ -134,6 +135,13 @@ export async function runSeed(
   );
   await backdateStockRows(db);
   logger.log(`History done: ${documents} documents`);
+  const openCarts = await createAccountCarts(
+    services,
+    db,
+    master,
+    random.fork('account-carts'),
+  );
+  logger.log(`${openCarts} open carts of customers`);
   // The rollup is rebuilt from the documents: the seed has no outbox.
   const rollupRows = await db.transaction((tx) =>
     services.realtimeSales.rebuildFromDocuments(tx),

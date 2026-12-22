@@ -20,6 +20,7 @@ import { AddressBook } from '#/account/address-book';
 import { getAddressBook } from '#/account/address-book.functions';
 import { useInvalidateCustomer } from '#/account/use-customer';
 import { getStoreLocations } from '#/cart/cart.functions';
+import { useInvalidateCart } from '#/cart/use-cart';
 import {
   localeDataOf,
   localeRoute,
@@ -81,6 +82,7 @@ function Account() {
   const initial = Route.useLoaderData();
   const navigate = useNavigate();
   const invalidate = useInvalidateCustomer();
+  const invalidateCart = useInvalidateCart();
   const save = useServerFn(updateProfile);
   const exit = useServerFn(signOut);
   const remove = useServerFn(deleteAccount);
@@ -100,8 +102,11 @@ function Account() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  /** Without a session the header shows neither the customer nor their cart. */
+  const sessionChanged = () => Promise.all([invalidate(), invalidateCart()]);
+
   async function toSignIn() {
-    await invalidate();
+    await sessionChanged();
     await navigate({
       to: '/$locale/account/sign-in',
       params: { locale },
@@ -155,7 +160,7 @@ function Account() {
     setBusy(true);
     try {
       await action();
-      await invalidate();
+      await sessionChanged();
       await navigate({ to: '/$locale', params: { locale } });
     } finally {
       setBusy(false);

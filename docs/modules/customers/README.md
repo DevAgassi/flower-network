@@ -9,7 +9,7 @@ audience: [developer]
 
 The optional storefront account (ADR-3). A customer can still order as a guest with a phone number; an account adds one place to see their orders, saved delivery addresses and recipients, and a prefilled checkout. Sign-in is passwordless: a one-time link sent by email. A customer is never a staff user (those are `users`, see [Identity](../identity/README.md)).
 
-Roadmap: IAM-03 ([#67](https://github.com/DevAgassi/flower-network/issues/67)), IAM-06 ([#184](https://github.com/DevAgassi/flower-network/issues/184), address book) in [ROADMAP.md](../../../ROADMAP.md) · Decision: [ADR-3](../../decisions/ADR-003-guest-orders-and-customer-accounts.md)
+Roadmap: IAM-03 ([#67](https://github.com/DevAgassi/flower-network/issues/67)), IAM-06 ([#184](https://github.com/DevAgassi/flower-network/issues/184), address book), IAM-07 ([#185](https://github.com/DevAgassi/flower-network/issues/185), the [cart of the account](../cart/cart.md#account-cart)) in [ROADMAP.md](../../../ROADMAP.md) · Decision: [ADR-3](../../decisions/ADR-003-guest-orders-and-customer-accounts.md)
 
 ## Pieces
 
@@ -84,7 +84,9 @@ Tags `customer-auth` and `customers`. Customer routes are `@Public()` for the st
 
 `PATCH /customers/me`: each field omitted (unchanged) or `null` (clears it); `name` is trimmed, 1–200; `phone` uses the shared phone schema; `locale` must be one of `LOCALES` (else `400`). An empty body returns the profile; unknown keys are ignored.
 
-**Deleting the account** deletes the row with its [address book](#address-book) and ends all sessions. The orders stay with `customer_id = null`. Signing in again with the same email creates a new account, which sees the old guest orders by email.
+**Deleting the account** deletes the row with its [address book](#address-book) and its [cart](../cart/cart.md#account-cart) and ends all sessions. The orders stay with `customer_id = null`. Signing in again with the same email creates a new account, which sees the old guest orders by email.
+
+Code that writes rows of a customer together with other locks calls `CustomersService.hold(tx, id)` **first**: it keeps the account from being deleted until the transaction ends (`FOR KEY SHARE`; false when it is already gone). Deleting locks the customer and then its rows, so taking the customer last would deadlock ([lock order](../cart/cart.md#locks)).
 
 ## Address book
 
@@ -147,7 +149,6 @@ Planned ([ROADMAP](../../../ROADMAP.md), epic E_IAM_S4):
 
 - IAM-04: captcha on the sign-in form.
 - IAM-05: sign-in by phone with a one-time link by SMS or Viber (after NTF-03, the SMS / Viber channel).
-- IAM-07: a cart tied to the account; until then the cart stays per browser.
 
 Not planned yet: marketing consent and loyalty.
 

@@ -1344,10 +1344,30 @@ export interface paths {
         get: operations["Cart_get"];
         put?: never;
         /**
-         * Create an empty cart
-         * @description Public. The token is returned only in this response; keep it on the server side (cookie) and send it as `X-Cart-Token`.
+         * Create an empty cart, or open the cart of the customer
+         * @description Public. Without `X-Customer-Token`: a new guest cart. Its token is returned only in this response; keep it on the server side (cookie) and send it as `X-Cart-Token`. With `X-Customer-Token`: the one cart of the account, created when there is none (`token` is null); a `locationId` replaces its store.
          */
         post: operations["Cart_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cart/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a guest cart into the customer's cart after sign-in
+         * @description The lines move to the cart of the account and the guest cart is deleted. A variant in both keeps the larger quantity; the store and the coupon of the guest cart win when set. Safe to repeat: an unknown, expired or already merged guest cart changes nothing. Answers with the cart of the account; drop the guest token then.
+         */
+        post: operations["Cart_merge"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1459,6 +1479,250 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer-auth/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a one-time sign-in link to an email
+         * @description Public. Emails a link valid for 15 minutes and for one use; earlier links stay valid. The answer is the same whether the account exists.
+         */
+        post: operations["CustomerAuth_requestLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer-auth/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in with the link token; the first sign-in creates the account
+         * @description Public. An unknown, used or expired link answers `401`. The token is 256 random bits, so there is no attempt limit beyond the general `write` limit.
+         */
+        post: operations["CustomerAuth_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer-auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End the current customer session */
+        post: operations["CustomerAuth_logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in customer */
+        get: operations["Customers_me"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete the account
+         * @description Ends all sessions of the customer. Their orders stay as guest orders, reachable by their links.
+         */
+        delete: operations["Customers_remove"];
+        options?: never;
+        head?: never;
+        /** Update name, phone or language */
+        patch: operations["Customers_update"];
+        trace?: never;
+    };
+    "/customers/me/addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The customer's saved delivery addresses */
+        get: operations["AddressBook_listAddresses"];
+        put?: never;
+        /**
+         * Save a delivery address
+         * @description An address with the same text and point is not saved twice: the existing entry is returned, with the new label when one is given.
+         */
+        post: operations["AddressBook_addAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/me/addresses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a saved delivery address
+         * @description Placed orders keep the address they were placed with.
+         */
+        put: operations["AddressBook_replaceAddress"];
+        post?: never;
+        /** Delete a saved delivery address */
+        delete: operations["AddressBook_deleteAddress"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/me/recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The customer's saved recipients */
+        get: operations["AddressBook_listRecipients"];
+        put?: never;
+        /**
+         * Save a recipient
+         * @description A recipient with the same name and phone digits is not saved twice: the existing entry is returned.
+         */
+        post: operations["AddressBook_addRecipient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/me/recipients/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a saved recipient
+         * @description Placed orders keep the recipient they were placed with.
+         */
+        put: operations["AddressBook_replaceRecipient"];
+        post?: never;
+        /** Delete a saved recipient */
+        delete: operations["AddressBook_deleteRecipient"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customer accounts, newest first
+         * @description Cursor page; `q` searches the email, the name or, from 3 digits without letters, the phone.
+         */
+        get: operations["CustomersStaff_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One customer account */
+        get: operations["CustomersStaff_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test email
+         * @description Queues the `staff.test` message to `email` (default: the signed-in user) in the user's language, to check the SMTP settings after a deploy. Answers `202` at once; the mail goes out through the outbox, so read the result in the mailbox (locally: Mailpit, http://localhost:8025).
+         */
+        post: operations["Notifications_sendTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Network settings
+         * @description Currency, country, time zone and default language of the installation. Public: the storefront needs them before any login.
+         */
+        get: operations["Settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the network settings
+         * @description Partial body. The currency cannot change once any money is recorded (409 with `code: currency_locked`); the other fields can always change. Set `defaultLocale` to `null` to use the app default.
+         */
+        patch: operations["Settings_update"];
+        trace?: never;
+    };
     "/locations/{id}/delivery-zones": {
         parameters: {
             query?: never;
@@ -1562,7 +1826,7 @@ export interface paths {
         put?: never;
         /**
          * Place the cart as an order
-         * @description Public. Re-checks the cart in one transaction, snapshots names, SKUs and prices, and deletes the cart. A courier delivery is priced by the delivery zone of the store that covers the given point (computed again here, never taken from the client); the cost is part of the totals and frozen with the order. Idempotent per cart: repeating the call with the same cart token returns the same order. The order token is the guest link; keep it and send it as `X-Order-Token`.
+         * @description Public. Re-checks the cart in one transaction, snapshots names, SKUs and prices, and deletes the cart. A courier delivery is priced by the delivery zone of the store that covers the given point (computed again here, never taken from the client); the cost is part of the totals and frozen with the order. Idempotent per cart: repeating the call with the same cart (guest token, or `cart.id` of the account) returns the same order. The order token is the guest link; keep it and send it as `X-Order-Token`.
          */
         post: operations["Orders_place"];
         delete?: never;
@@ -1794,250 +2058,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/notifications/test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Send a test email
-         * @description Queues the `staff.test` message to `email` (default: the signed-in user) in the user's language, to check the SMTP settings after a deploy. Answers `202` at once; the mail goes out through the outbox, so read the result in the mailbox (locally: Mailpit, http://localhost:8025).
-         */
-        post: operations["Notifications_sendTest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/customer-auth/link": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Send a one-time sign-in link to an email
-         * @description Public. Emails a link valid for 15 minutes and for one use; earlier links stay valid. The answer is the same whether the account exists.
-         */
-        post: operations["CustomerAuth_requestLink"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/customer-auth/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Sign in with the link token; the first sign-in creates the account
-         * @description Public. An unknown, used or expired link answers `401`. The token is 256 random bits, so there is no attempt limit beyond the general `write` limit.
-         */
-        post: operations["CustomerAuth_verify"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/customer-auth/logout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** End the current customer session */
-        post: operations["CustomerAuth_logout"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/customers/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The signed-in customer */
-        get: operations["Customers_me"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete the account
-         * @description Ends all sessions of the customer. Their orders stay as guest orders, reachable by their links.
-         */
-        delete: operations["Customers_remove"];
-        options?: never;
-        head?: never;
-        /** Update name, phone or language */
-        patch: operations["Customers_update"];
-        trace?: never;
-    };
-    "/customers/me/addresses": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The customer's saved delivery addresses */
-        get: operations["AddressBook_listAddresses"];
-        put?: never;
-        /**
-         * Save a delivery address
-         * @description An address with the same text and point is not saved twice: the existing entry is returned, with the new label when one is given.
-         */
-        post: operations["AddressBook_addAddress"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/customers/me/addresses/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Replace a saved delivery address
-         * @description Placed orders keep the address they were placed with.
-         */
-        put: operations["AddressBook_replaceAddress"];
-        post?: never;
-        /** Delete a saved delivery address */
-        delete: operations["AddressBook_deleteAddress"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/customers/me/recipients": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The customer's saved recipients */
-        get: operations["AddressBook_listRecipients"];
-        put?: never;
-        /**
-         * Save a recipient
-         * @description A recipient with the same name and phone digits is not saved twice: the existing entry is returned.
-         */
-        post: operations["AddressBook_addRecipient"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/customers/me/recipients/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Replace a saved recipient
-         * @description Placed orders keep the recipient they were placed with.
-         */
-        put: operations["AddressBook_replaceRecipient"];
-        post?: never;
-        /** Delete a saved recipient */
-        delete: operations["AddressBook_deleteRecipient"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/customers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Customer accounts, newest first
-         * @description Cursor page; `q` searches the email, the name or, from 3 digits without letters, the phone.
-         */
-        get: operations["CustomersStaff_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/customers/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** One customer account */
-        get: operations["CustomersStaff_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Network settings
-         * @description Currency, country, time zone and default language of the installation. Public: the storefront needs them before any login.
-         */
-        get: operations["Settings_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Change the network settings
-         * @description Partial body. The currency cannot change once any money is recorded (409 with `code: currency_locked`); the other fields can always change. Set `defaultLocale` to `null` to use the app default.
-         */
-        patch: operations["Settings_update"];
         trace?: never;
     };
     "/payments/methods": {
@@ -4310,12 +4330,19 @@ export interface components {
             locationId?: string;
         };
         CreatedCart: {
-            /** @description Secret of the cart, returned only here; send it in the `X-Cart-Token` header */
-            token: string;
+            /** @description Secret of a guest cart, returned only here; send it in the `X-Cart-Token` header. Null for the cart of a signed-in customer: `X-Customer-Token` reaches it */
+            token: string | null;
             cart: components["schemas"]["Cart"];
         };
         /** @description Prices and availability are read live on every request */
         Cart: {
+            /**
+             * Format: uuid
+             * @description Not a credential; send it as `cart.id` when placing the order
+             */
+            id: string;
+            /** @description Fingerprint of the store, lines, prices and discounts; send it as `cart.revision` when placing the order, so a cart changed meanwhile is not ordered unseen */
+            revision: string;
             /** Format: uuid */
             locationId: string | null;
             /**
@@ -4454,6 +4481,180 @@ export interface components {
             /** @description Quantity of the line, 1–99; replaces the current one */
             qty: number;
         };
+        CustomerLinkRequest: {
+            /** @example orders@example.com */
+            email: string;
+            /** @description Language of the email; one of the configured locales. Defaults to the network language */
+            locale?: string;
+            /**
+             * @description Where to return after sign-in: a same-site relative path starting with one `/`
+             * @example /uk/checkout
+             */
+            returnTo?: string;
+        };
+        CustomerVerifyRequest: {
+            /** @description The token from the fragment of the emailed link */
+            token: string;
+        };
+        CustomerSession: {
+            /** @description Send it in the `X-Customer-Token` header */
+            token: string;
+            /**
+             * Format: date-time
+             * @description When the session ends if unused (30 days idle, 90 days at most)
+             */
+            expiresAt: string;
+            customer: components["schemas"]["Customer"];
+            /**
+             * @description The `returnTo` given when the link was requested, if any
+             * @example /uk/checkout
+             */
+            returnTo?: string;
+        };
+        /** @description The signed-in customer */
+        Customer: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            name: string | null;
+            phone: string | null;
+            /** @description The chosen language; null when not chosen */
+            locale: string | null;
+        };
+        /** @description Omitted fields stay as they are; `null` clears a field */
+        UpdateCustomerRequest: {
+            name?: string | null;
+            /** @example +380 44 123 45 67 */
+            phone?: string | null;
+            /** @description One of the configured locales (LOCALES), compared case-insensitively */
+            locale?: string | null;
+        };
+        CustomerAddressList: {
+            /** @description Newest first; at most 20 */
+            items: components["schemas"]["CustomerAddress"][];
+        };
+        /** @description A delivery address saved in the customer account */
+        CustomerAddress: {
+            /** Format: uuid */
+            id: string;
+            label: string | null;
+            address: string;
+            latitude: number;
+            longitude: number;
+        };
+        /** @description The whole entry: an update replaces every field */
+        SaveCustomerAddressRequest: {
+            /**
+             * @description The customer's own name for the address; omitted or `null` = none
+             * @example Home
+             */
+            label?: string | null;
+            /** @description Delivery address as the customer writes it */
+            address: string;
+            /** @description Delivery point, WGS 84 degrees */
+            latitude: number;
+            /** @description Delivery point, WGS 84 degrees */
+            longitude: number;
+        };
+        CustomerRecipientList: {
+            /** @description Newest first; at most 20 */
+            items: components["schemas"]["CustomerRecipient"][];
+        };
+        /** @description A recipient saved in the customer account */
+        CustomerRecipient: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            phone: string;
+        };
+        /** @description The whole entry: an update replaces every field */
+        SaveCustomerRecipientRequest: {
+            name: string;
+            /** @example +380 44 123 45 67 */
+            phone: string;
+        };
+        CustomerRecordPage: {
+            items: components["schemas"]["CustomerRecord"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        /** @description A customer account as staff see it */
+        CustomerRecord: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            name: string | null;
+            phone: string | null;
+            /** @description The chosen language; null when not chosen */
+            locale: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Null before the first sign-in
+             */
+            lastLoginAt: string | null;
+        };
+        SendTestEmail: {
+            /**
+             * Format: email
+             * @description Address to send to; default the email of the signed-in user
+             */
+            email?: string;
+        };
+        TestEmailResult: {
+            /** @description `true`: the mail is queued and goes out within seconds; `false`: notifications are off (`NOTIFICATION_CHANNELS` is empty), nothing was recorded */
+            queued: boolean;
+        };
+        Settings: {
+            /**
+             * @description ISO 4217 code of the network currency
+             * @example GBP
+             */
+            currency: string;
+            /**
+             * @description ISO 3166-1 alpha-2 code
+             * @example GB
+             */
+            country: string;
+            /**
+             * @description IANA time zone of the network: opening hours, dates, day boundaries
+             * @example Europe/London
+             */
+            timeZone: string;
+            /** @description Default UI language; null means the DEFAULT_LOCALE of each app */
+            defaultLocale: string | null;
+            /**
+             * @description Cash rounding step in minor units (50 = 50 kopecks); null means cash is not rounded. Applies from the next cash shift
+             * @example 50
+             */
+            cashRoundingStep: number | null;
+            /**
+             * Format: date-time
+             * @description First confirmation of the settings; null until then
+             */
+            configuredAt: string | null;
+            /** @description True once any money is recorded: the currency can no longer change */
+            currencyLocked: boolean;
+        };
+        UpdateSettingsRequest: {
+            /** @example GBP */
+            currency?: string;
+            /** @example GB */
+            country?: string;
+            /** @example Europe/London */
+            timeZone?: string;
+            /** @description One of the API locales (checked on save), or null for the app default */
+            defaultLocale?: string | null;
+            /**
+             * @description Cash rounding step in minor units, a divisor of one major unit above 1 (checked against the currency on save); null turns rounding off. Applies from the next cash shift
+             * @example 50
+             */
+            cashRoundingStep?: number | null;
+        };
         DeliveryZones: {
             /** Format: uuid */
             locationId: string;
@@ -4535,6 +4736,7 @@ export interface components {
             capacity: number | null;
         };
         PlaceOrderRequest: {
+            cart?: components["schemas"]["SeenCart"];
             contact: {
                 name: string;
                 /** @example +380 44 123 45 67 */
@@ -4547,6 +4749,12 @@ export interface components {
             locale?: string;
             /** @description How the customer pays; `in_store` only with a pickup (a courier order must be paid online). An `in_store` order is confirmed at once; an `online` one waits for its payment for 15 minutes */
             paymentMethod: components["schemas"]["OrderPaymentMethod"];
+        };
+        /** @description `id` and `revision` of the cart the customer saw. Required for the cart of an account (`X-Customer-Token` without `X-Cart-Token`), where `id` is the idempotency key. A cart changed since is `409` with `code: CART_CHANGED` */
+        SeenCart: {
+            /** Format: uuid */
+            id: string;
+            revision: string;
         };
         /** @description How the order reaches the customer; the store of the cart assembles it either way */
         ShipmentChoice: {
@@ -5070,180 +5278,6 @@ export interface components {
         /** @description Why no refund is made for this return */
         WaiveReturnRefundRequest: {
             note: string;
-        };
-        SendTestEmail: {
-            /**
-             * Format: email
-             * @description Address to send to; default the email of the signed-in user
-             */
-            email?: string;
-        };
-        TestEmailResult: {
-            /** @description `true`: the mail is queued and goes out within seconds; `false`: notifications are off (`NOTIFICATION_CHANNELS` is empty), nothing was recorded */
-            queued: boolean;
-        };
-        CustomerLinkRequest: {
-            /** @example orders@example.com */
-            email: string;
-            /** @description Language of the email; one of the configured locales. Defaults to the network language */
-            locale?: string;
-            /**
-             * @description Where to return after sign-in: a same-site relative path starting with one `/`
-             * @example /uk/checkout
-             */
-            returnTo?: string;
-        };
-        CustomerVerifyRequest: {
-            /** @description The token from the fragment of the emailed link */
-            token: string;
-        };
-        CustomerSession: {
-            /** @description Send it in the `X-Customer-Token` header */
-            token: string;
-            /**
-             * Format: date-time
-             * @description When the session ends if unused (30 days idle, 90 days at most)
-             */
-            expiresAt: string;
-            customer: components["schemas"]["Customer"];
-            /**
-             * @description The `returnTo` given when the link was requested, if any
-             * @example /uk/checkout
-             */
-            returnTo?: string;
-        };
-        /** @description The signed-in customer */
-        Customer: {
-            /** Format: uuid */
-            id: string;
-            email: string;
-            name: string | null;
-            phone: string | null;
-            /** @description The chosen language; null when not chosen */
-            locale: string | null;
-        };
-        /** @description Omitted fields stay as they are; `null` clears a field */
-        UpdateCustomerRequest: {
-            name?: string | null;
-            /** @example +380 44 123 45 67 */
-            phone?: string | null;
-            /** @description One of the configured locales (LOCALES), compared case-insensitively */
-            locale?: string | null;
-        };
-        CustomerAddressList: {
-            /** @description Newest first; at most 20 */
-            items: components["schemas"]["CustomerAddress"][];
-        };
-        /** @description A delivery address saved in the customer account */
-        CustomerAddress: {
-            /** Format: uuid */
-            id: string;
-            label: string | null;
-            address: string;
-            latitude: number;
-            longitude: number;
-        };
-        /** @description The whole entry: an update replaces every field */
-        SaveCustomerAddressRequest: {
-            /**
-             * @description The customer's own name for the address; omitted or `null` = none
-             * @example Home
-             */
-            label?: string | null;
-            /** @description Delivery address as the customer writes it */
-            address: string;
-            /** @description Delivery point, WGS 84 degrees */
-            latitude: number;
-            /** @description Delivery point, WGS 84 degrees */
-            longitude: number;
-        };
-        CustomerRecipientList: {
-            /** @description Newest first; at most 20 */
-            items: components["schemas"]["CustomerRecipient"][];
-        };
-        /** @description A recipient saved in the customer account */
-        CustomerRecipient: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            phone: string;
-        };
-        /** @description The whole entry: an update replaces every field */
-        SaveCustomerRecipientRequest: {
-            name: string;
-            /** @example +380 44 123 45 67 */
-            phone: string;
-        };
-        CustomerRecordPage: {
-            items: components["schemas"]["CustomerRecord"][];
-            /**
-             * Format: uuid
-             * @description Pass as `cursor` to get the next page; null on the last
-             */
-            nextCursor: string | null;
-        };
-        /** @description A customer account as staff see it */
-        CustomerRecord: {
-            /** Format: uuid */
-            id: string;
-            email: string;
-            name: string | null;
-            phone: string | null;
-            /** @description The chosen language; null when not chosen */
-            locale: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /**
-             * Format: date-time
-             * @description Null before the first sign-in
-             */
-            lastLoginAt: string | null;
-        };
-        Settings: {
-            /**
-             * @description ISO 4217 code of the network currency
-             * @example GBP
-             */
-            currency: string;
-            /**
-             * @description ISO 3166-1 alpha-2 code
-             * @example GB
-             */
-            country: string;
-            /**
-             * @description IANA time zone of the network: opening hours, dates, day boundaries
-             * @example Europe/London
-             */
-            timeZone: string;
-            /** @description Default UI language; null means the DEFAULT_LOCALE of each app */
-            defaultLocale: string | null;
-            /**
-             * @description Cash rounding step in minor units (50 = 50 kopecks); null means cash is not rounded. Applies from the next cash shift
-             * @example 50
-             */
-            cashRoundingStep: number | null;
-            /**
-             * Format: date-time
-             * @description First confirmation of the settings; null until then
-             */
-            configuredAt: string | null;
-            /** @description True once any money is recorded: the currency can no longer change */
-            currencyLocked: boolean;
-        };
-        UpdateSettingsRequest: {
-            /** @example GBP */
-            currency?: string;
-            /** @example GB */
-            country?: string;
-            /** @example Europe/London */
-            timeZone?: string;
-            /** @description One of the API locales (checked on save), or null for the app default */
-            defaultLocale?: string | null;
-            /**
-             * @description Cash rounding step in minor units, a divisor of one major unit above 1 (checked against the currency on save); null turns rounding off. Applies from the next cash shift
-             * @example 50
-             */
-            cashRoundingStep?: number | null;
         };
         PaymentMethods: {
             /** @description Payment methods the storefront may offer: `online` only when a payment provider accepts the network currency; `in_store` is only for pickup orders */
@@ -11559,9 +11593,11 @@ export interface operations {
     Cart_get: {
         parameters: {
             query?: never;
-            header: {
-                /** @description The token `POST /cart` returned */
-                "X-Cart-Token": string;
+            header?: {
+                /** @description Guest cart: the token `POST /cart` returned. When sent, it decides which cart is used */
+                "X-Cart-Token"?: string;
+                /** @description Cart of the signed-in customer; used without `X-Cart-Token`. One of the two is required */
+                "X-Customer-Token"?: string;
             };
             path?: never;
             cookie?: never;
@@ -11577,6 +11613,15 @@ export interface operations {
                 };
             };
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No `X-Cart-Token`, and the customer session is not valid */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11609,7 +11654,10 @@ export interface operations {
     Cart_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The customer token: opens the cart of the account. An invalid or ended one is `401`, never a guest cart */
+                "X-Customer-Token"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -11628,6 +11676,15 @@ export interface operations {
                 };
             };
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The customer session is not valid */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11657,6 +11714,58 @@ export interface operations {
             };
         };
     };
+    Cart_merge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The guest cart to move into the cart of the customer */
+                "X-Cart-Token": string;
+                /** @description The `token` of `POST /customer-auth/verify` */
+                "X-Customer-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No customer token, or it is invalid or ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: write); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     Cart_shippingRates: {
         parameters: {
             query?: {
@@ -11665,9 +11774,11 @@ export interface operations {
                 /** @description Delivery point, WGS 84 degrees; together with latitude */
                 longitude?: string;
             };
-            header: {
-                /** @description The token `POST /cart` returned */
-                "X-Cart-Token": string;
+            header?: {
+                /** @description Guest cart: the token `POST /cart` returned. When sent, it decides which cart is used */
+                "X-Cart-Token"?: string;
+                /** @description Cart of the signed-in customer; used without `X-Cart-Token`. One of the two is required */
+                "X-Customer-Token"?: string;
             };
             path?: never;
             cookie?: never;
@@ -11683,6 +11794,15 @@ export interface operations {
                 };
             };
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No `X-Cart-Token`, and the customer session is not valid */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11724,9 +11844,11 @@ export interface operations {
     Cart_deliverySlots: {
         parameters: {
             query?: never;
-            header: {
-                /** @description The token `POST /cart` returned */
-                "X-Cart-Token": string;
+            header?: {
+                /** @description Guest cart: the token `POST /cart` returned. When sent, it decides which cart is used */
+                "X-Cart-Token"?: string;
+                /** @description Cart of the signed-in customer; used without `X-Cart-Token`. One of the two is required */
+                "X-Customer-Token"?: string;
             };
             path?: never;
             cookie?: never;
@@ -11742,6 +11864,15 @@ export interface operations {
                 };
             };
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No `X-Cart-Token`, and the customer session is not valid */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11783,9 +11914,11 @@ export interface operations {
     Cart_setLocation: {
         parameters: {
             query?: never;
-            header: {
-                /** @description The token `POST /cart` returned */
-                "X-Cart-Token": string;
+            header?: {
+                /** @description Guest cart: the token `POST /cart` returned. When sent, it decides which cart is used */
+                "X-Cart-Token"?: string;
+                /** @description Cart of the signed-in customer; used without `X-Cart-Token`. One of the two is required */
+                "X-Customer-Token"?: string;
             };
             path?: never;
             cookie?: never;
@@ -11805,6 +11938,15 @@ export interface operations {
                 };
             };
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No `X-Cart-Token`, and the customer session is not valid */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11837,9 +11979,11 @@ export interface operations {
     Cart_setCoupon: {
         parameters: {
             query?: never;
-            header: {
-                /** @description The token `POST /cart` returned */
-                "X-Cart-Token": string;
+            header?: {
+                /** @description Guest cart: the token `POST /cart` returned. When sent, it decides which cart is used */
+                "X-Cart-Token"?: string;
+                /** @description Cart of the signed-in customer; used without `X-Cart-Token`. One of the two is required */
+                "X-Customer-Token"?: string;
             };
             path?: never;
             cookie?: never;
@@ -11859,6 +12003,15 @@ export interface operations {
                 };
             };
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No `X-Cart-Token`, and the customer session is not valid */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11900,9 +12053,11 @@ export interface operations {
     Cart_removeCoupon: {
         parameters: {
             query?: never;
-            header: {
-                /** @description The token `POST /cart` returned */
-                "X-Cart-Token": string;
+            header?: {
+                /** @description Guest cart: the token `POST /cart` returned. When sent, it decides which cart is used */
+                "X-Cart-Token"?: string;
+                /** @description Cart of the signed-in customer; used without `X-Cart-Token`. One of the two is required */
+                "X-Customer-Token"?: string;
             };
             path?: never;
             cookie?: never;
@@ -11918,6 +12073,15 @@ export interface operations {
                 };
             };
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No `X-Cart-Token`, and the customer session is not valid */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11950,9 +12114,11 @@ export interface operations {
     Cart_setItem: {
         parameters: {
             query?: never;
-            header: {
-                /** @description The token `POST /cart` returned */
-                "X-Cart-Token": string;
+            header?: {
+                /** @description Guest cart: the token `POST /cart` returned. When sent, it decides which cart is used */
+                "X-Cart-Token"?: string;
+                /** @description Cart of the signed-in customer; used without `X-Cart-Token`. One of the two is required */
+                "X-Customer-Token"?: string;
             };
             path: {
                 variantId: string;
@@ -11975,6 +12141,15 @@ export interface operations {
             };
             /** @description Invalid input or not for sale */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No `X-Cart-Token`, and the customer session is not valid */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12016,9 +12191,11 @@ export interface operations {
     Cart_removeItem: {
         parameters: {
             query?: never;
-            header: {
-                /** @description The token `POST /cart` returned */
-                "X-Cart-Token": string;
+            header?: {
+                /** @description Guest cart: the token `POST /cart` returned. When sent, it decides which cart is used */
+                "X-Cart-Token"?: string;
+                /** @description Cart of the signed-in customer; used without `X-Cart-Token`. One of the two is required */
+                "X-Customer-Token"?: string;
             };
             path: {
                 variantId: string;
@@ -12043,6 +12220,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            /** @description No `X-Cart-Token`, and the customer session is not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description Unknown or expired cart */
             404: {
                 headers: {
@@ -12057,1305 +12243,6 @@ export interface operations {
                 headers: {
                     /** @description Seconds until the limit window ends */
                     "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    DeliveryZones_list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeliveryZones"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Unknown location */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    DeliveryZones_replace: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReplaceDeliveryZonesRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeliveryZones"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Requires the `locations:manage` permission */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Unknown location */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description The location is a warehouse */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    DeliverySlots_schedule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeliverySchedule"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Unknown location */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    DeliverySlots_replaceSchedule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReplaceDeliveryScheduleRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeliverySchedule"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Requires the `locations:manage` permission */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Unknown location */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description The location is a warehouse */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    DeliverySlots_list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeliverySlots"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Unknown location */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    DeliverySlots_override: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                /** @description Start instant of a schedule window, ISO 8601 (URL-encode `+`) */
-                startsAt: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OverrideSlotCapacityRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeliverySlot"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Requires the `locations:manage` permission */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Unknown location, or no such slot */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description The location is a warehouse, or the slot is past */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    Orders_list: {
-        parameters: {
-            query?: {
-                /** @description Page size, 1–200 (default 50) */
-                limit?: number;
-                /** @description `nextCursor` of the previous page */
-                cursor?: string;
-                /** @description Search, 1–100 characters: a part of the order number, the buyer's name or email (case-insensitive) or, for a term of 3 or more digits without letters, of the buyer's phone (spaces and signs ignored) */
-                q?: string;
-                /** @description Only orders of this store */
-                locationId?: string;
-                /** @description Only orders in this state */
-                state?: "placed" | "confirmed" | "assembling" | "ready_for_pickup" | "in_delivery" | "completed" | "cancelled" | "pickup_expired" | "returned";
-                /** @description Only orders of this channel: `online` (the website) or `pos` (counter sales) */
-                channel?: "online" | "pos";
-                /** @description Only orders of this customer account: placed while signed in, and guest orders with its email */
-                customerId?: string;
-                /** @description `true`: only orders that still owe the customer money (cancelled or expired and not refunded in full, or paid above their total) */
-                refundDue?: "true" | "false";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrderPage"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Requires the `orders:read` permission */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    Orders_place: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The customer token: the order is linked to the account. A missing, invalid or ended token places a guest order, never an error */
-                "X-Customer-Token"?: string;
-                /** @description The token `POST /cart` returned; also the idempotency key */
-                "X-Cart-Token": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlaceOrderRequest"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlacedOrder"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Unknown or expired cart, and no order from it */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description The cart is not ready (the message lists the issues), or courier delivery is not available for the address, or the delivery slot is missing, unknown, too soon or full, or `online` is chosen while online payment is off */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Too many requests from this address (limit group: order-create); retry after `Retry-After` seconds. */
-            429: {
-                headers: {
-                    /** @description Seconds until the limit window ends */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    Orders_guest: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The token `POST /orders` returned */
-                "X-Order-Token": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GuestOrder"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Too many requests from this address (limit group: read); retry after `Retry-After` seconds. */
-            429: {
-                headers: {
-                    /** @description Seconds until the limit window ends */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    Orders_mine: {
-        parameters: {
-            query?: {
-                /** @description Page size, 1–200 (default 50) */
-                limit?: number;
-                /** @description `nextCursor` of the previous page */
-                cursor?: string;
-            };
-            header: {
-                /** @description The `token` of `POST /customer-auth/verify` */
-                "X-Customer-Token": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CustomerOrderPage"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description No customer token, or it is invalid or ended */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Too many requests from this address (limit group: read); retry after `Retry-After` seconds. */
-            429: {
-                headers: {
-                    /** @description Seconds until the limit window ends */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    Orders_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                number: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StaffOrder"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Requires the `orders:read` permission */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    Orders_history: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                number: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrderHistory"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Requires the `orders:read` permission */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    Orders_transition: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                number: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OrderTransitionRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StaffOrder"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Requires the `orders:fulfil` permission */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Event not allowed from the current state or for the shipment method, or `complete` of an unpaid order (`payment_required`) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    Orders_cancel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                number: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StaffOrder"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Requires the `orders:cancel` permission */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description The order can no longer be cancelled */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    Returns_list: {
-        parameters: {
-            query?: {
-                /** @description Page size, 1–200 (default 50) */
-                limit?: number;
-                /** @description `nextCursor` of the previous page */
-                cursor?: string;
-                /** @description Only returns in this state */
-                state?: "authorized" | "received" | "cancelled";
-                /** @description Only returns of this location */
-                locationId?: string;
-                /** @description Only returns of this order, e.g. `R123456789` */
-                orderNumber?: string;
-                /** @description `true`: only received returns awaiting a refund (not closed without one, something due, the order still holds money) */
-                refundDue?: "true" | "false";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReturnAuthorizationPage"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /**
-             * @description The location is not one of the user
-             *
-             *     Requires the `orders:read` permission
-             */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    Returns_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateReturnRequest"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReturnAuthorization"];
-                };
-            };
-            /** @description Invalid body, unknown order, archived location, a line that is not of the order, restock of a kit or custom bouquet (not_restockable), reason other without a note */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Requires the `orders:return` permission */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description The order is not returnable (order_not_returnable), a line has no sale record (no_sale_record), or more pieces than are open (return_qty_exceeded) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    Returns_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReturnAuthorization"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Requires the `orders:read` permission */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    Returns_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateReturnRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReturnAuthorization"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Requires the `orders:return` permission */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description The return is not authorized, the order is not returnable, a line has no sale record (no_sale_record), or more pieces than are open */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    Returns_receive: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReturnAuthorization"];
-                };
-            };
-            /** @description The order location is archived, or an item is not valid any more */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Requires the `orders:return` permission */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description The return is cancelled, the order is not returnable, a line has no sale record (no_sale_record), or another return took the pieces */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    Returns_waiveRefund: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WaiveReturnRefundRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReturnAuthorization"];
-                };
-            };
-            /** @description No note, or a note too long */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /**
-             * @description No refund permission, or another store
-             *
-             *     Requires the `payments:refund` permission
-             */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description The return is not received (return_not_received), or nothing is left to refund (nothing_to_refund) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    Returns_cancel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReturnAuthorization"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Requires the `orders:return` permission */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description The return is received */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    Notifications_sendTest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SendTestEmail"];
-            };
-        };
-        responses: {
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TestEmailResult"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Requires the `settings:manage` permission */
-            403: {
-                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -14201,6 +13088,54 @@ export interface operations {
             };
         };
     };
+    Notifications_sendTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendTestEmail"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestEmailResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `settings:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     Settings_get: {
         parameters: {
             query?: never;
@@ -14278,6 +13213,1266 @@ export interface operations {
                 };
             };
             /** @description Currency is locked (`code: currency_locked`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    DeliveryZones_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryZones"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown location */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    DeliveryZones_replace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceDeliveryZonesRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryZones"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `locations:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown location */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The location is a warehouse */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    DeliverySlots_schedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverySchedule"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown location */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    DeliverySlots_replaceSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceDeliveryScheduleRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverySchedule"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `locations:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown location */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The location is a warehouse */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    DeliverySlots_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverySlots"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown location */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    DeliverySlots_override: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                /** @description Start instant of a schedule window, ISO 8601 (URL-encode `+`) */
+                startsAt: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideSlotCapacityRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverySlot"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `locations:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown location, or no such slot */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The location is a warehouse, or the slot is past */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Orders_list: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+                /** @description Search, 1–100 characters: a part of the order number, the buyer's name or email (case-insensitive) or, for a term of 3 or more digits without letters, of the buyer's phone (spaces and signs ignored) */
+                q?: string;
+                /** @description Only orders of this store */
+                locationId?: string;
+                /** @description Only orders in this state */
+                state?: "placed" | "confirmed" | "assembling" | "ready_for_pickup" | "in_delivery" | "completed" | "cancelled" | "pickup_expired" | "returned";
+                /** @description Only orders of this channel: `online` (the website) or `pos` (counter sales) */
+                channel?: "online" | "pos";
+                /** @description Only orders of this customer account: placed while signed in, and guest orders with its email */
+                customerId?: string;
+                /** @description `true`: only orders that still owe the customer money (cancelled or expired and not refunded in full, or paid above their total) */
+                refundDue?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Orders_place: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The customer token: the order is linked to the account. Without `X-Cart-Token` the cart of the account is ordered and the body needs `cart`; an invalid or ended token is then `401`. With `X-Cart-Token` an invalid token places a guest order, never an error */
+                "X-Customer-Token"?: string;
+                /** @description Guest cart: the token `POST /cart` returned; also the idempotency key */
+                "X-Cart-Token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceOrderRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacedOrder"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No `X-Cart-Token`, and the customer session is not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unknown or expired cart, and no order from it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The cart is not ready (the message lists the issues), or it is not the one in `cart.revision` (`code: CART_CHANGED`), or courier delivery is not available for the address, or the delivery slot is missing, unknown, too soon or full, or `online` is chosen while online payment is off */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: order-create); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Orders_guest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The token `POST /orders` returned */
+                "X-Order-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestOrder"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: read); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Orders_mine: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+            };
+            header: {
+                /** @description The `token` of `POST /customer-auth/verify` */
+                "X-Customer-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOrderPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No customer token, or it is invalid or ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: read); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Orders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffOrder"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Orders_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderHistory"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Orders_transition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderTransitionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffOrder"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:fulfil` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Event not allowed from the current state or for the shipment method, or `complete` of an unpaid order (`payment_required`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Orders_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffOrder"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:cancel` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The order can no longer be cancelled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Returns_list: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+                /** @description Only returns in this state */
+                state?: "authorized" | "received" | "cancelled";
+                /** @description Only returns of this location */
+                locationId?: string;
+                /** @description Only returns of this order, e.g. `R123456789` */
+                orderNumber?: string;
+                /** @description `true`: only received returns awaiting a refund (not closed without one, something due, the order still holds money) */
+                refundDue?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnAuthorizationPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description The location is not one of the user
+             *
+             *     Requires the `orders:read` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Returns_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReturnRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnAuthorization"];
+                };
+            };
+            /** @description Invalid body, unknown order, archived location, a line that is not of the order, restock of a kit or custom bouquet (not_restockable), reason other without a note */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:return` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The order is not returnable (order_not_returnable), a line has no sale record (no_sale_record), or more pieces than are open (return_qty_exceeded) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Returns_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnAuthorization"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Returns_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateReturnRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnAuthorization"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:return` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The return is not authorized, the order is not returnable, a line has no sale record (no_sale_record), or more pieces than are open */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Returns_receive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnAuthorization"];
+                };
+            };
+            /** @description The order location is archived, or an item is not valid any more */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:return` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The return is cancelled, the order is not returnable, a line has no sale record (no_sale_record), or another return took the pieces */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Returns_waiveRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WaiveReturnRefundRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnAuthorization"];
+                };
+            };
+            /** @description No note, or a note too long */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description No refund permission, or another store
+             *
+             *     Requires the `payments:refund` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The return is not received (return_not_received), or nothing is left to refund (nothing_to_refund) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Returns_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnAuthorization"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `orders:return` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The return is received */
             409: {
                 headers: {
                     [name: string]: unknown;

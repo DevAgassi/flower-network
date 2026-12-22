@@ -5,6 +5,7 @@ import { useTranslations } from 'use-intl';
 import { confirmLink, getCustomer } from '#/account/account.functions';
 import { type AuthErrorCode, safeRedirectPath } from '#/account/account-logic';
 import { useInvalidateCustomer } from '#/account/use-customer';
+import { useInvalidateCart } from '#/cart/use-cart';
 import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
 import { seoHead } from '#/seo/seo';
 
@@ -34,6 +35,7 @@ function Confirm() {
   const { locale } = Route.useParams();
   const navigate = useNavigate();
   const invalidate = useInvalidateCustomer();
+  const invalidateCart = useInvalidateCart();
   const confirm = useServerFn(confirmLink);
   const fetchCustomer = useServerFn(getCustomer);
   // Set after mount from the fragment; a ref, nothing renders from it.
@@ -63,7 +65,8 @@ function Confirm() {
   }, []);
 
   async function goOn(returnTo: string | null) {
-    await invalidate();
+    // The badge fetch also moves a guest cart into the account (IAM-07).
+    await Promise.all([invalidate(), invalidateCart()]);
     const target = safeRedirectPath(returnTo);
     if (target) await navigate({ href: target });
     else await navigate({ to: '/$locale/account', params: { locale } });

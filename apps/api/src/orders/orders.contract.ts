@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cartRevisionSchema } from '../cart/cart.contract.js';
 import { emailSchema, phoneSchema } from '../openapi/contact.contract.js';
 import { moneyAmount } from '../openapi/money.contract.js';
 import { pageSchema, paginationQuery } from '../openapi/pagination.contract.js';
@@ -108,6 +109,18 @@ const shipmentChoiceSchema = z
 
 export const placeOrderRequestSchema = z
   .object({
+    cart: z
+      .object({
+        // Compared with the stored id, which is lowercase.
+        id: z.uuid().toLowerCase(),
+        revision: cartRevisionSchema,
+      })
+      .optional()
+      .meta({
+        id: 'SeenCart',
+        description:
+          '`id` and `revision` of the cart the customer saw. Required for the cart of an account (`X-Customer-Token` without `X-Cart-Token`), where `id` is the idempotency key. A cart changed since is `409` with `code: CART_CHANGED`',
+      }),
     contact: z.object({
       name: z.string().trim().min(1).max(200),
       phone: phoneSchema,

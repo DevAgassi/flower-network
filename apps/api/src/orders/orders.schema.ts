@@ -146,8 +146,16 @@ export const orders = pgTable(
      */
     refundTotal: money('refund_total').default(sql`0`),
     /**
-     * SHA-256 of the cart token the order was placed from: the checkout's
-     * idempotency key (one cart → at most one order). Null for POS sales.
+     * The cart the order was placed from (IAM-07): one cart, at most one
+     * order. The idempotency key of a checkout from an account's cart. No
+     * foreign key: the cart is deleted with the placement. Null for POS sales
+     * and for orders older than the column.
+     */
+    cartId: uuid('cart_id'),
+    /**
+     * SHA-256 of the cart token the order was placed from: the idempotency
+     * key of a checkout from a guest cart. Null for POS sales and for the
+     * cart of an account, which has no token.
      */
     cartTokenHash: varchar('cart_token_hash', { length: 64 }),
     /**
@@ -192,6 +200,9 @@ export const orders = pgTable(
   (t) => [
     uniqueIndex('orders_number_unique').on(t.number),
     uniqueIndex('orders_token_unique').on(t.token),
+    uniqueIndex('orders_cart_id_unique')
+      .on(t.cartId)
+      .where(sql`${t.cartId} is not null`),
     uniqueIndex('orders_cart_token_hash_unique')
       .on(t.cartTokenHash)
       .where(sql`${t.cartTokenHash} is not null`),

@@ -51,7 +51,7 @@ Tests: [`return-plan.spec.ts`](../../../apps/api/src/orders/return-plan.spec.ts)
 
 ```mermaid
 flowchart LR
-  web[storefront checkout<br/>STF-03] -- X-Cart-Token --> ctl[OrdersController]
+  web[storefront checkout<br/>STF-03] -- X-Cart-Token or<br/>X-Customer-Token --> ctl[OrdersController]
   guest[guest status page] -- X-Order-Token --> ctl
   admin[staff] -- session, orders:read / fulfil / cancel --> ctl
   ctl --> svc[OrdersService]

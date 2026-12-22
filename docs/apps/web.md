@@ -19,7 +19,7 @@ src/
   lib/                    helpers (cn() for class names); api.server.ts: the API client of the web server; visitor-api.server.ts: `visitorApi()`; forwarded-for.ts
   components/             site-header, product-card, product-listing, not-found-page, language switcher
   catalog/                server functions over the API (catalog.functions.ts), path and search helpers (catalog-paths.ts), locale-data.ts
-  cart/                   cart cookie, cart server functions, pure cart logic, header badge hook
+  cart/                   cart cookie, which cart a visitor has (guest or account), cart server functions, pure cart logic, header badge hook
   checkout/               checkout server functions, pure form and slot logic, Leaflet delivery map
   seo/                    seoHead and buildSitemap
   i18n/                   server functions getI18n/getPreferredLocale/setLocale, catalog loading, key types, catalog tests; money.server.ts (money formatter for server functions)

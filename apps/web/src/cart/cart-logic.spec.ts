@@ -36,6 +36,8 @@ describe('cartWriteError', () => {
 describe('toCartView', () => {
   const money = (a: string) => `#${a}`;
   const cart: ApiSchemas['Cart'] = {
+    id: 'c1',
+    revision: 'r1',
     locationId: null,
     expiresAt: '2030-01-01T00:00:00.000Z',
     items: [
@@ -115,6 +117,8 @@ describe('toCartView promotions', () => {
   const money = (a: string) => `#${a}`;
   it('formats adjustments and flags a discount', () => {
     const cart = {
+      id: 'c1',
+      revision: 'r1',
       locationId: null,
       expiresAt: '2030-01-01T00:00:00.000Z',
       items: [],

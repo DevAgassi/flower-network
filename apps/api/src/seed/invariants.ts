@@ -970,6 +970,16 @@ export const INVARIANTS: readonly Invariant[] = [
     `,
   },
   {
+    name: 'ordered_cart_is_gone',
+    description:
+      'the cart an order was placed from no longer exists: placing the order deletes it in the same transaction, so it cannot be ordered twice (IAM-07)',
+    query: sql`
+      select o.id as order_id, c.id as cart_id
+      from orders o
+      join carts c on c.id = o.cart_id
+    `,
+  },
+  {
     name: 'active_redemption_has_promotion_adjustment',
     description:
       'every unreleased promotion redemption belongs to an order with at least one promotion adjustment whose source_id is that promotion (PRI-02)',

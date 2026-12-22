@@ -2,6 +2,7 @@ import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
+import { useCustomerQuery } from '#/account/use-customer';
 import {
   getCart,
   applyCoupon,
@@ -19,13 +20,18 @@ import { seoHead } from '#/seo/seo';
 
 /** The cart: `/{locale}/cart`, private to the visitor, never indexed. */
 export const Route = createFileRoute('/$locale/cart')({
-  loader: async ({ params }) => {
-    const data = { locale: params.locale };
-    const [cart, stores] = await Promise.all([
-      getCart({ data }),
-      getStoreLocations({ data }),
-    ]);
-    return { cart, stores };
+  loader: {
+    // Never the cart of the last visit: it may belong to a customer who has
+    // signed out since (IAM-07).
+    staleReloadMode: 'blocking',
+    handler: async ({ params }) => {
+      const data = { locale: params.locale };
+      const [cart, stores] = await Promise.all([
+        getCart({ data }),
+        getStoreLocations({ data }),
+      ]);
+      return { cart, stores };
+    },
   },
   head: ({ matches }) => {
     const data = localeDataOf(matches);
@@ -44,6 +50,8 @@ function CartView() {
   const { cart, stores } = Route.useLoaderData();
   const router = useRouter();
   const invalidateBadge = useInvalidateCart();
+  // Null once it is known that nobody is signed in.
+  const signedIn = useCustomerQuery();
   const setItem = useServerFn(setCartItem);
   const removeItem = useServerFn(removeCartItem);
   const setLocation = useServerFn(setCartLocation);
@@ -102,6 +110,19 @@ function CartView() {
         >
           {t('browse')}
         </Link>
+        {signedIn.data === null && (
+          <p className="mt-4">
+            {t('signInHint')}{' '}
+            <Link
+              to="/$locale/account/sign-in"
+              params={{ locale }}
+              search={{ redirect: `/${locale}/cart` }}
+              className="underline"
+            >
+              {t('signIn')}
+            </Link>
+          </p>
+        )}
       </section>
     );
   }

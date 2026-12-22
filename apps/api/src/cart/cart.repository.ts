@@ -1,5 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, count, eq, gt, inArray, lte, ne, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  eq,
+  gt,
+  inArray,
+  lte,
+  ne,
+  notInArray,
+  sql,
+} from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import {
   DATABASE,
   type Database,
@@ -19,30 +31,58 @@ export interface StoredCart {
 
 export type SetItemResult = 'ok' | 'not_found' | 'too_many_lines';
 
+/** How a cart is found: a guest cart by its token's hash, or the cart of an account. */
+export type CartKey = { tokenHash: string } | { customerId: string };
+
 /**
  * Storage of carts (ADR-9). The only code that touches `carts` and
  * `cart_items`; another implementation (Redis) can replace it without
- * changes elsewhere. Carts are addressed by the hash of their token; an
- * expired cart is never returned, whatever the cleanup has done.
+ * changes elsewhere. Carts are addressed by their owner; an expired cart is
+ * never returned, whatever the cleanup has done.
  */
 export interface CartRepository {
+  /** A new guest cart. */
   create(input: {
     tokenHash: string;
     locationId: string | null;
     expiresAt: Date;
   }): Promise<StoredCart>;
-  /** The live cart of a token hash, or null. */
+  /**
+   * The cart of an account, created when there is no live one and locked
+   * until `tx` ends; sets the expiry, and the store when one is given.
+   */
+  open(
+    tx: Transaction,
+    input: {
+      customerId: string;
+      locationId?: string;
+      now: Date;
+      expiresAt: Date;
+    },
+  ): Promise<{ id: string }>;
+  /**
+   * Moves a live guest cart into the account's cart (opened as `open` does)
+   * and deletes it. A variant in both keeps the larger quantity; the guest
+   * cart's store and coupon win when set. Only opens the account's cart when
+   * there is no such guest cart, so a repeated call changes nothing.
+   */
+  merge(
+    tx: Transaction,
+    input: {
+      customerId: string;
+      guestTokenHash: string;
+      now: Date;
+      expiresAt: Date;
+    },
+  ): Promise<void>;
+  /** The live cart of an owner, or null. */
   find(
-    tokenHash: string,
+    key: CartKey,
     now: Date,
     db?: Database | Transaction,
   ): Promise<StoredCart | null>;
   /** Like `find`, locking the cart row until `tx` ends. */
-  lock(
-    tokenHash: string,
-    now: Date,
-    tx: Transaction,
-  ): Promise<StoredCart | null>;
+  lock(key: CartKey, now: Date, tx: Transaction): Promise<StoredCart | null>;
   /** Sets the store and the expiry; false when the cart is gone. */
   setLocation(
     cartId: string,
@@ -102,20 +142,115 @@ export class PgCartRepository implements CartRepository {
     return { ...row!, items: [] };
   }
 
+  async open(
+    tx: Transaction,
+    input: {
+      customerId: string;
+      locationId?: string;
+      now: Date;
+      expiresAt: Date;
+    },
+  ): Promise<{ id: string }> {
+    const { customerId, locationId, now, expiresAt } = input;
+    // An expired cart must not come back with its old lines.
+    await tx
+      .delete(carts)
+      .where(and(eq(carts.customerId, customerId), lte(carts.expiresAt, now)));
+    // One statement creates the cart or locks the existing one, so two devices
+    // opening it at once end up in the same cart. A cart being ordered
+    // meanwhile is waited for; once it is gone a new one is created.
+    const [row] = await tx
+      .insert(carts)
+      .values({ customerId, locationId: locationId ?? null, expiresAt })
+      .onConflictDoUpdate({
+        target: carts.customerId,
+        set: {
+          expiresAt,
+          updatedAt: now,
+          ...(locationId ? { locationId } : {}),
+        },
+      })
+      .returning({ id: carts.id });
+    return row!;
+  }
+
+  async merge(
+    tx: Transaction,
+    input: {
+      customerId: string;
+      guestTokenHash: string;
+      now: Date;
+      expiresAt: Date;
+    },
+  ): Promise<void> {
+    // Lock order: the account's cart, then the guest cart. Nothing locks them
+    // the other way round.
+    const account = await this.open(tx, input);
+    const [guest] = await tx
+      .select({
+        id: carts.id,
+        locationId: carts.locationId,
+        couponCodeId: carts.couponCodeId,
+      })
+      .from(carts)
+      .where(
+        and(
+          eq(carts.tokenHash, input.guestTokenHash),
+          gt(carts.expiresAt, input.now),
+        ),
+      )
+      .for('update');
+    if (!guest) return;
+    // Both rows are locked and every write of a line locks its cart first, so
+    // the lines cannot change between these statements.
+    const guestItems = alias(cartItems, 'guest_items');
+    await tx
+      .update(cartItems)
+      .set({ qty: guestItems.qty, updatedAt: input.now })
+      .from(guestItems)
+      .where(
+        and(
+          eq(cartItems.cartId, account.id),
+          eq(guestItems.cartId, guest.id),
+          eq(guestItems.variantId, cartItems.variantId),
+          gt(guestItems.qty, cartItems.qty),
+        ),
+      );
+    const accountVariants = tx
+      .select({ variantId: cartItems.variantId })
+      .from(cartItems)
+      .where(eq(cartItems.cartId, account.id));
+    // The other lines move as they are: their ids keep the order of adding.
+    await tx
+      .update(cartItems)
+      .set({ cartId: account.id })
+      .where(
+        and(
+          eq(cartItems.cartId, guest.id),
+          notInArray(cartItems.variantId, accountVariants),
+        ),
+      );
+    await tx
+      .update(carts)
+      .set({
+        expiresAt: input.expiresAt,
+        ...(guest.locationId ? { locationId: guest.locationId } : {}),
+        ...(guest.couponCodeId ? { couponCodeId: guest.couponCodeId } : {}),
+      })
+      .where(eq(carts.id, account.id));
+    await tx.delete(carts).where(eq(carts.id, guest.id));
+  }
+
   find(
-    tokenHash: string,
+    key: CartKey,
     now: Date,
     db: Database | Transaction = this.db,
   ): Promise<StoredCart | null> {
-    return this.read(db, tokenHash, now, false);
+    return this.read(db, key, now, false);
   }
 
-  lock(
-    tokenHash: string,
-    now: Date,
-    tx: Transaction,
-  ): Promise<StoredCart | null> {
-    return this.read(tx, tokenHash, now, true);
+  lock(key: CartKey, now: Date, tx: Transaction): Promise<StoredCart | null> {
+    return this.read(tx, key, now, true);
   }
 
   async setLocation(
@@ -226,14 +361,15 @@ export class PgCartRepository implements CartRepository {
       .limit(limit);
     const rows = await this.db
       .delete(carts)
-      .where(inArray(carts.id, batch))
+      // The expiry again: a write that held the row may have moved it forward.
+      .where(and(inArray(carts.id, batch), lte(carts.expiresAt, now)))
       .returning({ id: carts.id });
     return rows.length;
   }
 
   private async read(
     db: Database | Transaction,
-    tokenHash: string,
+    key: CartKey,
     now: Date,
     forUpdate: boolean,
   ): Promise<StoredCart | null> {
@@ -245,7 +381,14 @@ export class PgCartRepository implements CartRepository {
         expiresAt: carts.expiresAt,
       })
       .from(carts)
-      .where(and(eq(carts.tokenHash, tokenHash), gt(carts.expiresAt, now)));
+      .where(
+        and(
+          'customerId' in key
+            ? eq(carts.customerId, key.customerId)
+            : eq(carts.tokenHash, key.tokenHash),
+          gt(carts.expiresAt, now),
+        ),
+      );
     const [cart] = forUpdate ? await query.for('update') : await query;
     if (!cart) return null;
     const items = await db
