@@ -213,6 +213,14 @@ const signInLinkVariables = z
   })
   .strict();
 
+const contactChangedVariables = z
+  .object({
+    change: z.enum(['added', 'joined', 'removed']),
+    contact: z.enum(['email', 'phone']),
+    url: httpUrl,
+  })
+  .strict();
+
 type Of<S extends z.ZodType> = z.infer<S>;
 
 /** Defined in code, one per id. */
@@ -227,6 +235,18 @@ export const notificationTemplates = {
     // Only behind the captcha and the limits of the phone sign-in (IAM-05).
     phone: 'anytime',
     variables: signInLinkVariables,
+    action: 'url',
+  },
+  'customer.contact_link': {
+    id: 'customer.contact_link',
+    // Behind the same captcha and limits as the sign-in link (IAM-09).
+    phone: 'anytime',
+    variables: signInLinkVariables,
+    action: 'url',
+  },
+  'customer.contact_changed': {
+    id: 'customer.contact_changed',
+    variables: contactChangedVariables,
     action: 'url',
   },
   'order.confirmed': {

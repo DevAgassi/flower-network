@@ -15,6 +15,17 @@
       "body": "Press the button to sign in to your Flower Network account.\n\nThe link works once and for {minutes} minutes. If you did not ask for it, ignore this message.",
       "action": "Sign in",
       "sms": "Sign in to Flower Network: {url} Do not share this link."
+    },
+    "contact_link": {
+      "subject": "Confirm this email for your Flower Network account",
+      "body": "Press the button to add this email to your Flower Network account.\n\nOpen the link in the browser where you are signed in. It works once and for {minutes} minutes. If you did not ask for it, ignore this message.",
+      "action": "Confirm the email",
+      "sms": "Confirm your number for Flower Network: {url} Do not share."
+    },
+    "contact_changed": {
+      "subject": "The contacts of your Flower Network account have changed",
+      "body": "{change, select, added {{contact, select, phone {A phone number was added to your account. You can now sign in with it too.} other {An email was added to your account. You can now sign in with it too.}}} joined {{contact, select, phone {A phone number and the account it belonged to were joined with your account. You can now sign in with this number too.} other {An email and the account it belonged to were joined with your account. You can now sign in with this email too.}}} other {{contact, select, phone {The phone number was removed from your account. It no longer signs in to it.} other {This email was removed from your account. It no longer signs in to it.}}}}\n\nIf it was not you, open your account and check its contacts, or write to us.",
+      "action": "Open the account"
     }
   },
   "order": {

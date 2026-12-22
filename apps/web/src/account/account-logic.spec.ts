@@ -36,6 +36,11 @@ describe('authErrorCode', () => {
     expect(authErrorCode(400)).toBe('invalid');
     expect(authErrorCode(500)).toBe('unknown');
   });
+
+  it('tells a session that is too old from a failed captcha', () => {
+    expect(authErrorCode(403, 'recent_sign_in_required')).toBe('sign_in_again');
+    expect(authErrorCode(403, 'other')).toBe('captcha');
+  });
 });
 
 describe('customerCookieOptions', () => {

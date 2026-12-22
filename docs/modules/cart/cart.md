@@ -43,9 +43,13 @@ Unknown or expired cart → `404`: the storefront opens a new one. How the store
 - Nothing is dropped. The limit of 50 lines refuses only adding a new line, so a merged cart may hold more.
 - Repeating it is safe: an unknown, expired or already merged guest cart adds nothing. The answer is read in the same transaction, so an order placed at the same moment cannot turn a done merge into an error.
 
+### Joining two accounts
+
+When a customer [joins two accounts](../customers/README.md#contacts) (IAM-09), `CartRepository.join` moves the cart of the deleted account into the one that stays, in the transaction of the join. The larger quantity wins here too, but the store and the coupon of the account that stays win when set.
+
 ### Locks
 
-Everything that needs several rows takes them in one order: **customer** (`CustomersService.hold`, `FOR KEY SHARE`), **the account's cart**, **the guest cart**. Deleting an account locks the customer and then cascades to its cart, so an order or a merge that locked the cart first would deadlock with it. After `hold` the account cannot disappear until the transaction ends; an account that is already gone is `401`.
+Everything that needs several rows takes them in one order: **customer** (`CustomersService.hold`, `FOR KEY SHARE`), **the account's cart**, **the guest cart**. Deleting or joining an account locks [its orders and the customer](../customers/README.md#locks-of-a-whole-account) and then changes its cart, so an order or a merge that locked the cart first would deadlock with it. After `hold` the account cannot disappear until the transaction ends; an account that is already gone is `401`.
 
 `CartRepository.open` is one `INSERT … ON CONFLICT (customer_id) DO UPDATE`, so two devices opening a cart at once get the same one. It first deletes an expired cart of the customer: the old lines must not come back.
 
@@ -130,6 +134,7 @@ It answers `{ options: ShippingOption[] }`, pickup first, then courier, each wit
 | -------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `create`, `find(key, now, db?)`                    | `find` returns the cart with its lines, or null when unknown or expired                             |
 | `open(tx, …)`, `merge(tx, …)`                      | the account's cart and the [merge](#merging-a-guest-cart), in the caller's transaction after `hold` |
+| `join(tx, …)`                                      | the carts of [two accounts](#joining-two-accounts), after both customers are locked                 |
 | `lock(key, now, tx)`                               | `find` with `FOR UPDATE` on the cart row, for checkout                                              |
 | `setCoupon`, `setLocation`, `removeItem`           | also set the expiry; false when the cart is gone or expired (a write never revives an expired cart) |
 | `setItem(cartId, item, expiresAt, maxLines)`       | one transaction, cart row locked: concurrent writes cannot pass the line limit                      |

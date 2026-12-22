@@ -82,6 +82,18 @@ describe('Seed generator (e2e)', () => {
     }
   });
 
+  it('creates accounts with an email, a phone and both (IAM-05, IAM-09)', async () => {
+    const { rows } = await db.execute<{ email: boolean; phone: boolean }>(sql`
+      select email is not null as email, verified_phone is not null as phone
+      from customers order by 1, 2
+    `);
+    expect(rows).toEqual([
+      { email: false, phone: true },
+      { email: true, phone: false },
+      { email: true, phone: true },
+    ]);
+  });
+
   it('simulates receipts, transfers, write-offs and counts', () => {
     expect(first.receipts.posted).toBeGreaterThan(0);
     expect(first.transfers.closed).toBeGreaterThan(0);

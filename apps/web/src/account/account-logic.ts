@@ -6,10 +6,16 @@ export type AuthErrorCode =
   | 'link_invalid'
   | 'invalid'
   | 'unavailable'
+  | 'sign_in_again'
   | 'unknown';
 
-/** Localized code for an answer of a link request or of `/verify`. */
-export function authErrorCode(status: number): AuthErrorCode {
+/**
+ * Localized code for an answer of a link request or of `/verify`; `code` is
+ * the one of the API error. `sign_in_again` is only for a link that adds a
+ * contact (IAM-09).
+ */
+export function authErrorCode(status: number, code?: string): AuthErrorCode {
+  if (code === 'recent_sign_in_required') return 'sign_in_again';
   if (status === 429) return 'too_many_requests';
   if (status === 409) return 'unavailable';
   if (status === 403) return 'captcha';

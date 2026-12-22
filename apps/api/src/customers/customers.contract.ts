@@ -26,6 +26,10 @@ export const returnToSchema = z
     example: '/uk/checkout',
   });
 
+/** Why a link is asked for: to sign in, or to add its contact to an account (IAM-09). */
+export const linkPurposeSchema = z.enum(['sign_in', 'contact']);
+export type LinkPurpose = z.infer<typeof linkPurposeSchema>;
+
 /** Fields of a link request besides the address. */
 const linkRequestCommon = {
   locale: localeField.optional().meta({
@@ -33,6 +37,10 @@ const linkRequestCommon = {
       'Language of the message; one of the configured locales. Defaults to the network language',
   }),
   returnTo: returnToSchema.optional(),
+  purpose: linkPurposeSchema.optional().meta({
+    description:
+      '`contact`: the link adds the address to the account of `X-Customer-Token`, and to no other; the message and the page it opens differ. The token also signs in, like every link. Default `sign_in`',
+  }),
   captchaToken: z
     .string()
     .regex(/^[\x21-\x7e]{1,2048}$/)
@@ -92,10 +100,10 @@ export type VerifyLinkBody = z.infer<typeof verifyLinkSchema>;
 /** The logins of an account; at least one of them is set. */
 const loginFields = {
   email: z.string().nullable().meta({
-    description: 'Verified by a sign-in link; null = signs in by phone',
+    description: 'Verified by a link; null = signs in by phone only',
   }),
   verifiedPhone: z.string().nullable().meta({
-    description: 'E.164, verified by a sign-in link; null = signs in by email',
+    description: 'E.164, verified by a link; null = signs in by email only',
   }),
 };
 

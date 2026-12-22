@@ -150,9 +150,10 @@ export class FakeRedis {
     return members.length;
   }
 
-  async srem(key: string, member: string): Promise<number> {
+  async srem(key: string, ...members: string[]): Promise<number> {
     const found = this.entry(key);
-    return found?.type === 'set' && found.value.delete(member) ? 1 : 0;
+    if (found?.type !== 'set') return 0;
+    return members.filter((m) => found.value.delete(m)).length;
   }
 
   async smembers(key: string): Promise<string[]> {
@@ -213,8 +214,8 @@ class FakeMulti {
     return this.add(() => this.redis.sadd(key, ...members));
   }
 
-  srem(key: string, member: string): this {
-    return this.add(() => this.redis.srem(key, member));
+  srem(key: string, ...members: string[]): this {
+    return this.add(() => this.redis.srem(key, ...members));
   }
 
   async exec(): Promise<[null, unknown][]> {

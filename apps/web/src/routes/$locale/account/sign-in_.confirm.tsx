@@ -1,10 +1,11 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { confirmLink, getCustomer } from '#/account/account.functions';
 import { type AuthErrorCode, safeRedirectPath } from '#/account/account-logic';
 import { useInvalidateCustomer } from '#/account/use-customer';
+import { useLinkToken } from '#/account/use-link-token';
 import { useInvalidateCart } from '#/cart/use-cart';
 import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
 import { seoHead } from '#/seo/seo';
@@ -38,31 +39,11 @@ function Confirm() {
   const invalidateCart = useInvalidateCart();
   const confirm = useServerFn(confirmLink);
   const fetchCustomer = useServerFn(getCustomer);
-  // Set after mount from the fragment; a ref, nothing renders from it.
-  const token = useRef<string | null>(null);
-  const [invalid, setInvalid] = useState(false);
+  const { token, missing } = useLinkToken();
+  const [refused, setRefused] = useState(false);
+  const invalid = missing || refused;
   const [error, setError] = useState<AuthErrorCode | null>(null);
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    // Already read: effects run twice in development (StrictMode), and the
-    // first run removed the fragment from the address bar.
-    if (token.current) return;
-    const fromHash = window.location.hash.replace(/^#/, '');
-    if (!fromHash) {
-      // The fragment exists only in the browser, so this state cannot come
-      // from the server render: set it once after mount.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setInvalid(true);
-      return;
-    }
-    token.current = fromHash;
-    window.history.replaceState(
-      null,
-      '',
-      window.location.pathname + window.location.search,
-    );
-  }, []);
 
   async function goOn(returnTo: string | null) {
     // The badge fetch also moves a guest cart into the account (IAM-07).
@@ -73,11 +54,7 @@ function Confirm() {
   }
 
   async function submit() {
-    if (busy) return;
-    if (!token.current) {
-      setInvalid(true);
-      return;
-    }
+    if (busy || !token.current) return;
     setBusy(true);
     setError(null);
     try {
@@ -87,7 +64,7 @@ function Confirm() {
       } else if (result.error === 'link_invalid') {
         // A used link of a visitor who is already signed in is no problem.
         if (await fetchCustomer()) await goOn(null);
-        else setInvalid(true);
+        else setRefused(true);
       } else {
         setError(result.error);
       }

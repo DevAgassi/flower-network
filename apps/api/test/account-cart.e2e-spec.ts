@@ -1,6 +1,6 @@
 // The cart of a customer account (IAM-07).
 // Uses the real PostgreSQL and Redis: run `pnpm infra:up` and `pnpm db:migrate`.
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { eq, inArray, like } from 'drizzle-orm';
@@ -19,6 +19,7 @@ import {
   products,
   productVariants,
 } from '../src/catalog/catalog.schema.js';
+import { CustomerLinks } from '../src/customers/customer-links.js';
 import { CustomerSessionStore } from '../src/customers/customer-session.store.js';
 import { customers } from '../src/customers/customers.schema.js';
 import { CustomersService } from '../src/customers/customers.service.js';
@@ -103,7 +104,9 @@ describe('Account cart (e2e)', () => {
   });
 
   const signIn = async (customerId: string) => {
-    const { token } = await app.get(CustomerSessionStore).create(customerId);
+    const { token } = await app
+      .get(CustomerSessionStore)
+      .create(customerId, 'email');
     return { 'X-Customer-Token': token };
   };
 
@@ -312,6 +315,157 @@ describe('Account cart (e2e)', () => {
       await db.delete(products).where(inArray(products.id, ours));
     }
     await app.close();
+  });
+
+  describe('joining two accounts (IAM-09)', () => {
+    /** An account by phone with a session, and the way to join it into another. */
+    const phoneAccount = async () => {
+      const phone = `+38063${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+      const { id } = await app.get(CustomersService).signIn({ phone });
+      customerIds.push(id);
+      const headers = await signIn(id);
+      const joinInto = async (into: { id: string; headers: Headers }) =>
+        http()
+          .post('/customers/me/contacts')
+          .set(into.headers)
+          .send({
+            token: await app
+              .get(CustomerLinks)
+              .create({ phone }, { addTo: into.id }),
+            join: true,
+          });
+      return { id, headers, cart: cartOf(headers), joinInto };
+    };
+
+    it('adds the lines of the other cart and keeps the own store and coupon', async () => {
+      const me = await customerWithCart([
+        [rose, 2],
+        [tulip, 5],
+      ]);
+      const other = await phoneAccount();
+      await other.cart.open({ locationId: OTHER_SHOP }).expect(201);
+      await other.cart.set(rose, 4).expect(200);
+      await other.cart.set(tulip, 1).expect(200);
+      await other.cart.set(vase, 3).expect(200);
+      const code = await newCoupon();
+      await other.cart.coupon(code).expect(200);
+
+      expect((await other.joinInto(me)).status).toBe(200);
+      const { body } = await me.cart.get().expect(200);
+      expect(body.id).toBe(me.shown.id);
+      expect(body.locationId).toBe(SHOP);
+      // The own cart had no coupon, so the other one is taken over.
+      expect(body.coupon.code).toBe(code);
+      expect(qtyOf(body)).toEqual({ [rose]: 4, [tulip]: 5, [vase]: 3 });
+      expect(
+        await db.select().from(carts).where(eq(carts.customerId, other.id)),
+      ).toHaveLength(0);
+    });
+
+    it('takes over the whole cart when there is none, and makes no empty one', async () => {
+      const me = await newCustomer();
+      const other = await phoneAccount();
+      await other.cart.open({ locationId: OTHER_SHOP }).expect(201);
+      await other.cart.set(rose, 1).expect(200);
+      expect((await other.joinInto(me)).status).toBe(200);
+      const { body } = await me.cart.get().expect(200);
+      expect(body.locationId).toBe(OTHER_SHOP);
+      expect(qtyOf(body)).toEqual({ [rose]: 1 });
+
+      const empty = await newCustomer();
+      expect((await (await phoneAccount()).joinInto(empty)).status).toBe(200);
+      await empty.cart.get().expect(404);
+    });
+
+    it('moves an order that is being placed at the same moment', async () => {
+      const me = await newCustomer();
+      const other = await phoneAccount();
+      await other.cart.open({ locationId: SHOP }).expect(201);
+      const shown = (await other.cart.set(rose, 1).expect(200))
+        .body as CartBody;
+
+      const [ordered, joined] = await Promise.all([
+        other.cart.order(shown),
+        other.joinInto(me),
+      ]);
+      expect(joined.status).toBe(200);
+      const placed = await ordersOf(shown.id);
+      if (ordered.status === 201) {
+        expect(placed.map((o) => o.customerId)).toEqual([me.id]);
+      } else {
+        // The join came first: the session is over, the cart moved.
+        expect(ordered.status).toBe(401);
+        expect(placed).toEqual([]);
+        expect(qtyOf((await me.cart.get().expect(200)).body)).toEqual({
+          [rose]: 1,
+        });
+      }
+    });
+
+    it('moves the placed orders and leaves them unchanged', async () => {
+      const me = await newCustomer();
+      const other = await phoneAccount();
+      await other.cart.open({ locationId: SHOP }).expect(201);
+      const shown = (await other.cart.set(tulip, 1).expect(200))
+        .body as CartBody;
+      await other.cart.order(shown).expect(201);
+      const read = async () =>
+        (
+          await db
+            .select({
+              customerId: orders.customerId,
+              state: orders.state,
+              updatedAt: orders.updatedAt,
+            })
+            .from(orders)
+            .where(eq(orders.cartId, shown.id))
+        )[0]!;
+      const before = await read();
+      expect(before.customerId).toBe(other.id);
+
+      expect((await other.joinInto(me)).status).toBe(200);
+      expect(await read()).toEqual({ ...before, customerId: me.id });
+      const mine = await http().get('/orders/mine').set(me.headers).expect(200);
+      expect(mine.body.items).toHaveLength(1);
+    });
+
+    // A payment updates its order twice in one transaction; the second update
+    // makes PostgreSQL check the foreign key, which needs the customer.
+    it.each(['join', 'deletion'])(
+      'waits for a payment of an order (%s) instead of a deadlock',
+      async (change) => {
+        const me = await newCustomer();
+        const other = await phoneAccount();
+        await other.cart.open({ locationId: SHOP }).expect(201);
+        const shown = (await other.cart.set(tulip, 1).expect(200))
+          .body as CartBody;
+        await other.cart.order(shown).expect(201);
+        const [placed] = await ordersOf(shown.id);
+        const touch = (tx: Pick<Database, 'update'>) =>
+          tx
+            .update(orders)
+            .set({ updatedAt: new Date() })
+            .where(eq(orders.id, placed!.id));
+
+        let changed: Promise<{ status: number }> | undefined;
+        await db.transaction(async (tx) => {
+          await touch(tx);
+          changed =
+            change === 'join'
+              ? other.joinInto(me)
+              : http()
+                  .delete('/customers/me')
+                  .set(other.headers)
+                  .then((response) => response);
+          // Long enough for the request to reach its locks.
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          await touch(tx);
+        });
+        expect((await changed!).status).toBe(change === 'join' ? 200 : 204);
+        const [after] = await ordersOf(shown.id);
+        expect(after!.customerId).toBe(change === 'join' ? me.id : null);
+      },
+    );
   });
 
   describe('opening and reading', () => {

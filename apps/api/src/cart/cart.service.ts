@@ -5,9 +5,11 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  type OnModuleInit,
   UnauthorizedException,
 } from '@nestjs/common';
 import { CatalogService } from '../catalog/catalog.service.js';
+import { CustomerParts } from '../customers/customer-parts.js';
 import { CustomersService } from '../customers/customers.service.js';
 import {
   DATABASE,
@@ -83,7 +85,7 @@ const keyOf = (owner: CartOwner): CartKey =>
  * availability from `AvailabilityService` — always live, never stored.
  */
 @Injectable()
-export class CartService {
+export class CartService implements OnModuleInit {
   constructor(
     @Inject(CART_REPOSITORY) private readonly carts: CartRepository,
     @Inject(DATABASE) private readonly db: Database,
@@ -95,7 +97,20 @@ export class CartService {
     private readonly deliveryZones: DeliveryZonesService,
     private readonly deliverySlots: DeliverySlotsService,
     private readonly customers: CustomersService,
+    private readonly customerParts: CustomerParts,
   ) {}
+
+  onModuleInit(): void {
+    this.customerParts.register('cart', {
+      move: (tx, { from, to }) =>
+        this.carts.join(tx, {
+          from,
+          to,
+          now: new Date(),
+          expiresAt: this.nextExpiry(),
+        }),
+    });
+  }
 
   /** A new empty guest cart; the token is returned only here. */
   async create(

@@ -1589,7 +1589,7 @@ export interface paths {
         post?: never;
         /**
          * Delete the account
-         * @description Ends all sessions of the customer. Their orders stay as guest orders, reachable by their links.
+         * @description Ends all sessions of the customer. Their orders stay as guest orders, reachable by their links. An account with an email and a phone needs a sign-in by the email within the last 30 minutes.
          */
         delete: operations["Customers_remove"];
         options?: never;
@@ -1677,6 +1677,50 @@ export interface paths {
         post?: never;
         /** Delete a saved recipient */
         delete: operations["AddressBook_deleteRecipient"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/me/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether this session may change the contacts now
+         * @description The contacts themselves are `email` and `verifiedPhone` of `GET /customers/me`.
+         */
+        get: operations["CustomerContacts_access"];
+        put?: never;
+        /**
+         * Add the contact of a link to the signed-in account
+         * @description Needs both proofs: a session signed in within the last 30 minutes and the token of a link that this account sent to the new contact. When that contact has an account, `join: true` moves its orders, cart, addresses and recipients here and deletes it. The link is spent only by success.
+         */
+        post: operations["CustomerContacts_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/me/contacts/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove the email or the phone from the account
+         * @description Needs a sign-in by the email within the last 30 minutes, for either kind. Ends all other sessions of the account. The contact then signs in to an account of its own.
+         */
+        delete: operations["CustomerContacts_remove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4544,6 +4588,11 @@ export interface components {
              * @example /uk/checkout
              */
             returnTo?: string;
+            /**
+             * @description `contact`: the link adds the address to the account of `X-Customer-Token`, and to no other; the message and the page it opens differ. The token also signs in, like every link. Default `sign_in`
+             * @enum {string}
+             */
+            purpose?: "sign_in" | "contact";
             /** @description One-time token of the captcha widget; required while `GET /customer-auth/options` names a captcha provider */
             captchaToken?: string;
         };
@@ -4560,6 +4609,11 @@ export interface components {
              * @example /uk/checkout
              */
             returnTo?: string;
+            /**
+             * @description `contact`: the link adds the address to the account of `X-Customer-Token`, and to no other; the message and the page it opens differ. The token also signs in, like every link. Default `sign_in`
+             * @enum {string}
+             */
+            purpose?: "sign_in" | "contact";
             /** @description One-time token of the captcha widget; required while `GET /customer-auth/options` names a captcha provider */
             captchaToken?: string;
         };
@@ -4586,9 +4640,9 @@ export interface components {
         Customer: {
             /** Format: uuid */
             id: string;
-            /** @description Verified by a sign-in link; null = signs in by phone */
+            /** @description Verified by a link; null = signs in by phone only */
             email: string | null;
-            /** @description E.164, verified by a sign-in link; null = signs in by email */
+            /** @description E.164, verified by a link; null = signs in by email only */
             verifiedPhone: string | null;
             name: string | null;
             /** @description Contact phone as the customer typed it, not verified */
@@ -4648,6 +4702,18 @@ export interface components {
             /** @example +380 44 123 45 67 */
             phone: string;
         };
+        CustomerContactAccess: {
+            /** @description A second contact can be added now. False: the account has both, or the sign-in is older than 30 minutes */
+            canAdd: boolean;
+            /** @description A contact can be removed now. False: the account has only one, or this session was not signed in by the email within the last 30 minutes */
+            canRemove: boolean;
+        };
+        AddCustomerContactRequest: {
+            /** @description The token of a link that this account sent to the new contact (`POST /customer-auth/link` or `/phone-link` with `purpose: contact`) */
+            token: string;
+            /** @description Agrees to join the account that already has this contact into the signed-in one. Ask the customer first: it cannot be undone. Default false */
+            join?: boolean;
+        };
         CustomerRecordPage: {
             items: components["schemas"]["CustomerRecord"][];
             /**
@@ -4660,9 +4726,9 @@ export interface components {
         CustomerRecord: {
             /** Format: uuid */
             id: string;
-            /** @description Verified by a sign-in link; null = signs in by phone */
+            /** @description Verified by a link; null = signs in by phone only */
             email: string | null;
-            /** @description E.164, verified by a sign-in link; null = signs in by email */
+            /** @description E.164, verified by a link; null = signs in by email only */
             verifiedPhone: string | null;
             name: string | null;
             /** @description Contact phone as the customer typed it, not verified */
@@ -12368,7 +12434,10 @@ export interface operations {
     CustomerAuth_requestLink: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Needed for `purpose: contact`: the account that gets the contact. Ignored otherwise */
+                "X-Customer-Token"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -12393,7 +12462,16 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description The captcha is on and `captchaToken` is missing, wrong, expired or already used */
+            /** @description `purpose: contact` without a valid customer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The captcha is on and `captchaToken` is missing, wrong, expired or already used; with the code `recent_sign_in_required`: `purpose: contact` and a sign-in older than 30 minutes */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12427,7 +12505,10 @@ export interface operations {
     CustomerAuth_requestPhoneLink: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Needed for `purpose: contact`: the account that gets the contact. Ignored otherwise */
+                "X-Customer-Token"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -12453,7 +12534,16 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description The captcha is on and `captchaToken` is missing, wrong, expired or already used */
+            /** @description `purpose: contact` without a valid customer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The captcha is on and `captchaToken` is missing, wrong, expired or already used; with the code `recent_sign_in_required`: `purpose: contact` and a sign-in older than 30 minutes */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12639,6 +12729,15 @@ export interface operations {
             };
             /** @description No customer token, or it is invalid or ended */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `recent_email_sign_in_required` */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13154,6 +13253,198 @@ export interface operations {
             };
             /** @description Recipient not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: write); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    CustomerContacts_access: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `token` of `POST /customer-auth/verify` */
+                "X-Customer-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerContactAccess"];
+                };
+            };
+            /** @description No customer token, or it is invalid or ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: read); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    CustomerContacts_add: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `token` of `POST /customer-auth/verify` */
+                "X-Customer-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddCustomerContactRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No customer token, or it is invalid or ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `recent_sign_in_required`: sign in again, the link stays valid; `link_of_other_account`: this account did not ask for the link, or it is a sign-in link */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The link is unknown, used or expired */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `other_account`: the contact has an account, repeat with `join`; `accounts_conflict`: that account has both contacts; `contact_kind_taken`: this account already has another contact of the kind; `address_book_full`: together there are too many saved addresses or recipients */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: write); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    CustomerContacts_remove: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `token` of `POST /customer-auth/verify` */
+                "X-Customer-Token": string;
+            };
+            path: {
+                kind: "email" | "phone";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No customer token, or it is invalid or ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `recent_email_sign_in_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `last_contact`: the account has no other one */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

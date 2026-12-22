@@ -8,6 +8,12 @@ export const CUSTOMER_SESSION_IDLE_TTL_SECONDS = 30 * 24 * 60 * 60;
 /** A session ends this long after sign-in, however active it is. */
 export const CUSTOMER_SESSION_ABSOLUTE_TTL_SECONDS = 90 * 24 * 60 * 60;
 
+/** A session counts as a fresh proof of its contact for this long. */
+export const RECENT_SIGN_IN_SECONDS = 30 * 60;
+
+/** Which contact the sign-in link of a session was sent to. */
+export type SignedInBy = 'email' | 'phone';
+
 export interface CustomerSession {
   customerId: string;
   /** When the session ends if no further request arrives. */
@@ -27,8 +33,9 @@ export const customerSessionsKey = (customerId: string): string =>
  * customer token is never a staff session. The client holds a random token;
  * Redis keeps only its SHA-256.
  *
- * - `customer-session:<hash>` → hash { customerId, createdAt }, TTL = idle
- *   timeout, extended on every request but never past the absolute lifetime;
+ * - `customer-session:<hash>` → hash { customerId, createdAt, signedInBy },
+ *   TTL = idle timeout, extended on every request but never past the absolute
+ *   lifetime;
  * - `customer-sessions:<customerId>` → set of hashes, to end all of them.
  */
 @Injectable()
@@ -37,13 +44,18 @@ export class CustomerSessionStore {
 
   async create(
     customerId: string,
+    signedInBy: SignedInBy,
   ): Promise<{ token: string; expiresAt: Date }> {
     const token = randomBytes(32).toString('base64url');
     const hash = tokenHash(token);
     const now = Date.now();
     await this.redis
       .multi()
-      .hset(customerSessionKey(hash), { customerId, createdAt: String(now) })
+      .hset(customerSessionKey(hash), {
+        customerId,
+        createdAt: String(now),
+        signedInBy,
+      })
       .expire(customerSessionKey(hash), CUSTOMER_SESSION_IDLE_TTL_SECONDS)
       .sadd(customerSessionsKey(customerId), hash)
       .expire(
@@ -79,6 +91,20 @@ export class CustomerSessionStore {
     };
   }
 
+  /**
+   * The contact this session proved within `RECENT_SIGN_IN_SECONDS`, else
+   * null. Requests do not extend it: only a new sign-in link does.
+   */
+  async recentSignIn(token: string): Promise<SignedInBy | null> {
+    const data = await this.redis.hgetall(customerSessionKey(tokenHash(token)));
+    const age = Date.now() - Number(data.createdAt ?? NaN);
+    // Also refuses NaN: a session without the field is never recent.
+    if (!(age < RECENT_SIGN_IN_SECONDS * 1000)) return null;
+    return data.signedInBy === 'email' || data.signedInBy === 'phone'
+      ? data.signedInBy
+      : null;
+  }
+
   async revoke(token: string): Promise<void> {
     const hash = tokenHash(token);
     const customerId = await this.redis.hget(
@@ -88,7 +114,20 @@ export class CustomerSessionStore {
     await this.revokeHash(hash, customerId);
   }
 
-  /** Ends every session of a customer (account deletion). */
+  /** Ends every session of a customer except the one of `token`. */
+  async revokeOthers(customerId: string, token: string): Promise<void> {
+    const kept = tokenHash(token);
+    const key = customerSessionsKey(customerId);
+    const others = (await this.redis.smembers(key)).filter((h) => h !== kept);
+    if (!others.length) return;
+    await this.redis
+      .multi()
+      .del(...others.map(customerSessionKey))
+      .srem(key, ...others)
+      .exec();
+  }
+
+  /** Ends every session of a customer (account deletion, joining). */
   async revokeAll(customerId: string): Promise<void> {
     const hashes = await this.redis.smembers(customerSessionsKey(customerId));
     await this.redis.del(

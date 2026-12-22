@@ -67,13 +67,15 @@ export const getSignInOptions = createServerFn({ method: 'GET' }).handler(
   },
 );
 
-/** Sends a one-time sign-in link to the email or the phone. */
+/** Sends a one-time link to the email or the phone. */
 export const requestLink = createServerFn({ method: 'POST' })
   .validator(
     localeInput.extend({
       method: z.enum(['email', 'phone']),
       address: z.string().trim().min(3).max(254),
       returnTo: z.string().max(2000).optional(),
+      /** `contact`: the link adds the address to the account (IAM-09). */
+      purpose: z.enum(['sign_in', 'contact']).optional(),
       captchaToken: z.string().min(1).max(2048).optional(),
     }),
   )
@@ -83,18 +85,28 @@ export const requestLink = createServerFn({ method: 'POST' })
       locale: data.locale,
       // Sanitized again: the API accepts only a same-site path.
       returnTo: safeRedirectPath(data.returnTo) ?? undefined,
+      purpose: data.purpose,
       captchaToken: data.captchaToken,
     };
-    const { response } =
+    // The account that gets the contact; a sign-in link belongs to nobody.
+    const token = data.purpose === 'contact' ? readCustomerToken() : undefined;
+    const params = token ? { header: headers(token) } : undefined;
+    const { response, error: refusal } =
       data.method === 'phone'
         ? await api().POST('/customer-auth/phone-link', {
+            params,
             body: { phone: data.address, ...common },
           })
         : await api().POST('/customer-auth/link', {
+            params,
             body: { email: data.address, ...common },
           });
     if (response.status === 202) return { ok: true };
-    const error = authErrorCode(response.status);
+    if (response.status === 401) {
+      dropCustomerToken();
+      return { ok: false, error: 'sign_in_again' };
+    }
+    const error = authErrorCode(response.status, refusal?.code);
     if (error === 'unknown') {
       throw apiFailure(`/customer-auth/link (${data.method})`, response.status);
     }
@@ -198,22 +210,24 @@ export const signOut = createServerFn({ method: 'POST' }).handler(
 
 /**
  * Deletes the account with its cart (orders stay as guest orders) and clears
- * the cookies, also of a guest cart not merged yet.
+ * the cookies, also of a guest cart not merged yet. False when an account with
+ * both contacts needs a new sign-in by the email first (IAM-09).
  */
 export const deleteAccount = createServerFn({ method: 'POST' }).handler(
-  async (): Promise<void> => {
+  async (): Promise<boolean> => {
     privateResponse();
     const token = readCustomerToken();
-    if (!token) return;
-    const { response } = await api().DELETE('/customers/me', {
+    if (!token) return true;
+    const { response, error } = await api().DELETE('/customers/me', {
       params: { header: headers(token) },
     });
     if (response.status === 401 || response.ok) {
       dropCustomerToken();
       // An ended session deleted nothing: the visitor is a guest again.
       if (response.ok) dropCartToken();
-      return;
+      return true;
     }
+    if (error?.code === 'recent_email_sign_in_required') return false;
     throw apiFailure('/customers/me', response.status);
   },
 );

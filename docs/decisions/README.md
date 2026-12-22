@@ -44,3 +44,4 @@ IDs keep their numbers (`ADR-14` in prose); file names are zero-padded so they s
 | [ADR-14](ADR-014-admin-app.md)                         | The admin is a separate app                 | accepted | 2026-11-21 | ADM-01                                                                  |
 | [ADR-15](ADR-015-phone-messages.md)                    | Phone messages through TurboSMS             | accepted | 2026-12-22 | NTF-03 ([#182](https://github.com/DevAgassi/flower-network/issues/182)) |
 | [ADR-16](ADR-016-phone-sign-in.md)                     | Customer sign-in by phone                   | accepted | 2026-12-22 | IAM-05 ([#183](https://github.com/DevAgassi/flower-network/issues/183)) |
+| [ADR-17](ADR-017-second-contact.md)                    | Second contact and joining accounts         | accepted | 2026-12-22 | IAM-09 ([#236](https://github.com/DevAgassi/flower-network/issues/236)) |

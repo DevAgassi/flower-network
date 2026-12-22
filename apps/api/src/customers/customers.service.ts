@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { and, desc, eq, lt, sql } from 'drizzle-orm';
 import { AppConfigService } from '../config/app-config.module.js';
@@ -14,10 +15,15 @@ import {
 } from '../database/database.module.js';
 import { toPage } from '../openapi/pagination.contract.js';
 import type { CustomerLogin } from './customer-links.js';
+import { CustomerLocks } from './customer-locks.js';
 import { customerSearchCondition } from './customer-search.js';
 import { CustomerSessionStore } from './customer-session.store.js';
 import type { UpdateCustomerBody } from './customers.contract.js';
 import { type CustomerRow, customers } from './customers.schema.js';
+import {
+  assertRecentEmailSignIn,
+  type CustomerSessionRef,
+} from './recent-sign-in.js';
 
 /** The customers table: sign-in upsert, profile, deletion. */
 @Injectable()
@@ -25,6 +31,7 @@ export class CustomersService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     private readonly sessions: CustomerSessionStore,
+    private readonly locks: CustomerLocks,
     private readonly config: AppConfigService,
   ) {}
 
@@ -65,8 +72,8 @@ export class CustomersService {
    * gone. For a transaction that writes a row of another module that belongs
    * to the customer (a cart, an order): called first, before any lock on such
    * a row, because deleting the account locks in the same order (the customer,
-   * then its rows). `KEY SHARE` blocks only the deletion, not a profile
-   * change or another holder.
+   * then its rows; `CustomerLocks`). `KEY SHARE` blocks only the deletion and
+   * a change of the contacts, not a profile change or another holder.
    */
   async hold(tx: Transaction, id: string): Promise<boolean> {
     const rows = await tx
@@ -98,6 +105,25 @@ export class CustomersService {
       })
       .returning();
     return row!;
+  }
+
+  /**
+   * Whether the login still belongs to the account: a contact can be removed
+   * or its account joined into another one at any moment (IAM-09).
+   */
+  async hasLogin(id: string, login: CustomerLogin): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: customers.id })
+      .from(customers)
+      .where(
+        and(
+          eq(customers.id, id),
+          'email' in login
+            ? eq(customers.email, login.email)
+            : eq(customers.verifiedPhone, login.phone),
+        ),
+      );
+    return rows.length > 0;
   }
 
   /** `400` for a locale outside LOCALES; stored as written there. */
@@ -139,10 +165,23 @@ export class CustomersService {
   /**
    * Deletes the account and ends its sessions. Its address book and cart go
    * with it (foreign keys); the customer's orders stay as guest orders
-   * (`orders.customer_id` is set to null by the foreign key).
+   * (`orders.customer_id` is set to null by the foreign key). An account with
+   * both contacts needs a recent sign-in by the email, like removing one of
+   * them (IAM-09).
    */
-  async delete(id: string): Promise<void> {
-    await this.db.delete(customers).where(eq(customers.id, id));
-    await this.sessions.revokeAll(id);
+  async delete(session: CustomerSessionRef): Promise<void> {
+    const { customerId, sessionToken } = session;
+    await this.locks.run(async (tx) => {
+      const [me] = await this.locks.lock(tx, [customerId], customerId);
+      // Removing a contact may have ended this session while it waited.
+      if (!me || !(await this.sessions.resolve(sessionToken))) {
+        throw new UnauthorizedException('Sign in required');
+      }
+      if (me.email !== null && me.verifiedPhone !== null) {
+        await assertRecentEmailSignIn(this.sessions, session);
+      }
+      await tx.delete(customers).where(eq(customers.id, customerId));
+    });
+    await this.sessions.revokeAll(customerId);
   }
 }

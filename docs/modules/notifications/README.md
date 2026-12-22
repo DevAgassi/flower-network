@@ -86,7 +86,7 @@ The sign-in link is the exception: a visitor asks for it, to any number of the n
 
 ## Templates
 
-A template is defined in code ([`notification-templates.ts`](../../../apps/api/src/notifications/notification-templates.ts)): an id and a zod schema of its variables. Today: `staff.test` (variable `name`), `customer.sign_in_link` ([Customers](../customers/README.md#sign-in-flow)) and the seven order templates below (one sent by a sweep) and the two [fiscal receipt templates](#fiscal-receipt-emails). The texts live in ICU catalogs [`messages/en.json`](../../../apps/api/src/notifications/messages/en.json) and [`messages/uk.json`](../../../apps/api/src/notifications/messages/uk.json): `<id>.subject`, `<id>.body`, `<id>.action` (templates with an action) and a shared `layout.footer`. They are formatted with `use-intl/core`.
+A template is defined in code ([`notification-templates.ts`](../../../apps/api/src/notifications/notification-templates.ts)): an id and a zod schema of its variables. Today: `staff.test` (variable `name`), `customer.sign_in_link`, `customer.contact_link` and `customer.contact_changed` ([Customers](../customers/README.md)) and the seven order templates below (one sent by a sweep) and the two [fiscal receipt templates](#fiscal-receipt-emails). The texts live in ICU catalogs [`messages/en.json`](../../../apps/api/src/notifications/messages/en.json) and [`messages/uk.json`](../../../apps/api/src/notifications/messages/uk.json): `<id>.subject`, `<id>.body`, `<id>.action` (templates with an action) and a shared `layout.footer`. They are formatted with `use-intl/core`.
 
 - **Locale fallback:** the requested locale (exact tag, then its language: `uk-UA` becomes `uk`), then the network default locale (settings, then `DEFAULT_LOCALE`), then `en`. A locale whose catalog lacks the template is skipped.
 - **Output:** subject, a plain text part and an HTML part. The HTML uses one layout; every string variable is HTML-escaped there, the text part keeps variables as they are.
@@ -220,6 +220,8 @@ Tests: [`order-notifications.e2e-spec.ts`](../../../apps/api/test/order-notifica
 ## Sign-in link
 
 IAM-03, IAM-05. Template `customer.sign_in_link` (en, uk): variables `url` (http/https) and `minutes` (15); the action button (`action: 'url'`, catalog key `customer.sign_in_link.action`) opens the link. [`CustomerAuthService`](../../../apps/api/src/customers/customer-auth.service.ts) enqueues it to the typed email or phone (`phone: 'anytime'`), in the requested locale, else the network default. There is no dedupe key: every request is a new message. The link stays in the `notifications` row variables until [retention](#retention); its token is dead after one use, and after 15 minutes (24 hours at most: [Limits](../customers/README.md#limits)).
+
+Two more templates belong to the [contacts](../customers/README.md#contacts) of an account (IAM-09). `customer.contact_link` is sent instead of the sign-in link when the customer adds a contact: the same variables and rules, another text. `customer.contact_changed` tells the mailbox of the account that a contact was added or removed; it is email only.
 
 `Notifications.reaches('email' | 'phone')` tells whether an enabled channel takes such an address; the sign-in form offers only those methods. Test: [`customer-templates.spec.ts`](../../../apps/api/src/notifications/customer-templates.spec.ts).
 

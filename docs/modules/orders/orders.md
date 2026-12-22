@@ -80,6 +80,7 @@ IAM-03 ([#67](https://github.com/DevAgassi/flower-network/issues/67)). `GET /ord
 - **`contact_mobile`** (IAM-05) is `contact_phone` in E.164, read in the country of the network settings when the order is placed; null for a landline or an unreadable number.
 - **Item:** `number`, `token` (opens the [status page](../storefront/README.md#order-status-page)), `state`, `paymentState`, `method`, `locationId`, `total`, `placedAt`. No store name or currency: the guest view has none either. `method` comes from `ShipmentsService.methodsForOrders`; orders never read `shipments`.
 - **Order:** newest first (`id` descending, UUIDv7), cursor page.
+- **After two accounts are [joined](../customers/README.md#contacts)** (IAM-09) `customer_id` of the orders points to the account that stays; `updated_at` does not change. A join and an account deletion [lock these orders](../customers/README.md#locks-of-a-whole-account) before the customer, so they wait for a payment or a state change in progress.
 - **After account deletion** the foreign key sets `customer_id` to null; the orders stay and are reachable by their token.
 
 ## Placing an order
