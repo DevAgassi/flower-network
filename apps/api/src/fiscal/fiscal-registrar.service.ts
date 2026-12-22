@@ -311,7 +311,10 @@ export class FiscalRegistrar {
         )
         .orderBy(asc(fiscalDocuments.seq))
         .limit(1)
-        .for('update');
+        // Not `update`: that blocks the foreign key check of a return document
+        // pointing at this sale, and a refund holding the order would deadlock
+        // with the receipt email below (#218).
+        .for('no key update');
       if (!head) return 'empty' as const;
       if (!head.due) return 'waiting' as const;
       const result = await this.attempt(tx, head.row);

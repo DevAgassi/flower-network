@@ -643,6 +643,43 @@ describe('Online fiscal register (e2e)', () => {
         .where(eq(fiscalDocuments.locationId, store));
       expect(blocked.map((d) => d.state)).toEqual(['pending']);
     });
+
+    it('settles a refund while the sale is still at the provider, without a deadlock', async () => {
+      await drainOnline();
+      let answer = () => {};
+      const answered = new Promise<void>((resolve) => (answer = resolve));
+      // Holds the sale's registration open: its transaction keeps its locks.
+      provider.script = (document) =>
+        document.kind === 'sale' ? answered : undefined;
+      try {
+        const order = await world.onlineOrder(STORE, { price: '2000' });
+        const registering = registrar.processQueue(ONLINE_QUEUE);
+        const salesSent = () =>
+          provider.calls.filter((c) => c.kind === 'sale').length;
+        await vi.waitFor(() => expect(salesSent()).toBe(1));
+
+        await cancel(order);
+        const refund = refundInFull(order, '2000').then(() => 'settled');
+        const first = await Promise.race([
+          refund,
+          new Promise((resolve) => setTimeout(resolve, 5000, 'blocked')),
+        ]);
+        answer();
+        await Promise.all([refund, registering]);
+        await drainOnline();
+
+        const docs = await world.receiptsOf(order.orderId);
+        expect(docs.map((d) => [d.kind, d.state])).toEqual([
+          ['sale', 'registered'],
+          ['return', 'registered'],
+        ]);
+        // A registration rolled back by a deadlock would send the sale again.
+        expect(salesSent()).toBe(1);
+        expect(first).toBe('settled');
+      } finally {
+        answer();
+      }
+    }, 30_000);
   });
 
   describe('email', () => {

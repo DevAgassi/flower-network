@@ -1154,8 +1154,9 @@ describe('Orders (e2e)', () => {
         .select()
         .from(shipments)
         .where(eq(shipments.orderId, order!.id));
-      // Several rows exist before the rebuild, so the backfill has history to replace.
-      expect((await rowsOf(number)).length).toBeGreaterThan(4);
+      const history = await rowsOf(number);
+      // More than the backfill writes: reading the real table would fail below.
+      expect(history.length).toBeGreaterThan(4);
 
       const file = await readFile(
         new URL('../drizzle/0030_state_changes.sql', import.meta.url),
@@ -1173,7 +1174,22 @@ describe('Orders (e2e)', () => {
       let violations: Record<string, string[]> = {};
       await db
         .transaction(async (tx) => {
-          await tx.execute(sql`delete from state_changes`);
+          // Temporary tables hide the real ones of the same name, so the
+          // migration's SQL sees only this order. On the real tables it would
+          // lock the history of every order and deadlock with the cleanup of
+          // the spec files running in parallel (#218).
+          await tx.execute(
+            sql`create temp table orders on commit drop as select * from public.orders where id = ${order!.id}`,
+          );
+          await tx.execute(
+            sql`create temp table payments on commit drop as select * from public.payments where order_id = ${order!.id}`,
+          );
+          await tx.execute(
+            sql`create temp table shipments on commit drop as select * from public.shipments where order_id = ${order!.id}`,
+          );
+          await tx.execute(
+            sql`create temp table state_changes (like public.state_changes including all) on commit drop`,
+          );
           for (const statement of backfill) {
             await tx.execute(sql.raw(statement));
           }
@@ -1230,16 +1246,17 @@ describe('Orders (e2e)', () => {
         const embedded = parseInt(row.id.replaceAll('-', '').slice(0, 12), 16);
         expect(embedded).toBe(at.getTime());
       }
-      // Concurrent files keep writing history, so only this file's entities are judged.
-      const ours = await ourEntityIds();
+      // Returns and refunds are read from the real tables, where the copy has
+      // no history for them: only the copied entities are judged.
+      const copied = new Set<string>(expected.map(([, entityId]) => entityId));
       for (const [name, entityIds] of Object.entries(violations)) {
         expect(
-          entityIds.filter((id) => ours.has(id)),
+          entityIds.filter((id) => copied.has(id)),
           name,
         ).toEqual([]);
       }
-      // The rollback left the real history untouched.
-      expect((await rowsOf(number)).length).toBeGreaterThan(4);
+      // The real history is untouched.
+      expect(await rowsOf(number)).toEqual(history);
     });
 
     it('holds the history invariants on the live data of this file', async () => {
