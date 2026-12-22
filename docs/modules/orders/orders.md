@@ -51,7 +51,26 @@ Tag `orders`.
 
 `GET /orders?q=` (ADM-08, 1-100 characters, trimmed) matches a part of the number, the buyer's name or email, case-insensitive with `%` and `_` literal, or, for a term written like a phone (only digits, spaces and `+ - . ( ) /`, at least 3 digits), those digits inside the buyer's phone with every non-digit ignored on both sides ([`phoneContains`](../../../apps/api/src/database/phone-search.ts), shared with the customer and the counter pickup search). It combines with the other filters and keeps the location scope. The recipient is not searched: they live in `shipments`, and the [pickup search](../pos/pickup-handover.md) covers the case at the counter.
 
-**No index serves the search or the `state` filter.** Measured on 1,000,000 generated orders (half of them counter sales, PostgreSQL 17, warm cache, 2 parallel workers): a search that finds nothing by name and email 0.25 s, by phone 0.56 s, a rare state 0.06 s; a common name answers in under 1 ms, because the newest-first scan stops at the page size. `pg_trgm` GIN indexes bring the worst case to about 1 ms, but cost 157 MB and slow down every checkout and counter sale. Add them when the history grows past this size.
+**Trigram indexes serve the search** (ORD-07): four `pg_trgm` GIN indexes, `orders_number_trgm_idx`, `orders_contact_name_trgm_idx`, `orders_contact_email_trgm_idx` and `orders_contact_phone_trgm_idx`. The fields are joined with `OR`, so a searched field without its index makes PostgreSQL read the whole table again: a new field needs an index too. The phone index is declared with `phoneColumnDigits`, the same expression the search uses; an e2e test checks that every field is served by its index.
+
+Median database time on 1,000,000 generated orders (half of them counter sales, PostgreSQL 17, warm cache, no store filter):
+
+| Search                                  | Without the indexes | With them  |
+| --------------------------------------- | ------------------- | ---------- |
+| nothing found, by name or email         | 0.9 s               | under 1 ms |
+| nothing found, by phone                 | 1.1 s               | 6 ms       |
+| one order, by number                    | 0.8 s               | 2 ms       |
+| one order, by phone                     | 1.1 s               | 9 ms       |
+| one order, by a full `@gmail.com` email | 0.9 s               | 30 ms      |
+| common name                             | under 1 ms          | under 1 ms |
+| 2 characters, nothing found             | 0.7 s               | 0.8 s      |
+
+- A full email is the slowest indexed search, because all the generated emails share one domain and its trigrams are in every entry; the part before `@` alone takes 1 ms.
+- A term under 3 characters holds no trigram, so a rare one still reads the table.
+- The indexes take 91 MB. They add about 0.25 ms to placing an order and 0.35 ms to a change of its state (one client, before: 1.2 ms and 1.0 ms).
+- They are built with `fastupdate = off`: [why](journal.md).
+
+No index serves the `state` filter: a rare state took 0.06 s on the same number of orders (ADM-08).
 
 ## Orders of a customer
 

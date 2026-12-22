@@ -24,6 +24,7 @@ import { StockLedger } from '../src/inventory/stock-ledger.service.js';
 import { purgeStock, receiveStock } from './stock-helpers.js';
 import { locations } from '../src/locations/locations.schema.js';
 import { LocationsService } from '../src/locations/locations.service.js';
+import { orderSearchCondition } from '../src/orders/order-search.js';
 import {
   orderAdjustments,
   orderItems,
@@ -614,6 +615,29 @@ describe('Orders (e2e)', () => {
     // A guest order belongs to no account.
     const detail = await as('owner').get(`/orders/${here}`).expect(200);
     expect(detail.body.customerId).toBeNull();
+  });
+
+  it('serves every field of the staff search from an index (ORD-07)', async () => {
+    const plan = await db.transaction(async (tx) => {
+      // The test table is too small for the planner to prefer an index by
+      // itself: leave it only the bitmap scan. A field whose expression does
+      // not match its index would still be a sequential scan here.
+      await tx.execute(sql`set local enable_seqscan = off`);
+      await tx.execute(sql`set local enable_indexscan = off`);
+      const { rows } = await tx.execute<{ 'QUERY PLAN': string }>(
+        sql`explain ${tx.select().from(orders).where(orderSearchCondition('050 123 45'))}`,
+      );
+      return rows.map((row) => row['QUERY PLAN']).join('\n');
+    });
+    for (const field of [
+      'number',
+      'contact_name',
+      'contact_email',
+      'contact_phone',
+    ]) {
+      expect(plan).toContain(`on orders_${field}_trgm_idx`);
+    }
+    expect(plan).not.toContain('Seq Scan');
   });
 
   describe('recipient and card (FUL-04)', () => {

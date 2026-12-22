@@ -16,6 +16,7 @@ import {
 import { v7 as uuidv7 } from 'uuid';
 import { productVariants } from '../catalog/catalog.schema.js';
 import { customers } from '../customers/customers.schema.js';
+import { phoneColumnDigits } from '../database/phone-search.js';
 import { shipments } from '../fulfillment/fulfillment.schema.js';
 import { users } from '../identity/identity.schema.js';
 import { locations } from '../locations/locations.schema.js';
@@ -201,6 +202,22 @@ export const orders = pgTable(
     index('orders_customer_id_idx').on(t.customerId, t.id),
     // `GET /orders/mine` also finds guest orders by the verified email.
     index('orders_contact_email_lower_idx').on(sql`lower(${t.contactEmail})`),
+    // The staff search (`orderSearchCondition`, ORD-07) joins these four with
+    // OR: without any one of them PostgreSQL reads the whole table again.
+    // `fastupdate` off: the entries are written at once, not in a batch that
+    // would stop one checkout for about 0.2 s.
+    index('orders_number_trgm_idx')
+      .using('gin', sql`${t.number} gin_trgm_ops`)
+      .with({ fastupdate: false }),
+    index('orders_contact_name_trgm_idx')
+      .using('gin', sql`${t.contactName} gin_trgm_ops`)
+      .with({ fastupdate: false }),
+    index('orders_contact_email_trgm_idx')
+      .using('gin', sql`${t.contactEmail} gin_trgm_ops`)
+      .with({ fastupdate: false }),
+    index('orders_contact_phone_trgm_idx')
+      .using('gin', sql`${phoneColumnDigits(t.contactPhone)} gin_trgm_ops`)
+      .with({ fastupdate: false }),
     index('orders_pickup_expiry')
       .on(t.pickupExpiresAt)
       .where(sql`${t.state} = 'ready_for_pickup'`),

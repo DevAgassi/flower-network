@@ -61,7 +61,7 @@ Change a `*.schema.ts` → `db:generate` → review the generated SQL → `db:mi
 
 `drizzle-kit generate --name X` prefixes the index itself: pass the name without the number (`--name=inventory_stock_transfers`, not `0013_…`), or the file comes out as `0013_0013_…`.
 
-`0000_enable_extensions.sql` enables `ltree` (category trees, see [Taxonomies](../catalog/taxonomies.md)).
+`0000_enable_extensions.sql` enables `ltree` (category trees, see [Taxonomies](../catalog/taxonomies.md)); `0051_enable_pg_trgm.sql` enables `pg_trgm` (search by a part of a text, see [Staff search](../orders/orders.md#staff-search)).
 
 ## How it works
 

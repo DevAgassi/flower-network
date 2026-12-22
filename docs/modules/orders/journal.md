@@ -9,6 +9,16 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+## 2026-12-22 · Default GIN indexes stopped a single write for 0.2 s (ORD-07)
+
+**Symptom.** In the write benchmark of the trigram indexes on 1,000,000 orders, the average update cost only 0.1 ms more than without them, but one update took 210 ms.
+
+**Cause.** By default (`fastupdate = on`) a GIN index collects new entries in a pending list and moves them into the index in one batch when the list is full (4 MB). The write that fills the list does the whole batch. Every search also reads the pending list.
+
+**Fix.** The four indexes are created with `fastupdate = off`. Each write costs a little more (about 0.25 ms for an insert, 0.35 ms for an update), and the longest one stayed under 12 ms.
+
+**Lesson.** For an index on a table written at checkout, compare the slowest writes too, not only the average.
+
 ## 2026-12-22 · A search by name or email also found the phones of strangers (ADM-08)
 
 **Symptom.** In the browser smoke a search for a buyer's name with a tag like `mxym06k4` returned the three expected orders and one of somebody else.

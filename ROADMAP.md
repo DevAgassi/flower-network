@@ -280,6 +280,7 @@ The `Issue` column is filled in once the issue is created.
 | FSC-02 | E_FSC_S4 | Fiscal receipts of online payments and refunds | FSC-01, PAY-03 | done | [#209](https://github.com/DevAgassi/flower-network/issues/209) |
 | FSC-03 | E_FSC_S4 | Real PRRO provider (Checkbox) | FSC-01 | done | [#210](https://github.com/DevAgassi/flower-network/issues/210) |
 | ORD-04 | E_ORD_S4 | Returns: authorizations, return items, reasons; restock or write-off | ORD-02, INV-03 | done | [#74](https://github.com/DevAgassi/flower-network/issues/74) |
+| ORD-07 | E_ORD_S4 | Trigram indexes (`pg_trgm`) for the staff order search | ADM-08 | done | [#228](https://github.com/DevAgassi/flower-network/issues/228) |
 | PAY-03 | E_PAY_S4 | Refunds | PAY-02, ORD-04 | done | [#75](https://github.com/DevAgassi/flower-network/issues/75) |
 | PAY-04 | E_PAY_S4 | monobank (Plata by mono) payment provider | PAY-02 | todo | [#167](https://github.com/DevAgassi/flower-network/issues/167) |
 | PAY-05 | E_PAY_S4 | WayForPay payment provider | PAY-02 | todo | [#168](https://github.com/DevAgassi/flower-network/issues/168) |
