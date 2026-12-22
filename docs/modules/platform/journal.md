@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### One e2e test deadlocked the cleanup of the others
+
+- **When:** 2026-12-22 · #218
+- **Symptom:** a full e2e run sometimes failed in `afterAll` with `deadlock detected` on `delete from orders`, in different spec files, although every test passed.
+- **Cause:** the test of the `0030` backfill in `orders.e2e-spec.ts` ran `delete from state_changes` without a filter and rebuilt the history of every order before rolling back. It held locks on other files' history and waited for their orders, while their cleanup held the orders and waited for the history.
+- **Fix:** the test creates temporary tables with the names of the real ones and only its own order in them; the migration's SQL runs on those.
+- **Lesson:** a transaction that rolls back still holds its locks until then. For a deadlock read `docker logs flower-network-postgres-1` first: it names the statements of both sides, the client error does not.
+
 ### `Retry-After` from Redis `TTL` sent clients back too early
 
 - **When:** 2026-12-21 · PLT-22 (#220)

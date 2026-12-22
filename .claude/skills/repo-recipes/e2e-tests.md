@@ -61,6 +61,7 @@ describe('Suppliers (e2e)', () => {
 
 - One `it` per behaviour, named as a sentence. Cover every acceptance criterion, then 400 / 403 / 404 / 409 where the code has them.
 - Never depend on other files' data or on test order. The dev database is shared: select and assert only this run's rows (by `run` tag or ids you created) — the outbox relay of one spec also delivers other specs' messages (NTF-02).
+- Never write to a shared table without a filter on your own rows, not even in a transaction that rolls back: its locks deadlock with the cleanup of other files (#218). To test SQL that covers a whole table, create temporary tables with the same names (`create temp table orders on commit drop as select … from public.orders where …`): they hide the real ones.
 - Stock for a test goes through the ledger: `receiveStock(...)`; clean with `purgeStock(...)` (deletes reservations first) before deleting locations.
 - Orders that need payment: `withPayment(body)` and `payOrder(server, orderToken)`; delete `payment_events`, then `payments`, before orders.
 - A test that fails before its restore step (e.g. it changes global zones and restores them at the end) cascades into later tests: restore in `afterEach`/`finally`, and fix the first failure first.

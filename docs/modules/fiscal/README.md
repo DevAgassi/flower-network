@@ -48,7 +48,7 @@ sequenceDiagram
   POS->>F: record a document in the transaction of the money change
   F->>DB: insert fiscal_documents pending and outbox fiscal.document.recorded
   DB-->>R: the relay delivers the message, key = store or online
-  R->>DB: try the queue's advisory lock, oldest pending document FOR UPDATE
+  R->>DB: try the queue's advisory lock, oldest pending document FOR NO KEY UPDATE
   R->>P: register, document id = idempotency key
   P-->>R: fiscal number, provider ref, receipt URL
   R->>N: online receipt only, enqueue the receipt email in the same transaction
@@ -125,7 +125,8 @@ Constraints: CHECK `fiscal_documents_cash_rounding`: `cash_rounding = 0` unless 
 
 `FiscalRegistrar` registers the documents of a **queue** one at a time in `seq` order, so a receipt never reaches the register before its shift is open, and the Z-report is always last. There is one queue per store's counter and one for the online register; queues are independent.
 
-- **One step = one transaction:** `pg_try_advisory_xact_lock` on the queue (`fiscal:<store id>`, or `fiscal:online`; taken by another registrar → `busy`), the oldest pending document `FOR UPDATE`, the provider call, the outcome. The call is inside the transaction on purpose: the lock must cover it, or two registrars could send the same document. Up to 100 steps per run.
+- **One step = one transaction:** `pg_try_advisory_xact_lock` on the queue (`fiscal:<store id>`, or `fiscal:online`; taken by another registrar → `busy`), the oldest pending document `FOR NO KEY UPDATE`, the provider call, the outcome. The call is inside the transaction on purpose: the lock must cover it, or two registrars could send the same document. Up to 100 steps per run.
+- **Why not `FOR UPDATE`:** a refund can settle while its sale is still at the provider. The return document points at the sale (`related_document_id`), and that foreign key check would wait for a `FOR UPDATE` lock while the refund holds the order row, which the receipt email needs: a deadlock (#218).
 - **Why `seq` order is enough:** close, cash in / out and a counter refund lock the cash shift `FOR UPDATE`, so they wait for every sale in flight, and the shift open commits before any sale. A document's `seq` is therefore taken after every document it must follow has committed. Two sales may commit out of `seq` order; their order does not matter.
 - **Online queue:** receipts hold the open online shift `FOR SHARE` and its close takes it `FOR UPDATE`, which gives the same guarantee ([Online register](#online-register)).
 - **Lost answers:** if the provider registered the document but the outcome could not be stored, the document stays `pending` and is sent again with the same id; the provider answers with the first registration (its contract).

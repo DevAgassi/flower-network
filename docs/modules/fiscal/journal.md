@@ -9,6 +9,16 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+## 2026-12-22 · A refund deadlocked with the registration of its sale (#218)
+
+**Symptom.** The PostgreSQL log had six `deadlock detected` errors between `insert into notifications` and `insert into fiscal_documents`. They were found while looking for another deadlock: the registration was the victim each time and is repeated by design.
+
+**Cause.** The registrar locked the sale document `FOR UPDATE`, called the provider and then queued the receipt email, whose foreign key check needs the order row. A refund settling at that moment held the order row and inserted the return document, whose foreign key check needs the sale document. Had PostgreSQL aborted the refund instead, its settlement would have been rolled back after the provider returned the money.
+
+**Fix.** The registrar locks the document `FOR NO KEY UPDATE`: it still excludes other writers, but not foreign key checks. A test in `fiscal-online.e2e-spec.ts` settles a refund while the sale waits at the provider.
+
+**Lesson.** `FOR UPDATE` also blocks every insert that references the row. In a long transaction that does not change the row's key, lock it `FOR NO KEY UPDATE`. Retries hide deadlocks, so look for them in the server log.
+
 ## 2026-12-13 · A test that switched fiscalization off stalled the online queue (FSC-02)
 
 **Symptom.** In `fiscal-online.e2e-spec.ts` the tests after a "fiscalization off" case waited for registrations that did not come within the test timeout.
