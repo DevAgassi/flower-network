@@ -424,7 +424,7 @@ export const listOrdersQuerySchema = z.object({
   channel: orderChannelSchema.optional(),
   customerId: z.uuid().optional().meta({
     description:
-      'Only orders of this customer account: placed while signed in, and guest orders with its email',
+      'Only orders of this customer account: placed while signed in, and guest orders with its verified email, or without an email and with its verified phone',
   }),
   refundDue: z
     .enum(['true', 'false'])

@@ -1,8 +1,10 @@
 /** What a request knows about the signed-in customer. */
 export interface AuthenticatedCustomer {
   id: string;
-  /** Lowercased and verified by a sign-in link. */
-  email: string;
+  /** Lowercased and verified by a sign-in link; null without one. */
+  email: string | null;
+  /** E.164, verified by a sign-in link (IAM-05); null without one. */
+  verifiedPhone: string | null;
 }
 
 declare global {

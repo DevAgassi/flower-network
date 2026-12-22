@@ -955,6 +955,18 @@ export const INVARIANTS: readonly Invariant[] = [
     `,
   },
   {
+    name: 'contact_mobile_matches_phone',
+    description:
+      'the normalised mobile number of an order is its contact phone (IAM-05): it shows guest orders to the owner of the number',
+    query: sql`
+      select id as order_id
+      from orders
+      where contact_mobile is not null
+        and right(contact_mobile, 7) is distinct from
+          right(regexp_replace(contact_phone, '[^0-9]', '', 'g'), 7)
+    `,
+  },
+  {
     name: 'address_book_within_limit',
     description: `a customer has at most ${MAX_SAVED_ENTRIES} saved addresses and ${MAX_SAVED_ENTRIES} saved recipients (IAM-06)`,
     query: sql`

@@ -33,7 +33,7 @@ export async function createAddressBooks(
     .select({ id: customers.id })
     .from(customers)
     .where(isNotNull(customers.name))
-    .orderBy(asc(customers.email));
+    .orderBy(asc(customers.email), asc(customers.verifiedPhone));
   const rows = await db
     .select({
       latitude: locations.latitude,

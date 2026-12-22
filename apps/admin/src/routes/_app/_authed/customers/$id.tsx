@@ -63,8 +63,9 @@ function CustomerDetail() {
 
   const profile: [string, string][] = [
     [t('columns.name'), customer.name ?? '—'],
-    [t('columns.email'), customer.email],
+    [t('columns.email'), customer.email ?? '—'],
     [t('columns.phone'), customer.phone ?? '—'],
+    [t('detail.verifiedPhone'), customer.verifiedPhone ?? '—'],
     [t('detail.language'), customer.locale ? language(customer.locale) : '—'],
     [t('columns.signedUp'), date(customer.createdAt)],
     [
@@ -80,7 +81,7 @@ function CustomerDetail() {
           <Link to="/customers">{common('back')}</Link>
         </Button>
         <h1 className="text-2xl font-semibold">
-          {customer.name ?? customer.email}
+          {customer.name ?? customer.email ?? customer.verifiedPhone}
         </h1>
       </div>
       <dl className="grid max-w-xl grid-cols-[auto_1fr] gap-x-6 gap-y-2">

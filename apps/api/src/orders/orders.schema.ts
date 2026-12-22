@@ -115,6 +115,12 @@ export const orders = pgTable(
     /** Null only for a counter sale (channel `pos`): a walk-in customer is anonymous. */
     contactName: varchar('contact_name', { length: 200 }),
     contactPhone: varchar('contact_phone', { length: 32 }),
+    /**
+     * `contact_phone` in E.164 (IAM-05), read in the network's country when
+     * the order was placed; null when it is no mobile number. Finds the guest
+     * orders of a customer who verified the number.
+     */
+    contactMobile: varchar('contact_mobile', { length: 16 }),
     contactEmail: varchar('contact_email', { length: 254 }),
     /**
      * The signed-in customer who placed the order (IAM-03); null for a guest
@@ -211,8 +217,9 @@ export const orders = pgTable(
       .where(sql`${t.posSaleKey} is not null`),
     index('orders_location_id_idx').on(t.locationId, t.id),
     index('orders_customer_id_idx').on(t.customerId, t.id),
-    // `GET /orders/mine` also finds guest orders by the verified email.
+    // `GET /orders/mine` also finds guest orders by the verified email or phone.
     index('orders_contact_email_lower_idx').on(sql`lower(${t.contactEmail})`),
+    index('orders_contact_mobile_idx').on(t.contactMobile),
     // The staff search (`orderSearchCondition`, ORD-07) joins these four with
     // OR: without any one of them PostgreSQL reads the whole table again.
     // `fastupdate` off: the entries are written at once, not in a batch that

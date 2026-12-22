@@ -108,8 +108,10 @@ function CustomerList() {
                       {customer.name ?? '—'}
                     </Link>
                   </TableCell>
-                  <TableCell>{customer.email}</TableCell>
-                  <TableCell>{customer.phone ?? '—'}</TableCell>
+                  <TableCell>{customer.email ?? '—'}</TableCell>
+                  <TableCell>
+                    {customer.phone ?? customer.verifiedPhone ?? '—'}
+                  </TableCell>
                   <TableCell>{date(customer.createdAt)}</TableCell>
                   <TableCell>
                     {customer.lastLoginAt

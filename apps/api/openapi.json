@@ -9564,10 +9564,10 @@
         }
       }
     },
-    "/customer-auth/captcha": {
+    "/customer-auth/options": {
       "get": {
-        "description": "Public. With a provider other than `none`, `POST /customer-auth/link` needs a `captchaToken` from its widget.",
-        "operationId": "CustomerAuth_captchaWidget",
+        "description": "Public. With a captcha provider other than `none`, both link requests need a `captchaToken` from its widget.",
+        "operationId": "CustomerAuth_options",
         "parameters": [],
         "responses": {
           "200": {
@@ -9575,7 +9575,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CaptchaWidget"
+                  "$ref": "#/components/schemas/CustomerSignInOptions"
                 }
               }
             }
@@ -9600,7 +9600,7 @@
             }
           }
         },
-        "summary": "The captcha the sign-in form has to show",
+        "summary": "What the sign-in form has to offer: the methods and the captcha",
         "tags": [
           "customer-auth"
         ],
@@ -9650,6 +9650,16 @@
               }
             }
           },
+          "409": {
+            "description": "This way to sign in is off (`GET /customer-auth/options`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too many requests from this address (limit group: link-send); retry after `Retry-After` seconds. Also at most 3 links per email in 15 minutes.",
             "headers": {
@@ -9677,6 +9687,86 @@
         "x-rate-limit": {
           "groups": [
             "link-send"
+          ]
+        }
+      }
+    },
+    "/customer-auth/phone-link": {
+      "post": {
+        "description": "Public. The number must be a mobile one of the network's country. The link works once and for at least 15 minutes; earlier links stay valid. The answer is the same whether the account exists.",
+        "operationId": "CustomerAuth_requestPhoneLink",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhoneLinkRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Link queued"
+          },
+          "400": {
+            "description": "Invalid body, or not a mobile number of the network's country",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The captcha is on and `captchaToken` is missing, wrong, expired or already used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This way to sign in is off (`GET /customer-auth/options`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: phone-link); retry after `Retry-After` seconds. Also at most 5 links per number in 24 hours, and an hourly limit of the whole network.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Send a one-time sign-in link to a phone by SMS or Viber",
+        "tags": [
+          "customer-auth"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "phone-link"
           ]
         }
       }
@@ -10771,7 +10861,7 @@
             "in": "query",
             "description": "Part of the email or the name, or 3 or more digits of the phone, without letters",
             "schema": {
-              "description": "Part of the email or the name (case-insensitive); a term written like a phone (digits, spaces, signs) with 3 or more digits also matches the phone, ignoring spaces and signs",
+              "description": "Part of the email or the name (case-insensitive); a term written like a phone (digits, spaces, signs) with 3 or more digits also matches the contact and the verified phone, ignoring spaces and signs",
               "type": "string",
               "minLength": 1,
               "maxLength": 100
@@ -11835,9 +11925,9 @@
             "name": "customerId",
             "required": false,
             "in": "query",
-            "description": "Only orders of this customer account: placed while signed in, and guest orders with its email",
+            "description": "Only orders of this customer account: placed while signed in, and guest orders with its verified email, or without an email and with its verified phone",
             "schema": {
-              "description": "Only orders of this customer account: placed while signed in, and guest orders with its email",
+              "description": "Only orders of this customer account: placed while signed in, and guest orders with its verified email, or without an email and with its verified phone",
               "type": "string",
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -11993,7 +12083,7 @@
     },
     "/orders/mine": {
       "get": {
-        "description": "Cursor page. The orders placed while signed in, and guest orders placed earlier with the customer's (verified) email as the contact. Each carries its token, which opens the status page.",
+        "description": "Cursor page. The orders placed while signed in, and guest orders placed earlier with the customer's verified email, or without an email and with the verified phone. Each carries its token, which opens the status page.",
         "operationId": "Orders_mine",
         "parameters": [
           {
@@ -22215,26 +22305,47 @@
           "qty"
         ]
       },
-      "CaptchaWidget": {
+      "CustomerSignInOptions": {
         "type": "object",
         "properties": {
-          "provider": {
-            "type": "string",
-            "enum": [
-              "none",
-              "turnstile"
-            ],
-            "description": "`none`: the form needs no captcha"
+          "methods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "email",
+                "phone"
+              ]
+            },
+            "description": "Where a link can be sent: `email` to `POST /customer-auth/link`, `phone` to `POST /customer-auth/phone-link`. Empty = sign-in is off"
           },
-          "siteKey": {
-            "nullable": true,
-            "description": "Public key of the widget; null with `none`",
-            "type": "string"
+          "captcha": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "turnstile"
+                ],
+                "description": "`none`: the form needs no captcha"
+              },
+              "siteKey": {
+                "nullable": true,
+                "description": "Public key of the widget; null with `none`",
+                "type": "string"
+              }
+            },
+            "required": [
+              "provider",
+              "siteKey"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
-          "provider",
-          "siteKey"
+          "methods",
+          "captcha"
         ],
         "additionalProperties": false
       },
@@ -22247,7 +22358,7 @@
             "maxLength": 254
           },
           "locale": {
-            "description": "Language of the email; one of the configured locales. Defaults to the network language",
+            "description": "Language of the message; one of the configured locales. Defaults to the network language",
             "type": "string",
             "minLength": 2,
             "maxLength": 35
@@ -22260,7 +22371,7 @@
             "example": "/uk/checkout"
           },
           "captchaToken": {
-            "description": "One-time token of the captcha widget; required while `GET /customer-auth/captcha` names a provider",
+            "description": "One-time token of the captcha widget; required while `GET /customer-auth/options` names a captcha provider",
             "type": "string",
             "pattern": "^[\\x21-\\x7e]{1,2048}$"
           }
@@ -22269,13 +22380,45 @@
           "email"
         ]
       },
+      "CustomerPhoneLinkRequest": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+?[0-9 ()-]{5,31}$",
+            "example": "067 123 45 67",
+            "description": "A mobile number of the network's country, in any format"
+          },
+          "locale": {
+            "description": "Language of the message; one of the configured locales. Defaults to the network language",
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 35
+          },
+          "returnTo": {
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "^\\/(?!\\/)[^\\\\\\u0000-\\u001f\\u007f]*$",
+            "description": "Where to return after sign-in: a same-site relative path starting with one `/`",
+            "example": "/uk/checkout"
+          },
+          "captchaToken": {
+            "description": "One-time token of the captcha widget; required while `GET /customer-auth/options` names a captcha provider",
+            "type": "string",
+            "pattern": "^[\\x21-\\x7e]{1,2048}$"
+          }
+        },
+        "required": [
+          "phone"
+        ]
+      },
       "CustomerVerifyRequest": {
         "type": "object",
         "properties": {
           "token": {
             "type": "string",
             "pattern": "^[A-Za-z0-9_-]{43}$",
-            "description": "The token from the fragment of the emailed link"
+            "description": "The token from the fragment of the link"
           }
         },
         "required": [
@@ -22323,6 +22466,13 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
           "email": {
+            "nullable": true,
+            "description": "Verified by a sign-in link; null = signs in by phone",
+            "type": "string"
+          },
+          "verifiedPhone": {
+            "nullable": true,
+            "description": "E.164, verified by a sign-in link; null = signs in by email",
             "type": "string"
           },
           "name": {
@@ -22331,6 +22481,7 @@
           },
           "phone": {
             "nullable": true,
+            "description": "Contact phone as the customer typed it, not verified",
             "type": "string"
           },
           "locale": {
@@ -22342,6 +22493,7 @@
         "required": [
           "id",
           "email",
+          "verifiedPhone",
           "name",
           "phone",
           "locale"
@@ -22550,6 +22702,13 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
           "email": {
+            "nullable": true,
+            "description": "Verified by a sign-in link; null = signs in by phone",
+            "type": "string"
+          },
+          "verifiedPhone": {
+            "nullable": true,
+            "description": "E.164, verified by a sign-in link; null = signs in by email",
             "type": "string"
           },
           "name": {
@@ -22558,6 +22717,7 @@
           },
           "phone": {
             "nullable": true,
+            "description": "Contact phone as the customer typed it, not verified",
             "type": "string"
           },
           "locale": {
@@ -22581,6 +22741,7 @@
         "required": [
           "id",
           "email",
+          "verifiedPhone",
           "name",
           "phone",
           "locale",

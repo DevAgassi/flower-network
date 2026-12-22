@@ -81,8 +81,8 @@ describe('Captcha on customer sign-in (e2e)', () => {
   });
 
   it('tells the form which widget to show', async () => {
-    const res = await http().get('/customer-auth/captcha').expect(200);
-    expect(res.body).toEqual({
+    const res = await http().get('/customer-auth/options').expect(200);
+    expect(res.body.captcha).toEqual({
       provider: 'turnstile',
       siteKey: 'e2e-site-key',
     });

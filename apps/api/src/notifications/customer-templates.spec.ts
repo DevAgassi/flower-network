@@ -23,6 +23,19 @@ describe('customer.sign_in_link', () => {
     },
   );
 
+  it.each(['en', 'uk'])('fits two parts of an SMS in %s', (locale) => {
+    const short = `https://flowers.example/uk/s#${'t'.repeat(43)}`;
+    const { shortText } = renderNotification(
+      'customer.sign_in_link',
+      { url: short, minutes: 15 },
+      [locale],
+    );
+    expect(shortText).toContain(short);
+    // A Cyrillic message has 67 characters per part.
+    expect(shortText!.length).toBeLessThanOrEqual(2 * 67);
+    expect(shortText).not.toMatch(/[\r\n{}]/);
+  });
+
   it('accepts only an http(s) URL and a positive lifetime', () => {
     expect(
       parseVariables('customer.sign_in_link', { url, minutes: 15 }),

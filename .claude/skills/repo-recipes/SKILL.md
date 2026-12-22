@@ -34,4 +34,4 @@ pnpm format && pnpm lint && pnpm typecheck && pnpm test && pnpm rules:check && p
 pnpm --filter @flower/api exec vitest run --config ./vitest.config.e2e.ts test/<file>.e2e-spec.ts   # from apps/api
 ```
 
-The full e2e suite (`pnpm --filter @flower/api test:e2e`, about 4 minutes) runs before every push, not after every edit. Never run e2e while a browser smoke test writes to the same dev database.
+While working, run only the affected e2e files. The full suite (`pnpm --filter @flower/api test:e2e`, about 8 minutes) runs once, on the final code after the review fixes, and every push needs a green full run of exactly that code. Never run e2e while a browser smoke test writes to the same dev database.

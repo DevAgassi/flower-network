@@ -51,40 +51,53 @@ function headers(token: string) {
   return { [CUSTOMER_TOKEN_HEADER]: token };
 }
 
-/** The captcha the sign-in form has to show (IAM-04); `siteKey` null = none. */
-export const getCaptcha = createServerFn({ method: 'GET' }).handler(
-  async (): Promise<{ siteKey: string | null }> => {
+export type SignInMethod =
+  ApiSchemas['CustomerSignInOptions']['methods'][number];
+
+/**
+ * What the sign-in form has to offer: the ways to get a link (IAM-05) and the
+ * captcha (IAM-04; `siteKey` null = none).
+ */
+export const getSignInOptions = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<{ methods: SignInMethod[]; siteKey: string | null }> => {
     privateResponse();
-    const { data, response } = await api().GET('/customer-auth/captcha');
-    if (!data) throw apiFailure('/customer-auth/captcha', response.status);
-    return { siteKey: data.siteKey };
+    const { data, response } = await api().GET('/customer-auth/options');
+    if (!data) throw apiFailure('/customer-auth/options', response.status);
+    return { methods: data.methods, siteKey: data.captcha.siteKey };
   },
 );
 
-/** Sends a one-time sign-in link to the email. */
+/** Sends a one-time sign-in link to the email or the phone. */
 export const requestLink = createServerFn({ method: 'POST' })
   .validator(
     localeInput.extend({
-      email: z.string().trim().min(3).max(254),
+      method: z.enum(['email', 'phone']),
+      address: z.string().trim().min(3).max(254),
       returnTo: z.string().max(2000).optional(),
       captchaToken: z.string().min(1).max(2048).optional(),
     }),
   )
   .handler(async ({ data }): Promise<AuthResult> => {
     privateResponse();
-    const { response } = await api().POST('/customer-auth/link', {
-      body: {
-        email: data.email,
-        locale: data.locale,
-        // Sanitized again: the API accepts only a same-site path.
-        returnTo: safeRedirectPath(data.returnTo) ?? undefined,
-        captchaToken: data.captchaToken,
-      },
-    });
+    const common = {
+      locale: data.locale,
+      // Sanitized again: the API accepts only a same-site path.
+      returnTo: safeRedirectPath(data.returnTo) ?? undefined,
+      captchaToken: data.captchaToken,
+    };
+    const { response } =
+      data.method === 'phone'
+        ? await api().POST('/customer-auth/phone-link', {
+            body: { phone: data.address, ...common },
+          })
+        : await api().POST('/customer-auth/link', {
+            body: { email: data.address, ...common },
+          });
     if (response.status === 202) return { ok: true };
     const error = authErrorCode(response.status);
-    if (error === 'unknown')
-      throw apiFailure('/customer-auth/link', response.status);
+    if (error === 'unknown') {
+      throw apiFailure(`/customer-auth/link (${data.method})`, response.status);
+    }
     return { ok: false, error };
   });
 

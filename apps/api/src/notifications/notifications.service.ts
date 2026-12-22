@@ -3,7 +3,10 @@ import { Outbox } from '@nestjs/outbox';
 import type { Transaction } from '../database/database.module.js';
 import type { AppOutbox } from '../outbox/outbox.module.js';
 import { NotificationChannels } from './notification-channels.js';
-import { NOTIFICATIONS_REQUESTED_TOPIC } from './notification-channel.js';
+import {
+  type AddressKind,
+  NOTIFICATIONS_REQUESTED_TOPIC,
+} from './notification-channel.js';
 import { z } from 'zod';
 import { SettingsService } from '../settings/settings.service.js';
 import {
@@ -64,6 +67,11 @@ export class Notifications {
     private readonly channels: NotificationChannels,
     private readonly settings: SettingsService,
   ) {}
+
+  /** Whether an enabled channel delivers to this kind of address. */
+  reaches(address: AddressKind): boolean {
+    return this.channels.enabled().some((c) => c.address === address);
+  }
 
   /**
    * Validates the variables, email and locale (throws

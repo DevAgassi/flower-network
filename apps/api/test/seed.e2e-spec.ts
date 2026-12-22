@@ -498,6 +498,16 @@ describe('Seed generator (e2e)', () => {
       ).toContain('address_book_within_limit');
     });
 
+    it("an order under someone else's mobile number (IAM-05)", async () => {
+      expect(
+        await violatedBy(sql`
+          update orders set contact_mobile = '+380670000001'
+          where id = (select id from orders
+            where contact_mobile is not null limit 1)
+        `),
+      ).toContain('contact_mobile_matches_phone');
+    });
+
     it('an ordered cart that still exists (IAM-07)', async () => {
       expect(
         await violatedBy(sql`

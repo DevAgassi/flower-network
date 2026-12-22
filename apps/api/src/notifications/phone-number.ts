@@ -2,6 +2,7 @@ import {
   type CountryCode,
   isSupportedCountry,
   parsePhoneNumberFromString,
+  type PhoneNumber,
 } from 'libphonenumber-js/max';
 
 /** Domestic form of Ukrainian numbers with the old trunk prefix: `8 067 …`. */
@@ -17,6 +18,26 @@ export function toMobileNumber(
   raw: string | null | undefined,
   country: string,
 ): string | null {
+  return parseMobile(raw, country)?.number ?? null;
+}
+
+/**
+ * Like `toMobileNumber`, but null for a number of another country. For a
+ * message that a visitor can ask for without paying: fraud with such messages
+ * earns on expensive foreign numbers.
+ */
+export function toDomesticMobileNumber(
+  raw: string | null | undefined,
+  country: string,
+): string | null {
+  const parsed = parseMobile(raw, country);
+  return parsed?.country === country ? parsed.number : null;
+}
+
+function parseMobile(
+  raw: string | null | undefined,
+  country: string,
+): PhoneNumber | null {
   if (!raw) return null;
   const digits = raw.replace(/\D/g, '');
   const text =
@@ -31,7 +52,5 @@ export function toMobileNumber(
   if (!parsed?.isValid()) return null;
   const type = parsed.getType();
   // Some countries (US) do not tell mobile numbers from landlines.
-  return type === 'MOBILE' || type === 'FIXED_LINE_OR_MOBILE'
-    ? parsed.number
-    : null;
+  return type === 'MOBILE' || type === 'FIXED_LINE_OR_MOBILE' ? parsed : null;
 }

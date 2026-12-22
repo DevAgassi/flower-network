@@ -17,6 +17,7 @@ import { Route as LocaleIndexRouteImport } from './routes/$locale/index'
 import { Route as LocaleCartRouteImport } from './routes/$locale/cart'
 import { Route as LocaleCheckoutRouteImport } from './routes/$locale/checkout'
 import { Route as LocaleProductsRouteImport } from './routes/$locale/products'
+import { Route as LocaleSRouteImport } from './routes/$locale/s'
 import { Route as LocaleAccountIndexRouteImport } from './routes/$locale/account/index'
 import { Route as LocaleAccountSignInRouteImport } from './routes/$locale/account/sign-in'
 import { Route as LocaleCSplatRouteImport } from './routes/$locale/c/$'
@@ -64,6 +65,11 @@ const LocaleProductsRoute = LocaleProductsRouteImport.update({
   path: '/products',
   getParentRoute: () => LocaleRouteRoute,
 } as any)
+const LocaleSRoute = LocaleSRouteImport.update({
+  id: '/s',
+  path: '/s',
+  getParentRoute: () => LocaleRouteRoute,
+} as any)
 const LocaleAccountIndexRoute = LocaleAccountIndexRouteImport.update({
   id: '/account/',
   path: '/account/',
@@ -104,6 +110,7 @@ export interface FileRoutesByFullPath {
   '/$locale/cart': typeof LocaleCartRoute
   '/$locale/checkout': typeof LocaleCheckoutRoute
   '/$locale/products': typeof LocaleProductsRoute
+  '/$locale/s': typeof LocaleSRoute
   '/$locale/': typeof LocaleIndexRoute
   '/$locale/account/sign-in': typeof LocaleAccountSignInRoute
   '/$locale/c/$': typeof LocaleCSplatRoute
@@ -119,6 +126,7 @@ export interface FileRoutesByTo {
   '/$locale/cart': typeof LocaleCartRoute
   '/$locale/checkout': typeof LocaleCheckoutRoute
   '/$locale/products': typeof LocaleProductsRoute
+  '/$locale/s': typeof LocaleSRoute
   '/$locale': typeof LocaleIndexRoute
   '/$locale/account/sign-in': typeof LocaleAccountSignInRoute
   '/$locale/c/$': typeof LocaleCSplatRoute
@@ -136,6 +144,7 @@ export interface FileRoutesById {
   '/$locale/cart': typeof LocaleCartRoute
   '/$locale/checkout': typeof LocaleCheckoutRoute
   '/$locale/products': typeof LocaleProductsRoute
+  '/$locale/s': typeof LocaleSRoute
   '/$locale/': typeof LocaleIndexRoute
   '/$locale/account/sign-in': typeof LocaleAccountSignInRoute
   '/$locale/c/$': typeof LocaleCSplatRoute
@@ -154,6 +163,7 @@ export interface FileRouteTypes {
     | '/$locale/cart'
     | '/$locale/checkout'
     | '/$locale/products'
+    | '/$locale/s'
     | '/$locale/'
     | '/$locale/account/sign-in'
     | '/$locale/c/$'
@@ -169,6 +179,7 @@ export interface FileRouteTypes {
     | '/$locale/cart'
     | '/$locale/checkout'
     | '/$locale/products'
+    | '/$locale/s'
     | '/$locale'
     | '/$locale/account/sign-in'
     | '/$locale/c/$'
@@ -185,6 +196,7 @@ export interface FileRouteTypes {
     | '/$locale/cart'
     | '/$locale/checkout'
     | '/$locale/products'
+    | '/$locale/s'
     | '/$locale/'
     | '/$locale/account/sign-in'
     | '/$locale/c/$'
@@ -259,6 +271,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LocaleProductsRouteImport
       parentRoute: typeof LocaleRouteRoute
     }
+    '/$locale/s': {
+      id: '/$locale/s'
+      path: '/s'
+      fullPath: '/$locale/s'
+      preLoaderRoute: typeof LocaleSRouteImport
+      parentRoute: typeof LocaleRouteRoute
+    }
     '/$locale/account/': {
       id: '/$locale/account/'
       path: '/account'
@@ -308,6 +327,7 @@ interface LocaleRouteRouteChildren {
   LocaleCartRoute: typeof LocaleCartRoute
   LocaleCheckoutRoute: typeof LocaleCheckoutRoute
   LocaleProductsRoute: typeof LocaleProductsRoute
+  LocaleSRoute: typeof LocaleSRoute
   LocaleIndexRoute: typeof LocaleIndexRoute
   LocaleAccountSignInRoute: typeof LocaleAccountSignInRoute
   LocaleCSplatRoute: typeof LocaleCSplatRoute
@@ -321,6 +341,7 @@ const LocaleRouteRouteChildren: LocaleRouteRouteChildren = {
   LocaleCartRoute: LocaleCartRoute,
   LocaleCheckoutRoute: LocaleCheckoutRoute,
   LocaleProductsRoute: LocaleProductsRoute,
+  LocaleSRoute: LocaleSRoute,
   LocaleIndexRoute: LocaleIndexRoute,
   LocaleAccountSignInRoute: LocaleAccountSignInRoute,
   LocaleCSplatRoute: LocaleCSplatRoute,

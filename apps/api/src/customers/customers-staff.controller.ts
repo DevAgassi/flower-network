@@ -35,6 +35,7 @@ export function toCustomerRecord(row: CustomerRow): CustomerRecordDto {
   return {
     id: row.id,
     email: row.email,
+    verifiedPhone: row.verifiedPhone,
     name: row.name,
     phone: row.phone,
     locale: row.locale,

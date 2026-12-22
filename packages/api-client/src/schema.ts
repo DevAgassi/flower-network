@@ -1479,7 +1479,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/customer-auth/captcha": {
+    "/customer-auth/options": {
         parameters: {
             query?: never;
             header?: never;
@@ -1487,10 +1487,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The captcha the sign-in form has to show
-         * @description Public. With a provider other than `none`, `POST /customer-auth/link` needs a `captchaToken` from its widget.
+         * What the sign-in form has to offer: the methods and the captcha
+         * @description Public. With a captcha provider other than `none`, both link requests need a `captchaToken` from its widget.
          */
-        get: operations["CustomerAuth_captchaWidget"];
+        get: operations["CustomerAuth_options"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1513,6 +1513,26 @@ export interface paths {
          * @description Public. Emails a link valid for 15 minutes and for one use; earlier links stay valid. The answer is the same whether the account exists.
          */
         post: operations["CustomerAuth_requestLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer-auth/phone-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a one-time sign-in link to a phone by SMS or Viber
+         * @description Public. The number must be a mobile one of the network's country. The link works once and for at least 15 minutes; earlier links stay valid. The answer is the same whether the account exists.
+         */
+        post: operations["CustomerAuth_requestPhoneLink"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1884,7 +1904,7 @@ export interface paths {
         };
         /**
          * The signed-in customer's orders, newest first
-         * @description Cursor page. The orders placed while signed in, and guest orders placed earlier with the customer's (verified) email as the contact. Each carries its token, which opens the status page.
+         * @description Cursor page. The orders placed while signed in, and guest orders placed earlier with the customer's verified email, or without an email and with the verified phone. Each carries its token, which opens the status page.
          */
         get: operations["Orders_mine"];
         put?: never;
@@ -4501,30 +4521,50 @@ export interface components {
             /** @description Quantity of the line, 1–99; replaces the current one */
             qty: number;
         };
-        CaptchaWidget: {
-            /**
-             * @description `none`: the form needs no captcha
-             * @enum {string}
-             */
-            provider: "none" | "turnstile";
-            /** @description Public key of the widget; null with `none` */
-            siteKey: string | null;
+        CustomerSignInOptions: {
+            /** @description Where a link can be sent: `email` to `POST /customer-auth/link`, `phone` to `POST /customer-auth/phone-link`. Empty = sign-in is off */
+            methods: ("email" | "phone")[];
+            captcha: {
+                /**
+                 * @description `none`: the form needs no captcha
+                 * @enum {string}
+                 */
+                provider: "none" | "turnstile";
+                /** @description Public key of the widget; null with `none` */
+                siteKey: string | null;
+            };
         };
         CustomerLinkRequest: {
             /** @example orders@example.com */
             email: string;
-            /** @description Language of the email; one of the configured locales. Defaults to the network language */
+            /** @description Language of the message; one of the configured locales. Defaults to the network language */
             locale?: string;
             /**
              * @description Where to return after sign-in: a same-site relative path starting with one `/`
              * @example /uk/checkout
              */
             returnTo?: string;
-            /** @description One-time token of the captcha widget; required while `GET /customer-auth/captcha` names a provider */
+            /** @description One-time token of the captcha widget; required while `GET /customer-auth/options` names a captcha provider */
+            captchaToken?: string;
+        };
+        CustomerPhoneLinkRequest: {
+            /**
+             * @description A mobile number of the network's country, in any format
+             * @example 067 123 45 67
+             */
+            phone: string;
+            /** @description Language of the message; one of the configured locales. Defaults to the network language */
+            locale?: string;
+            /**
+             * @description Where to return after sign-in: a same-site relative path starting with one `/`
+             * @example /uk/checkout
+             */
+            returnTo?: string;
+            /** @description One-time token of the captcha widget; required while `GET /customer-auth/options` names a captcha provider */
             captchaToken?: string;
         };
         CustomerVerifyRequest: {
-            /** @description The token from the fragment of the emailed link */
+            /** @description The token from the fragment of the link */
             token: string;
         };
         CustomerSession: {
@@ -4546,8 +4586,12 @@ export interface components {
         Customer: {
             /** Format: uuid */
             id: string;
-            email: string;
+            /** @description Verified by a sign-in link; null = signs in by phone */
+            email: string | null;
+            /** @description E.164, verified by a sign-in link; null = signs in by email */
+            verifiedPhone: string | null;
             name: string | null;
+            /** @description Contact phone as the customer typed it, not verified */
             phone: string | null;
             /** @description The chosen language; null when not chosen */
             locale: string | null;
@@ -4616,8 +4660,12 @@ export interface components {
         CustomerRecord: {
             /** Format: uuid */
             id: string;
-            email: string;
+            /** @description Verified by a sign-in link; null = signs in by phone */
+            email: string | null;
+            /** @description E.164, verified by a sign-in link; null = signs in by email */
+            verifiedPhone: string | null;
             name: string | null;
+            /** @description Contact phone as the customer typed it, not verified */
             phone: string | null;
             /** @description The chosen language; null when not chosen */
             locale: string | null;
@@ -12287,7 +12335,7 @@ export interface operations {
             };
         };
     };
-    CustomerAuth_captchaWidget: {
+    CustomerAuth_options: {
         parameters: {
             query?: never;
             header?: never;
@@ -12301,7 +12349,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CaptchaWidget"];
+                    "application/json": components["schemas"]["CustomerSignInOptions"];
                 };
             };
             /** @description Too many requests from this address (limit group: read); retry after `Retry-After` seconds. */
@@ -12354,7 +12402,76 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            /** @description This way to sign in is off (`GET /customer-auth/options`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description Too many requests from this address (limit group: link-send); retry after `Retry-After` seconds. Also at most 3 links per email in 15 minutes. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    CustomerAuth_requestPhoneLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerPhoneLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Link queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid body, or not a mobile number of the network's country */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The captcha is on and `captchaToken` is missing, wrong, expired or already used */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description This way to sign in is off (`GET /customer-auth/options`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: phone-link); retry after `Retry-After` seconds. Also at most 5 links per number in 24 hours, and an hourly limit of the whole network. */
             429: {
                 headers: {
                     /** @description Seconds until the limit window ends */
@@ -13657,7 +13774,7 @@ export interface operations {
                 state?: "placed" | "confirmed" | "assembling" | "ready_for_pickup" | "in_delivery" | "completed" | "cancelled" | "pickup_expired" | "returned";
                 /** @description Only orders of this channel: `online` (the website) or `pos` (counter sales) */
                 channel?: "online" | "pos";
-                /** @description Only orders of this customer account: placed while signed in, and guest orders with its email */
+                /** @description Only orders of this customer account: placed while signed in, and guest orders with its verified email, or without an email and with its verified phone */
                 customerId?: string;
                 /** @description `true`: only orders that still owe the customer money (cancelled or expired and not refunded in full, or paid above their total) */
                 refundDue?: "true" | "false";

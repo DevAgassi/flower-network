@@ -254,7 +254,7 @@
   },
   "account": {
     "title": "Account",
-    "signedInAs": "Signed in as {email}",
+    "signedInAs": "Signed in as {login}",
     "profile": "Profile",
     "name": "Name",
     "phone": "Phone",
@@ -303,13 +303,24 @@
     },
     "signIn": {
       "title": "Sign in",
+      "off": "Sign-in is not available right now. You can still place an order without an account.",
+      "method": "Where to send the link",
+      "methods": {
+        "email": "Email",
+        "phone": "Phone"
+      },
       "emailHint": "Enter your email and we will send you a sign-in link. No password needed.",
       "email": "Email",
+      "phoneHint": "Enter your mobile number and we will send you a sign-in link by SMS or Viber. No password needed.",
+      "phone": "Mobile number",
       "sendLink": "Send link",
       "sentTitle": "Check your email",
       "sentHint": "We sent a sign-in link to {email}. It is valid for 15 minutes and works once.",
+      "phoneSentTitle": "Check your phone",
+      "phoneSentHint": "We sent a sign-in link to {phone}. It works once and signs in the device you open it on.",
       "sendAgain": "Send again",
       "changeEmail": "Change email",
+      "changePhone": "Change number",
       "captcha": {
         "checking": "Checking that you are not a robot…",
         "failed": "The robot check did not work. Turn off your content blocker for this page or try again.",
@@ -320,7 +331,12 @@
         "captcha": "The robot check did not pass, try again",
         "link_invalid": "The link is invalid or has expired",
         "invalid": "Check the entered data",
-        "unknown": "Something went wrong, try again"
+        "unknown": "Something went wrong, try again",
+        "unavailable": "This way to sign in is not available now. Reload the page."
+      },
+      "phoneErrors": {
+        "invalid": "Enter a mobile number of this country. We cannot send links to landlines and foreign numbers.",
+        "too_many_requests": "Too many links requested. If you already got a link, open it. Otherwise try again later."
       },
       "confirm": {
         "title": "Sign in",

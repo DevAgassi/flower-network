@@ -170,7 +170,11 @@ function Account() {
   return (
     <article>
       <h1 className="text-3xl font-bold">{t('title')}</h1>
-      <p className="mt-2">{t('signedInAs', { email: customer.email })}</p>
+      <p className="mt-2">
+        {t('signedInAs', {
+          login: customer.email ?? customer.verifiedPhone ?? '',
+        })}
+      </p>
 
       <h2 className="mt-6 text-xl font-semibold">{t('profile')}</h2>
       <form onSubmit={submit} className="mt-2">

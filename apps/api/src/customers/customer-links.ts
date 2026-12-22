@@ -4,16 +4,15 @@ import type { Redis } from 'ioredis';
 import { REDIS } from '../redis/redis.module.js';
 
 /**
- * A sign-in link works this long after it is sent. It must be at least the
- * sending window of the limiter: whenever the per-email limit is reached, the
- * mailbox already holds a valid link, so nobody can lock the owner out.
+ * How long a sign-in link works. The last link that a sending limit allows
+ * lives longer, until the limit ends (`CustomerAuthLimiter.consumeSend`).
  */
 export const LINK_TTL_SECONDS = 15 * 60;
 
-export interface LinkPayload {
-  email: string;
-  returnTo?: string;
-}
+/** What a link proves: a lowercased email or an E.164 mobile number. */
+export type CustomerLogin = { email: string } | { phone: string };
+
+export type LinkPayload = CustomerLogin & { returnTo?: string };
 
 const tokenDigest = (token: string): string =>
   createHash('sha256').update(token).digest('hex');
@@ -24,23 +23,29 @@ export const linkKey = (token: string): string =>
 
 /**
  * One-time sign-in links in Redis. The token is 256 random bits, so it cannot
- * be guessed and needs no attempt cap. Several links of one email can be
- * valid at once; creating one never revokes another. `consume` takes the key
- * with `GETDEL`, so a link works once.
+ * be guessed and needs no attempt cap. Several links of one email or phone
+ * can be valid at once; creating one never revokes another. `consume` takes
+ * the key with `GETDEL`, so a link works once.
  */
 @Injectable()
 export class CustomerLinks {
   constructor(@Inject(REDIS) private readonly redis: Redis) {}
 
-  /** Stores a new link for the (lowercased) email and returns its token. */
-  async create(email: string, returnTo?: string): Promise<string> {
+  /** Stores a new link of the login and returns its token. */
+  async create(
+    login: CustomerLogin,
+    {
+      returnTo,
+      ttlSeconds = LINK_TTL_SECONDS,
+    }: { returnTo?: string; ttlSeconds?: number } = {},
+  ): Promise<string> {
     const token = randomBytes(32).toString('base64url');
-    const payload: LinkPayload = returnTo ? { email, returnTo } : { email };
+    const payload: LinkPayload = returnTo ? { ...login, returnTo } : login;
     await this.redis.set(
       linkKey(token),
       JSON.stringify(payload),
       'EX',
-      LINK_TTL_SECONDS,
+      ttlSeconds,
     );
     return token;
   }
@@ -50,8 +55,11 @@ export class CustomerLinks {
     const raw = await this.redis.getdel(linkKey(token));
     if (!raw) return null;
     try {
-      const parsed = JSON.parse(raw) as LinkPayload;
-      return typeof parsed.email === 'string' ? parsed : null;
+      const parsed = JSON.parse(raw) as { email?: unknown; phone?: unknown };
+      return typeof parsed.email === 'string' ||
+        typeof parsed.phone === 'string'
+        ? (parsed as LinkPayload)
+        : null;
     } catch {
       return null;
     }

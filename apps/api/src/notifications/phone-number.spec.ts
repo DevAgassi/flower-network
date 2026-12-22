@@ -1,4 +1,23 @@
-import { toMobileNumber } from './phone-number.js';
+import { toDomesticMobileNumber, toMobileNumber } from './phone-number.js';
+
+describe('toDomesticMobileNumber', () => {
+  it.each(['067 123-45-67', '+380 67 123 45 67', '8 067 123 45 67'])(
+    'reads %s as a mobile number of the network',
+    (raw) => {
+      expect(toDomesticMobileNumber(raw, 'UA')).toBe('+380671234567');
+    },
+  );
+
+  it.each([
+    ['a Polish mobile number', '+48 512 345 678', 'UA'],
+    ['a landline', '+380 44 123 45 67', 'UA'],
+    ['a text', 'call me', 'UA'],
+    // Both countries share the calling code +1.
+    ['a Canadian number in the US', '+1 416 555 0123', 'US'],
+  ])('refuses %s', (_what, raw, country) => {
+    expect(toDomesticMobileNumber(raw, country)).toBeNull();
+  });
+});
 
 describe('toMobileNumber', () => {
   it.each([

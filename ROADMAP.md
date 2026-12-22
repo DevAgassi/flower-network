@@ -307,8 +307,9 @@ The `Issue` column is filled in once the issue is created.
 | IAM-04 | E_IAM_S4 | Captcha on customer sign-in (Cloudflare Turnstile) | IAM-03 | done | [#181](https://github.com/DevAgassi/flower-network/issues/181) |
 | NTF-03 | E_NTF_S4 | SMS / Viber notification channel | NTF-01 | done | [#182](https://github.com/DevAgassi/flower-network/issues/182) |
 | NTF-04 | E_NTF_S4 | "Pickup hold expires soon" reminder | NTF-02, ORD-03 | done | [#203](https://github.com/DevAgassi/flower-network/issues/203) |
-| IAM-05 | E_IAM_S4 | Customer sign-in by phone: one-time link by SMS / Viber | IAM-03, NTF-03 | todo | [#183](https://github.com/DevAgassi/flower-network/issues/183) |
+| IAM-05 | E_IAM_S4 | Customer sign-in by phone: one-time link by SMS / Viber | IAM-03, NTF-03 | done | [#183](https://github.com/DevAgassi/flower-network/issues/183) |
 | IAM-06 | E_IAM_S4 | Saved delivery addresses and recipients in the customer account | IAM-03, FUL-04 | done | [#184](https://github.com/DevAgassi/flower-network/issues/184) |
 | IAM-07 | E_IAM_S4 | Cart tied to the customer account (across devices) | IAM-03, CRT-01 | done | [#185](https://github.com/DevAgassi/flower-network/issues/185) |
 | IAM-08 | E_IAM_S4 | Customers screen in the admin: list, search, orders | IAM-03, ADM-01 | done | [#186](https://github.com/DevAgassi/flower-network/issues/186) |
+| IAM-09 | E_IAM_S4 | Second sign-in contact of an account (email and phone), joining two accounts of one person | IAM-05 | todo | — |
 | STF-04 | E_STF_S4 | Storefront error page when the API is unreachable | STF-01 | done | [#193](https://github.com/DevAgassi/flower-network/issues/193) |

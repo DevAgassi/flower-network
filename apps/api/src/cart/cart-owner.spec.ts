@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { cartOwnerOf } from './cart-owner.js';
 
 const TOKEN = 'A'.repeat(43);
-const customer = { id: 'customer-1', email: 'a@example.com' };
+const customer = {
+  id: 'customer-1',
+  email: 'a@example.com',
+  verifiedPhone: null,
+};
 
 describe('cartOwnerOf', () => {
   it('is the guest cart of the token', () => {

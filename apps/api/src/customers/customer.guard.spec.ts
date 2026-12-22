@@ -35,11 +35,21 @@ describe('customer guards', () => {
 
   it('sets the customer for a valid token', async () => {
     sessions.resolve.mockResolvedValue({ customerId: 'c1' });
-    customers.find.mockResolvedValue({ id: 'c1', email: 'a@example.com' });
+    // The unverified contact phone must not reach the other modules.
+    customers.find.mockResolvedValue({
+      id: 'c1',
+      email: null,
+      verifiedPhone: '+380671234567',
+      phone: '050 765 43 21',
+    });
     const { request, context } = contextOf({ 'x-customer-token': TOKEN });
 
     expect(await guard.canActivate(context)).toBe(true);
-    expect(request.customer).toEqual({ id: 'c1', email: 'a@example.com' });
+    expect(request.customer).toEqual({
+      id: 'c1',
+      email: null,
+      verifiedPhone: '+380671234567',
+    });
     expect(request.customerToken).toBe(TOKEN);
     expect(sessions.resolve).toHaveBeenCalledWith(TOKEN);
   });

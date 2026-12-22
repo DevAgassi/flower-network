@@ -1,11 +1,17 @@
 // Pure helpers of the customer account pages (IAM-03).
 
 export type AuthErrorCode =
-  'too_many_requests' | 'captcha' | 'link_invalid' | 'invalid' | 'unknown';
+  | 'too_many_requests'
+  | 'captcha'
+  | 'link_invalid'
+  | 'invalid'
+  | 'unavailable'
+  | 'unknown';
 
-/** Localized code for an answer of `/customer-auth/link` or `/verify`. */
+/** Localized code for an answer of a link request or of `/verify`. */
 export function authErrorCode(status: number): AuthErrorCode {
   if (status === 429) return 'too_many_requests';
+  if (status === 409) return 'unavailable';
   if (status === 403) return 'captcha';
   if (status === 401) return 'link_invalid';
   if (status === 400) return 'invalid';

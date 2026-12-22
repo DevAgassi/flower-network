@@ -26,53 +26,89 @@ export const returnToSchema = z
     example: '/uk/checkout',
   });
 
-export const requestLinkSchema = z
-  .object({
-    email: emailSchema,
-    locale: localeField.optional().meta({
+/** Fields of a link request besides the address. */
+const linkRequestCommon = {
+  locale: localeField.optional().meta({
+    description:
+      'Language of the message; one of the configured locales. Defaults to the network language',
+  }),
+  returnTo: returnToSchema.optional(),
+  captchaToken: z
+    .string()
+    .regex(/^[\x21-\x7e]{1,2048}$/)
+    .optional()
+    .meta({
       description:
-        'Language of the email; one of the configured locales. Defaults to the network language',
+        'One-time token of the captcha widget; required while `GET /customer-auth/options` names a captcha provider',
     }),
-    returnTo: returnToSchema.optional(),
-    captchaToken: z
-      .string()
-      .regex(/^[\x21-\x7e]{1,2048}$/)
-      .optional()
-      .meta({
-        description:
-          'One-time token of the captcha widget; required while `GET /customer-auth/captcha` names a provider',
-      }),
-  })
+};
+
+export const requestLinkSchema = z
+  .object({ email: emailSchema, ...linkRequestCommon })
   .meta({ id: 'CustomerLinkRequest' });
 export type RequestLinkBody = z.infer<typeof requestLinkSchema>;
 
-export const captchaWidgetSchema = z
+export const requestPhoneLinkSchema = z
   .object({
-    provider: z.enum(CAPTCHA_PROVIDER_NAMES).meta({
-      description: '`none`: the form needs no captcha',
+    phone: phoneSchema.meta({
+      description: "A mobile number of the network's country, in any format",
+      example: '067 123 45 67',
     }),
-    siteKey: z.string().nullable().meta({
-      description: 'Public key of the widget; null with `none`',
+    ...linkRequestCommon,
+  })
+  .meta({ id: 'CustomerPhoneLinkRequest' });
+export type RequestPhoneLinkBody = z.infer<typeof requestPhoneLinkSchema>;
+
+export const signInMethodSchema = z.enum(['email', 'phone']);
+export type SignInMethod = z.infer<typeof signInMethodSchema>;
+
+export const signInOptionsSchema = z
+  .object({
+    methods: z.array(signInMethodSchema).meta({
+      description:
+        'Where a link can be sent: `email` to `POST /customer-auth/link`, `phone` to `POST /customer-auth/phone-link`. Empty = sign-in is off',
+    }),
+    captcha: z.object({
+      provider: z.enum(CAPTCHA_PROVIDER_NAMES).meta({
+        description: '`none`: the form needs no captcha',
+      }),
+      siteKey: z.string().nullable().meta({
+        description: 'Public key of the widget; null with `none`',
+      }),
     }),
   })
-  .meta({ id: 'CaptchaWidget' });
-export type CaptchaWidgetDto = z.infer<typeof captchaWidgetSchema>;
+  .meta({ id: 'CustomerSignInOptions' });
+export type SignInOptionsDto = z.infer<typeof signInOptionsSchema>;
 
 export const verifyLinkSchema = z
   .object({
     token: customerTokenSchema.meta({
-      description: 'The token from the fragment of the emailed link',
+      description: 'The token from the fragment of the link',
     }),
   })
   .meta({ id: 'CustomerVerifyRequest' });
 export type VerifyLinkBody = z.infer<typeof verifyLinkSchema>;
 
+/** The logins of an account; at least one of them is set. */
+const loginFields = {
+  email: z.string().nullable().meta({
+    description: 'Verified by a sign-in link; null = signs in by phone',
+  }),
+  verifiedPhone: z.string().nullable().meta({
+    description: 'E.164, verified by a sign-in link; null = signs in by email',
+  }),
+};
+
+const contactPhoneField = z.string().nullable().meta({
+  description: 'Contact phone as the customer typed it, not verified',
+});
+
 export const customerSchema = z
   .object({
     id: z.uuid(),
-    email: z.string(),
+    ...loginFields,
     name: z.string().nullable(),
-    phone: z.string().nullable(),
+    phone: contactPhoneField,
     locale: z.string().nullable().meta({
       description: 'The chosen language; null when not chosen',
     }),
@@ -113,7 +149,7 @@ export const listCustomersQuerySchema = z.object({
   ...paginationQuery,
   q: z.string().trim().min(1).max(100).optional().meta({
     description:
-      'Part of the email or the name (case-insensitive); a term written like a phone (digits, spaces, signs) with 3 or more digits also matches the phone, ignoring spaces and signs',
+      'Part of the email or the name (case-insensitive); a term written like a phone (digits, spaces, signs) with 3 or more digits also matches the contact and the verified phone, ignoring spaces and signs',
   }),
 });
 export type ListCustomersQuery = z.infer<typeof listCustomersQuerySchema>;
@@ -121,9 +157,9 @@ export type ListCustomersQuery = z.infer<typeof listCustomersQuerySchema>;
 export const customerRecordSchema = z
   .object({
     id: z.uuid(),
-    email: z.string(),
+    ...loginFields,
     name: z.string().nullable(),
-    phone: z.string().nullable(),
+    phone: contactPhoneField,
     locale: z.string().nullable().meta({
       description: 'The chosen language; null when not chosen',
     }),

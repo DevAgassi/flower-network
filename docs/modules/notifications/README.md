@@ -80,6 +80,8 @@ A queued row is delivered by the channel stored in it. Before you remove a chann
 
 **Whom we may write to.** A checkout takes any number. The system therefore writes to the phone of an order only after it is paid or a member of staff has acted on it: no phone message for the automatic confirmation of an order paid in the store, nor for the automatic cancellation of an unpaid one. Emails are not affected.
 
+The sign-in link is the exception: a visitor asks for it, to any number of the network's country. It is protected by a captcha, limits per number, address and hour ([Customers](../customers/README.md#limits)), and its text has nothing the visitor typed.
+
 **Quiet hours.** From 21:00 to 08:00 network time a phone message that can wait gets `availableAt` = 08:00 in the outbox. `phone: 'daytime'` or `'anytime'` in the template decides. The pickup messages pass `expiresAt`: when the morning would come after the pickup deadline, the phone is passed over.
 
 ## Templates
@@ -93,7 +95,7 @@ A template is defined in code ([`notification-templates.ts`](../../../apps/api/s
 - **`display(values, locale, messages)`:** an optional function of a template that turns the validated variables into what the text sees: money through `formatMoney`, dates through `Intl` in the network time zone (variable `timeZone`), a delivery window as "start - end time". The third argument is the catalog of the locale, for a label built into a value (the delivery line of a receipt).
 - **`action`:** the name of a URL variable (`orderUrl`). The HTML gets a button to it, labelled by the catalog key `<id>.action`; the text part gets `label: url`. The `href` is escaped. A catalog without `<id>.action` for a template with an action is skipped, like one without a subject.
 - URL variables accept `http` and `https` only.
-- **`phone`:** the template can go to a phone. Its text is the catalog key `<id>.sms`, one line, with values longer than 120 characters cut (links stay whole). It must not use the contact name: a visitor typed it, and anyone could send their own words to any number. Not for phones: the sign-in link and the fiscal receipts.
+- **`phone`:** the template can go to a phone. Its text is the catalog key `<id>.sms`, one line, with values longer than 120 characters cut (links stay whole). It must not use the contact name: a visitor typed it, and anyone could send their own words to any number. Not for phones: the fiscal receipts.
 
 A new template: add it to `notificationTemplates`, add its keys to both catalogs.
 
@@ -215,9 +217,11 @@ NTF-04 ([#203](https://github.com/DevAgassi/flower-network/issues/203)). Templat
 
 Tests: [`order-notifications.e2e-spec.ts`](../../../apps/api/test/order-notifications.e2e-spec.ts), [`order-notifier.service.spec.ts`](../../../apps/api/src/orders/order-notifier.service.spec.ts), [`order-templates.spec.ts`](../../../apps/api/src/notifications/order-templates.spec.ts), [`pickup-reminder.spec.ts`](../../../apps/api/src/orders/pickup-reminder.spec.ts).
 
-## Sign-in link email
+## Sign-in link
 
-IAM-03. Template `customer.sign_in_link` (en, uk): variables `url` (http/https) and `minutes` (15); the action button (`action: 'url'`, catalog key `customer.sign_in_link.action`) opens the link. [`CustomerAuthService`](../../../apps/api/src/customers/customer-auth.service.ts) enqueues it to the typed email, in the requested locale, else the network default. There is no dedupe key: every request is a new mail. The link stays in the `notifications` row variables until [retention](#retention); its token is dead after 15 minutes and after one use. Test: [`customer-templates.spec.ts`](../../../apps/api/src/notifications/customer-templates.spec.ts).
+IAM-03, IAM-05. Template `customer.sign_in_link` (en, uk): variables `url` (http/https) and `minutes` (15); the action button (`action: 'url'`, catalog key `customer.sign_in_link.action`) opens the link. [`CustomerAuthService`](../../../apps/api/src/customers/customer-auth.service.ts) enqueues it to the typed email or phone (`phone: 'anytime'`), in the requested locale, else the network default. There is no dedupe key: every request is a new message. The link stays in the `notifications` row variables until [retention](#retention); its token is dead after one use, and after 15 minutes (24 hours at most: [Limits](../customers/README.md#limits)).
+
+`Notifications.reaches('email' | 'phone')` tells whether an enabled channel takes such an address; the sign-in form offers only those methods. Test: [`customer-templates.spec.ts`](../../../apps/api/src/notifications/customer-templates.spec.ts).
 
 ## Not yet
 

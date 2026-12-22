@@ -42,7 +42,11 @@ export class CustomerAuthentication {
       ? await this.customers.find(session.customerId)
       : undefined;
     if (!customer) return null;
-    request.customer = { id: customer.id, email: customer.email };
+    request.customer = {
+      id: customer.id,
+      email: customer.email,
+      verifiedPhone: customer.verifiedPhone,
+    };
     request.customerToken = parsed.data;
     return request.customer;
   }
