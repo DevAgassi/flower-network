@@ -5,8 +5,10 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { CatalogService } from '../catalog/catalog.service.js';
+import { CustomersService } from '../customers/customers.service.js';
 import {
   DATABASE,
   type Database,
@@ -33,15 +35,18 @@ import {
   Promotions,
 } from '../pricing/promotions.service.js';
 import { buildCartView, type CartStore, type CartView } from './cart-view.js';
+import type { CartOwner } from './cart-owner.js';
+import { CART_CHANGED } from './cart.contract.js';
 import {
   CART_REPOSITORY,
+  type CartKey,
   type CartRepository,
   type StoredCart,
 } from './cart.repository.js';
 
 /** A cart nobody changed for this long expires (sliding: every write extends it). */
 export const CART_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-/** Most lines one cart may hold. */
+/** A new line is refused in a cart with this many; only a merge goes beyond. */
 export const MAX_CART_LINES = 50;
 
 /** What ORD-01 turns into an order: the cart checked again inside its transaction. */
@@ -56,13 +61,25 @@ export interface CheckoutCart {
   promotion: PromotionCheck | null;
 }
 
+/** The cart as the customer saw it: `CartView.id` and `revision`. */
+export interface SeenCart {
+  id: string;
+  revision: string;
+}
+
 export function hashCartToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
+const keyOf = (owner: CartOwner): CartKey =>
+  'customerId' in owner
+    ? { customerId: owner.customerId }
+    : { tokenHash: hashCartToken(owner.token) };
+
 /**
- * The storefront cart (CRT-01, ADR-9). A cart is reached only by its token;
- * storage is behind `CartRepository`. Prices come from `PriceCalculator`,
+ * The storefront cart (CRT-01, ADR-9). A guest cart is reached only by its
+ * token, the cart of an account only by its customer (IAM-07); storage is
+ * behind `CartRepository`. Prices come from `PriceCalculator`,
  * availability from `AvailabilityService` — always live, never stored.
  */
 @Injectable()
@@ -77,9 +94,10 @@ export class CartService {
     private readonly locations: LocationsService,
     private readonly deliveryZones: DeliveryZonesService,
     private readonly deliverySlots: DeliverySlotsService,
+    private readonly customers: CustomersService,
   ) {}
 
-  /** A new empty cart; the token is returned only here. */
+  /** A new empty guest cart; the token is returned only here. */
   async create(
     locationId?: string,
   ): Promise<{ token: string; cart: CartView }> {
@@ -93,8 +111,46 @@ export class CartService {
     return { token, cart: await this.render(cart, this.db) };
   }
 
-  async view(token: string): Promise<CartView> {
-    return this.render(await this.load(token), this.db);
+  /**
+   * The cart of a signed-in customer (IAM-07), created when there is none;
+   * with a store given, that store is set. `401` when the account was deleted
+   * meanwhile.
+   */
+  async open(customerId: string, locationId?: string): Promise<CartView> {
+    if (locationId) await this.assertActiveStore(locationId);
+    return this.db.transaction(async (tx) => {
+      await this.holdCustomer(tx, customerId);
+      await this.carts.open(tx, {
+        customerId,
+        locationId,
+        now: new Date(),
+        expiresAt: this.nextExpiry(),
+      });
+      return this.viewLocked(tx, customerId);
+    });
+  }
+
+  /**
+   * Moves the guest cart of a token into the customer's cart (IAM-07) and
+   * returns that cart. Repeating it is safe: an unknown, expired or already
+   * merged guest cart adds nothing. Nothing is dropped: the line limit is for
+   * adding a new line only.
+   */
+  async merge(customerId: string, guestToken: string): Promise<CartView> {
+    return this.db.transaction(async (tx) => {
+      await this.holdCustomer(tx, customerId);
+      await this.carts.merge(tx, {
+        customerId,
+        guestTokenHash: hashCartToken(guestToken),
+        now: new Date(),
+        expiresAt: this.nextExpiry(),
+      });
+      return this.viewLocked(tx, customerId);
+    });
+  }
+
+  async view(owner: CartOwner): Promise<CartView> {
+    return this.render(await this.load(owner), this.db);
   }
 
   /**
@@ -103,10 +159,10 @@ export class CartService {
    * computes them again. `409` when the cart has no active store.
    */
   async shippingOptions(
-    token: string,
+    owner: CartOwner,
     point?: GeoPoint,
   ): Promise<ShippingOption[]> {
-    const cart = await this.load(token);
+    const cart = await this.load(owner);
     if ((await this.storeOf(cart, this.db)) !== 'active') {
       throw new ConflictException('Choose an active store first');
     }
@@ -122,8 +178,8 @@ export class CartService {
    * Delivery slots of the cart's store for the checkout (FUL-03); empty when
    * the store has no schedule. `409` when the cart has no active store.
    */
-  async deliverySlotsOf(token: string): Promise<Slot[]> {
-    const cart = await this.load(token);
+  async deliverySlotsOf(owner: CartOwner): Promise<Slot[]> {
+    const cart = await this.load(owner);
     if ((await this.storeOf(cart, this.db)) !== 'active') {
       throw new ConflictException('Choose an active store first');
     }
@@ -135,8 +191,8 @@ export class CartService {
    * the `reason` when the code is unknown or does not apply to the cart now;
    * nothing is saved then.
    */
-  async setCoupon(token: string, rawCode: string): Promise<CartView> {
-    const cart = await this.load(token);
+  async setCoupon(owner: CartOwner, rawCode: string): Promise<CartView> {
+    const cart = await this.load(owner);
     const code = await this.promotions.findCode(rawCode);
     if (!code) throw couponNotApplicable('not_found');
     const { quote } = await this.baseQuote(cart, this.db);
@@ -151,24 +207,24 @@ export class CartService {
     if (!(await this.carts.setCoupon(cart.id, code.id, this.nextExpiry()))) {
       throw cartNotFound();
     }
-    return this.view(token);
+    return this.view(owner);
   }
 
   /** Takes the coupon code off the cart (also when there is none). */
-  async removeCoupon(token: string): Promise<CartView> {
-    const cart = await this.load(token);
+  async removeCoupon(owner: CartOwner): Promise<CartView> {
+    const cart = await this.load(owner);
     if (!(await this.carts.setCoupon(cart.id, null, this.nextExpiry()))) {
       throw cartNotFound();
     }
-    return this.view(token);
+    return this.view(owner);
   }
 
-  async setLocation(token: string, locationId: string): Promise<CartView> {
-    const cart = await this.load(token);
+  async setLocation(owner: CartOwner, locationId: string): Promise<CartView> {
+    const cart = await this.load(owner);
     await this.assertActiveStore(locationId);
     if (!(await this.carts.setLocation(cart.id, locationId, this.nextExpiry())))
       throw cartNotFound();
-    return this.view(token);
+    return this.view(owner);
   }
 
   /**
@@ -177,11 +233,11 @@ export class CartService {
    * here — the view reports a shortage.
    */
   async setItem(
-    token: string,
+    owner: CartOwner,
     variantId: string,
     qty: number,
   ): Promise<CartView> {
-    const cart = await this.load(token);
+    const cart = await this.load(owner);
     const [visible, prices] = await Promise.all([
       this.catalog.storefrontVisible([variantId]),
       this.catalog.sellingPrices([variantId]),
@@ -203,14 +259,14 @@ export class CartService {
         `A cart holds at most ${MAX_CART_LINES} lines`,
       );
     }
-    return this.view(token);
+    return this.view(owner);
   }
 
-  async removeItem(token: string, variantId: string): Promise<CartView> {
-    const cart = await this.load(token);
+  async removeItem(owner: CartOwner, variantId: string): Promise<CartView> {
+    const cart = await this.load(owner);
     if (!(await this.carts.removeItem(cart.id, variantId, this.nextExpiry())))
       throw cartNotFound();
-    return this.view(token);
+    return this.view(owner);
   }
 
   /**
@@ -219,10 +275,19 @@ export class CartService {
    * the cart is gone, `409` listing the issues when it is not ready. The
    * availability is a check, not a guarantee: the reservation (ORD-03) locks
    * the stock rows in the same transaction.
+   *
+   * `seen` is the cart the customer agreed to order (IAM-07). Another cart
+   * under the same owner is `404`: the one seen is gone. The same cart with
+   * another revision is `409 CART_CHANGED`. For an account's cart the caller
+   * has locked the customer (`CustomersService.hold`) before.
    */
-  async checkout(token: string, tx: Transaction): Promise<CheckoutCart> {
-    const cart = await this.carts.lock(hashCartToken(token), new Date(), tx);
-    if (!cart) throw cartNotFound();
+  async checkout(
+    owner: CartOwner,
+    tx: Transaction,
+    seen?: SeenCart,
+  ): Promise<CheckoutCart> {
+    const cart = await this.carts.lock(keyOf(owner), new Date(), tx);
+    if (!cart || (seen && cart.id !== seen.id)) throw cartNotFound();
     const { view, quote, promotion } = await this.compute(cart, tx, tx);
     if (!view.checkoutReady) {
       const lineIssues = view.items.flatMap((i) =>
@@ -231,6 +296,14 @@ export class CartService {
       throw new ConflictException(
         `Cart is not ready for checkout: ${[...view.issues, ...lineIssues].join(', ')}`,
       );
+    }
+    if (seen && view.revision !== seen.revision) {
+      throw new ConflictException({
+        statusCode: 409,
+        error: 'Conflict',
+        code: CART_CHANGED,
+        message: 'The cart has changed since it was shown: show it again',
+      });
     }
     return {
       cartId: cart.id,
@@ -251,10 +324,32 @@ export class CartService {
     await this.carts.delete(cartId, tx);
   }
 
-  private async load(token: string): Promise<StoredCart> {
-    const cart = await this.carts.find(hashCartToken(token), new Date());
+  private async load(owner: CartOwner): Promise<StoredCart> {
+    const cart = await this.carts.find(keyOf(owner), new Date());
     if (!cart) throw cartNotFound();
     return cart;
+  }
+
+  /**
+   * The account's cart that `tx` has just opened and still locks. Read after
+   * the commit, it could already be gone: ordered on another device.
+   */
+  private async viewLocked(
+    tx: Transaction,
+    customerId: string,
+  ): Promise<CartView> {
+    const cart = await this.carts.find({ customerId }, new Date(), tx);
+    if (!cart) throw cartNotFound();
+    return this.render(cart, tx);
+  }
+
+  private async holdCustomer(
+    tx: Transaction,
+    customerId: string,
+  ): Promise<void> {
+    if (!(await this.customers.hold(tx, customerId))) {
+      throw new UnauthorizedException('Sign in required');
+    }
   }
 
   private async render(

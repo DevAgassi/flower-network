@@ -8512,9 +8512,19 @@
     },
     "/cart": {
       "post": {
-        "description": "Public. The token is returned only in this response; keep it on the server side (cookie) and send it as `X-Cart-Token`.",
+        "description": "Public. Without `X-Customer-Token`: a new guest cart. Its token is returned only in this response; keep it on the server side (cookie) and send it as `X-Cart-Token`. With `X-Customer-Token`: the one cart of the account, created when there is none (`token` is null); a `locationId` replaces its store.",
         "operationId": "Cart_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "The customer token: opens the cart of the account. An invalid or ended one is `401`, never a guest cart",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -8538,6 +8548,16 @@
           },
           "400": {
             "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The customer session is not valid",
             "content": {
               "application/json": {
                 "schema": {
@@ -8576,7 +8596,7 @@
             }
           }
         },
-        "summary": "Create an empty cart",
+        "summary": "Create an empty cart, or open the cart of the customer",
         "tags": [
           "cart"
         ],
@@ -8593,8 +8613,17 @@
           {
             "name": "X-Cart-Token",
             "in": "header",
-            "description": "The token `POST /cart` returned",
-            "required": true,
+            "description": "Guest cart: the token `POST /cart` returned. When sent, it decides which cart is used",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "Cart of the signed-in customer; used without `X-Cart-Token`. One of the two is required",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -8613,6 +8642,16 @@
           },
           "400": {
             "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No `X-Cart-Token`, and the customer session is not valid",
             "content": {
               "application/json": {
                 "schema": {
@@ -8662,6 +8701,92 @@
         }
       }
     },
+    "/cart/merge": {
+      "post": {
+        "description": "The lines move to the cart of the account and the guest cart is deleted. A variant in both keeps the larger quantity; the store and the coupon of the guest cart win when set. Safe to repeat: an unknown, expired or already merged guest cart changes nothing. Answers with the cart of the account; drop the guest token then.",
+        "operationId": "Cart_merge",
+        "parameters": [
+          {
+            "name": "X-Cart-Token",
+            "in": "header",
+            "description": "The guest cart to move into the cart of the customer",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "The `token` of `POST /customer-auth/verify`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No customer token, or it is invalid or ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Move a guest cart into the customer's cart after sign-in",
+        "tags": [
+          "cart"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
+      }
+    },
     "/cart/shipping-rates": {
       "get": {
         "description": "Public preview for the checkout: pickup is free; courier is priced by the store's delivery zone of the point, or not available with a reason. Uses the cart's current goods total; placing the order computes the options again. Give both coordinates or none (then courier says `address_required` when the store delivers).",
@@ -8690,8 +8815,17 @@
           {
             "name": "X-Cart-Token",
             "in": "header",
-            "description": "The token `POST /cart` returned",
-            "required": true,
+            "description": "Guest cart: the token `POST /cart` returned. When sent, it decides which cart is used",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "Cart of the signed-in customer; used without `X-Cart-Token`. One of the two is required",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -8710,6 +8844,16 @@
           },
           "400": {
             "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No `X-Cart-Token`, and the customer session is not valid",
             "content": {
               "application/json": {
                 "schema": {
@@ -8777,8 +8921,17 @@
           {
             "name": "X-Cart-Token",
             "in": "header",
-            "description": "The token `POST /cart` returned",
-            "required": true,
+            "description": "Guest cart: the token `POST /cart` returned. When sent, it decides which cart is used",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "Cart of the signed-in customer; used without `X-Cart-Token`. One of the two is required",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -8797,6 +8950,16 @@
           },
           "400": {
             "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No `X-Cart-Token`, and the customer session is not valid",
             "content": {
               "application/json": {
                 "schema": {
@@ -8863,8 +9026,17 @@
           {
             "name": "X-Cart-Token",
             "in": "header",
-            "description": "The token `POST /cart` returned",
-            "required": true,
+            "description": "Guest cart: the token `POST /cart` returned. When sent, it decides which cart is used",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "Cart of the signed-in customer; used without `X-Cart-Token`. One of the two is required",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -8893,6 +9065,16 @@
           },
           "400": {
             "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No `X-Cart-Token`, and the customer session is not valid",
             "content": {
               "application/json": {
                 "schema": {
@@ -8950,8 +9132,17 @@
           {
             "name": "X-Cart-Token",
             "in": "header",
-            "description": "The token `POST /cart` returned",
-            "required": true,
+            "description": "Guest cart: the token `POST /cart` returned. When sent, it decides which cart is used",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "Cart of the signed-in customer; used without `X-Cart-Token`. One of the two is required",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -8980,6 +9171,16 @@
           },
           "400": {
             "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No `X-Cart-Token`, and the customer session is not valid",
             "content": {
               "application/json": {
                 "schema": {
@@ -9045,8 +9246,17 @@
           {
             "name": "X-Cart-Token",
             "in": "header",
-            "description": "The token `POST /cart` returned",
-            "required": true,
+            "description": "Guest cart: the token `POST /cart` returned. When sent, it decides which cart is used",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "Cart of the signed-in customer; used without `X-Cart-Token`. One of the two is required",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -9065,6 +9275,16 @@
           },
           "400": {
             "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No `X-Cart-Token`, and the customer session is not valid",
             "content": {
               "application/json": {
                 "schema": {
@@ -9132,8 +9352,17 @@
           {
             "name": "X-Cart-Token",
             "in": "header",
-            "description": "The token `POST /cart` returned",
-            "required": true,
+            "description": "Guest cart: the token `POST /cart` returned. When sent, it decides which cart is used",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "Cart of the signed-in customer; used without `X-Cart-Token`. One of the two is required",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -9162,6 +9391,16 @@
           },
           "400": {
             "description": "Invalid input or not for sale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No `X-Cart-Token`, and the customer session is not valid",
             "content": {
               "application/json": {
                 "schema": {
@@ -9237,8 +9476,17 @@
           {
             "name": "X-Cart-Token",
             "in": "header",
-            "description": "The token `POST /cart` returned",
-            "required": true,
+            "description": "Guest cart: the token `POST /cart` returned. When sent, it decides which cart is used",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "Cart of the signed-in customer; used without `X-Cart-Token`. One of the two is required",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -9257,6 +9505,16 @@
           },
           "400": {
             "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No `X-Cart-Token`, and the customer session is not valid",
             "content": {
               "application/json": {
                 "schema": {
@@ -9304,6 +9562,1501 @@
             "write"
           ]
         }
+      }
+    },
+    "/customer-auth/link": {
+      "post": {
+        "description": "Public. Emails a link valid for 15 minutes and for one use; earlier links stay valid. The answer is the same whether the account exists.",
+        "operationId": "CustomerAuth_requestLink",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerLinkRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Link queued"
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: link-send); retry after `Retry-After` seconds. Also at most 3 links per email in 15 minutes.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Send a one-time sign-in link to an email",
+        "tags": [
+          "customer-auth"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "link-send"
+          ]
+        }
+      }
+    },
+    "/customer-auth/verify": {
+      "post": {
+        "description": "Public. An unknown, used or expired link answers `401`. The token is 256 random bits, so there is no attempt limit beyond the general `write` limit.",
+        "operationId": "CustomerAuth_verify",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerVerifyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerSession"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Sign in with the link token; the first sign-in creates the account",
+        "tags": [
+          "customer-auth"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
+      }
+    },
+    "/customer-auth/logout": {
+      "post": {
+        "operationId": "CustomerAuth_logout",
+        "parameters": [
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "The `token` of `POST /customer-auth/verify`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Session ended"
+          },
+          "401": {
+            "description": "No customer token, or it is invalid or ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "End the current customer session",
+        "tags": [
+          "customer-auth"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
+      }
+    },
+    "/customers/me": {
+      "get": {
+        "operationId": "Customers_me",
+        "parameters": [
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "The `token` of `POST /customer-auth/verify`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No customer token, or it is invalid or ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The signed-in customer",
+        "tags": [
+          "customers"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
+      },
+      "patch": {
+        "operationId": "Customers_update",
+        "parameters": [
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "The `token` of `POST /customer-auth/verify`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCustomerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid phone, or a locale outside the configured ones",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No customer token, or it is invalid or ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update name, phone or language",
+        "tags": [
+          "customers"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
+      },
+      "delete": {
+        "description": "Ends all sessions of the customer. Their orders stay as guest orders, reachable by their links.",
+        "operationId": "Customers_remove",
+        "parameters": [
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "The `token` of `POST /customer-auth/verify`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "No customer token, or it is invalid or ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Delete the account",
+        "tags": [
+          "customers"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
+      }
+    },
+    "/customers/me/addresses": {
+      "get": {
+        "operationId": "AddressBook_listAddresses",
+        "parameters": [
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "The `token` of `POST /customer-auth/verify`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerAddressList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No customer token, or it is invalid or ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The customer's saved delivery addresses",
+        "tags": [
+          "customers"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
+      },
+      "post": {
+        "description": "An address with the same text and point is not saved twice: the existing entry is returned, with the new label when one is given.",
+        "operationId": "AddressBook_addAddress",
+        "parameters": [
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "The `token` of `POST /customer-auth/verify`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCustomerAddressRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerAddress"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No customer token, or it is invalid or ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The list already holds 20 entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Save a delivery address",
+        "tags": [
+          "customers"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
+      }
+    },
+    "/customers/me/addresses/{id}": {
+      "put": {
+        "description": "Placed orders keep the address they were placed with.",
+        "operationId": "AddressBook_replaceAddress",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "The `token` of `POST /customer-auth/verify`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCustomerAddressRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerAddress"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No customer token, or it is invalid or ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Address not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Replace a saved delivery address",
+        "tags": [
+          "customers"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
+      },
+      "delete": {
+        "operationId": "AddressBook_deleteAddress",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "The `token` of `POST /customer-auth/verify`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No customer token, or it is invalid or ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Address not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Delete a saved delivery address",
+        "tags": [
+          "customers"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
+      }
+    },
+    "/customers/me/recipients": {
+      "get": {
+        "operationId": "AddressBook_listRecipients",
+        "parameters": [
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "The `token` of `POST /customer-auth/verify`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerRecipientList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No customer token, or it is invalid or ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The customer's saved recipients",
+        "tags": [
+          "customers"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
+      },
+      "post": {
+        "description": "A recipient with the same name and phone digits is not saved twice: the existing entry is returned.",
+        "operationId": "AddressBook_addRecipient",
+        "parameters": [
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "The `token` of `POST /customer-auth/verify`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCustomerRecipientRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerRecipient"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No customer token, or it is invalid or ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The list already holds 20 entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Save a recipient",
+        "tags": [
+          "customers"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
+      }
+    },
+    "/customers/me/recipients/{id}": {
+      "put": {
+        "description": "Placed orders keep the recipient they were placed with.",
+        "operationId": "AddressBook_replaceRecipient",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "The `token` of `POST /customer-auth/verify`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCustomerRecipientRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerRecipient"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No customer token, or it is invalid or ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recipient not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Replace a saved recipient",
+        "tags": [
+          "customers"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
+      },
+      "delete": {
+        "operationId": "AddressBook_deleteRecipient",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "The `token` of `POST /customer-auth/verify`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No customer token, or it is invalid or ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recipient not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Delete a saved recipient",
+        "tags": [
+          "customers"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
+      }
+    },
+    "/customers": {
+      "get": {
+        "description": "Cursor page; `q` searches the email, the name or, from 3 digits without letters, the phone.",
+        "operationId": "CustomersStaff_list",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size, 1–200 (default 50)",
+            "schema": {
+              "default": 50,
+              "description": "Page size, 1–200",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`nextCursor` of the previous page",
+            "schema": {
+              "description": "`nextCursor` of the previous page; omit for the first page",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Part of the email or the name, or 3 or more digits of the phone, without letters",
+            "schema": {
+              "description": "Part of the email or the name (case-insensitive); a term written like a phone (digits, spaces, signs) with 3 or more digits also matches the phone, ignoring spaces and signs",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerRecordPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `customers:read` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Customer accounts, newest first",
+        "tags": [
+          "customers"
+        ],
+        "x-required-permission": "customers:read"
+      }
+    },
+    "/customers/{id}": {
+      "get": {
+        "operationId": "CustomersStaff_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `customers:read` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Customer not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One customer account",
+        "tags": [
+          "customers"
+        ],
+        "x-required-permission": "customers:read"
+      }
+    },
+    "/notifications/test": {
+      "post": {
+        "description": "Queues the `staff.test` message to `email` (default: the signed-in user) in the user's language, to check the SMTP settings after a deploy. Answers `202` at once; the mail goes out through the outbox, so read the result in the mailbox (locally: Mailpit, http://localhost:8025).",
+        "operationId": "Notifications_sendTest",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendTestEmail"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestEmailResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `settings:manage` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send a test email",
+        "tags": [
+          "notifications"
+        ],
+        "x-required-permission": "settings:manage"
+      }
+    },
+    "/settings": {
+      "get": {
+        "description": "Currency, country, time zone and default language of the installation. Public: the storefront needs them before any login.",
+        "operationId": "Settings_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Network settings",
+        "tags": [
+          "settings"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
+      },
+      "patch": {
+        "description": "Partial body. The currency cannot change once any money is recorded (409 with `code: currency_locked`); the other fields can always change. Set `defaultLocale` to `null` to use the app default.",
+        "operationId": "Settings_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSettingsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `settings:manage` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Currency is locked (`code: currency_locked`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change the network settings",
+        "tags": [
+          "settings"
+        ],
+        "x-required-permission": "settings:manage"
       }
     },
     "/locations/{id}/delivery-zones": {
@@ -9823,13 +11576,13 @@
     },
     "/orders": {
       "post": {
-        "description": "Public. Re-checks the cart in one transaction, snapshots names, SKUs and prices, and deletes the cart. A courier delivery is priced by the delivery zone of the store that covers the given point (computed again here, never taken from the client); the cost is part of the totals and frozen with the order. Idempotent per cart: repeating the call with the same cart token returns the same order. The order token is the guest link; keep it and send it as `X-Order-Token`.",
+        "description": "Public. Re-checks the cart in one transaction, snapshots names, SKUs and prices, and deletes the cart. A courier delivery is priced by the delivery zone of the store that covers the given point (computed again here, never taken from the client); the cost is part of the totals and frozen with the order. Idempotent per cart: repeating the call with the same cart (guest token, or `cart.id` of the account) returns the same order. The order token is the guest link; keep it and send it as `X-Order-Token`.",
         "operationId": "Orders_place",
         "parameters": [
           {
             "name": "X-Customer-Token",
             "in": "header",
-            "description": "The customer token: the order is linked to the account. A missing, invalid or ended token places a guest order, never an error",
+            "description": "The customer token: the order is linked to the account. Without `X-Cart-Token` the cart of the account is ordered and the body needs `cart`; an invalid or ended token is then `401`. With `X-Cart-Token` an invalid token places a guest order, never an error",
             "required": false,
             "schema": {
               "type": "string"
@@ -9838,8 +11591,8 @@
           {
             "name": "X-Cart-Token",
             "in": "header",
-            "description": "The token `POST /cart` returned; also the idempotency key",
-            "required": true,
+            "description": "Guest cart: the token `POST /cart` returned; also the idempotency key",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -9876,6 +11629,16 @@
               }
             }
           },
+          "401": {
+            "description": "No `X-Cart-Token`, and the customer session is not valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Unknown or expired cart, and no order from it",
             "content": {
@@ -9887,7 +11650,7 @@
             }
           },
           "409": {
-            "description": "The cart is not ready (the message lists the issues), or courier delivery is not available for the address, or the delivery slot is missing, unknown, too soon or full, or `online` is chosen while online payment is off",
+            "description": "The cart is not ready (the message lists the issues), or it is not the one in `cart.revision` (`code: CART_CHANGED`), or courier delivery is not available for the address, or the delivery slot is missing, unknown, too soon or full, or `online` is chosen while online payment is off",
             "content": {
               "application/json": {
                 "schema": {
@@ -11322,1501 +13085,6 @@
           "returns"
         ],
         "x-required-permission": "orders:return"
-      }
-    },
-    "/notifications/test": {
-      "post": {
-        "description": "Queues the `staff.test` message to `email` (default: the signed-in user) in the user's language, to check the SMTP settings after a deploy. Answers `202` at once; the mail goes out through the outbox, so read the result in the mailbox (locally: Mailpit, http://localhost:8025).",
-        "operationId": "Notifications_sendTest",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SendTestEmail"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TestEmailResult"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Requires the `settings:manage` permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Send a test email",
-        "tags": [
-          "notifications"
-        ],
-        "x-required-permission": "settings:manage"
-      }
-    },
-    "/customer-auth/link": {
-      "post": {
-        "description": "Public. Emails a link valid for 15 minutes and for one use; earlier links stay valid. The answer is the same whether the account exists.",
-        "operationId": "CustomerAuth_requestLink",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CustomerLinkRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Link queued"
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address (limit group: link-send); retry after `Retry-After` seconds. Also at most 3 links per email in 15 minutes.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until the limit window ends",
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Send a one-time sign-in link to an email",
-        "tags": [
-          "customer-auth"
-        ],
-        "x-rate-limit": {
-          "groups": [
-            "link-send"
-          ]
-        }
-      }
-    },
-    "/customer-auth/verify": {
-      "post": {
-        "description": "Public. An unknown, used or expired link answers `401`. The token is 256 random bits, so there is no attempt limit beyond the general `write` limit.",
-        "operationId": "CustomerAuth_verify",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CustomerVerifyRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomerSession"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid or expired link",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until the limit window ends",
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Sign in with the link token; the first sign-in creates the account",
-        "tags": [
-          "customer-auth"
-        ],
-        "x-rate-limit": {
-          "groups": [
-            "write"
-          ]
-        }
-      }
-    },
-    "/customer-auth/logout": {
-      "post": {
-        "operationId": "CustomerAuth_logout",
-        "parameters": [
-          {
-            "name": "X-Customer-Token",
-            "in": "header",
-            "description": "The `token` of `POST /customer-auth/verify`",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Session ended"
-          },
-          "401": {
-            "description": "No customer token, or it is invalid or ended",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until the limit window ends",
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary": "End the current customer session",
-        "tags": [
-          "customer-auth"
-        ],
-        "x-rate-limit": {
-          "groups": [
-            "write"
-          ]
-        }
-      }
-    },
-    "/customers/me": {
-      "get": {
-        "operationId": "Customers_me",
-        "parameters": [
-          {
-            "name": "X-Customer-Token",
-            "in": "header",
-            "description": "The `token` of `POST /customer-auth/verify`",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Customer"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No customer token, or it is invalid or ended",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until the limit window ends",
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary": "The signed-in customer",
-        "tags": [
-          "customers"
-        ],
-        "x-rate-limit": {
-          "groups": [
-            "read"
-          ]
-        }
-      },
-      "patch": {
-        "operationId": "Customers_update",
-        "parameters": [
-          {
-            "name": "X-Customer-Token",
-            "in": "header",
-            "description": "The `token` of `POST /customer-auth/verify`",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateCustomerRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Customer"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid phone, or a locale outside the configured ones",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No customer token, or it is invalid or ended",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until the limit window ends",
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Update name, phone or language",
-        "tags": [
-          "customers"
-        ],
-        "x-rate-limit": {
-          "groups": [
-            "write"
-          ]
-        }
-      },
-      "delete": {
-        "description": "Ends all sessions of the customer. Their orders stay as guest orders, reachable by their links.",
-        "operationId": "Customers_remove",
-        "parameters": [
-          {
-            "name": "X-Customer-Token",
-            "in": "header",
-            "description": "The `token` of `POST /customer-auth/verify`",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Deleted"
-          },
-          "401": {
-            "description": "No customer token, or it is invalid or ended",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until the limit window ends",
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Delete the account",
-        "tags": [
-          "customers"
-        ],
-        "x-rate-limit": {
-          "groups": [
-            "write"
-          ]
-        }
-      }
-    },
-    "/customers/me/addresses": {
-      "get": {
-        "operationId": "AddressBook_listAddresses",
-        "parameters": [
-          {
-            "name": "X-Customer-Token",
-            "in": "header",
-            "description": "The `token` of `POST /customer-auth/verify`",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomerAddressList"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No customer token, or it is invalid or ended",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until the limit window ends",
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary": "The customer's saved delivery addresses",
-        "tags": [
-          "customers"
-        ],
-        "x-rate-limit": {
-          "groups": [
-            "read"
-          ]
-        }
-      },
-      "post": {
-        "description": "An address with the same text and point is not saved twice: the existing entry is returned, with the new label when one is given.",
-        "operationId": "AddressBook_addAddress",
-        "parameters": [
-          {
-            "name": "X-Customer-Token",
-            "in": "header",
-            "description": "The `token` of `POST /customer-auth/verify`",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SaveCustomerAddressRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomerAddress"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No customer token, or it is invalid or ended",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The list already holds 20 entries",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until the limit window ends",
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Save a delivery address",
-        "tags": [
-          "customers"
-        ],
-        "x-rate-limit": {
-          "groups": [
-            "write"
-          ]
-        }
-      }
-    },
-    "/customers/me/addresses/{id}": {
-      "put": {
-        "description": "Placed orders keep the address they were placed with.",
-        "operationId": "AddressBook_replaceAddress",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            }
-          },
-          {
-            "name": "X-Customer-Token",
-            "in": "header",
-            "description": "The `token` of `POST /customer-auth/verify`",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SaveCustomerAddressRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomerAddress"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No customer token, or it is invalid or ended",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Address not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until the limit window ends",
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Replace a saved delivery address",
-        "tags": [
-          "customers"
-        ],
-        "x-rate-limit": {
-          "groups": [
-            "write"
-          ]
-        }
-      },
-      "delete": {
-        "operationId": "AddressBook_deleteAddress",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            }
-          },
-          {
-            "name": "X-Customer-Token",
-            "in": "header",
-            "description": "The `token` of `POST /customer-auth/verify`",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Deleted"
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No customer token, or it is invalid or ended",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Address not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until the limit window ends",
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Delete a saved delivery address",
-        "tags": [
-          "customers"
-        ],
-        "x-rate-limit": {
-          "groups": [
-            "write"
-          ]
-        }
-      }
-    },
-    "/customers/me/recipients": {
-      "get": {
-        "operationId": "AddressBook_listRecipients",
-        "parameters": [
-          {
-            "name": "X-Customer-Token",
-            "in": "header",
-            "description": "The `token` of `POST /customer-auth/verify`",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomerRecipientList"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No customer token, or it is invalid or ended",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until the limit window ends",
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary": "The customer's saved recipients",
-        "tags": [
-          "customers"
-        ],
-        "x-rate-limit": {
-          "groups": [
-            "read"
-          ]
-        }
-      },
-      "post": {
-        "description": "A recipient with the same name and phone digits is not saved twice: the existing entry is returned.",
-        "operationId": "AddressBook_addRecipient",
-        "parameters": [
-          {
-            "name": "X-Customer-Token",
-            "in": "header",
-            "description": "The `token` of `POST /customer-auth/verify`",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SaveCustomerRecipientRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomerRecipient"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No customer token, or it is invalid or ended",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The list already holds 20 entries",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until the limit window ends",
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Save a recipient",
-        "tags": [
-          "customers"
-        ],
-        "x-rate-limit": {
-          "groups": [
-            "write"
-          ]
-        }
-      }
-    },
-    "/customers/me/recipients/{id}": {
-      "put": {
-        "description": "Placed orders keep the recipient they were placed with.",
-        "operationId": "AddressBook_replaceRecipient",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            }
-          },
-          {
-            "name": "X-Customer-Token",
-            "in": "header",
-            "description": "The `token` of `POST /customer-auth/verify`",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SaveCustomerRecipientRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomerRecipient"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No customer token, or it is invalid or ended",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Recipient not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until the limit window ends",
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Replace a saved recipient",
-        "tags": [
-          "customers"
-        ],
-        "x-rate-limit": {
-          "groups": [
-            "write"
-          ]
-        }
-      },
-      "delete": {
-        "operationId": "AddressBook_deleteRecipient",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            }
-          },
-          {
-            "name": "X-Customer-Token",
-            "in": "header",
-            "description": "The `token` of `POST /customer-auth/verify`",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Deleted"
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No customer token, or it is invalid or ended",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Recipient not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until the limit window ends",
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Delete a saved recipient",
-        "tags": [
-          "customers"
-        ],
-        "x-rate-limit": {
-          "groups": [
-            "write"
-          ]
-        }
-      }
-    },
-    "/customers": {
-      "get": {
-        "description": "Cursor page; `q` searches the email, the name or, from 3 digits without letters, the phone.",
-        "operationId": "CustomersStaff_list",
-        "parameters": [
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "Page size, 1–200 (default 50)",
-            "schema": {
-              "default": 50,
-              "description": "Page size, 1–200",
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "description": "`nextCursor` of the previous page",
-            "schema": {
-              "description": "`nextCursor` of the previous page; omit for the first page",
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            }
-          },
-          {
-            "name": "q",
-            "required": false,
-            "in": "query",
-            "description": "Part of the email or the name, or 3 or more digits of the phone, without letters",
-            "schema": {
-              "description": "Part of the email or the name (case-insensitive); a term written like a phone (digits, spaces, signs) with 3 or more digits also matches the phone, ignoring spaces and signs",
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 100
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomerRecordPage"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Requires the `customers:read` permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Customer accounts, newest first",
-        "tags": [
-          "customers"
-        ],
-        "x-required-permission": "customers:read"
-      }
-    },
-    "/customers/{id}": {
-      "get": {
-        "operationId": "CustomersStaff_get",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomerRecord"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Requires the `customers:read` permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Customer not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "One customer account",
-        "tags": [
-          "customers"
-        ],
-        "x-required-permission": "customers:read"
-      }
-    },
-    "/settings": {
-      "get": {
-        "description": "Currency, country, time zone and default language of the installation. Public: the storefront needs them before any login.",
-        "operationId": "Settings_get",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Settings"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until the limit window ends",
-                "schema": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Network settings",
-        "tags": [
-          "settings"
-        ],
-        "x-rate-limit": {
-          "groups": [
-            "read"
-          ]
-        }
-      },
-      "patch": {
-        "description": "Partial body. The currency cannot change once any money is recorded (409 with `code: currency_locked`); the other fields can always change. Set `defaultLocale` to `null` to use the app default.",
-        "operationId": "Settings_update",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateSettingsRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Settings"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Requires the `settings:manage` permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Currency is locked (`code: currency_locked`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Change the network settings",
-        "tags": [
-          "settings"
-        ],
-        "x-required-permission": "settings:manage"
       }
     },
     "/payments/methods": {
@@ -21391,9 +21659,10 @@
         "type": "object",
         "properties": {
           "token": {
+            "nullable": true,
+            "description": "Secret of a guest cart, returned only here; send it in the `X-Cart-Token` header. Null for the cart of a signed-in customer: `X-Customer-Token` reaches it",
             "type": "string",
-            "pattern": "^[A-Za-z0-9_-]{43}$",
-            "description": "Secret of the cart, returned only here; send it in the `X-Cart-Token` header"
+            "pattern": "^[A-Za-z0-9_-]{43}$"
           },
           "cart": {
             "$ref": "#/components/schemas/Cart"
@@ -21408,6 +21677,17 @@
       "Cart": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Not a credential; send it as `cart.id` when placing the order"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22}$",
+            "description": "Fingerprint of the store, lines, prices and discounts; send it as `cart.revision` when placing the order, so a cart changed meanwhile is not ordered unseen"
+          },
           "locationId": {
             "nullable": true,
             "type": "string",
@@ -21469,6 +21749,8 @@
           }
         },
         "required": [
+          "id",
+          "revision",
           "locationId",
           "expiresAt",
           "items",
@@ -21876,6 +22158,463 @@
           "qty"
         ]
       },
+      "CustomerLinkRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "example": "orders@example.com",
+            "type": "string",
+            "maxLength": 254
+          },
+          "locale": {
+            "description": "Language of the email; one of the configured locales. Defaults to the network language",
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 35
+          },
+          "returnTo": {
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "^\\/(?!\\/)[^\\\\\\u0000-\\u001f\\u007f]*$",
+            "description": "Where to return after sign-in: a same-site relative path starting with one `/`",
+            "example": "/uk/checkout"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "CustomerVerifyRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "description": "The token from the fragment of the emailed link"
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "CustomerSession": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "description": "Send it in the `X-Customer-Token` header"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "When the session ends if unused (30 days idle, 90 days at most)"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/Customer"
+          },
+          "returnTo": {
+            "description": "The `returnTo` given when the link was requested, if any",
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "^\\/(?!\\/)[^\\\\\\u0000-\\u001f\\u007f]*$",
+            "example": "/uk/checkout"
+          }
+        },
+        "required": [
+          "token",
+          "expiresAt",
+          "customer"
+        ],
+        "additionalProperties": false
+      },
+      "Customer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "nullable": true,
+            "type": "string"
+          },
+          "phone": {
+            "nullable": true,
+            "type": "string"
+          },
+          "locale": {
+            "nullable": true,
+            "description": "The chosen language; null when not chosen",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "phone",
+          "locale"
+        ],
+        "additionalProperties": false,
+        "description": "The signed-in customer"
+      },
+      "UpdateCustomerRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "nullable": true,
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "phone": {
+            "nullable": true,
+            "type": "string",
+            "pattern": "^\\+?[0-9 ()-]{5,31}$",
+            "example": "+380 44 123 45 67"
+          },
+          "locale": {
+            "nullable": true,
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 35,
+            "description": "One of the configured locales (LOCALES), compared case-insensitively"
+          }
+        },
+        "description": "Omitted fields stay as they are; `null` clears a field"
+      },
+      "CustomerAddressList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerAddress"
+            },
+            "description": "Newest first; at most 20"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "CustomerAddress": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "label": {
+            "nullable": true,
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "address",
+          "latitude",
+          "longitude"
+        ],
+        "additionalProperties": false,
+        "description": "A delivery address saved in the customer account"
+      },
+      "SaveCustomerAddressRequest": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "description": "The customer's own name for the address; omitted or `null` = none",
+            "example": "Home",
+            "nullable": true,
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Delivery address as the customer writes it"
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "description": "Delivery point, WGS 84 degrees"
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "description": "Delivery point, WGS 84 degrees"
+          }
+        },
+        "required": [
+          "address",
+          "latitude",
+          "longitude"
+        ],
+        "description": "The whole entry: an update replaces every field"
+      },
+      "CustomerRecipientList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerRecipient"
+            },
+            "description": "Newest first; at most 20"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "CustomerRecipient": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phone"
+        ],
+        "additionalProperties": false,
+        "description": "A recipient saved in the customer account"
+      },
+      "SaveCustomerRecipientRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+?[0-9 ()-]{5,31}$",
+            "example": "+380 44 123 45 67"
+          }
+        },
+        "required": [
+          "name",
+          "phone"
+        ],
+        "description": "The whole entry: an update replaces every field"
+      },
+      "CustomerRecordPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerRecord"
+            }
+          },
+          "nextCursor": {
+            "nullable": true,
+            "description": "Pass as `cursor` to get the next page; null on the last",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "CustomerRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "nullable": true,
+            "type": "string"
+          },
+          "phone": {
+            "nullable": true,
+            "type": "string"
+          },
+          "locale": {
+            "nullable": true,
+            "description": "The chosen language; null when not chosen",
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "lastLoginAt": {
+            "nullable": true,
+            "description": "Null before the first sign-in",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "phone",
+          "locale",
+          "createdAt",
+          "lastLoginAt"
+        ],
+        "additionalProperties": false,
+        "description": "A customer account as staff see it"
+      },
+      "SendTestEmail": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "description": "Address to send to; default the email of the signed-in user",
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          }
+        }
+      },
+      "TestEmailResult": {
+        "type": "object",
+        "properties": {
+          "queued": {
+            "type": "boolean",
+            "description": "`true`: the mail is queued and goes out within seconds; `false`: notifications are off (`NOTIFICATION_CHANNELS` is empty), nothing was recorded"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "additionalProperties": false
+      },
+      "Settings": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code of the network currency",
+            "example": "GBP"
+          },
+          "country": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 code",
+            "example": "GB"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA time zone of the network: opening hours, dates, day boundaries",
+            "example": "Europe/London"
+          },
+          "defaultLocale": {
+            "nullable": true,
+            "description": "Default UI language; null means the DEFAULT_LOCALE of each app",
+            "type": "string"
+          },
+          "cashRoundingStep": {
+            "nullable": true,
+            "description": "Cash rounding step in minor units (50 = 50 kopecks); null means cash is not rounded. Applies from the next cash shift",
+            "example": 50,
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "configuredAt": {
+            "nullable": true,
+            "description": "First confirmation of the settings; null until then",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "currencyLocked": {
+            "type": "boolean",
+            "description": "True once any money is recorded: the currency can no longer change"
+          }
+        },
+        "required": [
+          "currency",
+          "country",
+          "timeZone",
+          "defaultLocale",
+          "cashRoundingStep",
+          "configuredAt",
+          "currencyLocked"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateSettingsRequest": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "example": "GBP"
+          },
+          "country": {
+            "type": "string",
+            "example": "GB"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Europe/London"
+          },
+          "defaultLocale": {
+            "nullable": true,
+            "description": "One of the API locales (checked on save), or null for the app default",
+            "type": "string",
+            "minLength": 1
+          },
+          "cashRoundingStep": {
+            "nullable": true,
+            "description": "Cash rounding step in minor units, a divisor of one major unit above 1 (checked against the currency on save); null turns rounding off. Applies from the next cash shift",
+            "example": 50,
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        }
+      },
       "DeliveryZones": {
         "type": "object",
         "properties": {
@@ -22152,6 +22891,9 @@
       "PlaceOrderRequest": {
         "type": "object",
         "properties": {
+          "cart": {
+            "$ref": "#/components/schemas/SeenCart"
+          },
           "contact": {
             "type": "object",
             "properties": {
@@ -22197,6 +22939,25 @@
           "contact",
           "shipment",
           "paymentMethod"
+        ]
+      },
+      "SeenCart": {
+        "description": "`id` and `revision` of the cart the customer saw. Required for the cart of an account (`X-Customer-Token` without `X-Cart-Token`), where `id` is the idempotency key. A cart changed since is `409` with `code: CART_CHANGED`",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22}$"
+          }
+        },
+        "required": [
+          "id",
+          "revision"
         ]
       },
       "ShipmentChoice": {
@@ -23877,463 +24638,6 @@
           "note"
         ],
         "description": "Why no refund is made for this return"
-      },
-      "SendTestEmail": {
-        "type": "object",
-        "properties": {
-          "email": {
-            "description": "Address to send to; default the email of the signed-in user",
-            "type": "string",
-            "maxLength": 254,
-            "format": "email",
-            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-          }
-        }
-      },
-      "TestEmailResult": {
-        "type": "object",
-        "properties": {
-          "queued": {
-            "type": "boolean",
-            "description": "`true`: the mail is queued and goes out within seconds; `false`: notifications are off (`NOTIFICATION_CHANNELS` is empty), nothing was recorded"
-          }
-        },
-        "required": [
-          "queued"
-        ],
-        "additionalProperties": false
-      },
-      "CustomerLinkRequest": {
-        "type": "object",
-        "properties": {
-          "email": {
-            "example": "orders@example.com",
-            "type": "string",
-            "maxLength": 254
-          },
-          "locale": {
-            "description": "Language of the email; one of the configured locales. Defaults to the network language",
-            "type": "string",
-            "minLength": 2,
-            "maxLength": 35
-          },
-          "returnTo": {
-            "type": "string",
-            "maxLength": 2000,
-            "pattern": "^\\/(?!\\/)[^\\\\\\u0000-\\u001f\\u007f]*$",
-            "description": "Where to return after sign-in: a same-site relative path starting with one `/`",
-            "example": "/uk/checkout"
-          }
-        },
-        "required": [
-          "email"
-        ]
-      },
-      "CustomerVerifyRequest": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9_-]{43}$",
-            "description": "The token from the fragment of the emailed link"
-          }
-        },
-        "required": [
-          "token"
-        ]
-      },
-      "CustomerSession": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9_-]{43}$",
-            "description": "Send it in the `X-Customer-Token` header"
-          },
-          "expiresAt": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
-            "description": "When the session ends if unused (30 days idle, 90 days at most)"
-          },
-          "customer": {
-            "$ref": "#/components/schemas/Customer"
-          },
-          "returnTo": {
-            "description": "The `returnTo` given when the link was requested, if any",
-            "type": "string",
-            "maxLength": 2000,
-            "pattern": "^\\/(?!\\/)[^\\\\\\u0000-\\u001f\\u007f]*$",
-            "example": "/uk/checkout"
-          }
-        },
-        "required": [
-          "token",
-          "expiresAt",
-          "customer"
-        ],
-        "additionalProperties": false
-      },
-      "Customer": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "email": {
-            "type": "string"
-          },
-          "name": {
-            "nullable": true,
-            "type": "string"
-          },
-          "phone": {
-            "nullable": true,
-            "type": "string"
-          },
-          "locale": {
-            "nullable": true,
-            "description": "The chosen language; null when not chosen",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "email",
-          "name",
-          "phone",
-          "locale"
-        ],
-        "additionalProperties": false,
-        "description": "The signed-in customer"
-      },
-      "UpdateCustomerRequest": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "nullable": true,
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "phone": {
-            "nullable": true,
-            "type": "string",
-            "pattern": "^\\+?[0-9 ()-]{5,31}$",
-            "example": "+380 44 123 45 67"
-          },
-          "locale": {
-            "nullable": true,
-            "type": "string",
-            "minLength": 2,
-            "maxLength": 35,
-            "description": "One of the configured locales (LOCALES), compared case-insensitively"
-          }
-        },
-        "description": "Omitted fields stay as they are; `null` clears a field"
-      },
-      "CustomerAddressList": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CustomerAddress"
-            },
-            "description": "Newest first; at most 20"
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "additionalProperties": false
-      },
-      "CustomerAddress": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "label": {
-            "nullable": true,
-            "type": "string"
-          },
-          "address": {
-            "type": "string"
-          },
-          "latitude": {
-            "type": "number"
-          },
-          "longitude": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "id",
-          "label",
-          "address",
-          "latitude",
-          "longitude"
-        ],
-        "additionalProperties": false,
-        "description": "A delivery address saved in the customer account"
-      },
-      "SaveCustomerAddressRequest": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "description": "The customer's own name for the address; omitted or `null` = none",
-            "example": "Home",
-            "nullable": true,
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          },
-          "address": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500,
-            "description": "Delivery address as the customer writes it"
-          },
-          "latitude": {
-            "type": "number",
-            "minimum": -90,
-            "maximum": 90,
-            "description": "Delivery point, WGS 84 degrees"
-          },
-          "longitude": {
-            "type": "number",
-            "minimum": -180,
-            "maximum": 180,
-            "description": "Delivery point, WGS 84 degrees"
-          }
-        },
-        "required": [
-          "address",
-          "latitude",
-          "longitude"
-        ],
-        "description": "The whole entry: an update replaces every field"
-      },
-      "CustomerRecipientList": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CustomerRecipient"
-            },
-            "description": "Newest first; at most 20"
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "additionalProperties": false
-      },
-      "CustomerRecipient": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "name": {
-            "type": "string"
-          },
-          "phone": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "phone"
-        ],
-        "additionalProperties": false,
-        "description": "A recipient saved in the customer account"
-      },
-      "SaveCustomerRecipientRequest": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "phone": {
-            "type": "string",
-            "pattern": "^\\+?[0-9 ()-]{5,31}$",
-            "example": "+380 44 123 45 67"
-          }
-        },
-        "required": [
-          "name",
-          "phone"
-        ],
-        "description": "The whole entry: an update replaces every field"
-      },
-      "CustomerRecordPage": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CustomerRecord"
-            }
-          },
-          "nextCursor": {
-            "nullable": true,
-            "description": "Pass as `cursor` to get the next page; null on the last",
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "items",
-          "nextCursor"
-        ],
-        "additionalProperties": false
-      },
-      "CustomerRecord": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "email": {
-            "type": "string"
-          },
-          "name": {
-            "nullable": true,
-            "type": "string"
-          },
-          "phone": {
-            "nullable": true,
-            "type": "string"
-          },
-          "locale": {
-            "nullable": true,
-            "description": "The chosen language; null when not chosen",
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-          },
-          "lastLoginAt": {
-            "nullable": true,
-            "description": "Null before the first sign-in",
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-          }
-        },
-        "required": [
-          "id",
-          "email",
-          "name",
-          "phone",
-          "locale",
-          "createdAt",
-          "lastLoginAt"
-        ],
-        "additionalProperties": false,
-        "description": "A customer account as staff see it"
-      },
-      "Settings": {
-        "type": "object",
-        "properties": {
-          "currency": {
-            "type": "string",
-            "description": "ISO 4217 code of the network currency",
-            "example": "GBP"
-          },
-          "country": {
-            "type": "string",
-            "description": "ISO 3166-1 alpha-2 code",
-            "example": "GB"
-          },
-          "timeZone": {
-            "type": "string",
-            "description": "IANA time zone of the network: opening hours, dates, day boundaries",
-            "example": "Europe/London"
-          },
-          "defaultLocale": {
-            "nullable": true,
-            "description": "Default UI language; null means the DEFAULT_LOCALE of each app",
-            "type": "string"
-          },
-          "cashRoundingStep": {
-            "nullable": true,
-            "description": "Cash rounding step in minor units (50 = 50 kopecks); null means cash is not rounded. Applies from the next cash shift",
-            "example": 50,
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "configuredAt": {
-            "nullable": true,
-            "description": "First confirmation of the settings; null until then",
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-          },
-          "currencyLocked": {
-            "type": "boolean",
-            "description": "True once any money is recorded: the currency can no longer change"
-          }
-        },
-        "required": [
-          "currency",
-          "country",
-          "timeZone",
-          "defaultLocale",
-          "cashRoundingStep",
-          "configuredAt",
-          "currencyLocked"
-        ],
-        "additionalProperties": false
-      },
-      "UpdateSettingsRequest": {
-        "type": "object",
-        "properties": {
-          "currency": {
-            "type": "string",
-            "example": "GBP"
-          },
-          "country": {
-            "type": "string",
-            "example": "GB"
-          },
-          "timeZone": {
-            "type": "string",
-            "example": "Europe/London"
-          },
-          "defaultLocale": {
-            "nullable": true,
-            "description": "One of the API locales (checked on save), or null for the app default",
-            "type": "string",
-            "minLength": 1
-          },
-          "cashRoundingStep": {
-            "nullable": true,
-            "description": "Cash rounding step in minor units, a divisor of one major unit above 1 (checked against the currency on save); null turns rounding off. Applies from the next cash shift",
-            "example": 50,
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          }
-        }
       },
       "PaymentMethods": {
         "type": "object",

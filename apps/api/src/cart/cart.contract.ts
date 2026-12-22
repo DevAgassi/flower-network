@@ -139,8 +139,22 @@ export const cartAdjustmentSchema = z
   })
   .meta({ id: 'CartAdjustment' });
 
+/** `code` of the `409` of `POST /orders` when `revision` is not the cart's. */
+export const CART_CHANGED = 'CART_CHANGED';
+
+/** `CartView.revision`: 22 base64url characters. */
+export const cartRevisionSchema = z.string().regex(/^[A-Za-z0-9_-]{22}$/);
+
 export const cartSchema = z
   .object({
+    id: z.uuid().meta({
+      description:
+        'Not a credential; send it as `cart.id` when placing the order',
+    }),
+    revision: cartRevisionSchema.meta({
+      description:
+        'Fingerprint of the store, lines, prices and discounts; send it as `cart.revision` when placing the order, so a cart changed meanwhile is not ordered unseen',
+    }),
     locationId: z.uuid().nullable(),
     expiresAt: z.iso.datetime().meta({
       description: 'The cart is deleted after this unless changed before',
@@ -170,9 +184,9 @@ export type CartDto = z.infer<typeof cartSchema>;
 
 export const createdCartSchema = z
   .object({
-    token: cartTokenSchema.meta({
+    token: cartTokenSchema.nullable().meta({
       description:
-        'Secret of the cart, returned only here; send it in the `X-Cart-Token` header',
+        'Secret of a guest cart, returned only here; send it in the `X-Cart-Token` header. Null for the cart of a signed-in customer: `X-Customer-Token` reaches it',
     }),
     cart: cartSchema,
   })

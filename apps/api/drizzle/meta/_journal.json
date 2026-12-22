@@ -379,6 +379,13 @@
       "when": 1797953405178,
       "tag": "0053_customer_address_book",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797956474210,
+      "tag": "0054_account_cart",
+      "breakpoints": true
     }
   ]
 }

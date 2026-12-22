@@ -6,6 +6,7 @@ import {
   productVariants,
   variantComponents,
 } from '../../catalog/catalog.schema.js';
+import type { CartOwner } from '../../cart/cart-owner.js';
 import { customers } from '../../customers/customers.schema.js';
 import type { Database } from '../../database/database.module.js';
 import { distanceMeters } from '../../fulfillment/shipping-options.js';
@@ -664,10 +665,17 @@ async function placeOne(
   );
   const outcome = planOutcome(paymentMethod, random);
 
-  const { token: cartToken } = await services.carts.create(store.id);
+  // A signed-in buyer orders from the cart of the account (IAM-07).
+  let owner: CartOwner;
+  if (buyer.customerId) {
+    await services.carts.open(buyer.customerId, store.id);
+    owner = { customerId: buyer.customerId };
+  } else {
+    owner = { token: (await services.carts.create(store.id)).token };
+  }
   let view = null;
   for (const line of lines) {
-    view = await services.carts.setItem(cartToken, line.variantId, line.qty);
+    view = await services.carts.setItem(owner, line.variantId, line.qty);
   }
   if (!view?.checkoutReady) {
     throw new Error(
@@ -687,6 +695,7 @@ async function placeOne(
     if (!upcoming) throw new Error(`Store ${store.name} has no upcoming slot`);
   }
   const body = placeOrderRequestSchema.parse({
+    cart: { id: view.id, revision: view.revision },
     contact: buyer.contact,
     shipment: {
       method: window ? 'courier' : 'pickup',
@@ -717,7 +726,7 @@ async function placeOne(
 
   const markPlace = uuidv7();
   const placed = await services.orders.placeFromCart(
-    cartToken,
+    { owner, seen: body.cart },
     body.contact,
     shipment,
     body.paymentMethod,

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Quote } from '../pricing/price-calculator.service.js';
 import type { PromotionReason } from '../pricing/promotion-engine.js';
 import type { PromotionCheck } from '../pricing/promotions.service.js';
@@ -48,6 +49,9 @@ export interface CartAdjustmentView {
 }
 
 export interface CartView {
+  id: string;
+  /** Fingerprint of what the customer agrees to by ordering (`cartRevision`). */
+  revision: string;
   locationId: string | null;
   expiresAt: Date;
   items: CartItemView[];
@@ -127,6 +131,13 @@ export function buildCartView(input: CartViewInput): CartView {
   if (coupon?.status === 'not_applicable') issues.push('coupon_not_applicable');
 
   return {
+    id: cart.id,
+    revision: cartRevision({
+      locationId: cart.locationId,
+      items,
+      coupon,
+      total: quote.total,
+    }),
     locationId: cart.locationId,
     expiresAt: cart.expiresAt,
     items,
@@ -151,6 +162,43 @@ export function buildCartView(input: CartViewInput): CartView {
     issues,
     checkoutReady: !issues.length && items.every((i) => !i.issues.length),
   };
+}
+
+/**
+ * A short fingerprint of the store, the lines with their prices, the coupon
+ * and the total (IAM-07). Placing the order sends it back: a different one
+ * means the cart changed after the customer last saw it, for example on
+ * another device. Names, stock and the expiry are left out: they change
+ * nothing the customer pays for or gets.
+ */
+export function cartRevision(
+  cart: Pick<CartView, 'locationId' | 'coupon' | 'total'> & {
+    items: readonly Pick<
+      CartItemView,
+      'variantId' | 'qty' | 'unitPrice' | 'total'
+    >[];
+  },
+): string {
+  const money = (v: bigint | null) => v?.toString() ?? null;
+  const lines = cart.items
+    .map((i) => [i.variantId, i.qty, money(i.unitPrice), money(i.total)])
+    // The order of the lines means nothing.
+    .sort((a, b) => (String(a[0]) < String(b[0]) ? -1 : 1));
+  return createHash('sha256')
+    .update(
+      JSON.stringify([
+        cart.locationId,
+        lines,
+        cart.coupon && [
+          cart.coupon.code,
+          cart.coupon.status,
+          cart.coupon.freeShipping,
+        ],
+        money(cart.total),
+      ]),
+    )
+    .digest('base64url')
+    .slice(0, 22);
 }
 
 function couponView(promotion: PromotionCheck): CartCouponView {

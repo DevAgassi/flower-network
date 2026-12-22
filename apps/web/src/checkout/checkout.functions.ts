@@ -2,16 +2,15 @@ import type { ApiSchemas } from '@flower/api-client';
 import { apiFailure } from '#/lib/api.server';
 import { visitorApi } from '#/lib/visitor-api.server';
 import { createServerFn } from '@tanstack/react-start';
-import {
-  deleteCookie,
-  getCookie,
-  setResponseHeader,
-} from '@tanstack/react-start/server';
+import { setResponseHeader } from '@tanstack/react-start/server';
 import { exactLocale } from '@flower/i18n';
 import { z } from 'zod';
-import { CUSTOMER_TOKEN_HEADER } from '#/account/customer-cookie';
-import { readCustomerToken } from '#/account/customer-session.server';
-import { CART_COOKIE } from '#/cart/cart-cookie';
+import {
+  cartAccess,
+  cartHeaders,
+  dropCartToken,
+  sessionEnded,
+} from '#/cart/cart-access.server';
 import { getServerEnv } from '#/env.server';
 import { moneyFormatter } from '#/i18n/money.server';
 import { getNetworkSettings } from '#/i18n/network-settings';
@@ -28,12 +27,10 @@ import {
 
 // Server functions of the checkout and the order status page (STF-03).
 // Money and dates are formatted here only (hydration lesson of STF-01). The
-// cart token stays in its httpOnly cookie; the order token is returned on
-// purpose, it is the status link.
+// cart and customer tokens stay in their httpOnly cookies; the order token is
+// returned on purpose, it is the status link.
 
 const api = () => visitorApi();
-
-const TOKEN_HEADER = 'X-Cart-Token';
 
 /** Attribution of the default (OpenStreetMap) tiles; also used for a custom URL. */
 const MAP_ATTRIBUTION = '© OpenStreetMap contributors';
@@ -73,7 +70,7 @@ export type ShippingOptionView = ApiShippingOption & {
   distanceText: string | null;
 };
 
-/** `no_cart`: no cookie, a gone cart or a cart without a store: the page goes back to the cart. */
+/** `no_cart`: no cart, a gone one, an ended session or a cart without a store: the page goes back to the cart. */
 export type ShippingOptionsResult =
   { status: 'ok'; options: ShippingOptionView[] } | { status: 'no_cart' };
 
@@ -86,11 +83,11 @@ export const getShippingOptions = createServerFn({ method: 'GET' })
   )
   .handler(async ({ data }): Promise<ShippingOptionsResult> => {
     privateResponse();
-    const token = getCookie(CART_COOKIE);
-    if (!token) return { status: 'no_cart' };
+    const access = await cartAccess();
+    if (!access) return { status: 'no_cart' };
     const hasPoint =
       data.latitude !== undefined && data.longitude !== undefined;
-    const headers = { [TOKEN_HEADER]: token };
+    const headers = cartHeaders(access);
     const [rates, cart] = await Promise.all([
       api().GET('/cart/shipping-rates', {
         params: {
@@ -107,7 +104,9 @@ export const getShippingOptions = createServerFn({ method: 'GET' })
     ]);
     if (
       [404, 409, 400].includes(rates.response.status) ||
-      cart.response.status === 404
+      cart.response.status === 404 ||
+      sessionEnded(access, rates.response.status) ||
+      sessionEnded(access, cart.response.status)
     ) {
       return { status: 'no_cart' };
     }
@@ -160,12 +159,15 @@ export const getDeliverySlots = createServerFn({ method: 'GET' })
   .validator(localeInput)
   .handler(async ({ data }): Promise<DeliverySlotsResult> => {
     privateResponse();
-    const token = getCookie(CART_COOKIE);
-    if (!token) return { status: 'no_cart' };
+    const access = await cartAccess();
+    if (!access) return { status: 'no_cart' };
     const { data: body, response } = await api().GET('/cart/delivery-slots', {
-      params: { header: { [TOKEN_HEADER]: token } },
+      params: { header: cartHeaders(access) },
     });
-    if ([404, 409, 400].includes(response.status)) {
+    if (
+      [404, 409, 400].includes(response.status) ||
+      sessionEnded(access, response.status)
+    ) {
       return { status: 'no_cart' };
     }
     if (!body) throw apiFailure('/cart/delivery-slots', response.status);
@@ -258,7 +260,8 @@ const shipmentInput = z.discriminatedUnion('method', [
 
 export type PlaceOrderResult =
   | { ok: true; orderToken: string; paymentMethod: 'online' | 'in_store' }
-  | { ok: false; error: CheckoutErrorCode; message: string };
+  /** `signed_out`: the session of the account's cart has ended, sign in again. */
+  | { ok: false; error: CheckoutErrorCode | 'signed_out'; message: string };
 
 function messageOf(error: unknown): string {
   const message = (error as { message?: string | string[] } | undefined)
@@ -267,12 +270,16 @@ function messageOf(error: unknown): string {
 }
 
 /**
- * Places the cart as an order. On success the cart cookie is dropped and the
- * order token (the status link) is returned.
+ * Places the cart as an order: exactly the one the page showed, named by
+ * `cart` (another device of the account may have changed it meanwhile). On
+ * success the cookie of a guest cart is dropped and the order token (the
+ * status link) is returned. Repeating it with the same `cart` returns the same
+ * order.
  */
 export const placeOrder = createServerFn({ method: 'POST' })
   .validator(
     localeInput.extend({
+      cart: z.object({ id: z.uuid(), revision: z.string().min(1).max(100) }),
       contact: person.extend({ email: z.string().trim().max(254).optional() }),
       shipment: shipmentInput,
       paymentMethod: z.enum(['online', 'in_store']),
@@ -280,25 +287,20 @@ export const placeOrder = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }): Promise<PlaceOrderResult> => {
     privateResponse();
-    const token = getCookie(CART_COOKIE);
-    if (!token) {
-      return { ok: false, error: 'cart_not_ready', message: 'No cart' };
+    const access = await cartAccess();
+    if (!access) {
+      return { ok: false, error: 'cart_changed', message: 'No cart' };
     }
     const { contact } = data;
-    const customerToken = readCustomerToken();
     const {
       data: placed,
       response,
       error,
     } = await api().POST('/orders', {
-      params: {
-        header: {
-          [TOKEN_HEADER]: token,
-          // A signed-in customer's order is linked to the account; an invalid token only makes it a guest order.
-          ...(customerToken ? { [CUSTOMER_TOKEN_HEADER]: customerToken } : {}),
-        },
-      },
+      // The cart of an account makes an order of that account.
+      params: { header: cartHeaders(access) },
       body: {
+        cart: data.cart,
         contact: {
           name: contact.name,
           phone: contact.phone,
@@ -310,18 +312,22 @@ export const placeOrder = createServerFn({ method: 'POST' })
       },
     });
     if (placed) {
-      deleteCookie(CART_COOKIE, { path: '/' });
+      if (access.kind === 'guest') dropCartToken();
       return {
         ok: true,
         orderToken: placed.token,
         paymentMethod: placed.order.paymentMethod,
       };
     }
+    if (sessionEnded(access, response.status)) {
+      return { ok: false, error: 'signed_out', message: messageOf(error) };
+    }
     if ([400, 404, 409].includes(response.status)) {
       const message = messageOf(error);
+      const { code } = (error ?? {}) as { code?: string };
       return {
         ok: false,
-        error: checkoutErrorCode(response.status, message),
+        error: checkoutErrorCode(response.status, message, code),
         message,
       };
     }

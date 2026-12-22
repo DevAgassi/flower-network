@@ -7,7 +7,11 @@ import {
 } from '@nestjs/common';
 import { and, desc, eq, lt, sql } from 'drizzle-orm';
 import { AppConfigService } from '../config/app-config.module.js';
-import { DATABASE, type Database } from '../database/database.module.js';
+import {
+  DATABASE,
+  type Database,
+  type Transaction,
+} from '../database/database.module.js';
 import { toPage } from '../openapi/pagination.contract.js';
 import { customerSearchCondition } from './customer-search.js';
 import { CustomerSessionStore } from './customer-session.store.js';
@@ -53,6 +57,23 @@ export class CustomersService {
       .from(customers)
       .where(eq(customers.id, id));
     return row;
+  }
+
+  /**
+   * Keeps the account from being deleted until `tx` ends; false when it is
+   * gone. For a transaction that writes a row of another module that belongs
+   * to the customer (a cart, an order): called first, before any lock on such
+   * a row, because deleting the account locks in the same order (the customer,
+   * then its rows). `KEY SHARE` blocks only the deletion, not a profile
+   * change or another holder.
+   */
+  async hold(tx: Transaction, id: string): Promise<boolean> {
+    const rows = await tx
+      .select({ id: customers.id })
+      .from(customers)
+      .where(eq(customers.id, id))
+      .for('key share');
+    return rows.length > 0;
   }
 
   /**
@@ -108,8 +129,9 @@ export class CustomersService {
   }
 
   /**
-   * Deletes the account and ends its sessions. The customer's orders stay as
-   * guest orders (`orders.customer_id` is set to null by the foreign key).
+   * Deletes the account and ends its sessions. Its address book and cart go
+   * with it (foreign keys); the customer's orders stay as guest orders
+   * (`orders.customer_id` is set to null by the foreign key).
    */
   async delete(id: string): Promise<void> {
     await this.db.delete(customers).where(eq(customers.id, id));

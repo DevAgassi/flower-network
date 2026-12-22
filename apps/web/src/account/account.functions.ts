@@ -3,6 +3,7 @@ import { apiFailure } from '#/lib/api.server';
 import { exactLocale } from '@flower/i18n';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { cartAccess, dropCartToken } from '#/cart/cart-access.server';
 import { getServerEnv } from '#/env.server';
 import { moneyFormatter } from '#/i18n/money.server';
 import { getNetworkSettings } from '#/i18n/network-settings';
@@ -159,15 +160,21 @@ export const signOut = createServerFn({ method: 'POST' }).handler(
   async (): Promise<void> => {
     privateResponse();
     const token = readCustomerToken();
-    dropCustomerToken();
     if (!token) return;
+    // The last chance to move a guest cart that an earlier merge failed on.
+    // When this fails too, the cart stays with the browser, as before sign-in.
+    await cartAccess().catch(() => null);
+    dropCustomerToken();
     await api().POST('/customer-auth/logout', {
       params: { header: headers(token) },
     });
   },
 );
 
-/** Deletes the account (orders stay as guest orders) and clears the cookie. */
+/**
+ * Deletes the account with its cart (orders stay as guest orders) and clears
+ * the cookies, also of a guest cart not merged yet.
+ */
 export const deleteAccount = createServerFn({ method: 'POST' }).handler(
   async (): Promise<void> => {
     privateResponse();
@@ -178,6 +185,8 @@ export const deleteAccount = createServerFn({ method: 'POST' }).handler(
     });
     if (response.status === 401 || response.ok) {
       dropCustomerToken();
+      // An ended session deleted nothing: the visitor is a guest again.
+      if (response.ok) dropCartToken();
       return;
     }
     throw apiFailure('/customers/me', response.status);

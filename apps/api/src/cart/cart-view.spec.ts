@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { calculatePrice } from '../pricing/price-calculation.js';
 import type { Quote } from '../pricing/price-calculator.service.js';
 import type { PromotionCheck } from '../pricing/promotions.service.js';
-import { buildCartView, type CartViewInput } from './cart-view.js';
+import {
+  buildCartView,
+  cartRevision,
+  type CartViewInput,
+} from './cart-view.js';
 
 const expiresAt = new Date('2026-12-30T10:00:00Z');
 const summaries = new Map(
@@ -59,6 +63,84 @@ function input(overrides: Partial<CartViewInput> = {}): CartViewInput {
     ...overrides,
   };
 }
+
+describe('cartRevision', () => {
+  const line = (
+    variantId: string,
+    qty = 1,
+    unitPrice: bigint | null = 100n,
+  ) => ({
+    variantId,
+    qty,
+    unitPrice,
+    total: unitPrice === null ? null : unitPrice * BigInt(qty),
+  });
+  const coupon = {
+    code: 'SPRING10',
+    status: 'applied',
+    reason: null,
+    freeShipping: false,
+  } as const;
+  const base = {
+    locationId: 'store',
+    items: [line('rose', 2), line('vase')],
+    coupon: null,
+    total: 300n,
+  };
+
+  it('stays the same for the same cart, whatever the order of the lines', () => {
+    const revision = cartRevision(base);
+
+    expect(revision).toMatch(/^[\w-]{22}$/);
+    expect(cartRevision({ ...base, items: [...base.items].reverse() })).toBe(
+      revision,
+    );
+  });
+
+  it.each([
+    ['the store', { locationId: 'other' }],
+    ['a quantity', { items: [line('rose', 3), line('vase')] }],
+    ['a price', { items: [line('rose', 2, 101n), line('vase')] }],
+    ['a lost price', { items: [line('rose', 2, null), line('vase')] }],
+    ['a removed line', { items: [line('rose', 2)] }],
+    ['another variant', { items: [line('rose', 2), line('card')] }],
+    ['the coupon', { coupon }],
+    ['the total', { total: 299n }],
+  ])('changes with %s', (_what, change) => {
+    expect(cartRevision({ ...base, ...change })).not.toBe(cartRevision(base));
+  });
+
+  it('changes when the coupon gives free delivery or stops applying', () => {
+    const applied = cartRevision({ ...base, coupon });
+
+    expect(
+      cartRevision({ ...base, coupon: { ...coupon, freeShipping: true } }),
+    ).not.toBe(applied);
+    expect(
+      cartRevision({
+        ...base,
+        coupon: { ...coupon, status: 'not_applicable', reason: 'expired' },
+      }),
+    ).not.toBe(applied);
+  });
+
+  it('is in the view and ignores names, stock and the expiry', () => {
+    const view = buildCartView(input());
+    const later = input();
+
+    expect(view.id).toBe('cart');
+    expect(
+      buildCartView({
+        ...later,
+        cart: { ...later.cart, expiresAt: new Date('2027-01-30T10:00:00Z') },
+        available: new Map([
+          ['rose', 3],
+          ['vase', 5],
+        ]),
+      }).revision,
+    ).toBe(view.revision);
+  });
+});
 
 describe('buildCartView', () => {
   it('shows a ready cart with the totals of the quote', () => {

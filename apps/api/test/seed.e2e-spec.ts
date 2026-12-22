@@ -498,6 +498,16 @@ describe('Seed generator (e2e)', () => {
       ).toContain('address_book_within_limit');
     });
 
+    it('an ordered cart that still exists (IAM-07)', async () => {
+      expect(
+        await violatedBy(sql`
+          insert into carts (id, token_hash, expires_at)
+          select cart_id, 'seed-e2e-ordered-cart', now() + interval '1 day'
+          from orders where cart_id is not null limit 1
+        `),
+      ).toContain('ordered_cart_is_gone');
+    });
+
     it('a return whose refund value does not add up', async () => {
       expect(
         await violatedBy(sql`

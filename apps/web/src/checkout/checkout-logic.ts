@@ -5,6 +5,7 @@
 /** Why the API refused to place the order, in terms the UI can show. */
 export type CheckoutErrorCode =
   | 'cart_not_ready'
+  | 'cart_changed'
   | 'no_delivery'
   | 'address_required'
   | 'out_of_zone'
@@ -21,7 +22,9 @@ export type CheckoutErrorCode =
 const REFUSALS: readonly [string, CheckoutErrorCode][] = [
   ['Cart is not ready for checkout', 'cart_not_ready'],
   ['Choose an active store first', 'cart_not_ready'],
-  ['Cart not found', 'cart_not_ready'],
+  // The cart on the page is gone without an order: expired, or merged into the
+  // account. An ordered one is not refused: the API answers with its order.
+  ['Cart not found', 'cart_changed'],
   ['Insufficient stock', 'cart_not_ready'],
   ['This store does not deliver', 'no_delivery'],
   ['Courier delivery needs the delivery point', 'address_required'],
@@ -39,12 +42,16 @@ const REFUSALS: readonly [string, CheckoutErrorCode][] = [
 
 /**
  * Maps a refused order (`400` or `409` with the API's message) to a code.
- * Unknown messages: `invalid` for a `400`, `unknown` otherwise.
+ * Unknown messages: `invalid` for a `400`, `unknown` otherwise. `apiCode` is
+ * the machine-readable `code` of the answer, when it has one: a cart that is
+ * no longer the one shown (IAM-07).
  */
 export function checkoutErrorCode(
   status: number,
   message: string,
+  apiCode?: string,
 ): CheckoutErrorCode {
+  if (apiCode === 'CART_CHANGED') return 'cart_changed';
   const known = REFUSALS.find(([part]) => message.includes(part));
   if (known) return known[1];
   return status === 400 ? 'invalid' : 'unknown';

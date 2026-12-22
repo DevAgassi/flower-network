@@ -11,14 +11,16 @@ import {
 } from 'drizzle-orm/pg-core';
 import { v7 as uuidv7 } from 'uuid';
 import { productVariants } from '../catalog/catalog.schema.js';
+import { customers } from '../customers/customers.schema.js';
 import { locations } from '../locations/locations.schema.js';
 import { couponCodes } from '../pricing/pricing.schema.js';
 
 /**
- * A storefront cart (CRT-01, ADR-9): its own entity, not an order. The
- * customer holds a random token; only its SHA-256 is stored. Read and written
- * only through `CartRepository`. Deleted by the hourly cleanup once
- * `expires_at` has passed.
+ * A storefront cart (CRT-01, ADR-9): its own entity, not an order. It has
+ * exactly one owner: whoever holds a random token (a guest cart, only the
+ * SHA-256 is stored) or a customer account (IAM-07, at most one cart each).
+ * Read and written only through `CartRepository`. Deleted by the hourly
+ * cleanup once `expires_at` has passed, and with the account.
  */
 export const carts = pgTable(
   'carts',
@@ -26,8 +28,12 @@ export const carts = pgTable(
     id: uuid('id')
       .primaryKey()
       .$defaultFn(() => uuidv7()),
-    /** Hex SHA-256 of the cart token. */
-    tokenHash: varchar('token_hash', { length: 64 }).notNull(),
+    /** Hex SHA-256 of the cart token; null for the cart of an account. */
+    tokenHash: varchar('token_hash', { length: 64 }),
+    /** The account that owns the cart; null for a guest cart. */
+    customerId: uuid('customer_id').references(() => customers.id, {
+      onDelete: 'cascade',
+    }),
     /** The store the customer buys from; null until chosen. */
     locationId: uuid('location_id').references(() => locations.id),
     /** The coupon code the customer entered (PRI-02); null when none. */
@@ -46,7 +52,12 @@ export const carts = pgTable(
   },
   (t) => [
     uniqueIndex('carts_token_hash_unique').on(t.tokenHash),
+    uniqueIndex('carts_customer_id_unique').on(t.customerId),
     index('carts_expires_at_idx').on(t.expiresAt),
+    check(
+      'carts_one_owner',
+      sql`num_nonnulls(${t.tokenHash}, ${t.customerId}) = 1`,
+    ),
   ],
 );
 

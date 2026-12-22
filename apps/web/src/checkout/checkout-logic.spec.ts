@@ -70,13 +70,20 @@ describe('payment methods', () => {
 });
 
 describe('checkoutErrorCode', () => {
+  it('knows a changed cart by the code of the answer, whatever the message', () => {
+    expect(checkoutErrorCode(409, 'Any text', 'CART_CHANGED')).toBe(
+      'cart_changed',
+    );
+    expect(checkoutErrorCode(409, 'Any text', 'OTHER')).toBe('unknown');
+  });
+
   it.each([
     [
       409,
       'Cart is not ready for checkout: location_required',
       'cart_not_ready',
     ],
-    [404, 'Cart not found', 'cart_not_ready'],
+    [404, 'Cart not found', 'cart_changed'],
     [409, 'Insufficient stock', 'cart_not_ready'],
     [409, 'This store does not deliver', 'no_delivery'],
     [409, 'Courier delivery needs the delivery point', 'address_required'],

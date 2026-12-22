@@ -21,6 +21,7 @@ import {
   findSavedRecipient,
   withEntry,
 } from '#/account/address-book-logic';
+import { useInvalidateCustomer } from '#/account/use-customer';
 import { getCart, getStoreLocations } from '#/cart/cart.functions';
 import { useInvalidateCart } from '#/cart/use-cart';
 import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
@@ -111,6 +112,7 @@ function Checkout() {
   const router = useRouter();
   const navigate = useNavigate();
   const invalidateBadge = useInvalidateCart();
+  const invalidateCustomer = useInvalidateCustomer();
   const readOptions = useServerFn(getShippingOptions);
   const readSlots = useServerFn(getDeliverySlots);
   const place = useServerFn(placeOrder);
@@ -336,6 +338,8 @@ function Checkout() {
       const result = await place({
         data: {
           locale,
+          // The cart on the screen: the API refuses another one.
+          cart: { id: cart.id, revision: cart.revision },
           contact: {
             name: name.trim(),
             phone: phone.trim(),
@@ -373,6 +377,21 @@ function Checkout() {
           params: { locale, token: result.orderToken },
         });
         return;
+      }
+      if (result.error === 'signed_out') {
+        await Promise.all([invalidateBadge(), invalidateCustomer()]);
+        await navigate({
+          to: '/$locale/account/sign-in',
+          params: { locale },
+          search: { redirect: `/${locale}/checkout` },
+        });
+        return;
+      }
+      if (result.error === 'cart_changed') {
+        // Show the cart as it is now; the customer agrees to it by pressing
+        // the button again. The loader leaves for the cart page when it can
+        // no longer be ordered.
+        await Promise.all([router.invalidate(), invalidateBadge()]);
       }
       setFailure(result.error);
       if (result.error !== 'cart_not_ready') await refresh(point);
