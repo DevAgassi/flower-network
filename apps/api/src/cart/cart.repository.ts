@@ -75,6 +75,16 @@ export interface CartRepository {
       expiresAt: Date;
     },
   ): Promise<void>;
+  /**
+   * Moves the live cart of the account `from` into the cart of `to` and
+   * deletes it (IAM-09). Lines as in `merge`, but the store and the coupon of
+   * `to` win when set: that is the cart the customer sees now. No-op without
+   * such a cart. The caller has locked both customers.
+   */
+  join(
+    tx: Transaction,
+    input: { from: string; to: string; now: Date; expiresAt: Date },
+  ): Promise<void>;
   /** The live cart of an owner, or null. */
   find(
     key: CartKey,
@@ -186,50 +196,13 @@ export class PgCartRepository implements CartRepository {
     // Lock order: the account's cart, then the guest cart. Nothing locks them
     // the other way round.
     const account = await this.open(tx, input);
-    const [guest] = await tx
-      .select({
-        id: carts.id,
-        locationId: carts.locationId,
-        couponCodeId: carts.couponCodeId,
-      })
-      .from(carts)
-      .where(
-        and(
-          eq(carts.tokenHash, input.guestTokenHash),
-          gt(carts.expiresAt, input.now),
-        ),
-      )
-      .for('update');
+    const guest = await this.lock(
+      { tokenHash: input.guestTokenHash },
+      input.now,
+      tx,
+    );
     if (!guest) return;
-    // Both rows are locked and every write of a line locks its cart first, so
-    // the lines cannot change between these statements.
-    const guestItems = alias(cartItems, 'guest_items');
-    await tx
-      .update(cartItems)
-      .set({ qty: guestItems.qty, updatedAt: input.now })
-      .from(guestItems)
-      .where(
-        and(
-          eq(cartItems.cartId, account.id),
-          eq(guestItems.cartId, guest.id),
-          eq(guestItems.variantId, cartItems.variantId),
-          gt(guestItems.qty, cartItems.qty),
-        ),
-      );
-    const accountVariants = tx
-      .select({ variantId: cartItems.variantId })
-      .from(cartItems)
-      .where(eq(cartItems.cartId, account.id));
-    // The other lines move as they are: their ids keep the order of adding.
-    await tx
-      .update(cartItems)
-      .set({ cartId: account.id })
-      .where(
-        and(
-          eq(cartItems.cartId, guest.id),
-          notInArray(cartItems.variantId, accountVariants),
-        ),
-      );
+    await this.moveLines(tx, guest.id, account.id, input.now);
     await tx
       .update(carts)
       .set({
@@ -239,6 +212,67 @@ export class PgCartRepository implements CartRepository {
       })
       .where(eq(carts.id, account.id));
     await tx.delete(carts).where(eq(carts.id, guest.id));
+  }
+
+  async join(
+    tx: Transaction,
+    input: { from: string; to: string; now: Date; expiresAt: Date },
+  ): Promise<void> {
+    const { from, to, now, expiresAt } = input;
+    // Nobody opens or orders these carts while their customers are locked, and
+    // a write of a line locks one cart only: the order of the two is free.
+    const source = await this.lock({ customerId: from }, now, tx);
+    if (!source) return;
+    const target = await this.open(tx, { customerId: to, now, expiresAt });
+    await this.moveLines(tx, source.id, target.id, now);
+    await tx
+      .update(carts)
+      .set({
+        locationId: sql`coalesce(${carts.locationId}, ${source.locationId}::uuid)`,
+        couponCodeId: sql`coalesce(${carts.couponCodeId}, ${source.couponCodeId}::uuid)`,
+      })
+      .where(eq(carts.id, target.id));
+    await tx.delete(carts).where(eq(carts.id, source.id));
+  }
+
+  /**
+   * Moves the lines of one cart into another; a variant in both keeps the
+   * larger quantity. The caller holds both cart rows and every write of a line
+   * locks its cart first, so the lines cannot change between the statements.
+   */
+  private async moveLines(
+    tx: Transaction,
+    fromCartId: string,
+    toCartId: string,
+    now: Date,
+  ): Promise<void> {
+    const source = alias(cartItems, 'source_items');
+    await tx
+      .update(cartItems)
+      .set({ qty: source.qty, updatedAt: now })
+      .from(source)
+      .where(
+        and(
+          eq(cartItems.cartId, toCartId),
+          eq(source.cartId, fromCartId),
+          eq(source.variantId, cartItems.variantId),
+          gt(source.qty, cartItems.qty),
+        ),
+      );
+    const present = tx
+      .select({ variantId: cartItems.variantId })
+      .from(cartItems)
+      .where(eq(cartItems.cartId, toCartId));
+    // The other lines move as they are: their ids keep the order of adding.
+    await tx
+      .update(cartItems)
+      .set({ cartId: toCartId })
+      .where(
+        and(
+          eq(cartItems.cartId, fromCartId),
+          notInArray(cartItems.variantId, present),
+        ),
+      );
   }
 
   find(

@@ -9615,7 +9615,17 @@
       "post": {
         "description": "Public. Emails a link valid for 15 minutes and for one use; earlier links stay valid. The answer is the same whether the account exists.",
         "operationId": "CustomerAuth_requestLink",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "Needed for `purpose: contact`: the account that gets the contact. Ignored otherwise",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -9640,8 +9650,18 @@
               }
             }
           },
+          "401": {
+            "description": "`purpose: contact` without a valid customer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "403": {
-            "description": "The captcha is on and `captchaToken` is missing, wrong, expired or already used",
+            "description": "The captcha is on and `captchaToken` is missing, wrong, expired or already used; with the code `recent_sign_in_required`: `purpose: contact` and a sign-in older than 30 minutes",
             "content": {
               "application/json": {
                 "schema": {
@@ -9695,7 +9715,17 @@
       "post": {
         "description": "Public. The number must be a mobile one of the network's country. The link works once and for at least 15 minutes; earlier links stay valid. The answer is the same whether the account exists.",
         "operationId": "CustomerAuth_requestPhoneLink",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "Needed for `purpose: contact`: the account that gets the contact. Ignored otherwise",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -9720,8 +9750,18 @@
               }
             }
           },
+          "401": {
+            "description": "`purpose: contact` without a valid customer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "403": {
-            "description": "The captcha is on and `captchaToken` is missing, wrong, expired or already used",
+            "description": "The captcha is on and `captchaToken` is missing, wrong, expired or already used; with the code `recent_sign_in_required`: `purpose: contact` and a sign-in older than 30 minutes",
             "content": {
               "application/json": {
                 "schema": {
@@ -10057,7 +10097,7 @@
         }
       },
       "delete": {
-        "description": "Ends all sessions of the customer. Their orders stay as guest orders, reachable by their links.",
+        "description": "Ends all sessions of the customer. Their orders stay as guest orders, reachable by their links. An account with an email and a phone needs a sign-in by the email within the last 30 minutes.",
         "operationId": "Customers_remove",
         "parameters": [
           {
@@ -10076,6 +10116,16 @@
           },
           "401": {
             "description": "No customer token, or it is invalid or ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`recent_email_sign_in_required`",
             "content": {
               "application/json": {
                 "schema": {
@@ -10815,6 +10865,290 @@
           }
         },
         "summary": "Delete a saved recipient",
+        "tags": [
+          "customers"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
+      }
+    },
+    "/customers/me/contacts": {
+      "get": {
+        "description": "The contacts themselves are `email` and `verifiedPhone` of `GET /customers/me`.",
+        "operationId": "CustomerContacts_access",
+        "parameters": [
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "The `token` of `POST /customer-auth/verify`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerContactAccess"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No customer token, or it is invalid or ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Whether this session may change the contacts now",
+        "tags": [
+          "customers"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
+      },
+      "post": {
+        "description": "Needs both proofs: a session signed in within the last 30 minutes and the token of a link that this account sent to the new contact. When that contact has an account, `join: true` moves its orders, cart, addresses and recipients here and deletes it. The link is spent only by success.",
+        "operationId": "CustomerContacts_add",
+        "parameters": [
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "The `token` of `POST /customer-auth/verify`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddCustomerContactRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No customer token, or it is invalid or ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`recent_sign_in_required`: sign in again, the link stays valid; `link_of_other_account`: this account did not ask for the link, or it is a sign-in link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The link is unknown, used or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`other_account`: the contact has an account, repeat with `join`; `accounts_conflict`: that account has both contacts; `contact_kind_taken`: this account already has another contact of the kind; `address_book_full`: together there are too many saved addresses or recipients",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add the contact of a link to the signed-in account",
+        "tags": [
+          "customers"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "write"
+          ]
+        }
+      }
+    },
+    "/customers/me/contacts/{kind}": {
+      "delete": {
+        "description": "Needs a sign-in by the email within the last 30 minutes, for either kind. Ends all other sessions of the account. The contact then signs in to an account of its own.",
+        "operationId": "CustomerContacts_remove",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "email",
+                "phone"
+              ]
+            }
+          },
+          {
+            "name": "X-Customer-Token",
+            "in": "header",
+            "description": "The `token` of `POST /customer-auth/verify`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No customer token, or it is invalid or ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`recent_email_sign_in_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`last_contact`: the account has no other one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: write); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Remove the email or the phone from the account",
         "tags": [
           "customers"
         ],
@@ -22370,6 +22704,14 @@
             "description": "Where to return after sign-in: a same-site relative path starting with one `/`",
             "example": "/uk/checkout"
           },
+          "purpose": {
+            "description": "`contact`: the link adds the address to the account of `X-Customer-Token`, and to no other; the message and the page it opens differ. The token also signs in, like every link. Default `sign_in`",
+            "type": "string",
+            "enum": [
+              "sign_in",
+              "contact"
+            ]
+          },
           "captchaToken": {
             "description": "One-time token of the captcha widget; required while `GET /customer-auth/options` names a captcha provider",
             "type": "string",
@@ -22401,6 +22743,14 @@
             "pattern": "^\\/(?!\\/)[^\\\\\\u0000-\\u001f\\u007f]*$",
             "description": "Where to return after sign-in: a same-site relative path starting with one `/`",
             "example": "/uk/checkout"
+          },
+          "purpose": {
+            "description": "`contact`: the link adds the address to the account of `X-Customer-Token`, and to no other; the message and the page it opens differ. The token also signs in, like every link. Default `sign_in`",
+            "type": "string",
+            "enum": [
+              "sign_in",
+              "contact"
+            ]
           },
           "captchaToken": {
             "description": "One-time token of the captcha widget; required while `GET /customer-auth/options` names a captcha provider",
@@ -22467,12 +22817,12 @@
           },
           "email": {
             "nullable": true,
-            "description": "Verified by a sign-in link; null = signs in by phone",
+            "description": "Verified by a link; null = signs in by phone only",
             "type": "string"
           },
           "verifiedPhone": {
             "nullable": true,
-            "description": "E.164, verified by a sign-in link; null = signs in by email",
+            "description": "E.164, verified by a link; null = signs in by email only",
             "type": "string"
           },
           "name": {
@@ -22670,6 +23020,41 @@
         ],
         "description": "The whole entry: an update replaces every field"
       },
+      "CustomerContactAccess": {
+        "type": "object",
+        "properties": {
+          "canAdd": {
+            "type": "boolean",
+            "description": "A second contact can be added now. False: the account has both, or the sign-in is older than 30 minutes"
+          },
+          "canRemove": {
+            "type": "boolean",
+            "description": "A contact can be removed now. False: the account has only one, or this session was not signed in by the email within the last 30 minutes"
+          }
+        },
+        "required": [
+          "canAdd",
+          "canRemove"
+        ],
+        "additionalProperties": false
+      },
+      "AddCustomerContactRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "description": "The token of a link that this account sent to the new contact (`POST /customer-auth/link` or `/phone-link` with `purpose: contact`)"
+          },
+          "join": {
+            "description": "Agrees to join the account that already has this contact into the signed-in one. Ask the customer first: it cannot be undone. Default false",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
       "CustomerRecordPage": {
         "type": "object",
         "properties": {
@@ -22703,12 +23088,12 @@
           },
           "email": {
             "nullable": true,
-            "description": "Verified by a sign-in link; null = signs in by phone",
+            "description": "Verified by a link; null = signs in by phone only",
             "type": "string"
           },
           "verifiedPhone": {
             "nullable": true,
-            "description": "E.164, verified by a sign-in link; null = signs in by email",
+            "description": "E.164, verified by a link; null = signs in by email only",
             "type": "string"
           },
           "name": {

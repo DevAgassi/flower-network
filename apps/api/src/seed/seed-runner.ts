@@ -161,7 +161,8 @@ export async function runSeed(
  * Customer accounts that can sign in with a link sent to
  * `customer.<n>@seed.flower.test` (the address is the seed's own; read the
  * link from the mail catcher). Some have a profile, some only an email. The
- * second of every three has no email and signs in by phone (IAM-05).
+ * second of every three has no email and signs in by phone (IAM-05); every
+ * sixth, starting with the first, signs in by either (IAM-09).
  */
 async function createCustomers(
   db: Database,
@@ -176,7 +177,8 @@ async function createCustomers(
       const byPhone = i % 3 === 1;
       return {
         email: byPhone ? null : `customer.${i + 1}@${SEED_STAFF_DOMAIN}`,
-        verifiedPhone: byPhone ? phone.replaceAll(' ', '') : null,
+        verifiedPhone:
+          byPhone || i % 6 === 0 ? phone.replaceAll(' ', '') : null,
         name: i % 3 === 2 ? null : `${names[i % names.length]} Seed`,
         phone: i % 3 === 2 ? null : phone,
         createdAt: today,

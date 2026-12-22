@@ -273,6 +273,7 @@
     "deleteConfirm": "Delete the account with its saved addresses and recipients? Your orders stay reachable by their links.",
     "deleteYes": "Yes, delete",
     "deleteCancel": "Cancel",
+    "deleteNeedsEmail": "To delete the account, first sign in with your email.",
     "book": {
       "addresses": "Delivery addresses",
       "noAddresses": "No saved addresses",
@@ -332,7 +333,8 @@
         "link_invalid": "The link is invalid or has expired",
         "invalid": "Check the entered data",
         "unknown": "Something went wrong, try again",
-        "unavailable": "This way to sign in is not available now. Reload the page."
+        "unavailable": "This way to sign in is not available now. Reload the page.",
+        "sign_in_again": "You signed in a while ago. Sign in again, then request the link."
       },
       "phoneErrors": {
         "invalid": "Enter a mobile number of this country. We cannot send links to landlines and foreign numbers.",
@@ -345,6 +347,60 @@
         "invalidTitle": "The link is invalid or has expired",
         "invalidHint": "Request a new sign-in link.",
         "requestNew": "Request a new link"
+      }
+    },
+    "contacts": {
+      "title": "Sign-in contacts",
+      "kinds": {
+        "email": "Email",
+        "phone": "Phone"
+      },
+      "addHint": {
+        "email": "Add an email to sign in with it too and to keep the account if you change your number.",
+        "phone": "Add a mobile number to sign in with it too."
+      },
+      "addNeedsSignIn": "To add a contact, first confirm that it is you.",
+      "removeNeedsEmail": "To remove a contact, first sign in with your email.",
+      "signInAgain": "Sign in again",
+      "sent": {
+        "email": "We sent a link to {address}. Open it in this browser.",
+        "phone": "We sent a link to {address}. Open it in a browser where you are signed in to this account."
+      },
+      "remove": {
+        "email": "Remove email",
+        "phone": "Remove phone"
+      },
+      "removeConfirm": {
+        "email": "Remove the email? It will no longer sign in to this account, and guest orders made with it will leave the list.",
+        "phone": "Remove the phone? It will no longer sign in to this account, and guest orders made with it will leave the list."
+      },
+      "removeYes": "Yes, remove",
+      "cancel": "Cancel",
+      "confirm": {
+        "title": "Add a contact",
+        "hint": "The contact this link was sent to will be added to the account {login}.",
+        "button": "Add to the account",
+        "signedOut": "You are not signed in in this browser. Open the link in the browser where you are signed in to your account.",
+        "signedOutOther": "Or sign in here with the contact your account already has and then open the link once more.",
+        "signInWithLinkHint": "If you have no other account, you can simply sign in with this contact.",
+        "signInWithLink": "Sign in with this contact",
+        "toAccount": "Go to the account",
+        "joinTitle": "Join two accounts?",
+        "joinHint": "This contact already has an account. Its orders, cart, addresses and recipients will move to the account {login}, and it will be deleted. This cannot be undone.",
+        "joinButton": "Join the accounts"
+      },
+      "errors": {
+        "link_invalid": "The link is invalid or has expired. Request a new one on the account page.",
+        "recent_sign_in_required": "You signed in a while ago. Confirm that it is you, then open the link from the message once more: it is still valid.",
+        "recent_email_sign_in_required": "To remove a contact, first sign in with your email.",
+        "link_of_other_account": "This link was requested by another account. Sign in to that account, or request a new link on your account page. If you did not request a link, close this page.",
+        "accounts_conflict": "This contact belongs to an account that has both an email and a phone. Sign in to that account, remove one of them and try again.",
+        "contact_kind_taken": "Your account already has another contact of this kind. Remove it first.",
+        "address_book_full": "Together the two accounts have too many saved addresses or recipients. Delete some and open the link again.",
+        "last_contact": "The only contact cannot be removed: you could not sign in any more.",
+        "unknown": "Something went wrong, try again",
+        "signed_out": "You are signed out",
+        "other_account": "This contact already has an account"
       }
     }
   }

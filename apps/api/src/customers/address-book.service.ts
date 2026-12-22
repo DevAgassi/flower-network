@@ -5,7 +5,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
   DATABASE,
   type Database,
@@ -17,6 +17,7 @@ import {
   type SaveRecipientBody,
 } from './address-book.contract.js';
 import { sameAddress, sameRecipient } from './address-book-match.js';
+import { ADDRESS_BOOK_FULL } from './customer-contacts.contract.js';
 import {
   type CustomerAddressRow,
   customerAddresses,
@@ -175,6 +176,59 @@ export class AddressBookService {
       )
       .returning({ id: customerRecipients.id });
     if (!deleted.length) throw new NotFoundException('Recipient not found');
+  }
+
+  /**
+   * Moves the entries of `from` into the book of `to` (IAM-09), leaving out
+   * the ones it already has; those go with the account `from`. A duplicate
+   * gives its label to an entry without one. `409` when a joined list would
+   * pass the limit: nothing is dropped silently. The caller has locked both
+   * customers, so nothing is added meanwhile.
+   */
+  async join(
+    tx: Transaction,
+    { from, to }: { from: string; to: string },
+  ): Promise<void> {
+    const addresses = await this.listAddresses(to, tx);
+    const newAddresses: string[] = [];
+    for (const row of await this.listAddresses(from, tx)) {
+      const same = addresses.find((mine) => sameAddress(mine, row));
+      if (!same) {
+        newAddresses.push(row.id);
+      } else if (row.label && !same.label) {
+        await tx
+          .update(customerAddresses)
+          .set({ label: row.label })
+          .where(eq(customerAddresses.id, same.id));
+      }
+    }
+    const recipients = await this.listRecipients(to, tx);
+    const newRecipients = (await this.listRecipients(from, tx))
+      .filter((row) => !recipients.some((mine) => sameRecipient(mine, row)))
+      .map((row) => row.id);
+    if (
+      addresses.length + newAddresses.length > MAX_SAVED_ENTRIES ||
+      recipients.length + newRecipients.length > MAX_SAVED_ENTRIES
+    ) {
+      throw new ConflictException({
+        statusCode: 409,
+        error: 'Conflict',
+        code: ADDRESS_BOOK_FULL,
+        message: `Together the accounts have more than ${MAX_SAVED_ENTRIES} saved addresses or recipients`,
+      });
+    }
+    if (newAddresses.length) {
+      await tx
+        .update(customerAddresses)
+        .set({ customerId: to })
+        .where(inArray(customerAddresses.id, newAddresses));
+    }
+    if (newRecipients.length) {
+      await tx
+        .update(customerRecipients)
+        .set({ customerId: to })
+        .where(inArray(customerRecipients.id, newRecipients));
+    }
   }
 
   /**

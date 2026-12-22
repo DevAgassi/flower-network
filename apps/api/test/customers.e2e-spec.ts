@@ -650,7 +650,9 @@ describe('Customer accounts (e2e)', () => {
     const signedIn = async (login: { email: string } | { phone: string }) => {
       const { id } = await app.get(CustomersService).signIn(login);
       customerIds.add(id);
-      const { token } = await app.get(CustomerSessionStore).create(id);
+      const { token } = await app
+        .get(CustomerSessionStore)
+        .create(id, 'email' in login ? 'email' : 'phone');
       return { id, token };
     };
     const numbersOf = async (token: string) => {

@@ -33,4 +33,4 @@ audience: [developer]
 - A number that the operator gives to someone else opens the account of its previous owner, as with every phone login.
 - An attacker who gets past the captcha can use up the hourly limit and pause phone sign-in. Email sign-in goes on.
 
-Details: [Customers](../modules/customers/README.md#sign-in-flow).
+Details: [Customers](../modules/customers/README.md#sign-in-flow). Point 3 is extended by [ADR-17](ADR-017-second-contact.md): an account can get the second contact, and two accounts can be joined.

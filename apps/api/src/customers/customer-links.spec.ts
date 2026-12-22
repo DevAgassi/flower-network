@@ -62,6 +62,18 @@ describe('CustomerLinks', () => {
     expect(key).not.toContain('anna');
   });
 
+  it('peek shows the payload and leaves the link alive', async () => {
+    const token = await links.create({ phone: '+380671234567' });
+    expect(await links.peek(token)).toEqual({ phone: '+380671234567' });
+    expect(await links.consume(token)).toEqual({ phone: '+380671234567' });
+    expect(await links.peek(token)).toBeNull();
+  });
+
+  it('keeps the account that asked to add the contact', async () => {
+    const token = await links.create(A, { addTo: 'c1' });
+    expect(await links.peek(token)).toEqual({ ...A, addTo: 'c1' });
+  });
+
   it('returns null for an unknown token and for an entry without a login', async () => {
     expect(await links.consume('x'.repeat(43))).toBeNull();
     await redis.set(linkKey('y'.repeat(43)), '{"returnTo":"/uk"}');

@@ -32,6 +32,7 @@ import {
 } from '../cart/cart.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import type { AuthenticatedCustomer } from '../customers/authenticated-customer.js';
+import { CustomerParts } from '../customers/customer-parts.js';
 import { CustomersService } from '../customers/customers.service.js';
 import { likePattern } from '../database/like-pattern.js';
 import { phoneContains } from '../database/phone-search.js';
@@ -248,6 +249,7 @@ export class OrdersService implements OnModuleInit {
     private readonly config: AppConfigService,
     private readonly locations: LocationsService,
     private readonly customers: CustomersService,
+    private readonly customerParts: CustomerParts,
     private readonly settings: SettingsService,
   ) {}
 
@@ -259,6 +261,24 @@ export class OrdersService implements OnModuleInit {
         .from(orders)
         .limit(1);
       return rows.length > 0;
+    });
+    // Joining two accounts (IAM-09): the orders follow their customer. Only
+    // the link changes, so `updated_at` stays.
+    this.customerParts.register('orders', {
+      move: async (tx, { from, to }) => {
+        await tx
+          .update(orders)
+          .set({ customerId: to, updatedAt: sql`${orders.updatedAt}` })
+          .where(eq(orders.customerId, from));
+      },
+      lock: async (tx, customerId, { noWait }) => {
+        await tx
+          .select({ id: orders.id })
+          .from(orders)
+          .where(eq(orders.customerId, customerId))
+          .orderBy(asc(orders.id))
+          .for('no key update', noWait ? { noWait } : {});
+      },
     });
   }
 

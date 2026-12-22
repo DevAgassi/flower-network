@@ -3,21 +3,24 @@ import {
   createFileRoute,
   redirect,
   useNavigate,
+  useRouter,
 } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 import {
-  type CustomerView,
   type MyOrderView,
   deleteAccount,
   getCustomer,
+  getSignInOptions,
   listMyOrders,
   signOut,
   updateProfile,
 } from '#/account/account.functions';
 import { AddressBook } from '#/account/address-book';
 import { getAddressBook } from '#/account/address-book.functions';
+import { Contacts, SignInAgain } from '#/account/contacts';
+import { getContactAccess } from '#/account/contacts.functions';
 import { useInvalidateCustomer } from '#/account/use-customer';
 import { getStoreLocations } from '#/cart/cart.functions';
 import { useInvalidateCart } from '#/cart/use-cart';
@@ -45,19 +48,21 @@ export const Route = createFileRoute('/$locale/account/')({
           search: { redirect: `/${locale}/account` },
         });
       if (!customer) throw toSignIn();
-      const [orders, book, stores, map] = await Promise.all([
+      const [orders, book, stores, map, access, options] = await Promise.all([
         listMyOrders({ data: { locale } }),
         getAddressBook(),
         getStoreLocations({ data: { locale } }),
         getMapConfig(),
+        getContactAccess(),
+        getSignInOptions(),
       ]);
-      if (orders.status !== 'ok' || !book) throw toSignIn();
+      if (orders.status !== 'ok' || !book || !access) throw toSignIn();
       // The map of a new address starts at a store of the network.
       const [store] = stores;
       const center = store
         ? { latitude: store.latitude, longitude: store.longitude }
         : null;
-      return { customer, orders, book, center, map };
+      return { customer, orders, book, center, map, access, options };
     },
   },
   head: ({ matches }) => {
@@ -88,7 +93,8 @@ function Account() {
   const remove = useServerFn(deleteAccount);
   const more = useServerFn(listMyOrders);
 
-  const [customer, setCustomer] = useState<CustomerView>(initial.customer);
+  const router = useRouter();
+  const { customer } = initial;
   const [name, setName] = useState(customer.name ?? '');
   const [phone, setPhone] = useState(customer.phone ?? '');
   const [language, setLanguage] = useState(customer.locale ?? '');
@@ -101,6 +107,11 @@ function Account() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The rule of the API (IAM-09): the same as for removing a contact.
+  const deleteNeedsEmail =
+    customer.email !== null &&
+    customer.verifiedPhone !== null &&
+    !initial.access.canRemove;
 
   /** Without a session the header shows neither the customer nor their cart. */
   const sessionChanged = () => Promise.all([invalidate(), invalidateCart()]);
@@ -124,7 +135,6 @@ function Account() {
         data: { name, phone, locale: language || null },
       });
       if (result.ok) {
-        setCustomer(result.customer);
         setSaved('saved');
         await invalidate();
       } else if (result.error === 'signed_out') {
@@ -155,11 +165,29 @@ function Account() {
     }
   }
 
-  async function leave(action: () => Promise<void>) {
+  /** Guest orders are found by the contacts, so the list changes with them. */
+  async function contactsChanged() {
+    const [page] = await Promise.all([
+      more({ data: { locale } }),
+      router.invalidate(),
+      invalidate(),
+    ]);
+    if (page.status !== 'ok') return;
+    setOrders(page.items);
+    setCursor(page.nextCursor);
+  }
+
+  /** `action` answers false when it is refused and the customer stays. */
+  async function leave(action: () => Promise<boolean | void>) {
     if (busy) return;
     setBusy(true);
     try {
-      await action();
+      if ((await action()) === false) {
+        // The page then offers to sign in again instead of the button.
+        setConfirmDelete(false);
+        await router.invalidate();
+        return;
+      }
       await sessionChanged();
       await navigate({ to: '/$locale', params: { locale } });
     } finally {
@@ -235,6 +263,15 @@ function Account() {
           </p>
         )}
       </form>
+
+      <Contacts
+        customer={customer}
+        access={initial.access}
+        options={initial.options}
+        locale={locale}
+        onChanged={contactsChanged}
+        onSignedOut={toSignIn}
+      />
 
       <AddressBook
         book={initial.book}
@@ -318,6 +355,8 @@ function Account() {
               {t('deleteCancel')}
             </button>
           </span>
+        ) : deleteNeedsEmail ? (
+          <SignInAgain locale={locale} text={t('deleteNeedsEmail')} />
         ) : (
           <button
             type="button"

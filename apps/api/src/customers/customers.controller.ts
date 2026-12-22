@@ -6,9 +6,11 @@ import {
   HttpCode,
   HttpStatus,
   Patch,
+  Req,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import type { Request } from 'express';
 import { apiErrorSchema } from '../openapi/errors.contract.js';
 import type { AuthenticatedCustomer } from './authenticated-customer.js';
 import { CurrentCustomer, CustomerAuth } from './customer.guard.js';
@@ -75,10 +77,21 @@ export class CustomersController {
   @ApiOperation({
     summary: 'Delete the account',
     description:
-      'Ends all sessions of the customer. Their orders stay as guest orders, reachable by their links.',
+      'Ends all sessions of the customer. Their orders stay as guest orders, reachable by their links. An account with an email and a phone needs a sign-in by the email within the last 30 minutes.',
   })
   @ApiResponse({ status: HttpStatus.NO_CONTENT, description: 'Deleted' })
-  async remove(@CurrentCustomer() me: AuthenticatedCustomer): Promise<void> {
-    await this.customers.delete(me.id);
+  @ApiResponse({
+    status: HttpStatus.FORBIDDEN,
+    description: '`recent_email_sign_in_required`',
+    standardSchema: apiErrorSchema,
+  })
+  async remove(
+    @CurrentCustomer() me: AuthenticatedCustomer,
+    @Req() request: Request,
+  ): Promise<void> {
+    await this.customers.delete({
+      customerId: me.id,
+      sessionToken: request.customerToken!,
+    });
   }
 }
