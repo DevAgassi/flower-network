@@ -46,6 +46,15 @@ export type PaymentProviderName = (typeof PAYMENT_PROVIDER_NAMES)[number];
 export const FISCAL_PROVIDER_NAMES = ['none', 'stub', 'checkbox'] as const;
 export type FiscalProviderName = (typeof FISCAL_PROVIDER_NAMES)[number];
 
+/** Captcha services of the customer sign-in (IAM-04); `none` = no captcha. */
+export const CAPTCHA_PROVIDER_NAMES = ['none', 'turnstile'] as const;
+
+/**
+ * Cloudflare's public test keys (`1x000…`, `2x000…`, `3x000…`): their answer
+ * is fixed, whatever the token.
+ */
+const TURNSTILE_TEST_KEY = /^[123]x0{20}/;
+
 /**
  * Credentials of one Checkbox register (FSC-03): its licence key and its
  * cashier's PIN code, or login and password.
@@ -345,6 +354,12 @@ export const envSchema = z
     // default to Mailpit of compose.yaml; required in production with `email`.
     SMTP_URL: optional(z.url({ protocol: /^smtps?$/ })),
     MAIL_FROM: optional(z.string().min(3).max(300)),
+    // Captcha of the customer sign-in (IAM-04). Default 'none' outside
+    // production; required in production, also when it is 'none', so a missing
+    // captcha is a decision. Turnstile's test keys are refused in production.
+    CAPTCHA_PROVIDER: optional(z.enum(CAPTCHA_PROVIDER_NAMES)),
+    TURNSTILE_SITE_KEY: optional(z.string().min(1)),
+    TURNSTILE_SECRET_KEY: optional(z.string().min(1)),
     // Public base URL of this API (webhook `server_url`) and of the storefront
     // (return page). Default outside production: the local dev servers.
     API_PUBLIC_URL: optional(z.url({ protocol: /^https?$/ })),
@@ -410,6 +425,30 @@ export const envSchema = z
             path: [key],
             message:
               'is required in production when PAYMENT_PROVIDERS has liqpay',
+          });
+        }
+      }
+    }
+    if (env.CAPTCHA_PROVIDER === 'turnstile') {
+      for (const key of [
+        'TURNSTILE_SITE_KEY',
+        'TURNSTILE_SECRET_KEY',
+      ] as const) {
+        const value = env[key];
+        if (!value) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'is required with CAPTCHA_PROVIDER=turnstile',
+          });
+        } else if (
+          env.NODE_ENV === 'production' &&
+          TURNSTILE_TEST_KEY.test(value)
+        ) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'is a public test key, not allowed in production',
           });
         }
       }
@@ -482,6 +521,14 @@ export const envSchema = z
           '"stub" is not allowed in production: its numbers are not fiscal numbers',
       });
     }
+    if (!env.CAPTCHA_PROVIDER) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CAPTCHA_PROVIDER'],
+        message:
+          'is required in production: turnstile, or none to run without a captcha',
+      });
+    }
     for (const key of [
       'DATABASE_URL',
       'REDIS_URL',
@@ -522,6 +569,7 @@ export const envSchema = z
       NOTIFICATION_CHANNELS:
         env.NOTIFICATION_CHANNELS ?? (['email'] as NotificationChannelName[]),
       // Required in production (superRefine), so the fallbacks are development only.
+      CAPTCHA_PROVIDER: env.CAPTCHA_PROVIDER ?? ('none' as const),
       SMTP_URL: env.SMTP_URL ?? DEVELOPMENT_SMTP_URL,
       MAIL_FROM: env.MAIL_FROM ?? DEVELOPMENT_MAIL_FROM,
       LIQPAY_SANDBOX: env.LIQPAY_SANDBOX === 'true',

@@ -30,6 +30,7 @@ describe('safeRedirectPath', () => {
 describe('authErrorCode', () => {
   it('maps statuses to localized codes', () => {
     expect(authErrorCode(429)).toBe('too_many_requests');
+    expect(authErrorCode(403)).toBe('captcha');
     expect(authErrorCode(401)).toBe('link_invalid');
     expect(authErrorCode(400)).toBe('invalid');
     expect(authErrorCode(500)).toBe('unknown');

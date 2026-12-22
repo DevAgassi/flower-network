@@ -1479,6 +1479,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer-auth/captcha": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The captcha the sign-in form has to show
+         * @description Public. With a provider other than `none`, `POST /customer-auth/link` needs a `captchaToken` from its widget.
+         */
+        get: operations["CustomerAuth_captchaWidget"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customer-auth/link": {
         parameters: {
             query?: never;
@@ -4481,6 +4501,15 @@ export interface components {
             /** @description Quantity of the line, 1–99; replaces the current one */
             qty: number;
         };
+        CaptchaWidget: {
+            /**
+             * @description `none`: the form needs no captcha
+             * @enum {string}
+             */
+            provider: "none" | "turnstile";
+            /** @description Public key of the widget; null with `none` */
+            siteKey: string | null;
+        };
         CustomerLinkRequest: {
             /** @example orders@example.com */
             email: string;
@@ -4491,6 +4520,8 @@ export interface components {
              * @example /uk/checkout
              */
             returnTo?: string;
+            /** @description One-time token of the captcha widget; required while `GET /customer-auth/captcha` names a provider */
+            captchaToken?: string;
         };
         CustomerVerifyRequest: {
             /** @description The token from the fragment of the emailed link */
@@ -12251,6 +12282,36 @@ export interface operations {
             };
         };
     };
+    CustomerAuth_captchaWidget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptchaWidget"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: read); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     CustomerAuth_requestLink: {
         parameters: {
             query?: never;
@@ -12272,6 +12333,15 @@ export interface operations {
                 content?: never;
             };
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The captcha is on and `captchaToken` is missing, wrong, expired or already used */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
