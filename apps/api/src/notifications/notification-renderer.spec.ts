@@ -13,11 +13,14 @@ const catalogs = {
       test: {
         subject: 'Hello {name}',
         body: 'Hi, {name}!\n\nSecond paragraph.',
+        sms: 'Hi,\n  test\u00a0message ',
       },
     },
   },
   uk: {
-    staff: { test: { subject: 'Вітаю {name}', body: 'Привіт, {name}!' } },
+    staff: {
+      test: { subject: 'Вітаю {name}', body: 'Привіт, {name}!', sms: 'Тест' },
+    },
   },
   de: { layout: { footer: 'Automatisch.' } },
 };
@@ -56,6 +59,19 @@ describe('renderNotification', () => {
     const message = render({ name: 'A\r\nBcc: x@example.com\n\nB' });
     expect(message.subject).toBe('Hello A Bcc: x@example.com B');
     expect(message.subject).not.toMatch(/[\r\n]/);
+  });
+
+  it('puts the phone text on one line with plain spaces', () => {
+    expect(render({ name: 'A' }).shortText).toBe('Hi, test message');
+  });
+
+  it('skips a locale without the phone text of a phone template', () => {
+    const { sms: _sms, ...withoutSms } = catalogs.uk.staff.test;
+    const message = render({ name: 'A' }, ['uk', 'en'], {
+      ...catalogs,
+      uk: { staff: { test: withoutSms } },
+    });
+    expect(message.subject).toBe('Hello A');
   });
 
   it('escapes the subject in the html title and heading', () => {

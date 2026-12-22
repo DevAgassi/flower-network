@@ -7,24 +7,27 @@ audience: [developer]
 
 # Notifications
 
-How the system sends a message to a person. Other modules ask `Notifications.enqueue` inside their own transaction; the message is stored in `notifications` and delivered afterwards from the outbox over a channel that sits behind the `NotificationChannel` interface (ADR-5). Email over SMTP is the first channel; SMS and Viber become further channels.
+How the system sends a message to a person. Other modules ask `Notifications.enqueue` inside their own transaction; the message is stored in `notifications` and delivered afterwards from the outbox over a channel that sits behind the `NotificationChannel` interface (ADR-5). The channels are email over SMTP, SMS, and Viber with an SMS fallback.
 
-Roadmap: NTF-01 ([#65](https://github.com/DevAgassi/flower-network/issues/65)), NTF-02 ([#66](https://github.com/DevAgassi/flower-network/issues/66)) in [ROADMAP.md](../../../ROADMAP.md) · [Journal](journal.md) · [Guide: check email delivery](guides/owner.md) · Decision: [ADR-5](../../decisions/ADR-005-notification-channels.md)
+Roadmap: NTF-01 ([#65](https://github.com/DevAgassi/flower-network/issues/65)), NTF-02 ([#66](https://github.com/DevAgassi/flower-network/issues/66)), NTF-03 ([#182](https://github.com/DevAgassi/flower-network/issues/182)) in [ROADMAP.md](../../../ROADMAP.md) · [Journal](journal.md) · [Guide: check message delivery](guides/owner.md) · Decisions: [ADR-5](../../decisions/ADR-005-notification-channels.md), [ADR-15](../../decisions/ADR-015-phone-messages.md)
 
 ## Pieces
 
-| Piece                                                        | Code                                                                                                                                                                                           |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NotificationChannel` interface, topic, token                | [`notification-channel.ts`](../../../apps/api/src/notifications/notification-channel.ts)                                                                                                       |
-| `NotificationChannels` registry                              | [`notification-channels.ts`](../../../apps/api/src/notifications/notification-channels.ts)                                                                                                     |
-| `EmailChannel` (SMTP, nodemailer)                            | [`email.channel.ts`](../../../apps/api/src/notifications/email.channel.ts)                                                                                                                     |
-| Templates and catalogs                                       | [`notification-templates.ts`](../../../apps/api/src/notifications/notification-templates.ts), [`messages/`](../../../apps/api/src/notifications/messages)                                      |
-| `NotificationRenderer`: subject, text, HTML                  | [`notification-renderer.ts`](../../../apps/api/src/notifications/notification-renderer.ts)                                                                                                     |
-| `Notifications.enqueue`: the API for other modules           | [`notifications.service.ts`](../../../apps/api/src/notifications/notifications.service.ts)                                                                                                     |
-| Table `notifications`, enum `notification_status`            | [`notifications.schema.ts`](../../../apps/api/src/notifications/notifications.schema.ts)                                                                                                       |
-| `NotificationSender`: outbox consumer `notifications-sender` | [`notification-sender.service.ts`](../../../apps/api/src/notifications/notification-sender.service.ts)                                                                                         |
-| `NotificationRetention`: daily cleanup                       | [`notification-retention.service.ts`](../../../apps/api/src/notifications/notification-retention.service.ts)                                                                                   |
-| `POST /notifications/test`                                   | [`notifications.controller.ts`](../../../apps/api/src/notifications/notifications.controller.ts), [`notifications.contract.ts`](../../../apps/api/src/notifications/notifications.contract.ts) |
+| Piece                                                        | Code                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NotificationChannel` interface, topic, token                | [`notification-channel.ts`](../../../apps/api/src/notifications/notification-channel.ts)                                                                                                                                                           |
+| `NotificationChannels` registry                              | [`notification-channels.ts`](../../../apps/api/src/notifications/notification-channels.ts)                                                                                                                                                         |
+| `EmailChannel` (SMTP, nodemailer)                            | [`email.channel.ts`](../../../apps/api/src/notifications/email.channel.ts)                                                                                                                                                                         |
+| `PhoneChannel` (`sms`, `viber`)                              | [`phone.channel.ts`](../../../apps/api/src/notifications/phone.channel.ts)                                                                                                                                                                         |
+| `PhoneGateway`: TurboSMS, fake                               | [`phone-gateway.ts`](../../../apps/api/src/notifications/phone-gateway.ts), [`turbosms.gateway.ts`](../../../apps/api/src/notifications/turbosms.gateway.ts), [`fake-phone.gateway.ts`](../../../apps/api/src/notifications/fake-phone.gateway.ts) |
+| Phone numbers, quiet hours                                   | [`phone-number.ts`](../../../apps/api/src/notifications/phone-number.ts), [`quiet-hours.ts`](../../../apps/api/src/notifications/quiet-hours.ts)                                                                                                   |
+| Templates and catalogs                                       | [`notification-templates.ts`](../../../apps/api/src/notifications/notification-templates.ts), [`messages/`](../../../apps/api/src/notifications/messages)                                                                                          |
+| `NotificationRenderer`: subject, text, HTML                  | [`notification-renderer.ts`](../../../apps/api/src/notifications/notification-renderer.ts)                                                                                                                                                         |
+| `Notifications.enqueue`: the API for other modules           | [`notifications.service.ts`](../../../apps/api/src/notifications/notifications.service.ts)                                                                                                                                                         |
+| Table `notifications`, enum `notification_status`            | [`notifications.schema.ts`](../../../apps/api/src/notifications/notifications.schema.ts)                                                                                                                                                           |
+| `NotificationSender`: outbox consumer `notifications-sender` | [`notification-sender.service.ts`](../../../apps/api/src/notifications/notification-sender.service.ts)                                                                                                                                             |
+| `NotificationRetention`: daily cleanup                       | [`notification-retention.service.ts`](../../../apps/api/src/notifications/notification-retention.service.ts)                                                                                                                                       |
+| `POST /notifications/test`                                   | [`notifications.controller.ts`](../../../apps/api/src/notifications/notifications.controller.ts), [`notifications.contract.ts`](../../../apps/api/src/notifications/notifications.contract.ts)                                                     |
 
 Tests: [`notifications.e2e-spec.ts`](../../../apps/api/test/notifications.e2e-spec.ts) and the unit specs next to the code.
 
@@ -32,25 +35,52 @@ Tests: [`notifications.e2e-spec.ts`](../../../apps/api/test/notifications.e2e-sp
 
 ```mermaid
 flowchart LR
-  mod[other module] -->|enqueue tx, template, recipient, variables| svc[Notifications]
+  mod[other module] -->|enqueue tx, template, contacts, variables| svc[Notifications]
   svc -->|insert pending| db[(notifications)]
   svc -->|notifications.requested| ob[(outbox)]
   ob --> snd[NotificationSender]
   snd --> db
   snd --> rnd[NotificationRenderer]
-  snd -->|send| ch[NotificationChannel<br/>email]
-  ch --> smtp[SMTP server]
+  snd -->|send| ch[NotificationChannel]
+  ch -->|email| smtp[SMTP server]
+  ch -->|sms, viber| gw[PhoneGateway]
+  gw --> ts[TurboSMS]
 ```
 
 ## Channels
 
-`NotificationChannel` has a `name` (stored in `notifications.channel`) and `send(message)`. A channel throws `PermanentNotificationError` when retrying cannot help; any other error is retried.
+`NotificationChannel` has a `name` (stored in `notifications.channel`), the kind of `address` it needs (`email` or `phone`) and `send(message)`. A channel throws `PermanentNotificationError` when retrying cannot help; any other error is retried.
 
-`NOTIFICATION_CHANNELS` (comma list, [configuration](../platform/configuration.md)) picks the enabled channels. The default is `email`. The first is the default channel for new notifications; the others stay reachable by name so rows already queued on them are still delivered. An empty value or `none` turns notifications off: `enqueue` records nothing and returns `null`.
+`NOTIFICATION_CHANNELS` (comma list, [configuration](../platform/configuration.md)) picks the enabled channels: `email`, `sms`, `viber`. The default is `email`. An empty value or `none` turns notifications off: `enqueue` records nothing and returns `null`.
+
+A message goes over **one** channel: the first in the list that can reach the person, which means that the contact has a usable address for it and the template has a text for it.
+
+| `NOTIFICATION_CHANNELS` | Who gets what                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `email`                 | email only; an order without an email gets nothing                             |
+| `email,viber`           | email when there is one, else Viber or SMS: the cheap setup, **recommended**   |
+| `viber,email`           | the phone first; email for templates or numbers the phone channels cannot take |
+
+A queued row is delivered by the channel stored in it. Before you remove a channel from the list, let its queue drain: a row whose channel is not enabled becomes `failed`.
 
 ### Email
 
 `EmailChannel` sends over SMTP with nodemailer. `SMTP_URL` is `smtp://` or `smtps://`, `MAIL_FROM` is the `From` header. Locally both default to Mailpit ([local infrastructure](../platform/local-infrastructure.md)), which catches every mail. In production both are required while `email` is enabled. Subjects have CR and LF removed, so a variable cannot inject a header.
+
+### Phone
+
+`sms` sends an SMS. `viber` sends a Viber message and, when it was not delivered within 2 minutes, an SMS with the same text. Both use `PhoneGateway`, chosen by `SMS_PROVIDER`:
+
+- `turbosms`: the [TurboSMS HTTP API](https://turbosms.ua/ua/api.html). It needs `TURBOSMS_TOKEN` and the registered sender names. `TURBOSMS_VIBER_TRANSACTIONAL=true` marks Viber messages as transactional; in Ukraine their texts must first be registered with TurboSMS as templates, else it refuses them (code 416, no SMS either).
+- `fake` (the default outside production, refused in production): the message becomes an email to `<digits>@phone.invalid`, so Mailpit shows it.
+
+**Numbers.** Phones are stored as typed. `toMobileNumber` reads them with `libphonenumber-js` in the country of the network settings and gives E.164 (`067 123-45-67` is `+380671234567`). A landline or an unreadable number is not an error: the next channel is tried.
+
+**Never twice.** A request to TurboSMS has a `sequence_id`, `<notification id>:<n>`. TurboSMS keeps its result for 30 days and does not run the same id again, so a request whose answer was lost is repeated with the same id and reads the stored result. The stored result may be a refusal (no money on the balance); it would be repeated for 30 days, so the gateway moves on to the next `n`. Every delivery walks from `n = 0`, which also finds a success whose answer was lost.
+
+**Whom we may write to.** A checkout takes any number. The system therefore writes to the phone of an order only after it is paid or a member of staff has acted on it: no phone message for the automatic confirmation of an order paid in the store, nor for the automatic cancellation of an unpaid one. Emails are not affected.
+
+**Quiet hours.** From 21:00 to 08:00 network time a phone message that can wait gets `availableAt` = 08:00 in the outbox. `phone: 'daytime'` or `'anytime'` in the template decides. The pickup messages pass `expiresAt`: when the morning would come after the pickup deadline, the phone is passed over.
 
 ## Templates
 
@@ -63,6 +93,7 @@ A template is defined in code ([`notification-templates.ts`](../../../apps/api/s
 - **`display(values, locale, messages)`:** an optional function of a template that turns the validated variables into what the text sees: money through `formatMoney`, dates through `Intl` in the network time zone (variable `timeZone`), a delivery window as "start - end time". The third argument is the catalog of the locale, for a label built into a value (the delivery line of a receipt).
 - **`action`:** the name of a URL variable (`orderUrl`). The HTML gets a button to it, labelled by the catalog key `<id>.action`; the text part gets `label: url`. The `href` is escaped. A catalog without `<id>.action` for a template with an action is skipped, like one without a subject.
 - URL variables accept `http` and `https` only.
+- **`phone`:** the template can go to a phone. Its text is the catalog key `<id>.sms`, one line, with values longer than 120 characters cut (links stay whole). It must not use the contact name: a visitor typed it, and anyone could send their own words to any number. Not for phones: the sign-in link and the fiscal receipts.
 
 A new template: add it to `notificationTemplates`, add its keys to both catalogs.
 
@@ -73,7 +104,7 @@ await db.transaction(async (tx) => {
   // ...the business change...
   await notifications.enqueue(tx, {
     template: 'staff.test',
-    recipient: 'person@example.com',
+    to: { email: 'person@example.com', phone: '067 123 45 67' }, // what is known
     locale: 'uk',
     variables: { name: 'Anna' },
     orderId, // optional
@@ -83,10 +114,11 @@ await db.transaction(async (tx) => {
 ```
 
 - Runs in the caller's transaction: the message exists exactly when the business change does.
-- Writes one row on the first enabled channel and one outbox message `notifications.requested`. It does not send anything.
-- The recipient is validated as a single email address (no lists, no display names); at most 254 characters.
+- Writes one row on the [first channel that reaches the contact](#channels) and one outbox message `notifications.requested`. It does not send anything.
+- The email is validated as a single address (no lists, no display names); at most 254 characters. The phone is a number as typed.
+- `expiresAt` (optional): the message is wrong from this time on; see [quiet hours](#phone).
 - `dedupeKey` makes the call idempotent (unique column): a second call with the same key records nothing, adds no outbox message and returns `null`.
-- Returns the notification id, or `null` when notifications are off or the key was used.
+- Returns the notification id, or `null` when no channel reaches the contact, notifications are off or the key was used.
 - `orderId` is a foreign key with `ON DELETE CASCADE`: the rows go with the order.
 
 ## The `notifications` table
@@ -94,10 +126,10 @@ await db.transaction(async (tx) => {
 | Column                     | Meaning                                                          |
 | -------------------------- | ---------------------------------------------------------------- |
 | `id`                       | UUIDv7                                                           |
-| `channel`                  | channel name (`email`), at most 30 characters                    |
+| `channel`                  | `email`, `sms` or `viber`, at most 30 characters                 |
 | `template`                 | template id                                                      |
 | `locale`                   | BCP 47 tag asked for; the fallback applies at render time        |
-| `recipient`                | address on the channel (personal data)                           |
+| `recipient`                | email address or E.164 phone number (personal data)              |
 | `variables`                | validated `jsonb`; the text is rendered at send time             |
 | `status`                   | `pending`, `sent` or `failed`                                    |
 | `attempts`                 | failed delivery attempts so far                                  |
@@ -121,13 +153,15 @@ CHECKs: `(sent_at IS NOT NULL) = (status = 'sent')`, `attempts >= 0`. Indexes: `
 
 | Error                                                                             | Result                                        |
 | --------------------------------------------------------------------------------- | --------------------------------------------- |
+| TurboSMS refuses the number or the text (304, 305, 404, 406, 412, 413)            | `failed` at once, no retry                    |
+| Any other TurboSMS refusal: balance, token, sender, limits                        | transient: retried                            |
 | SMTP 5xx, `EENVELOPE`, `EMESSAGE`, `PermanentNotificationError`, invalid template | `failed` at once, no retry                    |
 | `EAUTH`, SMTP 530 and 535 (wrong credentials)                                     | transient: retried                            |
 | Everything else (network, timeouts, 4xx)                                          | transient: retried; `failed` after 8 attempts |
 
 Credentials errors are transient on purpose: wrong credentials after a deploy are fixed by an operator, and must not burn the whole queue into `failed`. A row whose channel is no longer enabled becomes `failed`.
 
-**At least once.** If the mail was sent but marking the row `sent` fails, the retry sends it again. Exactly-once is impossible over SMTP (the server may accept a mail and the connection drop before the answer); a duplicate status email is harmless, a lost one is not.
+**At least once.** If the mail was sent but marking the row `sent` fails, the retry sends it again. [TurboSMS recognises the repeated request](#phone), a mail server does not. Exactly-once is impossible over SMTP (the server may accept a mail and the connection drop before the answer); a duplicate status email is harmless, a lost one is not.
 
 **Metric.** `notifications_sent_total{channel,template,result}` with `result` one of `sent`, `retry`, `failed` ([observability](../platform/observability.md)).
 
@@ -137,15 +171,15 @@ Credentials errors are transient on purpose: wrong credentials after a deploy ar
 
 ## Endpoint
 
-| Method and path            | Permission        | Result                                                 |
-| -------------------------- | ----------------- | ------------------------------------------------------ |
-| `POST /notifications/test` | `settings:manage` | `202` `{ queued }`; `400` for an invalid body or email |
+| Method and path            | Permission        | Result                                                        |
+| -------------------------- | ----------------- | ------------------------------------------------------------- |
+| `POST /notifications/test` | `settings:manage` | `202` `{ queued }`; `400` for an invalid body, email or phone |
 
-Body `{ email? }`; the default is the signed-in user's email. It queues template `staff.test` in the user's locale (or `DEFAULT_LOCALE`). `queued` is `false` when notifications are off. The mail goes out through the outbox, so the `202` does not prove delivery: read the mailbox ([guide](guides/owner.md)).
+Body `{ email? }` or `{ phone? }`; the default is the signed-in user's email. A phone that is not a mobile number is a `400`. It queues template `staff.test` in the user's locale (or `DEFAULT_LOCALE`). `queued` is `false` when no enabled channel delivers to such an address. The message goes out through the outbox, so the `202` does not prove delivery: read the mailbox or the phone ([guide](guides/owner.md)).
 
-## Order emails
+## Order messages
 
-NTF-02 ([#66](https://github.com/DevAgassi/flower-network/issues/66)). [`OrderNotifier`](../../../apps/api/src/orders/order-notifier.service.ts) lives in the orders module; `OrderTransitions.changeState` calls it in its own transaction, so the mail exists exactly when the transition does. It sends to `orders.contact_email` (no email, no mail).
+NTF-02 ([#66](https://github.com/DevAgassi/flower-network/issues/66)). [`OrderNotifier`](../../../apps/api/src/orders/order-notifier.service.ts) lives in the orders module; `OrderTransitions.changeState` calls it in its own transaction, so the message exists exactly when the transition does. It goes to `orders.contact_email` or, with a [phone channel](#phone), to `orders.contact_phone`.
 
 | Event                                                                               | Template                 | Notes                                                                              |
 | ----------------------------------------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------- |
@@ -173,7 +207,7 @@ FSC-02. Two more order templates, `order.fiscal_receipt` (a sale) and `order.fis
 
 ### Pickup reminder email
 
-NTF-04 ([#203](https://github.com/DevAgassi/flower-network/issues/203)). Template `order.pickup_reminder` (en, uk) warns that a ready pickup order expires soon. It is not sent by a state transition: [`PickupReminder`](../../../apps/api/src/orders/pickup-reminder.service.ts) enqueues it through `OrderNotifier.pickupReminder` ([when and why](../orders/order-states.md#pickup-reminder)). No contact email, no mail.
+NTF-04 ([#203](https://github.com/DevAgassi/flower-network/issues/203)). Template `order.pickup_reminder` (en, uk) warns that a ready pickup order expires soon. It is not sent by a state transition: [`PickupReminder`](../../../apps/api/src/orders/pickup-reminder.service.ts) enqueues it through `OrderNotifier.pickupReminder` ([when and why](../orders/order-states.md#pickup-reminder)).
 
 - **Dedupe key:** `order:<orderId>:pickup_reminder`.
 - **Variables:** the same as `order.ready_for_pickup` (store address and phone, pickup deadline); the action button opens `orderUrl`.
@@ -187,5 +221,5 @@ IAM-03. Template `customer.sign_in_link` (en, uk): variables `url` (http/https) 
 
 ## Not yet
 
-- SMS and Viber channels: Planned: NTF-03 ([#182](https://github.com/DevAgassi/flower-network/issues/182)).
-- Staff alerts, a staff screen for the notification log, and customer opt-out.
+- Delivery reports of SMS and Viber: `sent` means that the provider accepted the message.
+- Staff alerts, a staff screen for the notification log, customer opt-out and choice of the channel.

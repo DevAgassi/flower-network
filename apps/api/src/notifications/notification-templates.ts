@@ -22,6 +22,14 @@ export interface NotificationTemplate {
    * `label: url`; the label is the catalog key `<id>.action` (required then).
    */
   readonly action?: string;
+  /**
+   * The template can go to a phone: the catalogs hold its short text,
+   * `<id>.sms`. The text must not use a value a visitor typed (the contact
+   * name): anyone could send their own words to any number. `daytime`
+   * messages wait for the morning in the quiet hours; `anytime` ones answer
+   * something that happens right now.
+   */
+  readonly phone?: 'anytime' | 'daytime';
 }
 
 const orderNumber = z.string().min(1).max(10);
@@ -211,6 +219,7 @@ type Of<S extends z.ZodType> = z.infer<S>;
 export const notificationTemplates = {
   'staff.test': {
     id: 'staff.test',
+    phone: 'anytime',
     variables: z.object({ name: z.string().min(1).max(200) }).strict(),
   },
   'customer.sign_in_link': {
@@ -220,6 +229,7 @@ export const notificationTemplates = {
   },
   'order.confirmed': {
     id: 'order.confirmed',
+    phone: 'anytime',
     variables: confirmedVariables,
     action: 'orderUrl',
     display: (values, locale) => {
@@ -233,18 +243,21 @@ export const notificationTemplates = {
   },
   'order.ready_for_pickup': {
     id: 'order.ready_for_pickup',
+    phone: 'daytime',
     variables: readyVariables,
     action: 'orderUrl',
     display: readyDisplay,
   },
   'order.pickup_reminder': {
     id: 'order.pickup_reminder',
+    phone: 'daytime',
     variables: readyVariables,
     action: 'orderUrl',
     display: readyDisplay,
   },
   'order.in_delivery': {
     id: 'order.in_delivery',
+    phone: 'anytime',
     variables: inDeliveryVariables,
     action: 'orderUrl',
     display: (values, locale) => {
@@ -254,16 +267,19 @@ export const notificationTemplates = {
   },
   'order.delivered': {
     id: 'order.delivered',
+    phone: 'anytime',
     variables: deliveredVariables,
     action: 'orderUrl',
   },
   'order.cancelled': {
     id: 'order.cancelled',
+    phone: 'daytime',
     variables: cancelledVariables,
     action: 'orderUrl',
   },
   'order.pickup_expired': {
     id: 'order.pickup_expired',
+    phone: 'daytime',
     variables: pickupExpiredVariables,
     action: 'orderUrl',
   },
@@ -287,6 +303,14 @@ export type NotificationTemplateId = keyof typeof notificationTemplates;
 export type NotificationVariables<T extends NotificationTemplateId> = z.infer<
   (typeof notificationTemplates)[T]['variables']
 >;
+
+/** When the template may go to a phone; undefined when it has no phone text. */
+export function phoneTiming(
+  id: NotificationTemplateId,
+): NotificationTemplate['phone'] {
+  const template: NotificationTemplate = notificationTemplates[id];
+  return template.phone;
+}
 
 export function isTemplateId(id: string): id is NotificationTemplateId {
   return Object.hasOwn(notificationTemplates, id);

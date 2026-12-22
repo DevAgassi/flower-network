@@ -96,7 +96,7 @@ Payments reach the order only through four more methods (PAY-01, PAY-03), all in
 
 ### Customer emails
 
-[`OrderNotifier`](../../../apps/api/src/orders/order-notifier.service.ts) (NTF-02) is called by `changeState` right after the `state_changes` row, in the same transaction. It enqueues an email to `orders.contact_email` through [Notifications](../notifications/README.md#order-emails); an order without an email gets nothing. Events and templates are listed in the [trigger table](../notifications/README.md#order-emails). The mail's language and link use `orders.locale`; null means the network default locale (settings, then `DEFAULT_LOCALE`). A failed validation (`InvalidNotificationError`) is logged (order number and template, no address) and never blocks the transition; any other error propagates and rolls the transition back.
+[`OrderNotifier`](../../../apps/api/src/orders/order-notifier.service.ts) (NTF-02) is called by `changeState` right after the `state_changes` row, in the same transaction. It enqueues an email to `orders.contact_email` through [Notifications](../notifications/README.md#order-messages); an order without an email gets nothing. Events and templates are listed in the [trigger table](../notifications/README.md#order-messages). The mail's language and link use `orders.locale`; null means the network default locale (settings, then `DEFAULT_LOCALE`). A failed validation (`InvalidNotificationError`) is logged (order number and template, no address) and never blocks the transition; any other error propagates and rolls the transition back.
 
 ## `OrderUpdater`
 
@@ -187,10 +187,10 @@ A ready pickup order waits for the customer for the store's `pickup_hold_hours` 
 [`PickupReminder`](../../../apps/api/src/orders/pickup-reminder.service.ts) is a cron job (`@nestjs/schedule`, every minute, name `order-pickup-reminder`) that runs where `OUTBOX_RELAY` is not `off`:
 
 1. Read up to 100 orders in `ready_for_pickup` with `pickup_reminder_at <= now`, oldest first (partial index `orders_pickup_reminder`); repeat while a batch made progress.
-2. Each order in its own transaction: `SELECT … FOR UPDATE SKIP LOCKED` with the state and the due time re-checked. If 15 minutes or more are left, `OrderNotifier.pickupReminder` queues the email `order.pickup_reminder` (no contact email, no mail; [Notifications](../notifications/README.md#order-emails)). The column is always cleared, so an order is looked at once.
-3. A reminder that is late (less than 15 minutes before the deadline) is dropped without a mail. An order that fails is logged (`warn`) and skipped.
+2. Each order in its own transaction: `SELECT … FOR UPDATE SKIP LOCKED` with the state and the due time re-checked. If 15 minutes or more are left, `OrderNotifier.pickupReminder` queues `order.pickup_reminder` by email or to the phone (a phone message waits for the end of the quiet hours; [Notifications](../notifications/README.md#order-messages)). The column is always cleared, so an order is looked at once.
+3. A reminder that is late (less than 15 minutes before the deadline) is dropped without a message. An order that fails is logged (`warn`) and skipped.
 
-Not done: a setting for the lead time, quiet hours, SMS or Viber, showing the reminder in the admin or the API.
+Not done: a setting for the lead time, showing the reminder in the admin or the API.
 
 ## Payment expiry
 

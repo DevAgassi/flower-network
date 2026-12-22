@@ -19,7 +19,7 @@ How an order is placed from a cart, identified, stored and read. Overview: [Orde
 
 The number is generated in the app and inserted with `ON CONFLICT (number) DO NOTHING`; a collision (1 in 10⁹ per existing order) retries with a new number, at most 5 times, without aborting the transaction.
 
-The token is **stored as is**, unlike the cart token (SHA-256 only). Notifications ([NTF-02](../notifications/README.md#order-emails)) put the status link into every message, so the value must be recoverable; and the token only grants reading the row it is stored in, so a database reader learns nothing more from it.
+The token is **stored as is**, unlike the cart token (SHA-256 only). Notifications ([NTF-02](../notifications/README.md#order-messages)) put the status link into every message, so the value must be recoverable; and the token only grants reading the row it is stored in, so a database reader learns nothing more from it.
 
 ## Endpoints
 

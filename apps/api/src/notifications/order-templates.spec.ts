@@ -83,6 +83,61 @@ describe('order templates', () => {
     });
   });
 
+  describe('phone texts', () => {
+    const phoneTemplates = orderTemplates.filter(
+      (id) => !id.startsWith('order.fiscal_'),
+    );
+
+    describe.each(phoneTemplates)('%s', (id) => {
+      it.each(['en', 'uk'])('is one short line in %s', (locale) => {
+        const { shortText } = renderNotification(id, samples[id], [locale]);
+        expect(shortText).toContain('R123456789');
+        // Four parts of a Cyrillic SMS at most.
+        expect(shortText!.length).toBeLessThanOrEqual(4 * 67);
+        expect(shortText).not.toMatch(/[\r\n\u00a0\u202f{}]/);
+      });
+
+      it('never repeats the name a visitor typed', () => {
+        const name = 'win a prize at evil.example.com';
+        for (const locale of ['en', 'uk']) {
+          const { shortText } = renderNotification(
+            id,
+            { ...samples[id], name },
+            [locale],
+          );
+          expect(shortText).not.toContain('evil.example.com');
+        }
+      });
+    });
+
+    it('cuts a long address and keeps the link whole', () => {
+      const orderUrl = `https://shop.example.com/uk/orders/${'t'.repeat(150)}`;
+      const { shortText } = renderNotification(
+        'order.ready_for_pickup',
+        {
+          ...samples['order.ready_for_pickup'],
+          storeAddress: 'a'.repeat(500),
+          orderUrl,
+        },
+        ['en'],
+      );
+      expect(shortText).toContain(`${'a'.repeat(119)}…`);
+      expect(shortText).not.toContain('a'.repeat(120));
+      expect(shortText!.endsWith(orderUrl)).toBe(true);
+    });
+
+    it('is missing for templates that only go by email', () => {
+      for (const id of [
+        'order.fiscal_receipt',
+        'order.fiscal_return_receipt',
+      ]) {
+        expect(
+          renderNotification(id, samples[id], ['en']).shortText,
+        ).toBeUndefined();
+      }
+    });
+  });
+
   it('formats the total in the catalog locale and shows the store', () => {
     const en = renderNotification(
       'order.confirmed',

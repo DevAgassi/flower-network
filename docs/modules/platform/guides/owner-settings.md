@@ -29,6 +29,6 @@ Amounts are stored as whole minor units (for example cents) without a currency n
 
 If you picked the wrong currency before any goods came in, change it now. After the lock, it cannot be changed.
 
-## Check that email works
+## Check that messages work
 
-The **Test email** block on the same page sends a test message to your own address. See [Check that email delivery works](../../notifications/guides/owner.md).
+The **Test email** block on the same page sends a test message to your own address, **Test SMS or Viber message** sends one to a phone. See [Check that messages reach customers](../../notifications/guides/owner.md).

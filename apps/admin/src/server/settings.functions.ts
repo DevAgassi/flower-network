@@ -52,16 +52,21 @@ export const updateSettings = createServerFn({ method: 'POST' })
   );
 
 /**
- * Queues a test email to the signed-in owner (the API's default recipient):
- * the check of the SMTP settings after a deploy. `queued: false` means
- * notifications are off.
+ * Queues a test message: to `phone`, or without it to the email of the
+ * signed-in owner (the API's default recipient). The check of the mail and SMS
+ * settings after a deploy. `queued: false` means that the server has no
+ * channel for it.
  */
-export const sendTestEmail = createServerFn({ method: 'POST' })
+export const sendTestMessage = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
+  .validator(z.object({ phone: z.string().trim().min(1).max(32).optional() }))
   .handler(
-    async ({ context }): Promise<{ ok: true; queued: boolean } | Failure> => {
+    async ({
+      context,
+      data: body,
+    }): Promise<{ ok: true; queued: boolean } | Failure> => {
       const { data, response } = await context.api.POST('/notifications/test', {
-        body: {},
+        body,
       });
       if (data) return { ok: true, queued: data.queued };
       return failure(response);

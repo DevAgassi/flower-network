@@ -1709,8 +1709,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Send a test email
-         * @description Queues the `staff.test` message to `email` (default: the signed-in user) in the user's language, to check the SMTP settings after a deploy. Answers `202` at once; the mail goes out through the outbox, so read the result in the mailbox (locally: Mailpit, http://localhost:8025).
+         * Send a test message
+         * @description Queues the `staff.test` message to `email` (default: the signed-in user) or to `phone`, in the user's language, to check the mail or SMS settings after a deploy. Answers `202` at once; the message goes out through the outbox, so read the result in the mailbox or on the phone (locally: Mailpit, http://localhost:8025). `400` for a phone that is not a mobile number.
          */
         post: operations["Notifications_sendTest"];
         delete?: never;
@@ -4629,15 +4629,20 @@ export interface components {
              */
             lastLoginAt: string | null;
         };
-        SendTestEmail: {
+        SendTestNotification: {
             /**
              * Format: email
-             * @description Address to send to; default the email of the signed-in user
+             * @description Address to send to; default (without `phone`) the email of the signed-in user
              */
             email?: string;
+            /**
+             * @description Mobile number to send to instead, over the first enabled phone channel (`sms`, `viber`)
+             * @example +380 67 123 45 67
+             */
+            phone?: string;
         };
-        TestEmailResult: {
-            /** @description `true`: the mail is queued and goes out within seconds; `false`: notifications are off (`NOTIFICATION_CHANNELS` is empty), nothing was recorded */
+        TestNotificationResult: {
+            /** @description `true`: the message is queued and goes out within seconds; `false`: no enabled channel (`NOTIFICATION_CHANNELS`) delivers to such an address, nothing was recorded */
             queued: boolean;
         };
         Settings: {
@@ -13167,7 +13172,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SendTestEmail"];
+                "application/json": components["schemas"]["SendTestNotification"];
             };
         };
         responses: {
@@ -13176,7 +13181,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TestEmailResult"];
+                    "application/json": components["schemas"]["TestNotificationResult"];
                 };
             };
             400: {

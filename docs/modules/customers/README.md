@@ -151,7 +151,7 @@ Admin screen: the menu item **Customers** (`customers:read`). `/customers` is th
 
 ## Decisions
 
-- **Email link, no passwords:** nothing to leak and no reset flow. Phone sign-in needs a verified phone, i.e. an SMS or Viber channel, which does not exist yet (ADR-5: email first).
+- **Email link, no passwords:** nothing to leak and no reset flow. Phone sign-in needs a verified phone, i.e. a message over the SMS or Viber channel (NTF-03): planned as IAM-05.
 - **A link, not a 6-digit code.** The first version used a code. A short code can be guessed, so it needs an attempt cap per email, and a cap that anyone can exhaust lets a stranger lock the owner out. A 256-bit token cannot be guessed, so there is no attempt cap to exhaust. Earlier links stay valid when a new one is requested and live at least as long as the sending window, so whenever the per-email limit is reached, the mailbox already holds a valid link: nobody can lock the owner out.
 - **Turnstile, not reCAPTCHA** (IAM-04): free, usually without a puzzle, and no advertising profile of the visitor.
 - **An outage of the captcha service does not stop sign-in** (IAM-04): the captcha is the second defence, the limits are the first.
@@ -164,7 +164,7 @@ Admin screen: the menu item **Customers** (`customers:read`). `/customers` is th
 
 Planned ([ROADMAP](../../../ROADMAP.md), epic E_IAM_S4):
 
-- IAM-05: sign-in by phone with a one-time link by SMS or Viber (after NTF-03, the SMS / Viber channel).
+- IAM-05: sign-in by phone with a one-time link by SMS or Viber (the channels exist since NTF-03).
 
 Not planned yet: marketing consent and loyalty.
 

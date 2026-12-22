@@ -163,10 +163,13 @@ function parseCheckboxTaxCodes(
   return items.map((item) => (/^\d+$/.test(item) ? Number(item) : item));
 }
 
-/** Notification channels the API can run (ADR-5); email first. */
-export const NOTIFICATION_CHANNEL_NAMES = ['email'] as const;
+/** Notification channels the API can run (ADR-5). */
+export const NOTIFICATION_CHANNEL_NAMES = ['email', 'sms', 'viber'] as const;
 export type NotificationChannelName =
   (typeof NOTIFICATION_CHANNEL_NAMES)[number];
+
+/** Providers of the `sms` and `viber` channels (NTF-03). */
+export const SMS_PROVIDER_NAMES = ['fake', 'turbosms'] as const;
 
 /** Express `trust proxy` keywords accepted in TRUST_PROXY. */
 const TRUST_PROXY_KEYWORDS = ['loopback', 'linklocal', 'uniquelocal'];
@@ -262,8 +265,8 @@ function parsePaymentProviders(
 }
 
 /**
- * NOTIFICATION_CHANNELS: comma-separated channel names, the first is the
- * default; empty or `none` = notifications off. Returns undefined when not
+ * NOTIFICATION_CHANNELS: comma-separated channel names in the order they are
+ * tried; empty or `none` = notifications off. Returns undefined when not
  * set (the default is `email`).
  */
 function parseNotificationChannels(
@@ -344,8 +347,9 @@ export const envSchema = z
     CHECKBOX_API_URL: optional(z.url({ protocol: /^https?$/ })),
     CHECKBOX_REGISTERS: z.string().optional().transform(parseCheckboxRegisters),
     CHECKBOX_TAX_CODES: z.string().optional().transform(parseCheckboxTaxCodes),
-    // Notification channels (ADR-5), comma-separated, the first is the default.
-    // Default `email`; empty or 'none' = notifications off.
+    // Notification channels (ADR-5), comma-separated: a message goes over the
+    // first one that can reach the customer. Default `email`; empty or 'none' =
+    // notifications off.
     NOTIFICATION_CHANNELS: z
       .string()
       .optional()
@@ -354,6 +358,15 @@ export const envSchema = z
     // default to Mailpit of compose.yaml; required in production with `email`.
     SMTP_URL: optional(z.url({ protocol: /^smtps?$/ })),
     MAIL_FROM: optional(z.string().min(3).max(300)),
+    // Provider of the sms and viber channels (NTF-03). Default outside
+    // production: 'fake', which puts the messages into Mailpit; refused in
+    // production. The senders are the names registered with TurboSMS.
+    SMS_PROVIDER: optional(z.enum(SMS_PROVIDER_NAMES)),
+    TURBOSMS_TOKEN: optional(z.string().min(1)),
+    TURBOSMS_SMS_SENDER: optional(z.string().min(1).max(25)),
+    TURBOSMS_VIBER_SENDER: optional(z.string().min(1).max(25)),
+    // 'true' after the Viber templates are registered with TurboSMS.
+    TURBOSMS_VIBER_TRANSACTIONAL: optional(z.enum(['true', 'false'])),
     // Captcha of the customer sign-in (IAM-04). Default 'none' outside
     // production; required in production, also when it is 'none', so a missing
     // captcha is a decision. Turnstile's test keys are refused in production.
@@ -429,6 +442,40 @@ export const envSchema = z
         }
       }
     }
+    const channels = env.NOTIFICATION_CHANNELS ?? ['email'];
+    if (channels.includes('sms') || channels.includes('viber')) {
+      if (env.NODE_ENV === 'production' && env.SMS_PROVIDER !== 'turbosms') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['SMS_PROVIDER'],
+          message:
+            env.SMS_PROVIDER === 'fake'
+              ? '"fake" is not allowed in production'
+              : 'is required in production when NOTIFICATION_CHANNELS has sms or viber',
+        });
+      }
+      if (env.SMS_PROVIDER === 'turbosms') {
+        // The viber channel falls back to SMS, so it needs both senders.
+        for (const key of [
+          'TURBOSMS_TOKEN',
+          'TURBOSMS_SMS_SENDER',
+          ...(channels.includes('viber')
+            ? (['TURBOSMS_VIBER_SENDER'] as const)
+            : []),
+        ] as const) {
+          if (!env[key]) {
+            ctx.addIssue({
+              code: 'custom',
+              path: [key],
+              message:
+                key === 'TURBOSMS_VIBER_SENDER'
+                  ? 'is required with SMS_PROVIDER=turbosms when NOTIFICATION_CHANNELS has viber'
+                  : 'is required with SMS_PROVIDER=turbosms',
+            });
+          }
+        }
+      }
+    }
     if (env.CAPTCHA_PROVIDER === 'turnstile') {
       for (const key of [
         'TURNSTILE_SITE_KEY',
@@ -487,8 +534,16 @@ export const envSchema = z
       }
     }
     if (env.NODE_ENV !== 'production') return;
-    if ((env.NOTIFICATION_CHANNELS ?? ['email']).includes('email')) {
-      for (const key of ['SMTP_URL', 'MAIL_FROM', 'STOREFRONT_URL'] as const) {
+    if (channels.length > 0 && !env.STOREFRONT_URL) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STOREFRONT_URL'],
+        message:
+          'is required in production when NOTIFICATION_CHANNELS is not empty: messages link to the order',
+      });
+    }
+    if (channels.includes('email')) {
+      for (const key of ['SMTP_URL', 'MAIL_FROM'] as const) {
         if (!env[key]) {
           ctx.addIssue({
             code: 'custom',
@@ -572,6 +627,9 @@ export const envSchema = z
       CAPTCHA_PROVIDER: env.CAPTCHA_PROVIDER ?? ('none' as const),
       SMTP_URL: env.SMTP_URL ?? DEVELOPMENT_SMTP_URL,
       MAIL_FROM: env.MAIL_FROM ?? DEVELOPMENT_MAIL_FROM,
+      // Required in production with a phone channel (superRefine).
+      SMS_PROVIDER: env.SMS_PROVIDER ?? ('fake' as const),
+      TURBOSMS_VIBER_TRANSACTIONAL: env.TURBOSMS_VIBER_TRANSACTIONAL === 'true',
       LIQPAY_SANDBOX: env.LIQPAY_SANDBOX === 'true',
       CHECKBOX_API_URL: (
         env.CHECKBOX_API_URL ?? 'https://api.checkbox.ua'

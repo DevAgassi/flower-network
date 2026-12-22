@@ -32,13 +32,13 @@ export const notifications = pgTable(
     id: uuid('id')
       .primaryKey()
       .$defaultFn(() => uuidv7()),
-    /** Channel name (`email`); the channel that delivers it. */
+    /** The channel that delivers it: `email`, `sms` or `viber`. */
     channel: varchar('channel', { length: 30 }).notNull(),
     /** Template id (`staff.test`). */
     template: varchar('template', { length: 100 }).notNull(),
     /** BCP 47 tag asked for; rendering falls back when it is not supported. */
     locale: varchar('locale', { length: 35 }).notNull(),
-    /** Address on the channel (an email address for `email`). */
+    /** Address on the channel: an email address, or an E.164 phone number. */
     recipient: varchar('recipient', { length: 254 }).notNull(),
     /** Validated template variables; the text is rendered at send time. */
     variables: jsonb('variables')

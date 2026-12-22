@@ -10919,7 +10919,7 @@
     },
     "/notifications/test": {
       "post": {
-        "description": "Queues the `staff.test` message to `email` (default: the signed-in user) in the user's language, to check the SMTP settings after a deploy. Answers `202` at once; the mail goes out through the outbox, so read the result in the mailbox (locally: Mailpit, http://localhost:8025).",
+        "description": "Queues the `staff.test` message to `email` (default: the signed-in user) or to `phone`, in the user's language, to check the mail or SMS settings after a deploy. Answers `202` at once; the message goes out through the outbox, so read the result in the mailbox or on the phone (locally: Mailpit, http://localhost:8025). `400` for a phone that is not a mobile number.",
         "operationId": "Notifications_sendTest",
         "parameters": [],
         "requestBody": {
@@ -10927,7 +10927,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SendTestEmail"
+                "$ref": "#/components/schemas/SendTestNotification"
               }
             }
           }
@@ -10938,7 +10938,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TestEmailResult"
+                  "$ref": "#/components/schemas/TestNotificationResult"
                 }
               }
             }
@@ -10982,7 +10982,7 @@
             "bearer": []
           }
         ],
-        "summary": "Send a test email",
+        "summary": "Send a test message",
         "tags": [
           "notifications"
         ],
@@ -22590,24 +22590,30 @@
         "additionalProperties": false,
         "description": "A customer account as staff see it"
       },
-      "SendTestEmail": {
+      "SendTestNotification": {
         "type": "object",
         "properties": {
           "email": {
-            "description": "Address to send to; default the email of the signed-in user",
+            "description": "Address to send to; default (without `phone`) the email of the signed-in user",
             "type": "string",
             "maxLength": 254,
             "format": "email",
             "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "phone": {
+            "description": "Mobile number to send to instead, over the first enabled phone channel (`sms`, `viber`)",
+            "example": "+380 67 123 45 67",
+            "type": "string",
+            "pattern": "^\\+?[0-9 ()-]{5,31}$"
           }
         }
       },
-      "TestEmailResult": {
+      "TestNotificationResult": {
         "type": "object",
         "properties": {
           "queued": {
             "type": "boolean",
-            "description": "`true`: the mail is queued and goes out within seconds; `false`: notifications are off (`NOTIFICATION_CHANNELS` is empty), nothing was recorded"
+            "description": "`true`: the message is queued and goes out within seconds; `false`: no enabled channel (`NOTIFICATION_CHANNELS`) delivers to such an address, nothing was recorded"
           }
         },
         "required": [

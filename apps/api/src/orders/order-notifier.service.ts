@@ -14,6 +14,7 @@ import { SettingsService } from '../settings/settings.service.js';
 import type { OrderEvent } from './order-state-machine.js';
 import type { TransitionActor } from './order-transitions.service.js';
 import { type OrderRow, type OrderState, orders } from './orders.schema.js';
+import { PICKUP_REMINDER_MIN_LEFT_MS } from './pickup-reminder.js';
 
 /** What the notifier needs to know about the transition besides the order. */
 export interface OrderNotifierContext {
@@ -24,9 +25,30 @@ export interface OrderNotifierContext {
 }
 
 /**
- * Customer emails about an order's progress (NTF-02). Called by
+ * Whether the event may be told to the phone of the order. A checkout takes any
+ * number, so until the order is paid or a member of staff has acted on it, a
+ * script could make us write to strangers and spend the SMS budget: an order
+ * paid in the store is confirmed by the checkout itself, an abandoned online
+ * one is cancelled by a timer.
+ */
+function mayWriteToPhone(
+  order: OrderRow,
+  event: OrderEvent,
+  context: OrderNotifierContext,
+): boolean {
+  const automatic = event === 'confirm' || event === 'cancel';
+  return !(
+    automatic &&
+    context.actor === null &&
+    order.paymentState !== 'paid'
+  );
+}
+
+/**
+ * Messages to the customer about an order's progress (NTF-02), by email or to
+ * the phone, as `NOTIFICATION_CHANNELS` decides (NTF-03). Called by
  * `OrderTransitions.changeState` in the transition's transaction, right after
- * its `state_changes` row: the mail is queued exactly when the transition
+ * its `state_changes` row: the message is queued exactly when the transition
  * commits. Payment events send nothing. A template or data bug
  * (`InvalidNotificationError`) is logged and never blocks the transition.
  */
@@ -42,15 +64,14 @@ export class OrderNotifier {
     private readonly config: AppConfigService,
   ) {}
 
-  /** Queues the email of `event` for `order` (the updated row), if there is one. */
+  /** Queues the message of `event` for `order` (the updated row), if there is one. */
   async stateChanged(
     tx: Transaction,
     order: OrderRow,
     event: OrderEvent,
     context: OrderNotifierContext,
   ): Promise<void> {
-    // No email: nothing to send (SMS and Viber are later channels).
-    if (!order.contactEmail) return;
+    if (!order.contactEmail && !order.contactPhone) return;
     // A counter sale has no customer to write to.
     if (event === 'start_assembly' || event === 'sell') return;
     let template: string | undefined;
@@ -60,7 +81,15 @@ export class OrderNotifier {
       template = prepared.template;
       await this.notifications.enqueue(tx, {
         ...prepared,
-        recipient: order.contactEmail,
+        to: {
+          email: order.contactEmail,
+          phone: mayWriteToPhone(order, event, context)
+            ? order.contactPhone
+            : null,
+        },
+        // "Ready until 06:30" must not arrive at 08:00.
+        ...(event === 'mark_ready' &&
+          order.pickupExpiresAt && { expiresAt: order.pickupExpiresAt }),
         orderId: order.id,
         dedupeKey: `order:${order.id}:${event}`,
       } as Parameters<Notifications['enqueue']>[1]);
@@ -96,6 +125,7 @@ export class OrderNotifier {
       .select()
       .from(orders)
       .where(eq(orders.id, input.orderId));
+    // The receipt is a list of lines: it has no phone text.
     if (!order?.contactEmail) return;
     const template =
       input.kind === 'sale'
@@ -126,7 +156,7 @@ export class OrderNotifier {
             : {}),
           timeZone,
         },
-        recipient: order.contactEmail,
+        to: { email: order.contactEmail },
         orderId: order.id,
         dedupeKey: `fiscal:${input.documentId}`,
       } as Parameters<Notifications['enqueue']>[1]);
@@ -140,30 +170,37 @@ export class OrderNotifier {
 
   /**
    * Queues the "pickup hold expires soon" reminder (NTF-04), in the
-   * transaction of the `PickupReminder` sweep. Nothing for an order without a
-   * contact email. The dedupe key keeps one reminder per order.
+   * transaction of the `PickupReminder` sweep. The dedupe key keeps one
+   * reminder per order. Returns whether a message was queued.
    */
-  async pickupReminder(tx: Transaction, order: OrderRow): Promise<void> {
-    if (!order.contactEmail) return;
+  async pickupReminder(tx: Transaction, order: OrderRow): Promise<boolean> {
     const template = 'order.pickup_reminder';
     try {
       const { locale, timeZone, common } = await this.basics(tx, order);
-      await this.notifications.enqueue(tx, {
+      const id = await this.notifications.enqueue(tx, {
         template,
         locale,
         variables: {
           ...common,
           ...(await this.pickupVariables(tx, order, locale, timeZone)),
         },
-        recipient: order.contactEmail,
+        to: { email: order.contactEmail, phone: order.contactPhone },
+        // The sweep drops late reminders; the quiet hours must not make one.
+        ...(order.pickupExpiresAt && {
+          expiresAt: new Date(
+            order.pickupExpiresAt.getTime() - PICKUP_REMINDER_MIN_LEFT_MS,
+          ),
+        }),
         orderId: order.id,
         dedupeKey: `order:${order.id}:pickup_reminder`,
       } as Parameters<Notifications['enqueue']>[1]);
+      return id !== null;
     } catch (err) {
       if (!(err instanceof InvalidNotificationError)) throw err;
       this.logger.error(
         `Order ${order.number}: notification ${template} not queued: ${err.message}`,
       );
+      return false;
     }
   }
 

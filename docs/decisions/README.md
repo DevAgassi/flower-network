@@ -42,3 +42,4 @@ IDs keep their numbers (`ADR-14` in prose); file names are zero-padded so they s
 | [ADR-12](ADR-012-transactional-outbox.md)              | Transactional outbox with `@nestjs/outbox`  | accepted | 2026-11-15 | PLT-04                                                                  |
 | [ADR-13](ADR-013-content-translations.md)              | Content translations in separate tables     | accepted | 2026-11-30 | PLT-16 ([#113](https://github.com/DevAgassi/flower-network/issues/113)) |
 | [ADR-14](ADR-014-admin-app.md)                         | The admin is a separate app                 | accepted | 2026-11-21 | ADM-01                                                                  |
+| [ADR-15](ADR-015-phone-messages.md)                    | Phone messages through TurboSMS             | accepted | 2026-12-22 | NTF-03 ([#182](https://github.com/DevAgassi/flower-network/issues/182)) |

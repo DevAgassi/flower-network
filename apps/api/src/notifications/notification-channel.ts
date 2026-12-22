@@ -1,10 +1,15 @@
+/** What a channel delivers to: an email address or a phone number. */
+export type AddressKind = 'email' | 'phone';
+
 /**
- * The seam to a delivery channel (ADR-5). Email is the first; SMS and Viber
- * become more implementations. Nothing outside the email channel assumes email.
+ * The seam to a delivery channel (ADR-5): `email`, `sms`, `viber`. Nothing
+ * outside the email channel assumes email.
  */
 export interface NotificationChannel {
   /** Stored in `notifications.channel`; stable, lowercase (`email`). */
   readonly name: string;
+  /** Which address of the customer it needs. */
+  readonly address: AddressKind;
   /**
    * Delivers one rendered message. Throws `PermanentNotificationError` when
    * retrying cannot help (rejected address, 5xx); any other error is treated
@@ -17,11 +22,13 @@ export interface NotificationChannel {
 export interface OutgoingMessage {
   /** The notification row id: a stable reference for the channel's own logs. */
   notificationId: string;
-  /** Address on the channel (an email address for `email`). */
+  /** Address on the channel: an email address, or an E.164 phone number. */
   to: string;
   subject: string;
   text: string;
-  html: string;
+  html?: string;
+  /** The text of a phone message; missing when the template has none. */
+  shortText?: string;
 }
 
 /** The channel will not accept this message however often it is retried. */

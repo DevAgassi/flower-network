@@ -25,6 +25,7 @@ import { UsersService } from '../src/identity/users.service.js';
 import { StockLedger } from '../src/inventory/stock-ledger.service.js';
 import { locations } from '../src/locations/locations.schema.js';
 import { LocationsService } from '../src/locations/locations.service.js';
+import { NotificationChannels } from '../src/notifications/notification-channels.js';
 import { notifications } from '../src/notifications/notifications.schema.js';
 import {
   orderAdjustments,
@@ -307,6 +308,44 @@ describe('Order notifications (e2e)', () => {
       locale: 'uk',
     });
     expect(await rowsOf(order.number)).toEqual([]);
+  });
+
+  it('writes to the phone of an order without an email when a phone channel is on', async () => {
+    // Only the choice of the channel is replaced: a relay without an `sms`
+    // channel may settle the row as failed, so its status says nothing here.
+    const send = () => Promise.resolve();
+    const enabled = vi
+      .spyOn(app.get(NotificationChannels), 'enabled')
+      .mockReturnValue([
+        { name: 'email', address: 'email', send },
+        { name: 'sms', address: 'phone', send },
+      ]);
+    try {
+      const noEmail = { name: contact.name, phone: '067 123-45-67' };
+      // Paid in the store: the checkout confirmed it, nobody checked the phone.
+      const unpaid = await placed({ contact: noEmail, shipment: pickup });
+      expect(await rowsOf(unpaid.order.number)).toEqual([]);
+      const { token, order } = await placed({
+        contact: noEmail,
+        shipment: pickup,
+        locale: 'uk',
+        paymentMethod: 'online',
+      });
+      await payOrder(app.getHttpServer(), token).expect(201);
+      const withEmail = await placed({ contact, shipment: pickup });
+      const [row, ...more] = await rowsOf(order.number);
+      expect(more).toEqual([]);
+      expect(row).toMatchObject({
+        template: 'order.confirmed',
+        channel: 'sms',
+        recipient: '+380671234567',
+      });
+      expect(
+        (await rowsOf(withEmail.order.number)).map((r) => r.recipient),
+      ).toEqual([EMAIL]);
+    } finally {
+      enabled.mockRestore();
+    }
   });
 
   it('refuses an unsupported locale with 400', async () => {

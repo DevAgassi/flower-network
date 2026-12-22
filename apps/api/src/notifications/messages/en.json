@@ -5,7 +5,8 @@
   "staff": {
     "test": {
       "subject": "Test email from Flower Network",
-      "body": "Hello, {name}!\n\nThis is a test message. If you can read it, email delivery of your Flower Network is set up correctly."
+      "body": "Hello, {name}!\n\nThis is a test message. If you can read it, email delivery of your Flower Network is set up correctly.",
+      "sms": "Flower Network test: messages to phones work."
     }
   },
   "customer": {
@@ -19,37 +20,44 @@
     "confirmed": {
       "subject": "Order {number} received",
       "body": "Hello, {name}!\n\nThank you for your order {number} for {total}.\n\n{method, select, pickup {You will collect it at {storeName}, {storeAddress}. We will write to you when it is ready.} other {We will deliver it to your address.{hasSlot, select, yes { Expected delivery: {window}.} other {}}}}",
-      "action": "View order"
+      "action": "View order",
+      "sms": "Order {number} received, total {total}. {orderUrl}"
     },
     "ready_for_pickup": {
       "subject": "Order {number} is ready for pickup",
       "body": "Hello, {name}!\n\nYour order {number} is ready. Please collect it at {storeName}, {storeAddress} until {pickupUntil}.{hasPhone, select, yes { Phone of the store: {storePhone}.} other {}}",
-      "action": "View order"
+      "action": "View order",
+      "sms": "Order {number} is ready. Pick it up until {pickupUntil}: {storeName}, {storeAddress}. {orderUrl}"
     },
     "pickup_reminder": {
       "subject": "Reminder: order {number} is waiting for you",
       "body": "Hello, {name}!\n\nYour order {number} is waiting for you at {storeName}, {storeAddress}. Please collect it by {pickupUntil}, otherwise it will be cancelled.{hasPhone, select, yes { Phone of the store: {storePhone}.} other {}}",
-      "action": "View order"
+      "action": "View order",
+      "sms": "Reminder: order {number} is waiting for you until {pickupUntil}: {storeName}, {storeAddress}. {orderUrl}"
     },
     "in_delivery": {
       "subject": "Order {number} is on its way",
       "body": "Hello, {name}!\n\nYour order {number} has been handed to the courier.{hasSlot, select, yes { Expected delivery: {window}.} other {}}",
-      "action": "Track order"
+      "action": "Track order",
+      "sms": "Order {number} is on its way.{hasSlot, select, yes { Expected: {window}.} other {}} {orderUrl}"
     },
     "delivered": {
       "subject": "Order {number} has been delivered",
       "body": "Hello, {name}!\n\nYour order {number} has been delivered. We hope it brings joy. Thank you for choosing us!",
-      "action": "View order"
+      "action": "View order",
+      "sms": "Order {number} is delivered. Thank you!"
     },
     "cancelled": {
       "subject": "Order {number} has been cancelled",
       "body": "Hello, {name}!\n\n{reason, select, unpaid {Your order {number} was cancelled because we did not receive the online payment in time.} other {Your order {number} was cancelled by the store.}}\n\nIf you have any questions, please contact the store.",
-      "action": "View order"
+      "action": "View order",
+      "sms": "Order {number} is cancelled. Details: {orderUrl}"
     },
     "pickup_expired": {
       "subject": "Order {number} was not collected",
       "body": "Hello, {name}!\n\nYour order {number} was not collected from {storeName} in time, so it has been cancelled.",
-      "action": "View order"
+      "action": "View order",
+      "sms": "Order {number} was not picked up in time and is cancelled. {orderUrl}"
     },
     "fiscal_receipt": {
       "subject": "Receipt for order {number}",
