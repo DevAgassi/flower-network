@@ -12,7 +12,7 @@ Open **Customers** in the menu. It lists the customers who created an account on
 ## Search
 
 - Type in the search box: part of the email or the name. Capital letters do not matter.
-- Type at least 3 digits to search by phone. Spaces, `+` and dashes are ignored, so `050 123` finds `+38 (050) 123-45-67`.
+- Type at least 3 digits, without letters, to search by phone. Spaces, `+` and dashes are ignored, so `050 123` finds `+38 (050) 123-45-67`.
 - The search is kept in the address of the page, so you can send the link to a colleague.
 - Press **Show more** at the bottom to load more.
 
@@ -21,7 +21,7 @@ Open **Customers** in the menu. It lists the customers who created an account on
 1. Open the customer from the list.
 2. The page shows the profile (email, name, phone, language, signed up, last sign-in) and the orders: number, date, store, channel, state, payment state and total.
 
-The orders include those placed while signed in and guest orders placed with the same email. So orders from before the customer created the account are shown too. The order numbers are not links yet: there is no orders screen in the admin.
+The orders include those placed while signed in and guest orders placed with the same email. So orders from before the customer created the account are shown too. Press an order number to open the order, see [Find and follow an order](../../orders/guides/orders-screen.md).
 
 ## What this screen does not do
 

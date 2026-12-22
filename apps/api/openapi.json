@@ -9956,6 +9956,18 @@
             }
           },
           {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Search, 1–100 characters: a part of the order number, the buyer's name or email (case-insensitive) or, for a term of 3 or more digits without letters, of the buyer's phone (spaces and signs ignored)",
+            "schema": {
+              "description": "A part of the order number, the buyer's name or email (case-insensitive) or, for a term of 3 or more digits without letters, of the buyer's phone",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
             "name": "locationId",
             "required": false,
             "in": "query",
@@ -9985,6 +9997,19 @@
               "type": "string"
             },
             "description": "Only orders in this state"
+          },
+          {
+            "name": "channel",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "online",
+                "pos"
+              ],
+              "type": "string"
+            },
+            "description": "Only orders of this channel: `online` (the website) or `pos` (counter sales)"
           },
           {
             "name": "customerId",
@@ -11777,7 +11802,7 @@
     },
     "/customers": {
       "get": {
-        "description": "Cursor page; `q` searches the email, the name and, from 3 digits, the phone.",
+        "description": "Cursor page; `q` searches the email, the name or, from 3 digits without letters, the phone.",
         "operationId": "CustomersStaff_list",
         "parameters": [
           {
@@ -11809,9 +11834,9 @@
             "name": "q",
             "required": false,
             "in": "query",
-            "description": "Part of the email or the name; with 3 or more digits also the phone digits",
+            "description": "Part of the email or the name, or 3 or more digits of the phone, without letters",
             "schema": {
-              "description": "Part of the email or the name (case-insensitive); with 3 or more digits also matches the phone digits, ignoring spaces and signs",
+              "description": "Part of the email or the name (case-insensitive); a term written like a phone (digits, spaces, signs) with 3 or more digits also matches the phone, ignoring spaces and signs",
               "type": "string",
               "minLength": 1,
               "maxLength": 100
@@ -13448,9 +13473,9 @@
             "name": "q",
             "required": false,
             "in": "query",
-            "description": "Order number prefix, name, or phone digits (3+); case-insensitive; omit to list everything",
+            "description": "Order number prefix, name, or 3 or more digits of a phone, without letters; case-insensitive; omit to list everything",
             "schema": {
-              "description": "Matches the order number (prefix), the contact or recipient name (contains) and, with at least 3 digits, the digits of the contact or recipient phone (contains); case-insensitive; omit to list everything",
+              "description": "Matches the order number (prefix), the contact or recipient name (contains) and, for a term written like a phone (digits, spaces, signs) with 3 or more digits, the digits of the contact or recipient phone (contains); case-insensitive; omit to list everything",
               "type": "string",
               "minLength": 1,
               "maxLength": 100
@@ -22043,6 +22068,13 @@
         ],
         "additionalProperties": false
       },
+      "OrderChannel": {
+        "type": "string",
+        "enum": [
+          "online",
+          "pos"
+        ]
+      },
       "OrderPage": {
         "type": "object",
         "properties": {
@@ -22125,13 +22157,6 @@
           "placedAt"
         ],
         "additionalProperties": false
-      },
-      "OrderChannel": {
-        "type": "string",
-        "enum": [
-          "online",
-          "pos"
-        ]
       },
       "StaffOrder": {
         "type": "object",
@@ -22227,6 +22252,13 @@
               }
             ]
           },
+          "customerId": {
+            "nullable": true,
+            "description": "The customer account the order was placed from; null for a guest order, a counter sale and after the account was deleted",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
           "shipment": {
             "$ref": "#/components/schemas/StaffShipment"
           },
@@ -22258,6 +22290,7 @@
           "refundTotal",
           "channel",
           "contact",
+          "customerId",
           "shipment",
           "items"
         ],
@@ -24739,6 +24772,13 @@
               }
             ]
           },
+          "customerId": {
+            "nullable": true,
+            "description": "The customer account the order was placed from; null for a guest order, a counter sale and after the account was deleted",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
           "shipment": {
             "$ref": "#/components/schemas/StaffShipment"
           },
@@ -24773,6 +24813,7 @@
           "refundTotal",
           "channel",
           "contact",
+          "customerId",
           "shipment",
           "items",
           "payment"

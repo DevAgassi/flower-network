@@ -9,6 +9,16 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+## 2026-12-22 · A search by name or email also found the phones of strangers (ADM-08)
+
+**Symptom.** In the browser smoke a search for a buyer's name with a tag like `mxym06k4` returned the three expected orders and one of somebody else.
+
+**Cause.** The phone search took the digits out of any term. `mxym06k4` holds `064`, and so did the phone of the stranger. A real email such as `olena1985@example.com` would do the same with `1985`. The customer search (IAM-08) and the counter pickup search (POS-05) had the same rule.
+
+**Fix.** [`phoneDigits`](../../../apps/api/src/database/phone-search.ts) returns digits only for a term written like a phone: digits, spaces and `+ - . ( ) /`. All three searches use it.
+
+**Lesson.** When one search box covers several fields, decide first which fields the term can mean. Do not strip a term down until it fits a field.
+
 ## 2026-12-13 · Tests that move the pickup deadline back broke on the reminder CHECK (NTF-04)
 
 **Symptom.** After `pickup_reminder_at` was added, two existing e2e tests failed with a violation of `orders_pickup_reminder_before_deadline`: they move `pickup_expires_at` into the past to make an order expire.

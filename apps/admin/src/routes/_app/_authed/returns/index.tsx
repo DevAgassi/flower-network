@@ -5,6 +5,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useFormatMoney } from '@flower/i18n/react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { z } from 'zod';
+import { OrderLink } from '#/components/order-link';
 import { ReturnStateBadge } from '#/components/return-state-badge';
 import { Button } from '#/components/ui/button';
 import { Input } from '#/components/ui/input';
@@ -222,7 +223,9 @@ function ReturnList() {
                       {ret.number}
                     </Link>
                   </TableCell>
-                  <TableCell>{ret.orderNumber}</TableCell>
+                  <TableCell>
+                    <OrderLink number={ret.orderNumber} />
+                  </TableCell>
                   <TableCell>
                     <ReturnStateBadge state={ret.state} />
                   </TableCell>

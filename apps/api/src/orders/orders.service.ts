@@ -27,6 +27,7 @@ import { CartService, hashCartToken } from '../cart/cart.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { CustomersService } from '../customers/customers.service.js';
 import { likePattern } from '../database/like-pattern.js';
+import { phoneContains } from '../database/phone-search.js';
 import {
   DATABASE,
   type Database,
@@ -75,8 +76,10 @@ import {
   type OrderRow,
   orders,
   type OrderPaymentMethod,
+  type OrderChannel,
   type OrderState,
 } from './orders.schema.js';
+import { orderSearchCondition } from './order-search.js';
 import { buildOrderRows, type OrderContact } from './order-snapshot.js';
 import type { OrderEvent } from './order-state-machine.js';
 import { OrderTransitions } from './order-transitions.service.js';
@@ -671,8 +674,8 @@ export class OrdersService implements OnModuleInit {
   /**
    * The ready pickup orders of a store (POS-05), oldest first (keyset on the
    * order id), with the recipient from the shipment. `q` matches the number
-   * (prefix), the contact or recipient name (contains) and, from 3 digits,
-   * the digits of the contact or recipient phone (contains).
+   * (prefix), the contact or recipient name (contains) and, for a term
+   * written like a phone, the contact or recipient phone (`phoneContains`).
    */
   async readyPickups(
     db: Database | Transaction,
@@ -681,19 +684,14 @@ export class OrdersService implements OnModuleInit {
     let search: SQL | undefined;
     if (query.q) {
       const contains = likePattern(query.q);
-      const digits = query.q.replace(/\D/g, '');
-      const phoneDigits = digits.length >= 3 ? digits : undefined;
       const recipientIds = await this.shipments.pickupOrderIdsByRecipient(db, {
         locationId: query.locationId,
-        namePattern: contains,
-        phoneDigits,
+        q: query.q,
       });
       search = or(
-        sql`${orders.number} ilike ${likePattern(query.q).slice(1)}`,
+        sql`${orders.number} ilike ${contains.slice(1)}`,
         sql`${orders.contactName} ilike ${contains}`,
-        phoneDigits
-          ? sql`regexp_replace(${orders.contactPhone}, '\\D', '', 'g') like ${`%${phoneDigits}%`}`
-          : undefined,
+        phoneContains(orders.contactPhone, query.q),
         recipientIds.length
           ? sql`${orders.id} = any(${sql.param(recipientIds)}::uuid[])`
           : undefined,
@@ -931,6 +929,9 @@ export class OrdersService implements OnModuleInit {
       cursor?: string;
       locationId?: string;
       state?: OrderState;
+      channel?: OrderChannel;
+      /** Number, buyer's name, email or phone (`orderSearchCondition`). */
+      q?: string;
       /** Only orders that still owe the customer money (PAY-03). */
       refundDue?: boolean;
       /** Orders of this customer account: its own and guest ones by email. */
@@ -953,7 +954,9 @@ export class OrdersService implements OnModuleInit {
       .where(
         and(
           customerFilter,
+          query.q ? orderSearchCondition(query.q) : undefined,
           query.state ? eq(orders.state, query.state) : undefined,
+          query.channel ? eq(orders.channel, query.channel) : undefined,
           query.locationId
             ? eq(orders.locationId, query.locationId)
             : undefined,

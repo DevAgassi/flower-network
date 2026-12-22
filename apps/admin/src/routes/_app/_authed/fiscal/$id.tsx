@@ -2,6 +2,7 @@ import { Link, createFileRoute, notFound } from '@tanstack/react-router';
 import { useFormatMoney } from '@flower/i18n/react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { FiscalStateBadge } from '#/components/fiscal-state-badge';
+import { OrderLink } from '#/components/order-link';
 import { Button } from '#/components/ui/button';
 import {
   Table,
@@ -52,7 +53,14 @@ function FiscalDetail() {
     [columns('kind'), kinds(document.kind)],
     [columns('register'), registers(document.register)],
     [columns('store'), locationName],
-    [columns('order'), document.orderNumber ?? '—'],
+    [
+      columns('order'),
+      document.orderNumber ? (
+        <OrderLink key="order" number={document.orderNumber} />
+      ) : (
+        '—'
+      ),
+    ],
     [columns('method'), document.method ? methods(document.method) : '—'],
     [
       columns('amount'),

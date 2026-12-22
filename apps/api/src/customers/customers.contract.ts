@@ -92,7 +92,7 @@ export const listCustomersQuerySchema = z.object({
   ...paginationQuery,
   q: z.string().trim().min(1).max(100).optional().meta({
     description:
-      'Part of the email or the name (case-insensitive); with 3 or more digits also matches the phone digits, ignoring spaces and signs',
+      'Part of the email or the name (case-insensitive); a term written like a phone (digits, spaces, signs) with 3 or more digits also matches the phone, ignoring spaces and signs',
   }),
 });
 export type ListCustomersQuery = z.infer<typeof listCustomersQuerySchema>;

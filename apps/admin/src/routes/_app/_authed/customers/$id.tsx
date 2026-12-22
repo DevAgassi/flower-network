@@ -3,6 +3,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useFormatMoney } from '@flower/i18n/react';
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
+import { OrderLink } from '#/components/order-link';
 import { Button } from '#/components/ui/button';
 import {
   Table,
@@ -121,7 +122,7 @@ function CustomerDetail() {
                 {items.map((order) => (
                   <TableRow key={order.number}>
                     <TableCell className="font-medium">
-                      {order.number}
+                      <OrderLink number={order.number} />
                     </TableCell>
                     <TableCell>{dateTime(order.placedAt)}</TableCell>
                     <TableCell>

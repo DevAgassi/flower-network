@@ -58,7 +58,7 @@ export class CustomersStaffController {
   @ApiOperation({
     summary: 'Customer accounts, newest first',
     description:
-      'Cursor page; `q` searches the email, the name and, from 3 digits, the phone.',
+      'Cursor page; `q` searches the email, the name or, from 3 digits without letters, the phone.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -86,7 +86,7 @@ export class CustomersStaffController {
     required: false,
     type: String,
     description:
-      'Part of the email or the name; with 3 or more digits also the phone digits',
+      'Part of the email or the name, or 3 or more digits of the phone, without letters',
   })
   async list(
     @Query({ schema: listCustomersQuerySchema }) query: ListCustomersQuery,

@@ -8,6 +8,7 @@ import {
 import { useServerFn } from '@tanstack/react-start';
 import { useFormatMoney } from '@flower/i18n/react';
 import { useFormatter, useTranslations } from 'use-intl';
+import { OrderLink } from '#/components/order-link';
 import { RefundError } from '#/components/refund-error';
 import { RefundStateBadge } from '#/components/refund-state-badge';
 import { Alert, AlertDescription } from '#/components/ui/alert';
@@ -83,7 +84,7 @@ function RefundDetail() {
   );
 
   const fields: [string, React.ReactNode][] = [
-    [columns('order'), refund.orderNumber],
+    [columns('order'), <OrderLink key="order" number={refund.orderNumber} />],
     [t('location'), locationName],
     [columns('amount'), formatMoney(refund.amount, currency)],
     [columns('reason'), reasons(refund.reason)],

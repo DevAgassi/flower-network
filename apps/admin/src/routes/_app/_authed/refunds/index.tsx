@@ -5,6 +5,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useFormatMoney } from '@flower/i18n/react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { z } from 'zod';
+import { OrderLink } from '#/components/order-link';
 import { RefundStateBadge } from '#/components/refund-state-badge';
 import { Button } from '#/components/ui/button';
 import { Input } from '#/components/ui/input';
@@ -294,7 +295,9 @@ function RefundList({
                   {refund.number}
                 </Link>
               </TableCell>
-              <TableCell>{refund.orderNumber}</TableCell>
+              <TableCell>
+                <OrderLink number={refund.orderNumber} />
+              </TableCell>
               <TableCell className="text-right">
                 {formatMoney(refund.amount, currency)}
               </TableCell>
@@ -385,7 +388,9 @@ function DueOrders({
         <TableBody>
           {items.map((order) => (
             <TableRow key={order.number}>
-              <TableCell className="font-medium">{order.number}</TableCell>
+              <TableCell className="font-medium">
+                <OrderLink number={order.number} />
+              </TableCell>
               <TableCell>{orderStates(order.state)}</TableCell>
               <TableCell>{t(`paymentStates.${order.paymentState}`)}</TableCell>
               <TableCell className="text-right">
@@ -500,7 +505,9 @@ function DueReturns({
                   {ret.number}
                 </Link>
               </TableCell>
-              <TableCell>{ret.orderNumber}</TableCell>
+              <TableCell>
+                <OrderLink number={ret.orderNumber} />
+              </TableCell>
               <TableCell>
                 {locations.find((l) => l.id === ret.locationId)?.name ??
                   ret.locationId.slice(0, 8)}

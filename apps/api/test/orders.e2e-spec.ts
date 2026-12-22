@@ -1,5 +1,5 @@
 // Uses the real PostgreSQL and Redis: run `pnpm infra:up` and `pnpm db:migrate`.
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -531,6 +531,89 @@ describe('Orders (e2e)', () => {
         total: there.total,
       }),
     ]);
+  });
+
+  it('searches orders by number, name, email and phone digits, within the location scope (ADM-08)', async () => {
+    const rose = await newVariant();
+    await stock(rose.id, SHOP);
+    await stock(rose.id, OTHER_SHOP);
+    // A name, an email and a phone only this run has; `_` must stay literal.
+    const digits = String(randomInt(1_000_000, 10_000_000));
+    const buyer = {
+      name: `Ірина ${TAG}_x`,
+      phone: `+380 (67) ${digits.slice(0, 3)}-${digits.slice(3)}`,
+      email: `Iryna.${TAG}@example.com`,
+    };
+    const placeAt = async (locationId: string) =>
+      (
+        await place(
+          await filledCart(locationId, [{ variantId: rose.id, qty: 1 }]),
+          { contact: buyer, shipment: pickup },
+        ).expect(201)
+      ).body.order.number as string;
+    const here = await placeAt(SHOP);
+    const there = await placeAt(OTHER_SHOP);
+
+    const find = async (who: string, query: Record<string, string>) => {
+      const { body } = await as(who)
+        .get(`/orders?${new URLSearchParams({ limit: '200', ...query })}`)
+        .expect(200);
+      return body.items.map((o: { number: string }) => o.number) as string[];
+    };
+
+    // Newest first, whatever the field.
+    for (const q of [
+      `ірина ${TAG}`,
+      `iryna.${TAG}@EXAMPLE`,
+      `067${digits}`,
+      `67 ${digits.slice(0, 3)} ${digits.slice(3)}`,
+    ]) {
+      expect(await find('owner', { q }), q).toEqual([there, here]);
+    }
+    // The digits of a text with letters are no phone.
+    expect(await find('owner', { q: `x${digits}` })).toEqual([]);
+    // The number: whole in any case, or its last digits.
+    expect(await find('owner', { q: here.toLowerCase() })).toEqual([here]);
+    expect(await find('owner', { q: here.slice(3) })).toContain(here);
+    // `_` and `%` are not wildcards.
+    expect(await find('owner', { q: `${TAG}_x` })).toEqual([there, here]);
+    expect(await find('owner', { q: `${TAG}__` })).toEqual([]);
+    expect(await find('owner', { q: `${TAG}%x` })).toEqual([]);
+
+    // The scope and the other filters still apply.
+    expect(await find('florist', { q: buyer.name })).toEqual([here]);
+    expect(await find('owner', { q: buyer.name, locationId: SHOP })).toEqual([
+      here,
+    ]);
+    expect(await find('owner', { q: buyer.name, state: 'cancelled' })).toEqual(
+      [],
+    );
+    expect(await find('owner', { q: buyer.name, channel: 'online' })).toEqual([
+      there,
+      here,
+    ]);
+    expect(await find('owner', { q: buyer.name, channel: 'pos' })).toEqual([]);
+
+    // Paging keeps the search.
+    const first = await as('owner')
+      .get(`/orders?q=${TAG}_x&limit=1`)
+      .expect(200);
+    expect(first.body.items[0].number).toBe(there);
+    const second = await as('owner')
+      .get(`/orders?q=${TAG}_x&limit=1&cursor=${first.body.nextCursor}`)
+      .expect(200);
+    expect(second.body.items[0].number).toBe(here);
+    expect(second.body.nextCursor).toBeNull();
+
+    await as('owner').get('/orders?q=%20').expect(400);
+    await as('owner')
+      .get(`/orders?q=${'a'.repeat(101)}`)
+      .expect(400);
+    await as('owner').get('/orders?channel=phone').expect(400);
+
+    // A guest order belongs to no account.
+    const detail = await as('owner').get(`/orders/${here}`).expect(200);
+    expect(detail.body.customerId).toBeNull();
   });
 
   describe('recipient and card (FUL-04)', () => {

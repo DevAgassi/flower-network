@@ -88,6 +88,16 @@ describe('visibleNavItems', () => {
     ).toEqual(['/', '/pos', '/pos/shifts', '/docs']);
   });
 
+  it('shows Orders, Returns and Refunds with orders:read', () => {
+    expect(visibleNavItems(['orders:read']).map((item) => item.to)).toEqual([
+      '/',
+      '/orders',
+      '/returns',
+      '/refunds',
+      '/docs',
+    ]);
+  });
+
   it('shows Promotions with promotions:manage', () => {
     expect(
       visibleNavItems(['promotions:manage']).map((item) => item.to),

@@ -63,7 +63,7 @@ import {
   type StaffOrderDto,
   staffOrderSchema,
 } from './orders.contract.js';
-import { orderState } from './orders.schema.js';
+import { orderChannel, orderState } from './orders.schema.js';
 import { type OrderView, OrdersService } from './orders.service.js';
 import { RateLimit } from '../rate-limit/rate-limit.decorators.js';
 
@@ -263,6 +263,20 @@ export class OrdersController {
     description: 'Only orders in this state',
   })
   @ApiQuery({
+    name: 'channel',
+    required: false,
+    enum: orderChannel.enumValues,
+    description:
+      'Only orders of this channel: `online` (the website) or `pos` (counter sales)',
+  })
+  @ApiQuery({
+    name: 'q',
+    required: false,
+    type: String,
+    description:
+      "Search, 1–100 characters: a part of the order number, the buyer's name or email (case-insensitive) or, for a term of 3 or more digits without letters, of the buyer's phone (spaces and signs ignored)",
+  })
+  @ApiQuery({
     name: 'refundDue',
     required: false,
     enum: ['true', 'false'],
@@ -429,6 +443,7 @@ export function toStaffDto(
             email: view.order.contactEmail,
           }
         : null,
+    customerId: view.order.customerId,
     shipment: {
       ...shipmentDto(view),
       address: view.shipment.deliveryAddress,

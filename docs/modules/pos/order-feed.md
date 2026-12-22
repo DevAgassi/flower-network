@@ -89,7 +89,7 @@ The steps reuse `POST /orders/{number}/transitions` (`orders:fulfil`: owner, adm
 `/pos?store=<id>&tab=sale|pickups|orders`: a third tab **Orders**. It works without an open shift, no money is taken. Code: [`order-queue.tsx`](../../../apps/admin/src/components/pos/order-queue.tsx), [`queue.ts`](../../../apps/admin/src/pos/queue.ts), [`use-pos-feed.ts`](../../../apps/admin/src/pos/use-pos-feed.ts), [`use-pos-counts.ts`](../../../apps/admin/src/pos/use-pos-counts.ts), [`pos-orders.functions.ts`](../../../apps/admin/src/server/pos-orders.functions.ts).
 
 - **Queue:** three groups, New (`confirmed`), Assembling, With courier (`in_delivery`). Each row shows the number, pickup or courier with the slot window, the buyer or recipient, the line count and the time placed. An overdue courier slot is marked.
-- **Order card:** from `GET /orders/{number}`, with one button for the next step. A `409` (someone else moved the order) reloads the card and the queue with a message.
+- **Order card:** from `GET /orders/{number}`, with one button for the next step. A `409` reloads the card and the queue with a message: someone else moved the order, or the step failed because the stock is short.
 - **Tab counts:** Orders shows the new orders, Pickups the ready ones.
 
 ### The proxy route
@@ -119,7 +119,7 @@ The steps reuse `POST /orders/{number}/transitions` (`orders:fulfil`: owner, adm
 
 ## Not done yet
 
-- Cancelling an order from the counter (`orders:cancel` is owner and admin) and a full staff orders screen: proposed ADM-08.
+- Cancelling an order from the counter (`orders:cancel` is owner and admin): it is done on the [orders screen](../orders/guides/orders-screen.md) (ADM-08).
 - Sound or browser push alerts, a courier app with routes.
 - Unpaid `placed` online orders in the queue.
 - Re-ordering the queue by hand, assigning an order to a florist.

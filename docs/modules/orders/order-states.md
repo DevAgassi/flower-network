@@ -166,7 +166,7 @@ Migration `0030_state_changes.sql` writes one creation row per existing order (`
 | No pagination                                 | bounded per order                                                                                                                 |
 | Backfill instead of tolerant invariants       | no entity without history, the invariants stay strict                                                                             |
 
-Not done: an admin screen for the history (proposed ADM-08), a reason text, a customer actor (IAM-03).
+The admin shows the history on the [order page](guides/orders-screen.md) (ADM-08). Not done: a reason text, a customer actor (IAM-03).
 
 ## Pickup expiry
 

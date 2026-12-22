@@ -24,12 +24,12 @@ import {
   QUEUE_KEY,
   QUEUE_ORDER_KEY,
 } from '#/pos/use-pos-feed';
+import { transitionOrder } from '#/server/orders.functions';
 import {
   type PosQueueOrder,
   type StaffOrder,
   getQueueOrder,
   listPosQueue,
-  transitionQueueOrder,
 } from '#/server/pos-orders.functions';
 
 type Notice = 'stale' | 'failed';
@@ -208,7 +208,7 @@ function QueueCard({
   const format = useFormatter();
   const queryClient = useQueryClient();
   const loadOrder = useServerFn(getQueueOrder);
-  const move = useServerFn(transitionQueueOrder);
+  const move = useServerFn(transitionOrder);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
 
