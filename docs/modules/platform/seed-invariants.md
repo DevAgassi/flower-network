@@ -57,6 +57,7 @@ The time checks tolerate 60 seconds of clock skew: PostgreSQL's `now()` and Node
 - `completed_orders_are_paid` — a `completed` or `returned` order was paid (`payment_state` is `paid`, or `partially_refunded` / `refunded` after a refund) and has `payment_total >= total`: the goods leave only for a paid order (POS-05, PAY-03)
 - `counter_payments_on_in_store_orders` — a `pos_cash` / `pos_card` payment belongs to an `in_store` order, a counter sale or an in-store pickup (POS-05)
 - `online_orders_have_contact` — an `online` order has the name and phone of its buyer (POS-01)
+- `address_book_within_limit` — a customer has at most 20 saved addresses and 20 saved recipients (IAM-06)
 - `payment_deadline_only_while_awaiting_payment` — `orders.payment_expires_at` is set exactly for online orders whose payment is `pending` or `failed`
 - `order_payment_method_fits_shipment` — a courier order is paid online, and an `in_store` order has no `online_card` payment
 - `refunds_within_payment` — a refund belongs to a completed payment of its own order, store and provider, and the pending and completed refunds of a payment add up to at most its amount (PAY-03)

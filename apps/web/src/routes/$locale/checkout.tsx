@@ -9,6 +9,18 @@ import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { getCustomer } from '#/account/account.functions';
+import { SaveToAccount } from '#/account/address-book';
+import {
+  getAddressBook,
+  saveAddress,
+  saveRecipient,
+} from '#/account/address-book.functions';
+import {
+  addressText,
+  findSavedAddress,
+  findSavedRecipient,
+  withEntry,
+} from '#/account/address-book-logic';
 import { getCart, getStoreLocations } from '#/cart/cart.functions';
 import { useInvalidateCart } from '#/cart/use-cart';
 import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
@@ -21,7 +33,9 @@ import {
   defaultPaymentMethod,
   paymentOptions,
   safeRedirectUrl,
+  validateAddress,
   validateCheckout,
+  validateRecipient,
 } from '#/checkout/checkout-logic';
 import {
   type ShippingOptionView,
@@ -37,35 +51,43 @@ import { seoHead } from '#/seo/seo';
 
 /** Checkout: `/{locale}/checkout`; back to the cart when it cannot be ordered. */
 export const Route = createFileRoute('/$locale/checkout')({
-  loader: async ({ params }) => {
-    const { locale } = params;
-    const toCart = () => redirect({ to: '/$locale/cart', params: { locale } });
-    const data = { locale };
-    const cart = await getCart({ data });
-    if (!cart || !cart.checkoutReady) throw toCart();
-    const [stores, options, slots, map, payments, customer] = await Promise.all(
-      [
-        getStoreLocations({ data }),
-        getShippingOptions({ data }),
-        getDeliverySlots({ data }),
-        getMapConfig(),
-        getPaymentMethods(),
-        getCustomer(),
-      ],
-    );
-    const store = stores.find((s) => s.id === cart.locationId);
-    if (!store || options.status !== 'ok' || slots.status !== 'ok') {
-      throw toCart();
-    }
-    return {
-      cart,
-      store,
-      options: options.options,
-      groups: slots.groups,
-      map,
-      payments,
-      customer,
-    };
+  loader: {
+    // Never the data of the last visit: the fields start from it, and it may
+    // belong to a customer who has signed out since.
+    staleReloadMode: 'blocking',
+    handler: async ({ params }) => {
+      const { locale } = params;
+      const toCart = () =>
+        redirect({ to: '/$locale/cart', params: { locale } });
+      const data = { locale };
+      const cart = await getCart({ data });
+      if (!cart || !cart.checkoutReady) throw toCart();
+      const [stores, options, slots, map, payments, customer, book] =
+        await Promise.all([
+          getStoreLocations({ data }),
+          getShippingOptions({ data }),
+          getDeliverySlots({ data }),
+          getMapConfig(),
+          getPaymentMethods(),
+          getCustomer(),
+          // Ordering works without the saved entries.
+          getAddressBook().catch(() => null),
+        ]);
+      const store = stores.find((s) => s.id === cart.locationId);
+      if (!store || options.status !== 'ok' || slots.status !== 'ok') {
+        throw toCart();
+      }
+      return {
+        cart,
+        store,
+        options: options.options,
+        groups: slots.groups,
+        map,
+        payments,
+        customer,
+        book,
+      };
+    },
   },
   head: ({ matches }) => {
     const data = localeDataOf(matches);
@@ -93,6 +115,9 @@ function Checkout() {
   const readSlots = useServerFn(getDeliverySlots);
   const place = useServerFn(placeOrder);
   const pay = useServerFn(startPayment);
+  const keepAddress = useServerFn(saveAddress);
+  const keepRecipient = useServerFn(saveRecipient);
+  const tb = useTranslations('account.book');
 
   // A signed-in customer's profile prefills the empty contact fields; all stay editable.
   const [name, setName] = useState(initial.customer?.name ?? '');
@@ -118,6 +143,82 @@ function Checkout() {
   >({});
   const [failure, setFailure] = useState<CheckoutErrorCode | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // The address book of a signed-in customer (IAM-06); null for a guest. An
+  // entry only fills the fields: the order is placed with what they hold.
+  const [book, setBook] = useState(initial.book);
+  const savedAddress = book && findSavedAddress(book.addresses, address, point);
+  const savedRecipient =
+    book && findSavedRecipient(book.recipients, recipientName, recipientPhone);
+
+  function pickAddress(id: string) {
+    const entry = book?.addresses.find((a) => a.id === id);
+    setAddress(entry?.address ?? '');
+    setPoint(
+      entry ? { latitude: entry.latitude, longitude: entry.longitude } : null,
+    );
+    setFieldErrors((e) => ({ ...e, address: undefined, point: undefined }));
+  }
+
+  function pickRecipient(id: string) {
+    const entry = book?.recipients.find((r) => r.id === id);
+    setRecipientName(entry?.name ?? '');
+    setRecipientPhone(entry?.phone ?? '');
+    setFieldErrors((e) => ({
+      ...e,
+      recipientName: undefined,
+      recipientPhone: undefined,
+    }));
+  }
+
+  /** Saves the typed address; null when it is not complete yet. */
+  async function addAddress() {
+    const errors = validateAddress({ address, point });
+    setFieldErrors((e) => ({
+      ...e,
+      address: errors.address,
+      point: errors.point,
+    }));
+    if (errors.address || !point) return null;
+    const result = await keepAddress({
+      data: { label: '', address, ...point },
+    });
+    if (result.ok) {
+      const { entry } = result;
+      setBook((b) => b && { ...b, addresses: withEntry(b.addresses, entry) });
+      // An equal entry may be written differently: show it as it is saved.
+      setAddress((typed) => (typed === address ? entry.address : typed));
+    }
+    return result;
+  }
+
+  /** Saves the typed recipient; null when it is not complete yet. */
+  async function addRecipient() {
+    const errors = validateRecipient({
+      name: recipientName,
+      phone: recipientPhone,
+    });
+    setFieldErrors((e) => ({
+      ...e,
+      recipientName: errors.name,
+      recipientPhone: errors.phone,
+    }));
+    if (errors.name || errors.phone) return null;
+    const result = await keepRecipient({
+      data: { name: recipientName, phone: recipientPhone },
+    });
+    if (result.ok) {
+      const { entry } = result;
+      setBook((b) => b && { ...b, recipients: withEntry(b.recipients, entry) });
+      setRecipientName((typed) =>
+        typed === recipientName ? entry.name : typed,
+      );
+      setRecipientPhone((typed) =>
+        typed === recipientPhone ? entry.phone : typed,
+      );
+    }
+    return result;
+  }
 
   const pickup = options.find((o) => o.method === 'pickup');
   const courier = options.find((o) => o.method === 'courier');
@@ -175,15 +276,15 @@ function Checkout() {
       first.current = false;
       return;
     }
-    if (!point) return;
+    // Without a point (a saved address was deselected) the cost is unknown again.
     let cancelled = false;
     const timer = setTimeout(() => {
       const id = ++latest.current;
       void readOptions({
         data: {
           locale,
-          latitude: point.latitude,
-          longitude: point.longitude,
+          latitude: point?.latitude,
+          longitude: point?.longitude,
         },
       }).then((rates) => {
         if (cancelled || id !== latest.current) return;
@@ -408,6 +509,23 @@ function Checkout() {
 
       {method === 'courier' && (
         <section className="mt-6 space-y-4">
+          {book && book.addresses.length > 0 && (
+            <label className="block">
+              {tb('savedAddress')}
+              <select
+                value={savedAddress?.id ?? ''}
+                onChange={(e) => pickAddress(e.target.value)}
+                className={inputClass}
+              >
+                <option value="">{tb('newAddress')}</option>
+                {book.addresses.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {addressText(entry)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="block">
             {t('address')}
             <textarea
@@ -423,7 +541,7 @@ function Checkout() {
           <div>
             <p className="mb-2 text-sm text-neutral-600">{t('mapHint')}</p>
             <DeliveryMap
-              store={{ latitude: store.latitude, longitude: store.longitude }}
+              center={{ latitude: store.latitude, longitude: store.longitude }}
               storeName={store.name}
               point={point}
               onPointChange={setPoint}
@@ -433,6 +551,14 @@ function Checkout() {
             />
             {errorText('point')}
           </div>
+          {book &&
+            (savedAddress ? (
+              <p role="status" className="text-sm text-neutral-600">
+                {tb('inAccount')}
+              </p>
+            ) : (
+              <SaveToAccount onSave={addAddress} />
+            ))}
           {slotsRequired && (
             <fieldset>
               <legend className="font-semibold">{t('slot')}</legend>
@@ -480,6 +606,23 @@ function Checkout() {
         </label>
         {hasRecipient && (
           <>
+            {book && book.recipients.length > 0 && (
+              <label className="block">
+                {tb('savedRecipient')}
+                <select
+                  value={savedRecipient?.id ?? ''}
+                  onChange={(e) => pickRecipient(e.target.value)}
+                  className={inputClass}
+                >
+                  <option value="">{tb('newRecipient')}</option>
+                  {book.recipients.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.name}, {entry.phone}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="block">
               {t('recipientName')}
               <input
@@ -501,6 +644,14 @@ function Checkout() {
               />
               {errorText('recipientPhone')}
             </label>
+            {book &&
+              (savedRecipient ? (
+                <p role="status" className="text-sm text-neutral-600">
+                  {tb('inAccount')}
+                </p>
+              ) : (
+                <SaveToAccount onSave={addRecipient} />
+              ))}
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"

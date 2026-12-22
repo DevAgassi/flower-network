@@ -301,7 +301,7 @@ const CARD_MESSAGES = [
 
 const MOBILE_CODES = [50, 63, 66, 67, 68, 73, 93, 95, 96, 97, 98, 99] as const;
 
-function planPhone(random: Random): string {
+export function planPhone(random: Random): string {
   return `+380 ${random.pick(MOBILE_CODES)} ${random.int(100, 999)} ${random.int(10, 99)} ${random.int(10, 99)}`;
 }
 

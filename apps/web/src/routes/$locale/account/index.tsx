@@ -16,30 +16,48 @@ import {
   signOut,
   updateProfile,
 } from '#/account/account.functions';
+import { AddressBook } from '#/account/address-book';
+import { getAddressBook } from '#/account/address-book.functions';
 import { useInvalidateCustomer } from '#/account/use-customer';
+import { getStoreLocations } from '#/cart/cart.functions';
 import {
   localeDataOf,
   localeRoute,
   siteOf,
   translatorOf,
 } from '#/catalog/locale-data';
+import { getMapConfig } from '#/checkout/checkout.functions';
 import { seoHead } from '#/seo/seo';
 
 /** The account page: `/{locale}/account`; signed-out visitors go to sign-in. */
 export const Route = createFileRoute('/$locale/account/')({
-  loader: async ({ params }) => {
-    const { locale } = params;
-    const customer = await getCustomer();
-    const toSignIn = () =>
-      redirect({
-        to: '/$locale/account/sign-in',
-        params: { locale },
-        search: { redirect: `/${locale}/account` },
-      });
-    if (!customer) throw toSignIn();
-    const orders = await listMyOrders({ data: { locale } });
-    if (orders.status !== 'ok') throw toSignIn();
-    return { customer, orders };
+  loader: {
+    // Never the data of the last visit: the lists and the form start from it.
+    staleReloadMode: 'blocking',
+    handler: async ({ params }) => {
+      const { locale } = params;
+      const customer = await getCustomer();
+      const toSignIn = () =>
+        redirect({
+          to: '/$locale/account/sign-in',
+          params: { locale },
+          search: { redirect: `/${locale}/account` },
+        });
+      if (!customer) throw toSignIn();
+      const [orders, book, stores, map] = await Promise.all([
+        listMyOrders({ data: { locale } }),
+        getAddressBook(),
+        getStoreLocations({ data: { locale } }),
+        getMapConfig(),
+      ]);
+      if (orders.status !== 'ok' || !book) throw toSignIn();
+      // The map of a new address starts at a store of the network.
+      const [store] = stores;
+      const center = store
+        ? { latitude: store.latitude, longitude: store.longitude }
+        : null;
+      return { customer, orders, book, center, map };
+    },
   },
   head: ({ matches }) => {
     const data = localeDataOf(matches);
@@ -208,6 +226,13 @@ function Account() {
           </p>
         )}
       </form>
+
+      <AddressBook
+        book={initial.book}
+        center={initial.center}
+        map={initial.map}
+        onSignedOut={toSignIn}
+      />
 
       <h2 className="mt-6 text-xl font-semibold">{t('orders')}</h2>
       {orders.length === 0 ? (

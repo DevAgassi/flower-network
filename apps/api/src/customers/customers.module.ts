@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
+import { AddressBookController } from './address-book.controller.js';
+import { AddressBookService } from './address-book.service.js';
 import { CustomerAuthController } from './customer-auth.controller.js';
 import { CustomerAuthLimiter } from './customer-auth-limiter.js';
 import { CustomerAuthService } from './customer-auth.service.js';
@@ -17,8 +19,9 @@ import { CustomersStaffController } from './customers-staff.controller.js';
 
 /**
  * Storefront customers (IAM-03): the optional account, a passwordless sign-in
- * by an emailed one-time link, customer sessions apart from staff sessions. Other
- * modules import it for `CustomerGuard` and `OptionalCustomerGuard`.
+ * by an emailed one-time link, customer sessions apart from staff sessions,
+ * the address book (IAM-06). Other modules import it for `CustomerGuard` and
+ * `OptionalCustomerGuard`.
  */
 @Module({
   imports: [NotificationsModule, SettingsModule],
@@ -26,10 +29,12 @@ import { CustomersStaffController } from './customers-staff.controller.js';
   controllers: [
     CustomerAuthController,
     CustomersController,
+    AddressBookController,
     CustomersStaffController,
   ],
   providers: [
     CustomersService,
+    AddressBookService,
     CustomerLinks,
     CustomerAuthLimiter,
     CustomerSessionStore,

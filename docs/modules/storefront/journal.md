@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### A page came back with the data of the last visit
+
+- **When:** 2026-12-22 · IAM-06 (#184)
+- **Symptom:** after leaving the account page and returning by a link, a deleted address was listed again; after a sign-out, checkout could still show the fields and the address book of the previous customer.
+- **Cause:** the router keeps the loader data of a left route for five minutes. On the next visit it renders that data at once and reloads in the background, but the forms copy loader data into `useState`, which ignores the fresh result.
+- **Fix:** `loader: { staleReloadMode: 'blocking', handler }` on [checkout](../../../apps/web/src/routes/$locale/checkout.tsx) and [account](../../../apps/web/src/routes/$locale/account/index.tsx): the page renders only after its loader has run again.
+- **Lesson:** a route with personal data, or one that starts `useState` from loader data, needs a blocking reload. Opening the page by its URL does not show the problem: test it with links inside the application.
+
 ### The API read timeout never fired
 
 - **When:** 2026-12-12 · STF-04 (#193)

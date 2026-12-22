@@ -83,6 +83,14 @@ describe('OpenAPI document', () => {
       'GET /customers/me',
       'PATCH /customers/me',
       'DELETE /customers/me',
+      'GET /customers/me/addresses',
+      'POST /customers/me/addresses',
+      'PUT /customers/me/addresses/{id}',
+      'DELETE /customers/me/addresses/{id}',
+      'GET /customers/me/recipients',
+      'POST /customers/me/recipients',
+      'PUT /customers/me/recipients/{id}',
+      'DELETE /customers/me/recipients/{id}',
     ];
     const unsecured = Object.entries(document.paths).flatMap(([path, item]) =>
       Object.entries(item)

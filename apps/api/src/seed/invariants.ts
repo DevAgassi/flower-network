@@ -7,6 +7,7 @@ import {
 import type { Database, Transaction } from '../database/database.module.js';
 import { ANALYTICS_CHECKS } from '../analytics/analytics-checks.js';
 import { ANALYTICS_VIEWS } from '../analytics/analytics.schema.js';
+import { MAX_SAVED_ENTRIES } from '../customers/address-book.contract.js';
 import { LEDGER_CHECKS } from '../inventory/ledger-checks.js';
 
 /**
@@ -951,6 +952,21 @@ export const INVARIANTS: readonly Invariant[] = [
       from orders
       where channel = 'online'
         and (contact_name is null or contact_phone is null)
+    `,
+  },
+  {
+    name: 'address_book_within_limit',
+    description: `a customer has at most ${MAX_SAVED_ENTRIES} saved addresses and ${MAX_SAVED_ENTRIES} saved recipients (IAM-06)`,
+    query: sql`
+      select customer_id, 'addresses' as list, count(*) as entries
+      from customer_addresses
+      group by customer_id
+      having count(*) > ${MAX_SAVED_ENTRIES}
+      union all
+      select customer_id, 'recipients', count(*)
+      from customer_recipients
+      group by customer_id
+      having count(*) > ${MAX_SAVED_ENTRIES}
     `,
   },
   {
