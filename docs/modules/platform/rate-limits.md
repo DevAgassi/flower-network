@@ -64,7 +64,7 @@ Both are served on the API metrics port ([Observability](observability.md#metric
 
 ## Turning limits off
 
-`RATE_LIMITS=off` disables every limit, for load tests on a staging copy. The environment check refuses it in production ([Configuration](configuration.md#variables)). The e2e config sets it, because every spec shares `127.0.0.1`; [`rate-limits.e2e-spec.ts`](../../../apps/api/test/rate-limits.e2e-spec.ts) overrides `RATE_LIMIT_POLICY` with small limits and runs against real Redis.
+`RATE_LIMITS=off` disables every limit, for load tests on a staging copy. The environment check refuses it in production ([Configuration](configuration.md#variables)). The e2e config sets it, because every spec shares `127.0.0.1`; [`rate-limits.e2e-spec.ts`](../../../apps/api/test/rate-limits.e2e-spec.ts) overrides `RATE_LIMIT_POLICY` with small limits and runs against real Redis. The `limits` scenario of the [load tests](load-tests.md) floods the real limits.
 
 ## The storefront must forward the visitor's address
 
@@ -73,7 +73,6 @@ The storefront server calls the API on behalf of visitors. Every such call goes 
 ## Not done
 
 - WAF, CDN or bot protection, and attacks spread over many addresses: deployment, PLT-10 ([#81](https://github.com/DevAgassi/flower-network/issues/81)).
-- Load tests of the limits: PLT-09 ([#80](https://github.com/DevAgassi/flower-network/issues/80)).
 - Limits on staff routes: `AuthGuard` already requires a session.
 
 The existing `LoginLimiter` and `CustomerAuthLimiter` stay as they are.

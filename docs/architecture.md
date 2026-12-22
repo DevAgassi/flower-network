@@ -78,7 +78,7 @@ Verified against the `package.json` files and `compose.yaml`.
 
 **Observability:** structured JSON logs (pino) with request and trace ids, OpenTelemetry tracing, Prometheus metrics, Grafana. See [Observability](modules/platform/observability.md).
 
-**Quality and delivery:** oxlint, Vitest, Prettier; CI on GitHub Actions ([CI](process/ci.md)); load tests with k6 are planned with PLT-09 ([#80](https://github.com/DevAgassi/flower-network/issues/80)). PostgreSQL backups belong to the deployment decision, [ADR-7](decisions/ADR-007-deployment-target.md).
+**Quality and delivery:** oxlint, Vitest, Prettier; CI on GitHub Actions ([CI](process/ci.md)); [load tests](modules/platform/load-tests.md) with k6, run by hand. PostgreSQL backups belong to the deployment decision, [ADR-7](decisions/ADR-007-deployment-target.md).
 
 ## Backend modules
 

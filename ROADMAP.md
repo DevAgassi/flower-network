@@ -289,7 +289,7 @@ The `Issue` column is filled in once the issue is created.
 | ANL-02 | E_ANL_S4 | Rollup table via outbox, idempotent increments | PLT-04, ORD-02 | done | [#77](https://github.com/DevAgassi/flower-network/issues/77) |
 | ANL-03 | E_ANL_S4 | Owner dashboard: sales, margin, waste in UAH | ANL-01, ANL-02 | done | [#78](https://github.com/DevAgassi/flower-network/issues/78) |
 | INV-08 | E_INV_S4 | Nightly ledger reconciliation job | INV-01 | done | [#79](https://github.com/DevAgassi/flower-network/issues/79) |
-| PLT-09 | E_PLT_S4 | k6 load tests incl. concurrent POS + online sale of the last item; cart storage benchmark (PostgreSQL vs Redis) | POS-01, ORD-03 | todo | [#80](https://github.com/DevAgassi/flower-network/issues/80) |
+| PLT-09 | E_PLT_S4 | k6 load tests incl. concurrent POS + online sale of the last item; cart storage benchmark (PostgreSQL vs Redis) | POS-01, ORD-03 | done | [#80](https://github.com/DevAgassi/flower-network/issues/80) |
 | PLT-10 | E_PLT_S4 | ADR-7: deployment target, PostgreSQL backups | — | todo | [#81](https://github.com/DevAgassi/flower-network/issues/81) |
 | PLT-13 | E_PLT_S4 | NestJS spans: add `@opentelemetry/instrumentation-nestjs-core` once it supports Nest 12 (blocked upstream) | PLT-05 | todo | [#98](https://github.com/DevAgassi/flower-network/issues/98) |
 | PLT-14 | E_PLT_S4 | Retire `init.md`: migrate spec, rules and ADRs into `docs/` and `CLAUDE.md`, then delete it | — | done | [#99](https://github.com/DevAgassi/flower-network/issues/99) |
@@ -311,5 +311,5 @@ The `Issue` column is filled in once the issue is created.
 | IAM-06 | E_IAM_S4 | Saved delivery addresses and recipients in the customer account | IAM-03, FUL-04 | done | [#184](https://github.com/DevAgassi/flower-network/issues/184) |
 | IAM-07 | E_IAM_S4 | Cart tied to the customer account (across devices) | IAM-03, CRT-01 | done | [#185](https://github.com/DevAgassi/flower-network/issues/185) |
 | IAM-08 | E_IAM_S4 | Customers screen in the admin: list, search, orders | IAM-03, ADM-01 | done | [#186](https://github.com/DevAgassi/flower-network/issues/186) |
-| IAM-09 | E_IAM_S4 | Second sign-in contact of an account (email and phone), joining two accounts of one person | IAM-05 | todo | — |
+| IAM-09 | E_IAM_S4 | Second sign-in contact of an account (email and phone), joining two accounts of one person | IAM-05 | todo | [#236](https://github.com/DevAgassi/flower-network/issues/236) |
 | STF-04 | E_STF_S4 | Storefront error page when the API is unreachable | STF-01 | done | [#193](https://github.com/DevAgassi/flower-network/issues/193) |

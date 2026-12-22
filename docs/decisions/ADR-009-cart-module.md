@@ -39,8 +39,19 @@ In Spree the cart is an `orders` row with `state = cart`. The first version of t
 1. The cart is its own module, `cart`, not a state of the order.
 2. Storage at the start is PostgreSQL (`carts`, `cart_items`) behind the `CartRepository` interface.
 3. The calculation of sums lives in the `pricing` module (`PriceCalculator`), used by both `cart` and `orders`.
-4. A Redis implementation is substituted only if the k6 load tests (PLT-09) show the need.
+4. A Redis implementation is substituted only if the k6 load tests (PLT-09) show the need. They did not: see [the result](#result-of-the-check-plt-09).
 
 ## Consequences
 
-The "stateless" argument does not decide between Redis and PostgreSQL: the application server holds no state in either case. PostgreSQL carries the cart load of a network of 5 to 9 shops, including the peaks of 14 February and 8 March; Redis becomes reasonable at the scale of a large marketplace. Details: [Cart](../modules/cart/cart.md), [Price calculator](../modules/pricing/calculator.md). Planned: PLT-09 ([#80](https://github.com/DevAgassi/flower-network/issues/80)).
+The "stateless" argument does not decide between Redis and PostgreSQL: the application server holds no state in either case. PostgreSQL carries the cart load of a network of 5 to 9 shops, including the peaks of 14 February and 8 March; Redis becomes reasonable at the scale of a large marketplace. Details: [Cart](../modules/cart/cart.md), [Price calculator](../modules/pricing/calculator.md).
+
+## Result of the check (PLT-09)
+
+Measured on 2026-12-22 ([Load tests](../modules/platform/load-tests.md#results-of-2026-12-22)). **Carts stay in PostgreSQL.**
+
+The issue fixed a rule before measuring: Redis is worth building only if cart storage takes more than a third of a cart write request at five times the assumed peak, or if carts break the time limits there.
+
+- **The share is above a third.** Setting a line takes 16.8 ms (median), and its storage calls about 8 ms of it (two reads and a write), roughly half. Redis would save about 6.5 ms.
+- **The limits are not broken.** 95% of these requests take under 21 ms, the limit is 500 ms. All limits still hold at three times the target load, and then the processor of the API process ends, not PostgreSQL.
+
+The first condition was met, but it was a bad measure: a share says nothing about need when the whole request is this short. A customer does not notice 6.5 ms, while Redis would cost the single transaction of cart, order and reservation at checkout, and a second store to keep durable. Look again when cart requests come near their limit, or when PostgreSQL, not the API process, is the first to run out.
