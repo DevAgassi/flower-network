@@ -74,7 +74,7 @@ export class CustomerAuthService {
       const base = this.config.get('STOREFRONT_URL', { infer: true });
       await this.notifications.enqueue(tx, {
         template: 'customer.sign_in_link',
-        recipient: email,
+        to: { email },
         locale,
         variables: {
           url: `${base}/${locale}/account/sign-in/confirm#${token}`,

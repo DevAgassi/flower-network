@@ -15,7 +15,7 @@ type ReminderOutcome = 'sent' | 'dropped' | 'skipped';
 
 /**
  * Reminds customers that their ready pickup order expires soon (NTF-04):
- * sweeps `orders.pickup_reminder_at` every minute, queues the email through
+ * sweeps `orders.pickup_reminder_at` every minute, queues the message through
  * `OrderNotifier` and clears the column, so an order is looked at once. Runs
  * where the outbox relay runs, like `PickupExpiry`. A reminder that is late
  * (less than 15 minutes before the deadline) is dropped, not sent.
@@ -93,13 +93,13 @@ export class PickupReminder {
         if (!row) return 'skipped';
         const left = (row.pickupExpiresAt?.getTime() ?? 0) - now.getTime();
         const inTime = left >= PICKUP_REMINDER_MIN_LEFT_MS;
-        // The notifier sends nothing without a contact email.
-        if (inTime) await this.notifier.pickupReminder(tx, row);
+        // Nothing is queued when no channel reaches the customer.
+        const queued = inTime && (await this.notifier.pickupReminder(tx, row));
         await tx
           .update(orders)
           .set({ pickupReminderAt: null })
           .where(eq(orders.id, id));
-        return inTime && row.contactEmail ? 'sent' : 'dropped';
+        return queued ? 'sent' : 'dropped';
       });
     } catch (err) {
       this.logger.warn(

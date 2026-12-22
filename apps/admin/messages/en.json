@@ -1133,8 +1133,19 @@
       "button": "Send test email",
       "sending": "Sending...",
       "queued": "The test email is on its way. Check the inbox.",
-      "off": "Notifications are turned off on this server, nothing was sent.",
+      "off": "Email is turned off on this server, nothing was sent.",
       "failed": "Could not queue the test email. Try again."
+    },
+    "testPhone": {
+      "title": "Test SMS or Viber message",
+      "description": "Send a test message to a mobile number to check that messages to phones work. It costs as much as a normal message.",
+      "phone": "Mobile number",
+      "button": "Send test message",
+      "sending": "Sending...",
+      "queued": "The test message is on its way. Check the phone.",
+      "off": "Messages to phones are turned off on this server, nothing was sent.",
+      "invalid": "This is not a mobile number. Check it and try again.",
+      "failed": "Could not queue the test message. Try again."
     }
   },
   "stockTransfers": {

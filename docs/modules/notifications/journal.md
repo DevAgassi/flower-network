@@ -9,6 +9,26 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+## 2026-12-22 · An idempotency key that also remembers refusals (NTF-03)
+
+**Symptom.** Found while reading the TurboSMS documentation, before any message was sent: with the notification id as `sequence_id`, a message refused for an empty balance would never go out, even after a top-up.
+
+**Cause.** TurboSMS stores the result of a request by its `sequence_id` for 30 days, whatever the result was, and answers a repeated id with the stored one (code 507). The id protects against a second message after a lost answer, but it also freezes a refusal.
+
+**Fix.** The id is `<notification id>:<n>`. A stored refusal moves on to the next `n`; a lost answer is repeated with the same one. Every delivery walks from `n = 0`, so no extra state is stored.
+
+**Lesson.** Before you use a provider's idempotency key, find out whether it stores failures too. If it does, the key belongs to an attempt whose result is unknown, not to the message.
+
+## 2026-12-22 · Email habits that are wrong for a phone (NTF-03)
+
+**Symptom.** Switching the existing order messages to SMS would have rung phones at 05:30 (an order ready at 08:30 with a 24-hour hold is reminded 3 hours before the deadline), and any script placing orders paid in the store could have sent SMS to any number.
+
+**Cause.** The events were designed for email: it is free, silent and useless to an attacker. An order paid in the store is confirmed by the checkout itself, so its message had no human or payment behind it.
+
+**Fix.** Quiet hours with `availableAt` in the outbox, a deadline after which the message is dropped, and no phone message until the order is paid or staff has acted on it.
+
+**Lesson.** A new channel is not only a new transport. For every event ask who triggers it, what it costs and at what hour it arrives.
+
 ## 2026-12-05 · The test mail timed out in CI once a second spec ran "alone" (POS-04)
 
 **Symptom.** In CI, `POST /notifications/test > renders in English for an English user` failed with `The outbox did not deliver in time`: the notification row never turned `sent` within 10 s.

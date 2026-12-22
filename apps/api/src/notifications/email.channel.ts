@@ -57,6 +57,7 @@ export interface EmailChannelOptions {
 /** Email over SMTP through nodemailer. */
 export class EmailChannel implements NotificationChannel {
   readonly name = 'email';
+  readonly address = 'email';
   private readonly logger = new Logger(EmailChannel.name);
   private readonly transporter: Transporter;
 

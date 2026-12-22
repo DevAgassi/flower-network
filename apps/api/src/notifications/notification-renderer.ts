@@ -6,6 +6,7 @@ import en from './messages/en.json' with { type: 'json' };
 import uk from './messages/uk.json' with { type: 'json' };
 import {
   InvalidNotificationError,
+  isHttpUrl,
   isTemplateId,
   notificationTemplates,
   type NotificationTemplate,
@@ -19,7 +20,12 @@ export interface RenderedMessage {
   subject: string;
   text: string;
   html: string;
+  /** The text of a phone message; missing when the template has none. */
+  shortText?: string;
 }
+
+/** Longest value inside a phone message (a store address); links stay whole. */
+const SHORT_VALUE_MAX = 120;
 
 type Catalog = Record<string, unknown>;
 
@@ -46,6 +52,23 @@ function escapeValues(
     Object.entries(values).map(([key, value]) => [
       key,
       typeof value === 'string' ? escapeHtml(value) : value,
+    ]),
+  );
+}
+
+/**
+ * Values for a phone message, where every 67 characters cost money: long ones
+ * are cut, except links.
+ */
+function shortValues(values: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [
+      key,
+      typeof value === 'string' &&
+      value.length > SHORT_VALUE_MAX &&
+      !isHttpUrl(value)
+        ? `${value.slice(0, SHORT_VALUE_MAX - 1)}…`
+        : value,
     ]),
   );
 }
@@ -124,7 +147,8 @@ function layout(
  * wins. Variables are validated; the template's `display` turns them into
  * what the message sees (formatted in the catalog's locale). In the HTML
  * every string value is escaped, the text part keeps them as they are. A
- * template with an `action` gets a button (HTML) or `label: url` (text).
+ * template with an `action` gets a button (HTML) or `label: url` (text). A
+ * `phone` template also gets its short text, on one line.
  */
 export function renderNotification(
   template: string,
@@ -157,6 +181,7 @@ export function renderNotification(
       )(key, v);
     if (!has(`${template}.subject`) || !has(`${template}.body`)) continue;
     if (actionName && !has(`${template}.action`)) continue;
+    if (definition?.phone && !has(`${template}.sms`)) continue;
     const action: Action | undefined = actionName
       ? {
           label: format(`${template}.action`, {}),
@@ -178,6 +203,12 @@ export function renderNotification(
       subject,
       text: footer ? `${textWithAction}\n\n--\n${footer}` : textWithAction,
       html: layout(subject, htmlBody.split(/\n{2,}/), footer, action),
+      ...(definition?.phone && {
+        // `\s` also covers the no-break spaces that `Intl` puts into amounts.
+        shortText: format(`${template}.sms`, shortValues(values))
+          .replace(/\s+/g, ' ')
+          .trim(),
+      }),
     };
   }
   throw new InvalidNotificationError(

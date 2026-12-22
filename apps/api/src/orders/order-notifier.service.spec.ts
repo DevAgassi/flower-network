@@ -15,6 +15,7 @@ const baseOrder = {
   locationId: 'loc',
   contactName: 'Olena',
   contactEmail: 'olena@example.com',
+  contactPhone: '067 123 45 67',
   locale: 'uk',
   state: 'confirmed',
   paymentMethod: 'in_store',
@@ -69,10 +70,52 @@ const run = (
 describe('OrderNotifier', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('queues nothing without an email', async () => {
+  it('queues nothing without any contact', async () => {
+    const { notifier, enqueue } = setup();
+    await run(notifier, 'confirm', { contactEmail: null, contactPhone: null });
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it('passes the phone of an order without an email', async () => {
     const { notifier, enqueue } = setup();
     await run(notifier, 'confirm', { contactEmail: null });
-    expect(enqueue).not.toHaveBeenCalled();
+    expect(enqueue.mock.calls[0]![1].to).toEqual({
+      email: null,
+      phone: '067 123 45 67',
+    });
+  });
+
+  it.each([
+    ['confirm', 'pending', null, false],
+    ['confirm', 'paid', null, true],
+    ['confirm', 'pending', 'user-1', true],
+    ['cancel', 'pending', null, false],
+    ['cancel', 'pending', 'user-1', true],
+    ['mark_ready', 'pending', 'user-1', true],
+    ['expire_pickup', 'pending', null, true],
+  ] as const)(
+    '%s of a %s order by %s: phone %s',
+    async (event, paymentState, actor, phone) => {
+      const { notifier, enqueue } = setup();
+      await run(notifier, event, { paymentState }, 'placed', actor);
+      expect(enqueue.mock.calls[0]![1].to).toEqual({
+        email: 'olena@example.com',
+        phone: phone ? '067 123 45 67' : null,
+      });
+    },
+  );
+
+  it('gives the pickup messages the deadline they are useless after', async () => {
+    const { notifier, enqueue } = setup();
+    await run(notifier, 'mark_ready');
+    await notifier.pickupReminder(tx, baseOrder);
+    await run(notifier, 'expire_pickup');
+    expect(enqueue.mock.calls.map((call) => call[1].expiresAt)).toEqual([
+      baseOrder.pickupExpiresAt,
+      // 15 minutes earlier.
+      new Date('2026-12-05T15:15:00.000Z'),
+      undefined,
+    ]);
   });
 
   it('queues nothing for the counter sale event, even with an email', async () => {
@@ -106,7 +149,10 @@ describe('OrderNotifier', () => {
     await run(notifier, event);
     const input = enqueue.mock.calls[0]![1];
     expect(input.template).toBe(template);
-    expect(input.recipient).toBe('olena@example.com');
+    expect(input.to).toEqual({
+      email: 'olena@example.com',
+      phone: '067 123 45 67',
+    });
     expect(input.locale).toBe('uk');
     expect(input.orderId).toBe(ORDER_ID);
     expect(input.dedupeKey).toBe(`order:${ORDER_ID}:${event}`);
@@ -191,7 +237,10 @@ describe('OrderNotifier', () => {
       expect(enqueue).toHaveBeenCalledTimes(1);
       const input = enqueue.mock.calls[0]![1];
       expect(input.template).toBe('order.pickup_reminder');
-      expect(input.recipient).toBe('olena@example.com');
+      expect(input.to).toEqual({
+        email: 'olena@example.com',
+        phone: '067 123 45 67',
+      });
       expect(input.locale).toBe('uk');
       expect(input.orderId).toBe(ORDER_ID);
       expect(input.dedupeKey).toBe(`order:${ORDER_ID}:pickup_reminder`);
@@ -203,10 +252,11 @@ describe('OrderNotifier', () => {
       });
     });
 
-    it('queues nothing without an email', async () => {
+    it('says whether a message was queued', async () => {
       const { notifier, enqueue } = setup();
-      await notifier.pickupReminder(tx, { ...baseOrder, contactEmail: null });
-      expect(enqueue).not.toHaveBeenCalled();
+      expect(await notifier.pickupReminder(tx, baseOrder)).toBe(true);
+      enqueue.mockResolvedValue(null);
+      expect(await notifier.pickupReminder(tx, baseOrder)).toBe(false);
     });
 
     it('logs an invalid notification without the address and carries on', async () => {
@@ -215,9 +265,7 @@ describe('OrderNotifier', () => {
         .spyOn(Logger.prototype, 'error')
         .mockImplementation(() => undefined);
       enqueue.mockRejectedValue(new InvalidNotificationError('bad variables'));
-      await expect(
-        notifier.pickupReminder(tx, baseOrder),
-      ).resolves.toBeUndefined();
+      await expect(notifier.pickupReminder(tx, baseOrder)).resolves.toBe(false);
       const message = String(error.mock.calls[0]![0]);
       expect(message).toContain('R123456789');
       expect(message).toContain('order.pickup_reminder');
@@ -274,7 +322,7 @@ describe('OrderNotifier', () => {
       await notifier.fiscalReceipt(withOrder({}), receipt);
       const input = enqueue.mock.calls[0]![1];
       expect(input.template).toBe('order.fiscal_receipt');
-      expect(input.recipient).toBe('olena@example.com');
+      expect(input.to).toEqual({ email: 'olena@example.com' });
       expect(input.locale).toBe('uk');
       expect(input.dedupeKey).toBe('fiscal:doc-1');
       expect(input.variables).toMatchObject({

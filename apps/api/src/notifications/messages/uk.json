@@ -5,7 +5,8 @@
   "staff": {
     "test": {
       "subject": "Тестовий лист від Flower Network",
-      "body": "Вітаємо, {name}!\n\nЦе тестове повідомлення. Якщо ви його бачите, надсилання листів у вашій мережі Flower Network налаштовано правильно."
+      "body": "Вітаємо, {name}!\n\nЦе тестове повідомлення. Якщо ви його бачите, надсилання листів у вашій мережі Flower Network налаштовано правильно.",
+      "sms": "Тест Flower Network: повідомлення на телефон працюють."
     }
   },
   "customer": {
@@ -19,37 +20,44 @@
     "confirmed": {
       "subject": "Замовлення {number} прийнято",
       "body": "Вітаємо, {name}!\n\nДякуємо за замовлення {number} на суму {total}.\n\n{method, select, pickup {Ви заберете його в магазині {storeName}, {storeAddress}. Ми напишемо вам, коли воно буде готове.} other {Ми доставимо його за вашою адресою.{hasSlot, select, yes { Очікувана доставка: {window}.} other {}}}}",
-      "action": "Переглянути замовлення"
+      "action": "Переглянути замовлення",
+      "sms": "Замовлення {number} прийнято, сума {total}. {orderUrl}"
     },
     "ready_for_pickup": {
       "subject": "Замовлення {number} готове до видачі",
       "body": "Вітаємо, {name}!\n\nВаше замовлення {number} готове. Будь ласка, заберіть його в магазині {storeName}, {storeAddress} до {pickupUntil}.{hasPhone, select, yes { Телефон магазину: {storePhone}.} other {}}",
-      "action": "Переглянути замовлення"
+      "action": "Переглянути замовлення",
+      "sms": "Замовлення {number} готове. Заберіть до {pickupUntil}: {storeName}, {storeAddress}. {orderUrl}"
     },
     "pickup_reminder": {
       "subject": "Нагадування: замовлення {number} чекає на вас",
       "body": "Вітаємо, {name}!\n\nВаше замовлення {number} чекає на вас у магазині {storeName}, {storeAddress}. Будь ласка, заберіть його до {pickupUntil}, інакше його буде скасовано.{hasPhone, select, yes { Телефон магазину: {storePhone}.} other {}}",
-      "action": "Переглянути замовлення"
+      "action": "Переглянути замовлення",
+      "sms": "Нагадуємо: замовлення {number} чекає на вас до {pickupUntil}: {storeName}, {storeAddress}. {orderUrl}"
     },
     "in_delivery": {
       "subject": "Замовлення {number} вже в дорозі",
       "body": "Вітаємо, {name}!\n\nВаше замовлення {number} передано кур’єру.{hasSlot, select, yes { Очікувана доставка: {window}.} other {}}",
-      "action": "Відстежити замовлення"
+      "action": "Відстежити замовлення",
+      "sms": "Замовлення {number} вже в дорозі.{hasSlot, select, yes { Очікуйте: {window}.} other {}} {orderUrl}"
     },
     "delivered": {
       "subject": "Замовлення {number} доставлено",
       "body": "Вітаємо, {name}!\n\nВаше замовлення {number} доставлено. Сподіваємося, воно принесе радість. Дякуємо, що обрали нас!",
-      "action": "Переглянути замовлення"
+      "action": "Переглянути замовлення",
+      "sms": "Замовлення {number} доставлено. Дякуємо!"
     },
     "cancelled": {
       "subject": "Замовлення {number} скасовано",
       "body": "Вітаємо, {name}!\n\n{reason, select, unpaid {Ваше замовлення {number} скасовано, бо ми не отримали онлайн-оплату вчасно.} other {Ваше замовлення {number} скасував магазин.}}\n\nЯкщо у вас є запитання, будь ласка, зверніться до магазину.",
-      "action": "Переглянути замовлення"
+      "action": "Переглянути замовлення",
+      "sms": "Замовлення {number} скасовано. Деталі: {orderUrl}"
     },
     "pickup_expired": {
       "subject": "Замовлення {number} не забрали вчасно",
       "body": "Вітаємо, {name}!\n\nВаше замовлення {number} не забрали з магазину {storeName} вчасно, тому його скасовано.",
-      "action": "Переглянути замовлення"
+      "action": "Переглянути замовлення",
+      "sms": "Замовлення {number} не забрали вчасно, його скасовано. {orderUrl}"
     },
     "fiscal_receipt": {
       "subject": "Чек до замовлення {number}",

@@ -35,6 +35,8 @@ describe('parseEnv', () => {
       SMTP_URL: DEVELOPMENT_SMTP_URL,
       MAIL_FROM: DEVELOPMENT_MAIL_FROM,
       CAPTCHA_PROVIDER: 'none',
+      SMS_PROVIDER: 'fake',
+      TURBOSMS_VIBER_TRANSACTIONAL: false,
       PAYMENT_PROVIDERS: ['fake'],
       FISCAL_PROVIDER: 'stub',
       LIQPAY_SANDBOX: false,
@@ -106,6 +108,8 @@ describe('parseEnv', () => {
       SMTP_URL: 'smtp://mail.example.com:587',
       MAIL_FROM: 'Shop <no-reply@example.com>',
       CAPTCHA_PROVIDER: 'none',
+      SMS_PROVIDER: 'fake',
+      TURBOSMS_VIBER_TRANSACTIONAL: false,
       PAYMENT_PROVIDERS: [],
       FISCAL_PROVIDER: 'none',
       LIQPAY_SANDBOX: false,
@@ -188,8 +192,8 @@ describe('parseEnv', () => {
       expect(
         parseEnv({ NOTIFICATION_CHANNELS: 'none' }).NOTIFICATION_CHANNELS,
       ).toEqual([]);
-      expect(() => parseEnv({ NOTIFICATION_CHANNELS: 'sms' })).toThrow(
-        /"sms": expected email or none/,
+      expect(() => parseEnv({ NOTIFICATION_CHANNELS: 'telegram' })).toThrow(
+        /"telegram": expected email, sms, viber or none/,
       );
     });
 
@@ -215,6 +219,65 @@ describe('parseEnv', () => {
       expect(() =>
         parseEnv({ ...withoutMail, NOTIFICATION_CHANNELS: 'none' }),
       ).not.toThrow();
+    });
+
+    describe('phone channels', () => {
+      const turbosms = {
+        SMS_PROVIDER: 'turbosms',
+        TURBOSMS_TOKEN: 'token',
+        TURBOSMS_SMS_SENDER: 'Flowers',
+      };
+      const phoneOnly = { ...production, NOTIFICATION_CHANNELS: 'sms' };
+
+      it('keeps the order of the list and uses the fake provider in development', () => {
+        const env = parseEnv({ NOTIFICATION_CHANNELS: 'viber, email' });
+        expect(env.NOTIFICATION_CHANNELS).toEqual(['viber', 'email']);
+        expect(env.SMS_PROVIDER).toBe('fake');
+        expect(env.TURBOSMS_VIBER_TRANSACTIONAL).toBe(false);
+      });
+
+      it('needs a real provider in production', () => {
+        expect(() => parseEnv(phoneOnly)).toThrow(
+          /SMS_PROVIDER: is required in production/,
+        );
+        expect(() => parseEnv({ ...phoneOnly, SMS_PROVIDER: 'fake' })).toThrow(
+          /SMS_PROVIDER: "fake" is not allowed in production/,
+        );
+        expect(() => parseEnv({ ...phoneOnly, ...turbosms })).not.toThrow();
+        // Without a phone channel the provider does not matter.
+        expect(() => parseEnv(production)).not.toThrow();
+      });
+
+      it('needs the token and the senders of the listed channels', () => {
+        const env = { NOTIFICATION_CHANNELS: 'sms', SMS_PROVIDER: 'turbosms' };
+        expect(() => parseEnv(env)).toThrow(
+          /TURBOSMS_TOKEN: is required[\s\S]*TURBOSMS_SMS_SENDER: is required/,
+        );
+        expect(() => parseEnv({ ...env, ...turbosms })).not.toThrow();
+        const viber = { ...turbosms, NOTIFICATION_CHANNELS: 'viber' };
+        expect(() => parseEnv(viber)).toThrow(
+          /TURBOSMS_VIBER_SENDER: is required/,
+        );
+        expect(
+          parseEnv({
+            ...viber,
+            TURBOSMS_VIBER_SENDER: 'Flowers',
+            TURBOSMS_VIBER_TRANSACTIONAL: 'true',
+          }).TURBOSMS_VIBER_TRANSACTIONAL,
+        ).toBe(true);
+      });
+
+      it('needs STOREFRONT_URL but no mail server in production', () => {
+        const env = {
+          ...withoutMail,
+          ...turbosms,
+          NOTIFICATION_CHANNELS: 'sms',
+        };
+        expect(() => parseEnv(env)).toThrow(/STOREFRONT_URL: is required/);
+        expect(() =>
+          parseEnv({ ...env, STOREFRONT_URL: 'https://shop.example.com' }),
+        ).not.toThrow();
+      });
     });
 
     it('rejects an SMTP_URL that is not smtp(s)', () => {

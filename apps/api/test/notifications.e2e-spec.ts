@@ -1,6 +1,6 @@
 // Uses the real PostgreSQL and Redis: run `pnpm infra:up` and `pnpm db:migrate`.
 // The email channel is replaced by a channel that records what it is given.
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { type OutboxHandlerContext, OutboxRelay } from '@nestjs/outbox';
 import { Test } from '@nestjs/testing';
@@ -36,9 +36,13 @@ import { Notifications } from '../src/notifications/notifications.service.js';
 /** Every recipient and dedupe key made here carries the run's tag. */
 const TAG = `e2e${randomUUID().slice(0, 8)}`;
 
-/** A channel that records every message; `failWith` scripts errors by recipient. */
+/** A channel that records every message; `failures` scripts errors by recipient. */
 class CapturingChannel implements NotificationChannel {
-  readonly name = 'email';
+  constructor(
+    readonly name: 'email' | 'sms' = 'email',
+    readonly address: 'email' | 'phone' = 'email',
+  ) {}
+
   readonly sent: OutgoingMessage[] = [];
   /** Recipient of every send attempt, failed ones included. */
   readonly attempts: string[] = [];
@@ -81,6 +85,14 @@ describe('Notifications (e2e)', () => {
   let db: Database;
   let counter = 0;
   const channel = new CapturingChannel();
+  const phones = new CapturingChannel('sms', 'phone');
+  /** Phone numbers used here, E.164: random, so no other run has them. */
+  const numbers: string[] = [];
+  const phoneNumber = () => {
+    const number = `+38067${String(randomInt(10_000_000)).padStart(7, '0')}`;
+    numbers.push(number);
+    return number;
+  };
   const userIds: string[] = [];
   const sessions: Record<string, string> = {};
   const emails: Record<string, string> = {};
@@ -116,7 +128,7 @@ describe('Notifications (e2e)', () => {
     db.transaction((tx) =>
       app.get(Notifications).enqueue(tx, {
         template: 'staff.test',
-        recipient: to,
+        to: { email: to },
         locale: 'en',
         variables: { name: 'Olena' },
         ...extra,
@@ -160,7 +172,7 @@ describe('Notifications (e2e)', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(NOTIFICATION_CHANNEL_LIST)
-      .useValue([channel])
+      .useValue([channel, phones])
       .compile();
     app = moduleRef.createNestApplication();
     await app.init();
@@ -177,7 +189,12 @@ describe('Notifications (e2e)', () => {
       .where(like(notifications.recipient, `${TAG}-%`));
     await db
       .delete(notifications)
-      .where(inArray(notifications.recipient, Object.values(emails)));
+      .where(
+        inArray(notifications.recipient, [
+          ...Object.values(emails),
+          ...numbers,
+        ]),
+      );
     if (userIds.length) {
       for (const id of userIds) await app.get(SessionStore).revokeAll(id);
       await db.delete(users).where(inArray(users.id, userIds));
@@ -235,9 +252,61 @@ describe('Notifications (e2e)', () => {
         .post('/notifications/test', { email: 'not-an-email' })
         .expect(400);
     });
+
+    it('sends the short text to a phone typed in the national form', async () => {
+      const number = phoneNumber();
+      const res = await as('owner')
+        .post('/notifications/test', { phone: `0${number.slice(4)}` })
+        .expect(202);
+      expect(res.body).toEqual({ queued: true });
+      await untilSent(number);
+
+      const [message] = phones.to(number);
+      expect(message!.shortText).toBe(
+        'Тест Flower Network: повідомлення на телефон працюють.',
+      );
+      const [row] = await rowsOf(number);
+      expect(row).toMatchObject({ channel: 'sms', status: 'sent' });
+    });
+
+    it('rejects a landline, and an email together with a phone', async () => {
+      await as('owner')
+        .post('/notifications/test', { phone: '+380 44 123 45 67' })
+        .expect(400);
+      await as('owner')
+        .post('/notifications/test', {
+          email: recipient(),
+          phone: phoneNumber(),
+        })
+        .expect(400);
+    });
   });
 
   describe('enqueue', () => {
+    it('uses one channel: the email when there is one, else the phone', async () => {
+      const to = recipient();
+      const both = phoneNumber();
+      const only = phoneNumber();
+      for (const contact of [
+        { email: to, phone: both },
+        { email: null, phone: only },
+      ]) {
+        await db.transaction((tx) =>
+          app.get(Notifications).enqueue(tx, {
+            template: 'staff.test',
+            to: contact,
+            locale: 'en',
+            variables: { name: 'Olena' },
+          }),
+        );
+      }
+      await untilSent(to);
+      await untilSent(only);
+      expect(channel.to(to)).toHaveLength(1);
+      expect(phones.to(only)).toHaveLength(1);
+      expect(await rowsOf(both)).toEqual([]);
+    });
+
     it('sends once for a dedupe key used twice', async () => {
       const to = recipient();
       const key = `${unique()}:ready`;
@@ -258,7 +327,7 @@ describe('Notifications (e2e)', () => {
         db.transaction(async (tx) => {
           await app.get(Notifications).enqueue(tx, {
             template: 'staff.test',
-            recipient: to,
+            to: { email: to },
             locale: 'en',
             variables: { name: 'Olena' },
           });
@@ -274,7 +343,7 @@ describe('Notifications (e2e)', () => {
         db.transaction((tx) =>
           app.get(Notifications).enqueue(tx, {
             template: 'staff.test',
-            recipient: to,
+            to: { email: to },
             locale: 'en',
             variables: {} as { name: string },
           }),
@@ -288,7 +357,7 @@ describe('Notifications (e2e)', () => {
       await db.transaction((tx) =>
         app.get(Notifications).enqueue(tx, {
           template: 'staff.test',
-          recipient: to,
+          to: { email: to },
           locale: 'xx-YY',
           variables: { name: 'Olena' },
         }),
@@ -379,6 +448,34 @@ describe('Notifications (e2e)', () => {
         .returning();
       await handle(row!.id);
       expect((await rowsOf(to))[0]).toMatchObject({ status: 'failed' });
+    });
+
+    it('retries a phone message the provider refused, without the number in the errors', async () => {
+      const number = phoneNumber();
+      const [row] = await db
+        .insert(notifications)
+        .values({
+          channel: 'sms',
+          template: 'staff.test',
+          locale: 'en',
+          recipient: number,
+          variables: { name: 'Olena' },
+        })
+        .returning();
+      phones.failures.set(number, [
+        Object.assign(new Error('TurboSMS did not accept the message: 203'), {
+          code: 'TURBOSMS_203',
+        }),
+      ]);
+      await expect(handle(row!.id)).rejects.toThrow(
+        'Delivery failed (Error TURBOSMS_203)',
+      );
+      const [pending] = await rowsOf(number);
+      expect(pending).toMatchObject({ status: 'pending', attempts: 1 });
+      expect(pending!.lastError).toContain('TURBOSMS_203');
+      expect(pending!.lastError).not.toContain(number.slice(1));
+      await handle(row!.id);
+      expect((await rowsOf(number))[0]!.status).toBe('sent');
     });
 
     it('does not rethrow the SMTP message, which may quote the address', async () => {
@@ -483,7 +580,7 @@ describe('Notifications switched off (e2e)', () => {
     const id = await db.transaction((tx) =>
       app.get(Notifications).enqueue(tx, {
         template: 'staff.test',
-        recipient: to,
+        to: { email: to, phone: '067 123 45 67' },
         locale: 'en',
         variables: { name: 'Olena' },
       }),

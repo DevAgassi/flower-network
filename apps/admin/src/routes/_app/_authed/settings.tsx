@@ -5,15 +5,11 @@ import { useServerFn } from '@tanstack/react-start';
 import { useTranslations } from 'use-intl';
 import { RouteNotFound } from '#/components/route-not-found';
 import { SettingsForm } from '#/components/settings-form';
+import { TestEmail, TestPhoneMessage } from '#/components/test-message';
 import { Alert, AlertDescription } from '#/components/ui/alert';
-import { Button } from '#/components/ui/button';
 import { requirePermission } from '#/lib/require-permission';
 import type { ApiError } from '#/server/failure';
-import {
-  getSettings,
-  sendTestEmail,
-  updateSettings,
-} from '#/server/settings.functions';
+import { getSettings, updateSettings } from '#/server/settings.functions';
 
 // Owner only (settings:manage); without it the "no access" page replaces the content at the same URL.
 export const Route = createFileRoute('/_app/_authed/settings')({
@@ -33,11 +29,6 @@ function SettingsPage() {
   const [error, setError] = useState<ApiError | null>(null);
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
-  const sendTest = useServerFn(sendTestEmail);
-  const [testing, setTesting] = useState(false);
-  const [testResult, setTestResult] = useState<
-    'queued' | 'off' | 'failed' | null
-  >(null);
   // A 409 means money appeared since the page was loaded.
   const [lockedByConflict, setLockedByConflict] = useState(false);
 
@@ -76,42 +67,8 @@ function SettingsPage() {
           }
         }}
       />
-      <section className="flex max-w-xl flex-col gap-2">
-        <h2 className="text-lg font-semibold">{t('testEmail.title')}</h2>
-        <p className="text-muted-foreground">
-          {t('testEmail.description', { email: me.email })}
-        </p>
-        <div>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={testing}
-            onClick={async () => {
-              setTesting(true);
-              setTestResult(null);
-              try {
-                const result = await sendTest();
-                if (!result.ok) setTestResult('failed');
-                else setTestResult(result.queued ? 'queued' : 'off');
-              } catch {
-                setTestResult('failed');
-              } finally {
-                setTesting(false);
-              }
-            }}
-          >
-            {testing ? t('testEmail.sending') : t('testEmail.button')}
-          </Button>
-        </div>
-        {testResult && (
-          <Alert
-            variant={testResult === 'failed' ? 'destructive' : 'default'}
-            role={testResult === 'failed' ? 'alert' : 'status'}
-          >
-            <AlertDescription>{t(`testEmail.${testResult}`)}</AlertDescription>
-          </Alert>
-        )}
-      </section>
+      <TestEmail email={me.email} />
+      <TestPhoneMessage />
       {saved && !error && (
         <Alert className="max-w-xl" role="status">
           <AlertDescription>{t('saved')}</AlertDescription>
