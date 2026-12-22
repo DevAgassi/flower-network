@@ -8,7 +8,7 @@
   },
   "overrides": [
     {
-      "files": ["src/config/**"],
+      "files": ["src/config/**", "load/run.mjs"],
       "rules": { "node/no-process-env": "off" }
     }
   ],

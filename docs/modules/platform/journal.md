@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### k6 in Docker lost connections to an API on the host
+
+- **When:** 2026-12-22 · PLT-09 (#80)
+- **Symptom:** at five times the assumed peak a few requests of 12,000 failed with `dial: i/o timeout` after 30 s, while the API used 37% of a core and answered the others in 5 ms.
+- **Cause:** most likely the network between a container and the Windows host (`host.docker.internal`, Docker Desktop) loses some new connections: the native k6 binary made 74,000 requests at up to three times that load without one failure. We did not look further into Docker.
+- **Fix:** the load runner takes a native binary from `K6_BIN`; the Docker image stays the default.
+- **Lesson:** before looking for a defect in the server, repeat a failed load test without the network layer between the load generator and the server.
+
 ### One e2e test deadlocked the cleanup of the others
 
 - **When:** 2026-12-22 · #218

@@ -65,6 +65,6 @@ flowchart LR
 - Reserving stock at checkout: ORD-03. The order itself is placed by [`POST /orders`](../orders/orders.md) (ORD-01), which calls `checkout` and `complete`.
 - Live updates between two open pages: another device shows a change on its next load or action.
 - Admin view of carts; abandoned-cart reminders; several named carts or wish lists.
-- A Redis `CartRepository`: Stage 4 load tests decide.
+- A Redis `CartRepository`: the load tests showed no need ([ADR-9](../../decisions/ADR-009-cart-module.md#result-of-the-check-plt-09)).
 
 See also: [Journal](journal.md).

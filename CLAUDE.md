@@ -29,6 +29,7 @@ pnpm infra:up                          # Docker: PostgreSQL :5433, pgAdmin :5051
 pnpm db:migrate                        # Drizzle migrations + outbox schema
 pnpm db:seed --profile demo --reset      # fill the database with a simulated network (tiny|demo|volume; --database <name> for a separate one)
 pnpm db:verify                         # check the data invariants, exit 1 on a violation
+pnpm --filter @flower/api load <scenario>  # k6 load test on the flower_load database (last-item|baskets|peak|limits)
 pnpm dev                               # api :3001 (with outbox relay) + web :3000 + admin :3002
 
 pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm docs:check && pnpm rules:check
@@ -74,6 +75,7 @@ apps/api/src/
   rate-limit/             public route limits: @RateLimit groups, Redis counters, global RateLimitGuard
   <module>/               business modules (locations, catalog, …): one folder each, docs in docs/modules/<module>/
 apps/api/test/            e2e tests
+apps/api/load/            k6 load tests, their runner, cart storage benchmark
 apps/api/drizzle/         SQL migrations (generated)
 apps/api/openapi.json     API contract (generated)
 apps/web/src/             storefront, TanStack Start: routes/, catalog/ (API calls, URL helpers), lib/api.server.ts (API client), seo/, env.server.ts, server-plugins/ (admin and POS: apps/admin)
