@@ -950,6 +950,7 @@
       "lastSignIn": "Last sign-in"
     },
     "detail": {
+      "verifiedPhone": "Signs in by phone",
       "language": "Language",
       "orders": "Orders",
       "ordersEmpty": "This customer has no orders yet.",

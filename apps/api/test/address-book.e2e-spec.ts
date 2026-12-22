@@ -33,7 +33,7 @@ describe('Customer address book (e2e)', () => {
   const newCustomer = async () => {
     const { id } = await app
       .get(CustomersService)
-      .signIn(`e2e-book-${randomUUID()}@example.com`);
+      .signIn({ email: `e2e-book-${randomUUID()}@example.com` });
     customerIds.push(id);
     const { token } = await app.get(CustomerSessionStore).create(id);
     const send = (

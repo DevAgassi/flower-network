@@ -27,7 +27,7 @@ Automated attacks probe internet-facing applications at machine speed: bursts of
 
 Limits are per client address ([`DEFAULT_GROUP_LIMITS`](../../../apps/api/src/rate-limit/rate-limit.policy.ts)).
 
-- `read`: 600 per 1 min. `GET` of `/storefront/*`, `/settings`, `/payments/methods`, `/availability`, `/cart`, `/cart/shipping-rates`, `/cart/delivery-slots`, `/orders/guest`, `/orders/mine`, `/customer-auth/captcha`, `/customers/me`, `/customers/me/addresses`, `/customers/me/recipients`.
+- `read`: 600 per 1 min. `GET` of `/storefront/*`, `/settings`, `/payments/methods`, `/availability`, `/cart`, `/cart/shipping-rates`, `/cart/delivery-slots`, `/orders/guest`, `/orders/mine`, `/customer-auth/options`, `/customers/me`, `/customers/me/addresses`, `/customers/me/recipients`.
 - `search`: 60 per 1 min. `GET /storefront/products`, in addition to `read`, and only with a non-empty `q` (plain catalog pages are `read` only).
 - `write`: 120 per 1 min. `POST /cart/merge`, `PUT /cart/location`, `PUT` and `DELETE /cart/items/{variantId}`, `DELETE /cart/coupon`, `PATCH` and `DELETE /customers/me`, `POST`, `PUT` and `DELETE` of `/customers/me/addresses` and `/customers/me/recipients`, `POST /customer-auth/verify`, `POST /customer-auth/logout`.
 - `cart-create`: 60 per 1 h. `POST /cart`.
@@ -35,6 +35,7 @@ Limits are per client address ([`DEFAULT_GROUP_LIMITS`](../../../apps/api/src/ra
 - `order-create`: 20 per 10 min. `POST /orders`.
 - `payment-start`: 20 per 10 min. `POST /orders/guest/payments`.
 - `link-send`: 20 per 15 min. `POST /customer-auth/link`; the per-email limit of 3 and the [captcha](../customers/README.md#captcha) stay ([Customers](../customers/README.md#limits)).
+- `phone-link`: 20 per 1 h. `POST /customer-auth/phone-link`; the limits of 5 per number in 24 hours and of the whole network ([`PHONE_LINKS_PER_HOUR`](configuration.md#variables)) and the captcha stay ([Customers](../customers/README.md#limits)).
 - `login`: 60 per 15 min. `POST /auth/login`; the failure limits of `LoginLimiter` stay ([Sessions](../identity/sessions.md#login-limits)).
 
 The values are generous on purpose: many visitors share one address (offices, mobile networks), and the storefront server makes several API calls per page.

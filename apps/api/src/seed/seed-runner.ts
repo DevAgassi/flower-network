@@ -158,9 +158,10 @@ export async function runSeed(
 }
 
 /**
- * Customer accounts that can sign in with a code sent to
+ * Customer accounts that can sign in with a link sent to
  * `customer.<n>@seed.flower.test` (the address is the seed's own; read the
- * code from the mail catcher). Some have a profile, some only an email.
+ * link from the mail catcher). Some have a profile, some only an email. The
+ * second of every three has no email and signs in by phone (IAM-05).
  */
 async function createCustomers(
   db: Database,
@@ -170,13 +171,17 @@ async function createCustomers(
   if (count === 0) return;
   const names = ['Olena', 'Andrii', 'Maryna', 'Taras', 'Iryna'];
   await db.insert(customers).values(
-    Array.from({ length: count }, (_, i) => ({
-      email: `customer.${i + 1}@${SEED_STAFF_DOMAIN}`,
-      name: i % 3 === 2 ? null : `${names[i % names.length]} Seed`,
-      phone:
-        i % 3 === 2 ? null : `+380 50 000 ${String(i).padStart(2, '0')} 00`,
-      createdAt: today,
-    })),
+    Array.from({ length: count }, (_, i) => {
+      const phone = `+380 50 000 ${String(i).padStart(2, '0')} 00`;
+      const byPhone = i % 3 === 1;
+      return {
+        email: byPhone ? null : `customer.${i + 1}@${SEED_STAFF_DOMAIN}`,
+        verifiedPhone: byPhone ? phone.replaceAll(' ', '') : null,
+        name: i % 3 === 2 ? null : `${names[i % names.length]} Seed`,
+        phone: i % 3 === 2 ? null : phone,
+        createdAt: today,
+      };
+    }),
   );
   logger.log(`${count} customers`);
 }

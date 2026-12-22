@@ -54,12 +54,13 @@ export function OrderView({
         {t('openAccount')}
       </Link>
     );
-  } else if (canReadCustomers && contact?.email) {
-    // A guest order: the buyer may still have an account with this email.
+  } else if (canReadCustomers && contact) {
+    // A guest order: the buyer may still have an account with this email or,
+    // without one, with this phone.
     account = (
       <Link
         to="/customers"
-        search={{ q: contact.email }}
+        search={{ q: contact.email ?? contact.phone }}
         className="underline underline-offset-4"
       >
         {t('findAccount')}

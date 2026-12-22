@@ -13,6 +13,7 @@ import {
   type Transaction,
 } from '../database/database.module.js';
 import { toPage } from '../openapi/pagination.contract.js';
+import type { CustomerLogin } from './customer-links.js';
 import { customerSearchCondition } from './customer-search.js';
 import { CustomerSessionStore } from './customer-session.store.js';
 import type { UpdateCustomerBody } from './customers.contract.js';
@@ -77,15 +78,22 @@ export class CustomersService {
   }
 
   /**
-   * The customer of a verified email, created on the first sign-in; the
-   * sign-in time is set either way.
+   * The customer of a verified email or phone, created on the first sign-in;
+   * the sign-in time is set either way. A new account by phone also gets the
+   * number as its contact phone, which the customer may change later.
    */
-  async signIn(email: string): Promise<CustomerRow> {
+  async signIn(login: CustomerLogin): Promise<CustomerRow> {
+    const byEmail = 'email' in login;
     const [row] = await this.db
       .insert(customers)
-      .values({ email, lastLoginAt: new Date() })
+      .values({
+        ...(byEmail
+          ? { email: login.email }
+          : { verifiedPhone: login.phone, phone: login.phone }),
+        lastLoginAt: new Date(),
+      })
       .onConflictDoUpdate({
-        target: customers.email,
+        target: byEmail ? customers.email : customers.verifiedPhone,
         set: { lastLoginAt: sql`now()` },
       })
       .returning();

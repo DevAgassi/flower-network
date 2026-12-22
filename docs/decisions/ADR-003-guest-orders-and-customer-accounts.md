@@ -25,4 +25,4 @@ A customer either must register to order, or can order as a guest. Forced regist
 
 ## Consequences
 
-Customers are not a staff role: they have their own sign-in flow and tables. Details: [Customers](../modules/customers/README.md).
+Customers are not a staff role: they have their own sign-in flow and tables. Details: [Customers](../modules/customers/README.md). The later step of point 3 is [ADR-16](ADR-016-phone-sign-in.md).

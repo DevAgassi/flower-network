@@ -274,7 +274,8 @@ export function courierWindows(
 /** A seeded storefront customer. */
 export interface SeedCustomer {
   id: string;
-  email: string;
+  /** Null for an account that signs in by phone (IAM-05). */
+  email: string | null;
   name: string | null;
   phone: string | null;
 }
@@ -328,7 +329,7 @@ export function planBuyer(
     buyer.contact = {
       name: customer.name ?? staffName(random),
       phone: customer.phone ?? planPhone(random),
-      email: customer.email,
+      ...(customer.email !== null && { email: customer.email }),
     };
   } else {
     buyer.contact = { name: staffName(random), phone: planPhone(random) };
@@ -501,7 +502,8 @@ export async function createOnlineState(
       phone: customers.phone,
     })
     .from(customers)
-    .orderBy(asc(customers.email));
+    // The phone orders the accounts without an email, so a run is repeatable.
+    .orderBy(asc(customers.email), asc(customers.verifiedPhone));
   const locales = services.contentLocales.locales;
   const uk = exactLocale('uk', locales);
   const en = exactLocale('en', locales);

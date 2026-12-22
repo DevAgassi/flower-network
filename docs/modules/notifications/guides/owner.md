@@ -36,6 +36,9 @@ If the screen says the message is on its way and the phone stays silent, open yo
 - An order paid in the store without an email gets no message when it is placed: anyone can type any number. The first message comes when your staff mark it ready or hand it to the courier. An order paid online gets its confirmation at once.
 - From 21:00 to 08:00 only urgent messages go out: payment received, on its way, delivered. The others wait until 08:00.
 - Fiscal receipts go by email only.
+- When messages to phones are on, customers can sign in to their account by phone: they get a message with a link, at any hour. Each one costs you a message. One number gets at most 5 in 24 hours, and the whole site sends a limited number per hour (200, a setting of the server).
+
+If you register your Viber texts with TurboSMS as templates, register the sign-in text too, in every language of the site. Otherwise TurboSMS refuses it, and customers cannot sign in by phone.
 
 ## Check order emails
 

@@ -10,7 +10,7 @@ The end of a feature runs on the largest context of the session, so every step h
 ## 1. Before the report
 
 0. Smoke (UI features): **the main starts the servers** the flows need, waits until they answer, then launches `smoke-tester` with the flows and, for non-default ports, the origins (`SMOKE_API_URL`, `SMOKE_ADMIN_URL`, `SMOKE_WEB_URL`). The agent never starts or stops servers. Afterwards the main stops every server it started (by PID) and checks the ports are free.
-1. `check-runner` (background) with **all** checks, including the full API e2e and `pnpm rules:check`. Not while a smoke test writes data.
+1. After the smoke, the review **and the fixes of its findings**: `check-runner` (background) with **all** checks, including the full API e2e and `pnpm rules:check`. The full e2e runs **once**, on the final code; before that run only the affected e2e files. A code change after it means running it again; a change of docs only does not. When the code is still the same at the push, do not repeat it. Not while a smoke test writes data.
 2. In parallel, `docs-writer` with the decisions and journal facts — after the last code fix, so it documents what the code does, not what is planned.
 3. Every reviewer finding is fixed, or has an issue/ROADMAP row (owner OK for `gh roadmap sync`). No "known gaps" in the report.
 4. Report to the owner in Ukrainian: what was built, decisions, checks with counts, smoke result, cost so far (`node scripts/agents/session-metrics.mjs --feature <ID>`), open questions. Then **stop** until the owner says to commit and push.

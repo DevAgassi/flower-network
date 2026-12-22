@@ -31,6 +31,7 @@ import {
   type SeenCart,
 } from '../cart/cart.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
+import type { AuthenticatedCustomer } from '../customers/authenticated-customer.js';
 import { CustomersService } from '../customers/customers.service.js';
 import { likePattern } from '../database/like-pattern.js';
 import { phoneContains } from '../database/phone-search.js';
@@ -70,7 +71,9 @@ import {
   type PromotionCheck,
   Promotions,
 } from '../pricing/promotions.service.js';
+import { toMobileNumber } from '../notifications/phone-number.js';
 import { MoneySourceRegistry } from '../settings/money-source.registry.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { OnlinePaymentGate } from './online-payment-gate.js';
 import {
   type OrderAdjustmentRow,
@@ -193,18 +196,30 @@ export function randomOrderNumber(): string {
 
 /**
  * The orders of a customer: the ones placed while signed in and the guest
- * orders (no customer) with the customer's verified email as the contact.
+ * orders (no customer) with the customer's verified email as the contact, or
+ * with the verified phone when the order has no email. An order with an email
+ * belongs to its mailbox: that is where its messages go, and a mistyped phone
+ * must not show it to a stranger. The phone of the profile is not verified
+ * and never used here.
  * Shared by `/orders/mine` and the staff filter `customerId`, so both give
  * the same set.
  */
-function customerOrdersCondition(customer: { id: string; email: string }): SQL {
-  return or(
-    eq(orders.customerId, customer.id),
-    and(
-      isNull(orders.customerId),
-      sql`lower(${orders.contactEmail}) = ${customer.email.toLowerCase()}`,
-    ),
-  )!;
+function customerOrdersCondition(customer: AuthenticatedCustomer): SQL {
+  const { id, email, verifiedPhone } = customer;
+  const contact = or(
+    email !== null
+      ? sql`lower(${orders.contactEmail}) = ${email.toLowerCase()}`
+      : undefined,
+    verifiedPhone !== null
+      ? and(
+          isNull(orders.contactEmail),
+          eq(orders.contactMobile, verifiedPhone),
+        )
+      : undefined,
+  );
+  const own = eq(orders.customerId, id);
+  // Without this check a missing contact would match every guest order.
+  return contact ? or(own, and(isNull(orders.customerId), contact))! : own;
 }
 
 /**
@@ -233,6 +248,7 @@ export class OrdersService implements OnModuleInit {
     private readonly config: AppConfigService,
     private readonly locations: LocationsService,
     private readonly customers: CustomersService,
+    private readonly settings: SettingsService,
   ) {}
 
   onModuleInit(): void {
@@ -380,6 +396,10 @@ export class OrdersService implements OnModuleInit {
       const placedAt = new Date();
       const order = await this.insertOrder(tx, {
         ...rows.order,
+        contactMobile: toMobileNumber(
+          contact.phone,
+          (await this.settings.read(tx)).country,
+        ),
         token,
         channel: 'online',
         locationId: checkout.locationId,
@@ -919,12 +939,11 @@ export class OrdersService implements OnModuleInit {
   }
 
   /**
-   * The customer's orders, newest first: the ones placed while signed in
-   * and the guest orders (no customer) with the customer's verified email as
-   * the contact. Never another customer's order.
+   * The customer's orders, newest first (`customerOrdersCondition`). Never
+   * another customer's order.
    */
   async listForCustomer(
-    customer: { id: string; email: string },
+    customer: AuthenticatedCustomer,
     query: { limit: number; cursor?: string },
   ): Promise<{
     items: (OrderRow & { method: ShipmentMethod })[];
@@ -969,7 +988,7 @@ export class OrdersService implements OnModuleInit {
       q?: string;
       /** Only orders that still owe the customer money (PAY-03). */
       refundDue?: boolean;
-      /** Orders of this customer account: its own and guest ones by email. */
+      /** Orders of this account: its own and guest ones by email or phone. */
       customerId?: string;
     },
   ): Promise<{ items: OrderRow[]; nextCursor: string | null }> {

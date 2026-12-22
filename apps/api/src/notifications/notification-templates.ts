@@ -224,6 +224,8 @@ export const notificationTemplates = {
   },
   'customer.sign_in_link': {
     id: 'customer.sign_in_link',
+    // Only behind the captcha and the limits of the phone sign-in (IAM-05).
+    phone: 'anytime',
     variables: signInLinkVariables,
     action: 'url',
   },

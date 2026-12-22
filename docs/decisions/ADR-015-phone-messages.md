@@ -28,6 +28,6 @@ audience: [developer]
 
 - An order paid in the store and placed without an email gets its first message when it is ready or on its way; the confirmation is on the screen only.
 - The owner needs a TurboSMS contract and registered sender names. Transactional Viber texts must match templates registered with TurboSMS.
-- Phone sign-in ([ADR-3](ADR-003-guest-orders-and-customer-accounts.md)) can be built on the same channels.
+- Phone sign-in ([ADR-3](ADR-003-guest-orders-and-customer-accounts.md)) can be built on the same channels: [ADR-16](ADR-016-phone-sign-in.md).
 
 Details: [Notifications](../modules/notifications/README.md#phone).

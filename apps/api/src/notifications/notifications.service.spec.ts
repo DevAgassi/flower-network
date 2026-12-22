@@ -110,15 +110,31 @@ describe('Notifications.enqueue channel choice', () => {
 
   it('does not send a template without a short text to a phone', async () => {
     const { service, tx, rows } = setup(['sms', 'email']);
-    const signIn: EnqueueInput<'customer.sign_in_link'> = {
-      template: 'customer.sign_in_link',
+    const receipt: EnqueueInput<'order.fiscal_receipt'> = {
+      template: 'order.fiscal_receipt',
       to: { email, phone },
       locale: 'en',
-      variables: { url: 'https://shop.example.com/x', minutes: 15 },
+      variables: {
+        number: 'R123456789',
+        name: 'Olena',
+        orderUrl: 'https://shop.example.com/x',
+        fiscalNumber: 'TEST-1',
+        registeredAt: '2026-12-22T10:00:00Z',
+        total: '12000',
+        currency: 'UAH',
+        lines: [{ name: 'Rose', quantity: 1, amount: '12000' }],
+        timeZone: 'Europe/Kyiv',
+      },
     };
-    await service.enqueue(tx, signIn);
+    await service.enqueue(tx, receipt);
     expect(rows.map((row) => row.channel)).toEqual(['email']);
-    expect(await service.enqueue(tx, { ...signIn, to: { phone } })).toBeNull();
+    expect(await service.enqueue(tx, { ...receipt, to: { phone } })).toBeNull();
+  });
+
+  it('knows which addresses the enabled channels reach', () => {
+    const { service } = setup(['viber']);
+    expect(service.reaches('phone')).toBe(true);
+    expect(service.reaches('email')).toBe(false);
   });
 
   it('reads the network country on the transaction, and only for a phone', async () => {

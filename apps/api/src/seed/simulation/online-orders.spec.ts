@@ -190,6 +190,8 @@ describe('planBuyer', () => {
       phone: '+380 50 000 00 00',
     },
     { id: 'c2', email: 'customer.2@seed.flower.test', name: null, phone: null },
+    // Signs in by phone.
+    { id: 'c3', email: null, name: 'Andrii', phone: '+380 50 000 01 00' },
   ];
   const locales = { uk: 'uk', en: 'en' };
 
@@ -201,7 +203,7 @@ describe('planBuyer', () => {
       if (buyer.customerId) {
         linked++;
         const customer = customers.find((c) => c.id === buyer.customerId)!;
-        expect(buyer.contact.email).toBe(customer.email);
+        expect(buyer.contact.email).toBe(customer.email ?? undefined);
         // A customer without a profile still gets a name and a phone.
         expect(buyer.contact.name.length).toBeGreaterThan(0);
         expect(buyer.contact.phone.length).toBeGreaterThan(4);

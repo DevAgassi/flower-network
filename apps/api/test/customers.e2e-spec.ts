@@ -1,5 +1,5 @@
 // Uses the real PostgreSQL and Redis: run `pnpm infra:up` and `pnpm db:migrate`.
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { desc, eq, inArray, like } from 'drizzle-orm';
@@ -21,6 +21,7 @@ import {
 } from '../src/customers/customer-auth-limiter.js';
 import { CustomerSessionStore } from '../src/customers/customer-session.store.js';
 import { customers } from '../src/customers/customers.schema.js';
+import { CustomersService } from '../src/customers/customers.service.js';
 import { DATABASE, type Database } from '../src/database/database.module.js';
 import {
   shipments,
@@ -127,6 +128,7 @@ describe('Customer accounts (e2e)', () => {
     variantId: string,
     contactEmail: string | undefined,
     customerToken?: string,
+    phone = '+380 44 000 00 00',
   ) => {
     const cart = await http().post('/cart').send({ locationId: SHOP });
     const cartToken = cart.body.token as string;
@@ -142,7 +144,7 @@ describe('Customer accounts (e2e)', () => {
       withPayment({
         contact: {
           name: 'Olena Test',
-          phone: '+380 44 000 00 00',
+          phone,
           ...(contactEmail ? { email: contactEmail } : {}),
         },
         shipment: { method: 'pickup' },
@@ -308,6 +310,7 @@ describe('Customer accounts (e2e)', () => {
       expect(body.customer).toEqual({
         id: expect.any(String),
         email,
+        verifiedPhone: null,
         name: null,
         phone: null,
         locale: null,
@@ -639,6 +642,72 @@ describe('Customer accounts (e2e)', () => {
       ).toEqual([earlyGuest.number]);
       expect(second.body.nextCursor).toBeNull();
       await asCustomer(a.token).get('/orders/mine?limit=0').expect(400);
+    });
+  });
+
+  describe('orders of an account that signs in by phone (IAM-05)', () => {
+    /** An account with a session; `email` as in a link sent by email. */
+    const signedIn = async (login: { email: string } | { phone: string }) => {
+      const { id } = await app.get(CustomersService).signIn(login);
+      customerIds.add(id);
+      const { token } = await app.get(CustomerSessionStore).create(id);
+      return { id, token };
+    };
+    const numbersOf = async (token: string) => {
+      const { body } = await asCustomer(token).get('/orders/mine').expect(200);
+      return body.items.map((o: { number: string }) => o.number) as string[];
+    };
+
+    it('lists guest orders with the verified phone, never by the phone of the profile', async () => {
+      const variantId = await newVariant();
+      const digits = String(randomInt(0, 10_000_000)).padStart(7, '0');
+      const phone = `+38067${digits}`;
+
+      const typed = await placeOrder(
+        variantId,
+        undefined,
+        undefined,
+        `067 ${digits.slice(0, 3)}-${digits.slice(3)}`,
+      );
+      const other = await placeOrder(variantId, undefined);
+      // The buyer left an email: the order is theirs, not of the phone, which
+      // may be mistyped. The owner of the number must not see it below.
+      const mailbox = newEmail();
+      const withEmail = await placeOrder(variantId, mailbox, undefined, phone);
+      const buyer = await signedIn({ email: mailbox });
+      expect(await numbersOf(buyer.token)).toEqual([withEmail.number]);
+      const owner = await signedIn({ phone });
+      const stranger = await signedIn({ email: newEmail() });
+      try {
+        // Placed by another account for this number: stays with that account.
+        const strangers = await placeOrder(
+          variantId,
+          undefined,
+          stranger.token,
+          phone,
+        );
+        const own = await placeOrder(variantId, undefined, owner.token);
+        await asCustomer(stranger.token)
+          .patch('/customers/me', { phone })
+          .expect(200);
+
+        expect(await numbersOf(owner.token)).toEqual([
+          own.number,
+          typed.number,
+        ]);
+        expect(await numbersOf(stranger.token)).toEqual([strangers.number]);
+
+        // Staff see the same set.
+        const staff = await http()
+          .get(`/orders?customerId=${owner.id}`)
+          .set('Authorization', `Bearer ${ownerToken}`)
+          .expect(200);
+        const seen = staff.body.items.map((o: { number: string }) => o.number);
+        expect(seen).toEqual([own.number, typed.number]);
+        expect(seen).not.toContain(other.number);
+      } finally {
+        await db.delete(customers).where(eq(customers.id, owner.id));
+      }
     });
   });
 

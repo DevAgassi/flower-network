@@ -111,7 +111,7 @@ describe('Account cart (e2e)', () => {
   const newCustomer = async () => {
     const { id } = await app
       .get(CustomersService)
-      .signIn(`e2e-cart-${randomUUID()}@example.com`);
+      .signIn({ email: `e2e-cart-${randomUUID()}@example.com` });
     customerIds.push(id);
     const headers = await signIn(id);
     return { id, headers, cart: cartOf(headers) };

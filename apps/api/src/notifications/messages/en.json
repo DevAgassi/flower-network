@@ -13,7 +13,8 @@
     "sign_in_link": {
       "subject": "Sign in to Flower Network",
       "body": "Press the button to sign in to your Flower Network account.\n\nThe link works once and for {minutes} minutes. If you did not ask for it, ignore this message.",
-      "action": "Sign in"
+      "action": "Sign in",
+      "sms": "Sign in to Flower Network: {url} Do not share this link."
     }
   },
   "order": {

@@ -15,6 +15,7 @@ export const RATE_LIMIT_GROUPS = [
   'order-create',
   'payment-start',
   'link-send',
+  'phone-link',
   'login',
 ] as const;
 
@@ -50,6 +51,7 @@ export const DEFAULT_GROUP_LIMITS: Record<RateLimitGroup, GroupLimit> = {
   'order-create': { limit: 20, windowSeconds: 10 * 60 },
   'payment-start': { limit: 20, windowSeconds: 10 * 60 },
   'link-send': { limit: 20, windowSeconds: 15 * 60 },
+  'phone-link': { limit: 20, windowSeconds: 60 * 60 },
   login: { limit: 60, windowSeconds: 15 * 60 },
 };
 

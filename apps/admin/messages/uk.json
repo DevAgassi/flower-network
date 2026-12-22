@@ -950,6 +950,7 @@
       "lastSignIn": "Останній вхід"
     },
     "detail": {
+      "verifiedPhone": "Вхід за телефоном",
       "language": "Мова",
       "orders": "Замовлення",
       "ordersEmpty": "У цього клієнта ще немає замовлень.",

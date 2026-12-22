@@ -191,7 +191,7 @@ export class OrdersController {
   @ApiOperation({
     summary: "The signed-in customer's orders, newest first",
     description:
-      "Cursor page. The orders placed while signed in, and guest orders placed earlier with the customer's (verified) email as the contact. Each carries its token, which opens the status page.",
+      "Cursor page. The orders placed while signed in, and guest orders placed earlier with the customer's verified email, or without an email and with the verified phone. Each carries its token, which opens the status page.",
   })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -297,7 +297,7 @@ export class OrdersController {
     type: String,
     format: 'uuid',
     description:
-      'Only orders of this customer account: placed while signed in, and guest orders with its email',
+      'Only orders of this customer account: placed while signed in, and guest orders with its verified email, or without an email and with its verified phone',
   })
   async list(
     @CurrentUser() user: AuthenticatedUser,

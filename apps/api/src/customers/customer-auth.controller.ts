@@ -1,4 +1,5 @@
 import {
+  applyDecorators,
   Body,
   Controller,
   Get,
@@ -15,12 +16,14 @@ import { apiErrorSchema } from '../openapi/errors.contract.js';
 import { CustomerAuthService } from './customer-auth.service.js';
 import { CustomerAuth } from './customer.guard.js';
 import {
-  type CaptchaWidgetDto,
-  captchaWidgetSchema,
   customerSessionSchema,
   type CustomerSessionDto,
   type RequestLinkBody,
   requestLinkSchema,
+  type RequestPhoneLinkBody,
+  requestPhoneLinkSchema,
+  type SignInOptionsDto,
+  signInOptionsSchema,
   type VerifyLinkBody,
   verifyLinkSchema,
 } from './customers.contract.js';
@@ -30,7 +33,25 @@ import { RateLimit } from '../rate-limit/rate-limit.decorators.js';
 const error = (status: HttpStatus, description?: string) =>
   ({ status, description, standardSchema: apiErrorSchema }) as const;
 
-/** Passwordless sign-in of storefront customers (IAM-03). */
+/** Answers shared by both link requests. */
+const LinkRequestErrors = () =>
+  applyDecorators(
+    ApiResponse({ status: HttpStatus.ACCEPTED, description: 'Link queued' }),
+    ApiResponse(
+      error(
+        HttpStatus.FORBIDDEN,
+        'The captcha is on and `captchaToken` is missing, wrong, expired or already used',
+      ),
+    ),
+    ApiResponse(
+      error(
+        HttpStatus.CONFLICT,
+        'This way to sign in is off (`GET /customer-auth/options`)',
+      ),
+    ),
+  );
+
+/** Passwordless sign-in of storefront customers (IAM-03, IAM-05). */
 @ApiTags('customer-auth')
 @Controller('customer-auth')
 export class CustomerAuthController {
@@ -39,17 +60,17 @@ export class CustomerAuthController {
     private readonly captcha: Captcha,
   ) {}
 
-  @Get('captcha')
+  @Get('options')
   @RateLimit(['read'])
   @Public()
   @ApiOperation({
-    summary: 'The captcha the sign-in form has to show',
+    summary: 'What the sign-in form has to offer: the methods and the captcha',
     description:
-      'Public. With a provider other than `none`, `POST /customer-auth/link` needs a `captchaToken` from its widget.',
+      'Public. With a captcha provider other than `none`, both link requests need a `captchaToken` from its widget.',
   })
-  @ApiResponse({ status: HttpStatus.OK, standardSchema: captchaWidgetSchema })
-  captchaWidget(): CaptchaWidgetDto {
-    return this.captcha.widget();
+  @ApiResponse({ status: HttpStatus.OK, standardSchema: signInOptionsSchema })
+  options(): SignInOptionsDto {
+    return { methods: this.auth.methods(), captcha: this.captcha.widget() };
   }
 
   @Post('link')
@@ -61,18 +82,37 @@ export class CustomerAuthController {
     description:
       'Public. Emails a link valid for 15 minutes and for one use; earlier links stay valid. The answer is the same whether the account exists.',
   })
-  @ApiResponse({ status: HttpStatus.ACCEPTED, description: 'Link queued' })
+  @LinkRequestErrors()
   @ApiResponse(error(HttpStatus.BAD_REQUEST))
-  @ApiResponse(
-    error(
-      HttpStatus.FORBIDDEN,
-      'The captcha is on and `captchaToken` is missing, wrong, expired or already used',
-    ),
-  )
   async requestLink(
     @Body({ schema: requestLinkSchema }) body: RequestLinkBody,
   ): Promise<void> {
     await this.auth.requestLink(body);
+  }
+
+  @Post('phone-link')
+  @RateLimit(
+    ['phone-link'],
+    'Also at most 5 links per number in 24 hours, and an hourly limit of the whole network.',
+  )
+  @Public()
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary: 'Send a one-time sign-in link to a phone by SMS or Viber',
+    description:
+      "Public. The number must be a mobile one of the network's country. The link works once and for at least 15 minutes; earlier links stay valid. The answer is the same whether the account exists.",
+  })
+  @LinkRequestErrors()
+  @ApiResponse(
+    error(
+      HttpStatus.BAD_REQUEST,
+      "Invalid body, or not a mobile number of the network's country",
+    ),
+  )
+  async requestPhoneLink(
+    @Body({ schema: requestPhoneLinkSchema }) body: RequestPhoneLinkBody,
+  ): Promise<void> {
+    await this.auth.requestPhoneLink(body);
   }
 
   @Post('verify')

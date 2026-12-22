@@ -86,7 +86,7 @@ describe('Staff read of customers (e2e)', () => {
     emails.add(values.email);
     const [row] = await db.insert(customers).values(values).returning();
     customerIds.add(row!.id);
-    return { id: row!.id, email: row!.email };
+    return { id: row!.id, email: values.email };
   };
 
   const createStaff = async (
@@ -313,6 +313,7 @@ describe('Staff read of customers (e2e)', () => {
       expect(record).toMatchObject({
         id: anna.id,
         email: anna.email,
+        verifiedPhone: null,
         name: 'Anna Alpha',
         phone: '+380 50 123 45 67',
         locale: null,

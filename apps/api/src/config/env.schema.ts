@@ -367,6 +367,11 @@ export const envSchema = z
     TURBOSMS_VIBER_SENDER: optional(z.string().min(1).max(25)),
     // 'true' after the Viber templates are registered with TurboSMS.
     TURBOSMS_VIBER_TRANSACTIONAL: optional(z.enum(['true', 'false'])),
+    // Sign-in links to phones of the whole network per hour (IAM-05): the
+    // fuse of the SMS budget.
+    PHONE_LINKS_PER_HOUR: optional(
+      z.coerce.number().int().min(1).max(100_000),
+    ).transform((v) => v ?? 200),
     // Captcha of the customer sign-in (IAM-04). Default 'none' outside
     // production; required in production, also when it is 'none', so a missing
     // captcha is a decision. Turnstile's test keys are refused in production.
