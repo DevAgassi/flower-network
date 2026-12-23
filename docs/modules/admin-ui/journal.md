@@ -9,6 +9,22 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### Switching the language could destroy unsent text
+
+- **When:** 2026-12-23 · ADM-05 (#114), found in review
+- **Symptom:** in the documentation editor, with GitHub down, a switch of the language would have replaced the editor by the error page. The typed text would be gone, and the question "Leave without sending?" would not appear, because nothing navigates.
+- **Cause:** the switcher calls `router.invalidate()`, which runs the loaders of the open route again, also with `staleTime: Infinity`. A loader that fails replaces the component.
+- **Fix:** [`docs/edit.$.tsx`](../../../apps/admin/src/routes/_app/_authed/docs/edit.$.tsx) has no loader; the draft comes from `useQuery`, which nothing invalidates.
+- **Lesson:** a page that holds long unsent text must not depend on a loader that calls an outside service.
+
+### A save hung after the session had expired
+
+- **When:** 2026-12-23 · ADM-05 (#114), found in review
+- **Symptom:** the session expires, the user presses **Send for review**, then **Back** in "Leave without sending?". The button would stay on "Sending…" and the text read-only for good.
+- **Cause:** `useServerFn` follows a redirect to `/login` with `router.navigate`. `useBlocker` stops that navigation, and the promise of a stopped navigation does not settle.
+- **Fix:** [`doc-editor.tsx`](../../../apps/admin/src/components/doc-editor.tsx) calls its server functions directly, recognises the redirect with `isRedirect` and offers to sign in in a new tab.
+- **Lesson:** do not combine `useServerFn` with `useBlocker` on the same page; handle the redirect in the form.
+
 ### "No QueryClient set" from the Query devtools panel
 
 - **When:** 2026-11-30 · found during CRT-01 (#54)

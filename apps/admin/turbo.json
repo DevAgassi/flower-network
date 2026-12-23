@@ -6,7 +6,11 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/**"]
     },
     "test": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs/**",
+        "$TURBO_ROOT$/.prettierrc"
+      ]
     }
   }
 }

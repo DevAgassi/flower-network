@@ -3,6 +3,7 @@ import { Link, createFileRoute, notFound } from '@tanstack/react-router';
 import { useTranslations } from 'use-intl';
 import { DocMarkdown } from '#/components/markdown';
 import { Badge } from '#/components/ui/badge';
+import { Button } from '#/components/ui/button';
 import { useDocLabels } from '#/docs/labels';
 import { docsIndexQuery } from '#/docs/query';
 import { getDoc } from '#/server/docs.functions';
@@ -26,6 +27,7 @@ export const Route = createFileRoute('/_app/_authed/docs/$')({
 function DocPage() {
   const { doc, readable } = Route.useLoaderData();
   const t = useTranslations('docs');
+  const common = useTranslations('common');
   const labels = useDocLabels();
   const readableSet = useMemo(() => new Set(readable), [readable]);
 
@@ -41,6 +43,13 @@ function DocPage() {
         <span aria-hidden>/</span>
         <span>{labels.module(doc.module)}</span>
         <Badge variant="outline">{labels.kind(doc.kind)}</Badge>
+        {doc.canEdit && (
+          <Button asChild variant="outline" size="sm" className="ml-auto">
+            <Link to="/docs/edit/$" params={{ _splat: doc.path }}>
+              {common('edit')}
+            </Link>
+          </Button>
+        )}
       </nav>
       <DocMarkdown body={doc.body} path={doc.path} readable={readableSet} />
     </article>

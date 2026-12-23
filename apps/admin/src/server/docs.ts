@@ -1,4 +1,4 @@
-import { type Library, createLibrary } from '#/docs/library';
+import { type Library, createLibrary, docPathOf } from '#/docs/library';
 
 // Server only: import from server function handlers, never from components.
 
@@ -16,4 +16,14 @@ let library: Library | undefined;
 export function getLibrary(): Library {
   library ??= createLibrary(files);
   return library;
+}
+
+/** The bundled files as `docs/<path>.md` -> whole text, for the fake repository of the editor. */
+export function bundledFiles(): [string, string][] {
+  return Object.entries(files).flatMap(([file, raw]): [string, string][] => {
+    const path = docPathOf(file);
+    return path === null
+      ? []
+      : [[`docs/${path}.md`, raw.replace(/\r\n/g, '\n')]];
+  });
 }

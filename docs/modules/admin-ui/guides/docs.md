@@ -44,5 +44,5 @@ A florist ships 20 roses to another shop, and the receiving shop counts 18. She 
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | "Page not found" after opening a saved link     | The document was moved or renamed, or it is not meant for your role. Open **Documentation** and search for it. |
 | "Could not load the documentation."             | Press **Try again**. If it repeats, tell the owner.                                                            |
-| The guide does not match what you see on screen | Tell the owner which screen and which step: guides are updated together with the screens.                      |
+| The guide does not match what you see on screen | Tell an administrator which screen and which step: they can [correct the guide](edit-docs.md).                 |
 | The page is in English                          | Documents are written in English. Use your browser's "Translate this page" to read it in your language.        |

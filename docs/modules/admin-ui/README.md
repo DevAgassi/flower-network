@@ -7,19 +7,20 @@ audience: [developer]
 
 # Admin UI
 
-The staff-facing screens of the network, served by the separate app `apps/admin` ([ADR-14](../../decisions/ADR-014-admin-app.md)): sign-in, the layout with navigation that shows each role only what it may use, staff management, and the catalog (products, variants, options, category trees) locations, stock and procurement (suppliers, goods receipts) screens, the stock transfers, counts, write-offs and bouquet assembly, and promotions with coupon codes screens, and the documentation section (`docs/` filtered by role, with a Help button on every screen). Later features (POS) add screens inside the same frame.
+The staff-facing screens of the network, served by the separate app `apps/admin` ([ADR-14](../../decisions/ADR-014-admin-app.md)): sign-in, the layout with navigation that shows each role only what it may use, staff management, and the catalog (products, variants, options, category trees) locations, stock and procurement (suppliers, goods receipts) screens, the stock transfers, counts, write-offs and bouquet assembly, and promotions with coupon codes screens, and the documentation section (`docs/` filtered by role, with a Help button on every screen and an editor that opens pull requests). Later features (POS) add screens inside the same frame.
 
-Roadmap: ADM-01 ([#48](https://github.com/DevAgassi/flower-network/issues/48)), ADM-02 ([#49](https://github.com/DevAgassi/flower-network/issues/49)), ADM-03 ([#50](https://github.com/DevAgassi/flower-network/issues/50)), ADM-06 ([#140](https://github.com/DevAgassi/flower-network/issues/140)), ADM-07 ([#141](https://github.com/DevAgassi/flower-network/issues/141)), ADM-04 ([#95](https://github.com/DevAgassi/flower-network/issues/95)) in [ROADMAP.md](../../../ROADMAP.md) · Decision: [ADR-14](../../decisions/ADR-014-admin-app.md)
+Roadmap: ADM-01 ([#48](https://github.com/DevAgassi/flower-network/issues/48)), ADM-02 ([#49](https://github.com/DevAgassi/flower-network/issues/49)), ADM-03 ([#50](https://github.com/DevAgassi/flower-network/issues/50)), ADM-06 ([#140](https://github.com/DevAgassi/flower-network/issues/140)), ADM-07 ([#141](https://github.com/DevAgassi/flower-network/issues/141)), ADM-04 ([#95](https://github.com/DevAgassi/flower-network/issues/95)), ADM-05 ([#114](https://github.com/DevAgassi/flower-network/issues/114)) in [ROADMAP.md](../../../ROADMAP.md) · Decisions: [ADR-14](../../decisions/ADR-014-admin-app.md), [ADR-18](../../decisions/ADR-018-docs-editing.md)
 
 ## Pieces
 
-| Piece                            | Code                                                                                                                     | Reference                                                    |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| App, session, routes, navigation | [`apps/admin/src/`](../../../apps/admin/src/)                                                                            | [Admin](../../apps/admin.md)                                 |
-| Server functions                 | [`server/`](../../../apps/admin/src/server/)                                                                             | [Admin](../../apps/admin.md#session)                         |
-| Client IP for login limits       | [`trust-proxy.ts`](../../../apps/api/src/http/trust-proxy.ts)                                                            | [Sign-in and sessions](../identity/sessions.md#login-limits) |
-| UI catalogs                      | [`messages/`](../../../apps/admin/messages/)                                                                             | [Localization](../platform/localization.md)                  |
-| Documentation section            | [`docs/`](../../../apps/admin/src/docs/), [`server/docs.functions.ts`](../../../apps/admin/src/server/docs.functions.ts) | [Admin](../../apps/admin.md#documentation-section)           |
+| Piece                            | Code                                                                                                                                          | Reference                                                    |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| App, session, routes, navigation | [`apps/admin/src/`](../../../apps/admin/src/)                                                                                                 | [Admin](../../apps/admin.md)                                 |
+| Server functions                 | [`server/`](../../../apps/admin/src/server/)                                                                                                  | [Admin](../../apps/admin.md#session)                         |
+| Client IP for login limits       | [`trust-proxy.ts`](../../../apps/api/src/http/trust-proxy.ts)                                                                                 | [Sign-in and sessions](../identity/sessions.md#login-limits) |
+| UI catalogs                      | [`messages/`](../../../apps/admin/messages/)                                                                                                  | [Localization](../platform/localization.md)                  |
+| Documentation section            | [`docs/`](../../../apps/admin/src/docs/), [`server/docs.functions.ts`](../../../apps/admin/src/server/docs.functions.ts)                      | [Admin](../../apps/admin.md#documentation-section)           |
+| Editing documents                | [`server/docs-editing/`](../../../apps/admin/src/server/docs-editing/), [`doc-editor.tsx`](../../../apps/admin/src/components/doc-editor.tsx) | [Admin](../../apps/admin.md#editing-documents)               |
 
 ## How it fits together
 
@@ -46,6 +47,7 @@ sequenceDiagram
 
 - [Sign in and out](guides/sign-in.md): all staff roles.
 - [Read the documentation](guides/docs.md): all staff roles.
+- [Correct a document](guides/edit-docs.md): owner and admin.
 - [Manage staff](guides/staff.md): owner and admin.
 - [Manage products](../catalog/guides/products.md): owner and admin.
 - [Manage categories](../catalog/guides/categories.md): owner and admin.

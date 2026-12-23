@@ -59,4 +59,48 @@ describe('envSchema', () => {
   it('requires API_URL in production', () => {
     expect(issuePaths({ NODE_ENV: 'production' })).toContain('API_URL');
   });
+
+  describe('DOCS_EDITING', () => {
+    const production = {
+      NODE_ENV: 'production',
+      API_URL: 'https://api.example.com',
+    };
+    const github = {
+      DOCS_EDITING: 'github',
+      DOCS_GITHUB_TOKEN: 'github_pat_1',
+      DOCS_GITHUB_REPOSITORY: 'acme/shop',
+    };
+
+    it('is off by default, also in production', () => {
+      expect(envSchema.parse({}).DOCS_EDITING).toBe('none');
+      expect(envSchema.parse(production).DOCS_EDITING).toBe('none');
+    });
+
+    it('refuses the fake in production only', () => {
+      expect(issuePaths({ DOCS_EDITING: 'fake' })).toEqual([]);
+      expect(issuePaths({ ...production, DOCS_EDITING: 'fake' })).toEqual([
+        'DOCS_EDITING',
+      ]);
+    });
+
+    it('requires the token and the repository with github', () => {
+      expect(issuePaths({ DOCS_EDITING: 'github' })).toEqual([
+        'DOCS_GITHUB_TOKEN',
+        'DOCS_GITHUB_REPOSITORY',
+      ]);
+      expect(envSchema.parse({ ...production, ...github })).toMatchObject({
+        ...github,
+        DOCS_GITHUB_BRANCH: 'main',
+      });
+    });
+
+    it.each(['shop', 'https://github.com/acme/shop', 'acme/shop/pulls'])(
+      'rejects %s as a repository',
+      (DOCS_GITHUB_REPOSITORY) => {
+        expect(issuePaths({ ...github, DOCS_GITHUB_REPOSITORY })).toEqual([
+          'DOCS_GITHUB_REPOSITORY',
+        ]);
+      },
+    );
+  });
 });

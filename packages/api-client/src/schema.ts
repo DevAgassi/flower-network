@@ -2654,7 +2654,7 @@ export interface components {
          */
         StaffRole: "owner" | "admin" | "florist" | "courier";
         /** @enum {string} */
-        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "orders:fulfil" | "orders:cancel" | "orders:return" | "pos:sell" | "pos:shifts" | "fiscal:read" | "analytics:read" | "customers:read" | "payments:refund" | "settings:manage" | "promotions:manage";
+        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "orders:fulfil" | "orders:cancel" | "orders:return" | "pos:sell" | "pos:shifts" | "fiscal:read" | "analytics:read" | "customers:read" | "payments:refund" | "settings:manage" | "promotions:manage" | "docs:edit";
         ApiError: {
             /** @example 401 */
             statusCode: number;

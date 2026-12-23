@@ -86,6 +86,7 @@ import { Route as AppAuthedTaxonomiesIdRouteImport } from './routes/_app/_authed
 import { Route as AppAuthedWriteOffsIndexRouteImport } from './routes/_app/_authed/write-offs/index'
 import { Route as AppAuthedWriteOffsIdRouteImport } from './routes/_app/_authed/write-offs/$id'
 import { Route as AppAuthedWriteOffsNewRouteImport } from './routes/_app/_authed/write-offs/new'
+import { Route as AppAuthedDocsEditSplatRouteImport } from './routes/_app/_authed/docs/edit.$'
 import { Route as AppAuthedPosShiftsIndexRouteImport } from './routes/_app/_authed/pos/shifts/index'
 import { Route as AppAuthedPosShiftsIdRouteImport } from './routes/_app/_authed/pos/shifts/$id'
 
@@ -482,6 +483,11 @@ const AppAuthedWriteOffsNewRoute = AppAuthedWriteOffsNewRouteImport.update({
   path: '/new',
   getParentRoute: () => AppAuthedWriteOffsRoute,
 } as any)
+const AppAuthedDocsEditSplatRoute = AppAuthedDocsEditSplatRouteImport.update({
+  id: '/edit/$',
+  path: '/edit/$',
+  getParentRoute: () => AppAuthedDocsRoute,
+} as any)
 const AppAuthedPosShiftsIndexRoute = AppAuthedPosShiftsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -569,6 +575,7 @@ export interface FileRoutesByFullPath {
   '/suppliers/': typeof AppAuthedSuppliersIndexRoute
   '/taxonomies/': typeof AppAuthedTaxonomiesIndexRoute
   '/write-offs/': typeof AppAuthedWriteOffsIndexRoute
+  '/docs/edit/$': typeof AppAuthedDocsEditSplatRoute
   '/pos/shifts/$id': typeof AppAuthedPosShiftsIdRoute
   '/pos/shifts/': typeof AppAuthedPosShiftsIndexRoute
 }
@@ -628,6 +635,7 @@ export interface FileRoutesByTo {
   '/suppliers': typeof AppAuthedSuppliersIndexRoute
   '/taxonomies': typeof AppAuthedTaxonomiesIndexRoute
   '/write-offs': typeof AppAuthedWriteOffsIndexRoute
+  '/docs/edit/$': typeof AppAuthedDocsEditSplatRoute
   '/pos/shifts/$id': typeof AppAuthedPosShiftsIdRoute
   '/pos/shifts': typeof AppAuthedPosShiftsIndexRoute
 }
@@ -710,6 +718,7 @@ export interface FileRoutesById {
   '/_app/_authed/suppliers/': typeof AppAuthedSuppliersIndexRoute
   '/_app/_authed/taxonomies/': typeof AppAuthedTaxonomiesIndexRoute
   '/_app/_authed/write-offs/': typeof AppAuthedWriteOffsIndexRoute
+  '/_app/_authed/docs/edit/$': typeof AppAuthedDocsEditSplatRoute
   '/_app/_authed/pos/shifts/$id': typeof AppAuthedPosShiftsIdRoute
   '/_app/_authed/pos/shifts/': typeof AppAuthedPosShiftsIndexRoute
 }
@@ -791,6 +800,7 @@ export interface FileRouteTypes {
     | '/suppliers/'
     | '/taxonomies/'
     | '/write-offs/'
+    | '/docs/edit/$'
     | '/pos/shifts/$id'
     | '/pos/shifts/'
   fileRoutesByTo: FileRoutesByTo
@@ -850,6 +860,7 @@ export interface FileRouteTypes {
     | '/suppliers'
     | '/taxonomies'
     | '/write-offs'
+    | '/docs/edit/$'
     | '/pos/shifts/$id'
     | '/pos/shifts'
   id:
@@ -931,6 +942,7 @@ export interface FileRouteTypes {
     | '/_app/_authed/suppliers/'
     | '/_app/_authed/taxonomies/'
     | '/_app/_authed/write-offs/'
+    | '/_app/_authed/docs/edit/$'
     | '/_app/_authed/pos/shifts/$id'
     | '/_app/_authed/pos/shifts/'
   fileRoutesById: FileRoutesById
@@ -1481,6 +1493,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuthedWriteOffsNewRouteImport
       parentRoute: typeof AppAuthedWriteOffsRoute
     }
+    '/_app/_authed/docs/edit/$': {
+      id: '/_app/_authed/docs/edit/$'
+      path: '/edit/$'
+      fullPath: '/docs/edit/$'
+      preLoaderRoute: typeof AppAuthedDocsEditSplatRouteImport
+      parentRoute: typeof AppAuthedDocsRoute
+    }
     '/_app/_authed/pos/shifts/': {
       id: '/_app/_authed/pos/shifts/'
       path: '/'
@@ -1529,11 +1548,13 @@ const AppAuthedCustomersRouteWithChildren =
 interface AppAuthedDocsRouteChildren {
   AppAuthedDocsSplatRoute: typeof AppAuthedDocsSplatRoute
   AppAuthedDocsIndexRoute: typeof AppAuthedDocsIndexRoute
+  AppAuthedDocsEditSplatRoute: typeof AppAuthedDocsEditSplatRoute
 }
 
 const AppAuthedDocsRouteChildren: AppAuthedDocsRouteChildren = {
   AppAuthedDocsSplatRoute: AppAuthedDocsSplatRoute,
   AppAuthedDocsIndexRoute: AppAuthedDocsIndexRoute,
+  AppAuthedDocsEditSplatRoute: AppAuthedDocsEditSplatRoute,
 }
 
 const AppAuthedDocsRouteWithChildren = AppAuthedDocsRoute._addFileChildren(
