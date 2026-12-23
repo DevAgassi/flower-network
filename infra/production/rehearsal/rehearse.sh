@@ -108,6 +108,11 @@ fi
 [ ! -e "$SERVER" ] || die "$SERVER exists: run '$0 down' first"
 finish() {
   local code=$?
+  if [ "$code" != 0 ] && command -v ss >/dev/null; then
+    # A runner of GitHub once had port 443 in use; this shows by what.
+    echo "Sockets on ports 80 and 443:"
+    ss --tcp --all --numeric --processes '( sport = :80 or sport = :443 )' || true
+  fi
   if [ -n "${KEEP:-}" ]; then
     echo "The stack is still running: $PRODUCTION"
   else
