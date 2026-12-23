@@ -1809,6 +1809,61 @@
     "empty": "There are no documents for your role yet.",
     "loadFailed": "Could not load the documentation.",
     "breadcrumb": "Where you are",
+    "edit": {
+      "title": "Edit “{title}”",
+      "public": {
+        "title": "Everyone can read what you write here",
+        "description": "Your text and comment appear on GitHub as soon as you send them, before anyone reviews them. Do not write names, phone numbers, passwords, supplier terms or figures of the business."
+      },
+      "open": {
+        "title": "Changes to this document are waiting for a review",
+        "description": "Look at them first, so that you do not fix the same thing twice."
+      },
+      "proposal": "Proposal #{number}",
+      "body": "Text",
+      "bodyHint": "Markdown, in English. The name of the document in the list and who may read it cannot be changed here.",
+      "write": "Back to editing",
+      "preview": "Preview",
+      "comment": "What did you change and why? (optional)",
+      "commentHint": "The reviewer reads it next to your change.",
+      "submit": "Send for review",
+      "submitting": "Sending…",
+      "loadCurrent": "Load the current version",
+      "loading": "Loading the current text…",
+      "loadFailed": "Could not load the current text from GitHub. Try again in a few minutes. If it repeats, tell the owner.",
+      "signIn": "Sign in in a new tab",
+      "backToDocument": "Back to the document",
+      "saved": {
+        "open": {
+          "title": "Sent for review",
+          "description": "The document changes in the admin after the proposal is accepted and the system is updated."
+        },
+        "merged": {
+          "title": "This change has already been accepted",
+          "description": "You will see it in the admin after the next update of the system."
+        },
+        "closed": {
+          "title": "This change was declined before",
+          "description": "Exactly the same text was already proposed and closed. Open the proposal to see why."
+        }
+      },
+      "reload": {
+        "title": "Load the current version?",
+        "description": "The text you typed will be replaced. Copy what you want to keep first."
+      },
+      "leave": {
+        "title": "Leave without sending?",
+        "description": "The text you typed will be lost.",
+        "confirm": "Leave"
+      },
+      "errors": {
+        "notFound": "This document no longer exists, or you may not edit it any more. Copy your text before you leave.",
+        "changed": "Someone changed this document after you opened it. Copy your text, load the current version and make the change again.",
+        "unchanged": "There is nothing to send: the text is the same as the current version.",
+        "signedOut": "You are no longer signed in. Your text is still here: sign in in a new tab, come back and send it again.",
+        "unavailable": "Could not reach GitHub. Your text is still here: try again in a few minutes. If it repeats, tell the owner."
+      }
+    },
     "kinds": {
       "guide": "Guide",
       "overview": "Overview",

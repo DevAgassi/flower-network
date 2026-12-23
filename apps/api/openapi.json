@@ -16314,7 +16314,8 @@
           "customers:read",
           "payments:refund",
           "settings:manage",
-          "promotions:manage"
+          "promotions:manage",
+          "docs:edit"
         ]
       },
       "ApiError": {

@@ -34,8 +34,40 @@ export const envSchema = z
       }
     }),
     DEFAULT_LOCALE: optional(z.string()).transform((v) => v ?? 'en'),
+    // Editing documentation (ADM-05): off, in memory for development, or GitHub pull requests.
+    DOCS_EDITING: optional(z.enum(['none', 'fake', 'github'])).transform(
+      (v) => v ?? 'none',
+    ),
+    DOCS_GITHUB_TOKEN: optional(z.string().regex(/^[\x21-\x7e]+$/)),
+    DOCS_GITHUB_REPOSITORY: optional(
+      z
+        .string()
+        .regex(/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/, 'must be owner/name'),
+    ),
+    DOCS_GITHUB_BRANCH: optional(z.string()).transform((v) => v ?? 'main'),
   })
   .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production' && env.DOCS_EDITING === 'fake') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DOCS_EDITING'],
+        message: 'fake is not allowed in production',
+      });
+    }
+    if (env.DOCS_EDITING === 'github') {
+      for (const key of [
+        'DOCS_GITHUB_TOKEN',
+        'DOCS_GITHUB_REPOSITORY',
+      ] as const) {
+        if (!env[key]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'is required with DOCS_EDITING=github',
+          });
+        }
+      }
+    }
     if (!exactLocale(env.DEFAULT_LOCALE, env.LOCALES)) {
       ctx.addIssue({
         code: 'custom',

@@ -95,6 +95,12 @@ function unquote(value: string): string {
   return quoted ? quoted[2] : value;
 }
 
+/** Cuts a file into its frontmatter block (with the `---` lines; empty when there is none) and the Markdown after it. */
+export function splitSource(raw: string): { head: string; body: string } {
+  const head = FRONTMATTER.exec(raw)?.[0] ?? '';
+  return { head, body: raw.slice(head.length).replace(/^\s+/, '') };
+}
+
 /** Parses one document; returns the problems instead of throwing, so a build reports all of them. */
 export function parseDoc(
   path: string,
@@ -156,7 +162,7 @@ export function parseDoc(
   }
 
   if (problems.length > 0) return { doc: null, problems };
-  const body = raw.slice(match[0].length).replace(/^\s+/, '');
+  const { body } = splitSource(raw);
   return {
     doc: {
       path,

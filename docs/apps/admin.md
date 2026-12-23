@@ -32,6 +32,7 @@ src/
     _app/_authed/suppliers.tsx, suppliers/index.tsx, new.tsx, $id.tsx       suppliers (layout: procurement:read; new: procurement:manage)
     _app/_authed/goods-receipts.tsx, goods-receipts/index.tsx, new.tsx, $id.tsx   goods receipts (layout: procurement:read; new: procurement:manage)
     _app/_authed/docs.tsx, docs/index.tsx, docs/$.tsx                       documentation: list and search, one document (every signed-in user)
+    _app/_authed/docs/edit.$.tsx                                            editor of a document (docs:edit)
     api.pos.feed.ts         server route GET /api/pos/feed?store=: pipes the API order feed (SSE) to the browser, see pos/order-feed.md
     _app/_authed/$.tsx      splat: unknown URL inside the layout -> "page not found"
     routeTree.gen.ts        generated; do not edit
@@ -49,7 +50,8 @@ src/
     suppliers.functions.ts  suppliers, archive and restore
     goods-receipts.functions.ts goods receipts: list, get, create, update, post, cancel
     docs.ts                 bundles docs/**/*.md (import.meta.glob ?raw); getLibrary()
-    docs.functions.ts       listDocs, getDoc, searchDocs: only what the user's role may read
+    docs.functions.ts       listDocs, getDoc, searchDocs: only what the user's role may read; getDocDraft, proposeDocEdit
+    docs-editing/           editing.ts (rules), repository.ts (interface), github-repository.ts, fake-repository.ts, format.ts
     failure.ts              shared mapping of API 400/403/404/409 to a typed failure
   navigation.ts             navigation items, the permission each needs, the guide of each section; sectionOf(pathname)
   docs/                     library.ts (frontmatter parser, canRead, search, grouping; pure), links.ts (link in a document ->
@@ -135,6 +137,18 @@ Shared pieces for document screens (goods receipts, transfers and counts; write-
 - **Invalid documents fail the build.** `library.ts` validates the frontmatter (`title`, folder-name `module`, known `kind` and `audience`). The `flower:validate-docs` plugin in [`vite.config.ts`](../../apps/admin/vite.config.ts) runs it over `docs/` at `vite build`; `library.spec.ts` runs it in `pnpm test`; `pnpm docs:check` checks the same values.
 - **Turborepo.** [`apps/admin/turbo.json`](../../apps/admin/turbo.json) adds `$TURBO_ROOT$/docs/**` to the inputs of `build` and `test`, so a document change is never served from a cached build ([journal](../modules/admin-ui/journal.md)).
 
+## Editing documents
+
+`/docs/edit/<path>` changes the text of a document and opens a pull request. Permission `docs:edit` (owner, admin), only for documents the user may read. Guide: [Correct a document](../modules/admin-ui/guides/edit-docs.md). Why it works this way: [ADR-18](../decisions/ADR-018-docs-editing.md).
+
+- **Switched by `DOCS_EDITING`** ([configuration](../modules/platform/configuration.md#variables)): `none` (default) hides the **Edit** button and refuses the calls, `fake` keeps proposals in memory for development, `github` needs a token and a repository. Create the token on GitHub under **Settings → Developer settings → Fine-grained tokens**: only this repository, **Contents** and **Pull requests** read and write.
+- **Rules** are in [`docs-editing/editing.ts`](../../apps/admin/src/server/docs-editing/editing.ts), without a framework. The audience is checked on the bundled document and on the current file of the base branch. A save carries the blob id the editor started from; another id on the base branch gives `changed`.
+- **Branch** `docs-edit/<path>/<hash>`: the hash covers the path, the blob id and the text. A save looks for the pull request of its branch first, so a repeated save returns the existing one, also a declined one. The exception is a merged change that was reverted (the document has the old blob id again): it gets a new branch and a new pull request.
+- **GitHub calls** ([`github-repository.ts`](../../apps/admin/src/server/docs-editing/github-repository.ts)): tree, commit, branch, pull request, all on top of the commit the file was read at. A failure before the branch leaves nothing visible; one after it is finished by the next save. A pull request from a fork never counts as ours.
+- **Formatting.** The server runs Prettier (standalone build) with the options of `.prettierrc`, so the change passes `format:check`. `format.spec.ts` checks that it leaves every document of the repository as it is.
+- **Log.** `docs_edit_proposed` has the path, the staff id and the pull request number; the pull request itself does not name the author. `docs_edit_failed` has the reason, e.g. `GitHub answered 401` when the token has expired.
+- **The editor** must not lose typed text. The route has no loader, because `router.invalidate()` (switching the language) would run it again and an error would replace the page. The form calls the server functions without `useServerFn`, so an expired session shows a message with a link to sign in in a new tab instead of a redirect. Leaving with unsent text asks first ([journal](../modules/admin-ui/journal.md)).
+
 ## Product photos
 
 The product page (`/products/$id`) has a **Photos** card ([`product-photos.tsx`](../../apps/admin/src/components/product-photos.tsx)); the list (`/products`) shows the first photo as a 40 px thumbnail. Both are part of the products screens, so the card needs `catalog:manage` like the rest of the edit forms. Staff steps: [Manage product photos](../modules/catalog/guides/photos.md); API: [Product photos](../modules/catalog/media.md).
@@ -159,13 +173,13 @@ The product page (`/products/$id`) has a **Photos** card ([`product-photos.tsx`]
 
 ## Scripts
 
-| Script (`pnpm --filter @flower/admin …`) | What it does                                                |
-| ---------------------------------------- | ----------------------------------------------------------- |
-| `dev`                                    | Vite dev server on port 3002                                |
-| `build`                                  | Builds to `.output/` and prerenders the shell               |
-| `start`                                  | Runs `.output/server/index.mjs` in production               |
-| `lint` / `typecheck`                     | oxlint / tsc                                                |
-| `test`                                   | Vitest (cookie helpers, navigation, catalogs, docs library) |
+| Script (`pnpm --filter @flower/admin …`) | What it does                                                            |
+| ---------------------------------------- | ----------------------------------------------------------------------- |
+| `dev`                                    | Vite dev server on port 3002                                            |
+| `build`                                  | Builds to `.output/` and prerenders the shell                           |
+| `start`                                  | Runs `.output/server/index.mjs` in production                           |
+| `lint` / `typecheck`                     | oxlint / tsc                                                            |
+| `test`                                   | Vitest (cookie helpers, navigation, catalogs, docs library and editing) |
 
 `vitest.config.ts` is separate from `vite.config.ts`: it loads no Start or Nitro plugins. At build, `vite.config.ts` sets `API_URL` to a placeholder only so the prerender can start; the value is not in the output ([journal](../modules/admin-ui/journal.md)).
 
@@ -173,4 +187,4 @@ The product page (`/products/$id`) has a **Photos** card ([`product-photos.tsx`]
 
 UI texts live in `messages/<locale>.json` (next to `src/`), with the same rules as the storefront: English is the source, other catalogs may miss keys, `catalog.spec.ts` checks them, and the server exits at start if a configured locale has no catalog. The locale comes from `users.locale`, then the `locale` cookie, `Accept-Language` and `DEFAULT_LOCALE`; the switcher saves it with `PATCH /auth/me` when signed in. Details: [Localization](../modules/platform/localization.md).
 
-Environment variables (`API_URL`, `LOCALES`, `DEFAULT_LOCALE`, the same as the storefront; the time zone and currency come from [network settings](../modules/platform/settings.md)): [Configuration](../modules/platform/configuration.md#variables).
+Environment variables (`API_URL`, `LOCALES`, `DEFAULT_LOCALE`, the same as the storefront, and `DOCS_*` for [editing documents](#editing-documents); the time zone and currency come from [network settings](../modules/platform/settings.md)): [Configuration](../modules/platform/configuration.md#variables).
