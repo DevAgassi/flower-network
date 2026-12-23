@@ -67,6 +67,7 @@ Change a `*.schema.ts` → `db:generate` → review the generated SQL → `db:mi
 
 - **One pool per process.** `createPool()` builds a `pg.Pool` of `DATABASE_POOL_MAX` connections; the pool connects lazily, so the app starts even when PostgreSQL is down and `GET /health` reports it.
 - **Idle connection errors.** The pool has an `error` listener that only logs. Without it, an idle connection dropped by PostgreSQL (restart, failover) emits an unhandled `error` event and the whole process crashes; the pool replaces the connection by itself. Any new pool or client (Redis, BullMQ) needs the same listener — see the [journal](journal.md).
+- **Query errors.** A failed query throws Drizzle's `DrizzleQueryError` with the SQL text and the PostgreSQL error as `cause` (`code`, `constraint`), but with `params: [redacted]`: Drizzle would put the values, so personal data, into the message, and errors are logged and stored in many places. [`hideQueryValues`](../../../apps/api/src/database/query-errors.ts) wraps an internal Drizzle method for that; when an upgrade moves the method, the API does not start and `query-errors.spec.ts` fails.
 - **Shutdown.** `onApplicationShutdown` ends the pool after other providers stopped (the outbox relay releases its leases first).
 - **Migrations are a separate step**, never run at application start, so several instances never race to migrate.
 

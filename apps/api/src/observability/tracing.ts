@@ -18,7 +18,6 @@ import {
 } from 'import-in-the-middle/register-hooks.mjs';
 import { loadEnv } from '../config/env-files.js';
 import type { Env } from '../config/env.schema.js';
-import { QueryParamsRedactor } from './query-params-redactor.js';
 
 /**
  * Modules that go through the ESM hook: the ones the instrumentations below
@@ -74,7 +73,6 @@ export function startTracing(serviceName: string): void {
       'deployment.environment.name': env.NODE_ENV,
     }),
     spanProcessors: [
-      new QueryParamsRedactor(),
       new BatchSpanProcessor({
         exporter: new OTLPTraceExporter({ url: `${endpoint}/v1/traces` }),
       }),

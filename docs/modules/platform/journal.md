@@ -9,12 +9,20 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### Values of failed queries reached logs and stored errors
+
+- **When:** 2026-12-23 · [#241](https://github.com/DevAgassi/flower-network/issues/241); replaces the fix of the entry below
+- **Symptom:** a failed query wrote its values (emails, phones, token hashes) to the logs and, when it happened in an outbox handler, to `last_error` and `history` of the message.
+- **Cause:** Drizzle puts the values into the message, the stack and `params` of `DrizzleQueryError`, and more than 20 places log or store the message of an error. The fix for traces covered one of these ways out.
+- **Fix:** [`hideQueryValues`](../../../apps/api/src/database/query-errors.ts) wraps the one Drizzle method that all queries pass through and replaces the error with one that has `[redacted]` instead of the values. The span processor is removed.
+- **Lesson:** when a library puts personal data into an error, clean the error where it is created; the places that use it are many and new ones appear.
+
 ### NestJS spans would have carried query values into traces
 
 - **When:** 2026-12-23 · PLT-13 (#98); closes "No NestJS spans in traces" below
 - **Symptom:** none in use, found while adding `@opentelemetry/instrumentation-nestjs-core` 0.74.0 (the first release we checked that supports Nest 12). Its spans record every exception with the message and the stack.
 - **Cause:** the message of Drizzle's `DrizzleQueryError` ends with `params: <values>`, so a failed query would have sent emails, phones and token hashes to the trace storage. The `pg` spans record the driver's error, which does not have the list of values.
-- **Fix:** [`QueryParamsRedactor`](../../../apps/api/src/observability/query-params-redactor.ts), a span processor in front of the exporting one, replaces the values in the status, the message and the stack.
+- **Fix:** `QueryParamsRedactor`, a span processor in front of the exporting one, replaces the values in the status, the message and the stack.
 - **Lesson:** an instrumentation that records exceptions exports whatever the libraries put into error messages; read what it records before turning it on.
 
 ### k6 in Docker lost connections to an API on the host
