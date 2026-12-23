@@ -63,7 +63,7 @@ pnpm api:generate && git status --short   # must print nothing new
 
 [`images.yml`](../../.github/workflows/images.yml) is a second workflow, not required for a merge:
 
-- **Pull request** that changes the `Dockerfile`, a `package.json`, the lockfile or `infra/`: the [rehearsal](../modules/platform/deployment.md#rehearsal) installs production on the runner, recovers a deleted database and releases a broken version. Red means that a release or a recovery would fail: do not merge.
+- **Pull request** that changes the `Dockerfile`, a `package.json`, the lockfile or `infra/`: the [rehearsal](../modules/platform/deployment.md#rehearsal) installs production on the runner, recovers a deleted database and a deleted server, and releases a broken version. Red means that a release or a recovery would fail: do not merge.
 - **Merge to `main`**: builds the images and publishes them, tagged with the commit id. A [release](../modules/platform/runbook.md#release) needs them.
 
 ## Changing the workflow

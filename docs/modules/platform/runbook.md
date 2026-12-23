@@ -133,6 +133,8 @@ The password of Grafana is `GRAFANA_ADMIN_PASSWORD` of the first start; later it
 
 Check that the old server is really off: two servers must not write to one backup.
 
+**How long it takes.** On 2026-12-24 this was tried in local Docker with a small database (46 MB): all containers, volumes and `state/` deleted, only the two settings files and the backup left. `restore.sh` and `deploy.sh` together needed 51 seconds to a working shop, and no paid order was missing. The images were already on the machine. A real recovery takes longer: the database is downloaded, and ordering a server, installing Docker and changing DNS is most of the work. Plan up to two hours.
+
 ### Data was deleted by mistake
 
 `restore.sh --time` returns the **whole** database to a moment. Everything after it is lost: orders, payments, sales in the shops. For a few rows it is better to correct them in the admin.

@@ -16,6 +16,7 @@ ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 export COMPOSE_PROJECT_NAME=flower-rehearsal
 REGISTRY=127.0.0.1:15000/flower
 APPS=(api web admin)
+SERVICES=(caddy web admin api worker postgres redis prometheus grafana)
 SERVER=${TMPDIR:-/tmp}/flower-rehearsal
 # Git Bash: C:/ paths for ours, and no rewriting of the /paths in containers.
 if command -v cygpath >/dev/null; then
@@ -194,7 +195,10 @@ step "First release"
 expect "running version" "$version" "$(cat "$PRODUCTION/state/version")"
 # curl trusts the local certificate authority from here on, as it trusts the
 # public ones on a server.
-flower exec -T caddy cat /data/caddy/pki/authorities/local/root.crt >"$SERVER/ca.crt"
+trust_certificates() {
+  flower exec -T caddy cat /data/caddy/pki/authorities/local/root.crt >"$SERVER/ca.crt"
+}
+trust_certificates
 mkdir "$SERVER/curl"
 printf 'cacert = "%s"\n' "$SERVER/ca.crt" >"$SERVER/curl/.curlrc"
 if grep -q Schannel <<<"$(curl --version)"; then echo ssl-no-revoke >>"$SERVER/curl/.curlrc"; fi
@@ -246,9 +250,11 @@ expect "calls of the watchdog" 1 "$(heartbeats)"
 
 step "The backup storage is down"
 flower stop backup-s3
+stopped=$(sql 'select now()')
 paid_order >/dev/null
 sql 'select pg_switch_wal()' >/dev/null
-until [ "$(sql 'select failed_count > 0 from pg_stat_archiver')" = t ]; do sleep 1; done
+# A new failure: there are old ones, from before the first backup.
+until [ "$(sql "select last_failed_time > '$stopped' from pg_stat_archiver")" = t ]; do sleep 1; done
 if "$PRODUCTION/watch.sh"; then die "watch.sh did not notice"; fi
 expect "calls of the watchdog" 1 "$(heartbeats)"
 flower start backup-s3
@@ -275,6 +281,27 @@ expect "order $first_order" paid "$(payment_of "$first_order")"
 expect "order $last_order" paid "$(payment_of "$last_order")"
 "$PRODUCTION/restore-check.sh"
 expect "shop" 200 "$(status_of https://shop.localhost/en)"
+
+step "The server is gone"
+# A new server has the repository and the two settings files, nothing else. The
+# stand-ins for S3, the watchdog and the image store are other companies.
+flower kill "${SERVICES[@]}"
+flower rm --force "${SERVICES[@]}"
+for volume in caddy-data caddy-config postgres-data redis-data prometheus-data grafana-data; do
+  docker volume rm "${COMPOSE_PROJECT_NAME}_$volume" >/dev/null
+done
+rm -r "$PRODUCTION/state"
+gone=$SECONDS
+"$PRODUCTION/restore.sh" --yes
+"$PRODUCTION/deploy.sh"
+echo "The shop works on an empty server after $((SECONDS - gone)) s"
+trust_certificates # a new Caddy has a new authority
+expect "order $first_order" paid "$(payment_of "$first_order")"
+expect "order $last_order" paid "$(payment_of "$last_order")"
+expect "shop" 200 "$(status_of https://shop.localhost/en)"
+"$PRODUCTION/restore-check.sh"
+"$PRODUCTION/watch.sh"
+expect "calls of the watchdog" 3 "$(heartbeats)"
 
 step "The same version again: how settings are changed"
 started_at() {

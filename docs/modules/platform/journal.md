@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### The rehearsal failed on GitHub and passed at home
+
+- **When:** 2026-12-24 · PLT-10 (#81), first run of `images.yml`
+- **Symptom:** "watch.sh did not notice" that the backup storage was down. The same script had passed on a developer's computer.
+- **Cause:** the script waited for `failed_count > 0` in `pg_stat_archiver`. Until the first `backup.sh` creates the place in the bucket, PostgreSQL cannot send its log, so the counter was already 10 and the wait ended at once. On the faster runner `watch.sh` looked before the new failure happened.
+- **Fix:** [`rehearse.sh`](../../../infra/production/rehearsal/rehearse.sh) waits for a failure later than the moment the storage was stopped.
+- **Lesson:** a test that waits for an event must tell a new event from an old one; a counter since the start cannot.
+
 ### The pages of the images had no styles
 
 - **When:** 2026-12-23 · PLT-10 (#81), found in the browser; every script was green
