@@ -8,6 +8,10 @@ import {
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { AppConfigService } from '../config/app-config.module.js';
+import { hideQueryValues } from './query-errors.js';
+
+// Changes Drizzle for the whole process, so it covers every database in it.
+hideQueryValues();
 
 /** Injection token for the Drizzle database instance. */
 export const DATABASE = Symbol('DATABASE');

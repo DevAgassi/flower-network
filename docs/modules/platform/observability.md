@@ -45,6 +45,7 @@ A production line:
 - **`trace_id` / `span_id`** are added when a trace is active, so a log line leads to its trace in Jaeger.
 - Each request ends with one `request completed` line: method, URL, status, `responseTime` in ms. `/health` and `/metrics` are not logged.
 - `authorization`, `cookie`, `x-api-key` and `set-cookie` are redacted; request and response headers are not logged at all.
+- The error of a failed query is logged with the SQL text and without its values, see [Query errors](database.md#how-it-works).
 - Level: `LOG_LEVEL` (`info` by default, `silent` under Vitest). Development output is colored single lines (`pino-pretty`).
 
 ## Traces
@@ -78,7 +79,7 @@ GET /staff                          (http)
 
 - The time between the start of `StaffController.list` and the start of `list` is what guards, interceptors and pipes took. A request that a guard or a pipe stopped has no `list` span.
 - A NestJS span is marked as an **error for every exception**, also for an expected `401` or `404`. To find real failures filter by the `http` span's status code (`http.response.status_code`), not by `error=true`.
-- Values of a failed query are not exported with the spans: Drizzle puts them into the error message, and [`QueryParamsRedactor`](../../../apps/api/src/observability/query-params-redactor.ts) replaces them with `[redacted]` before the export. The SQL text stays.
+- Values of a failed query are not in the spans, see [Query errors](database.md#how-it-works). The SQL text is.
 - The process start is one more trace, `Create Nest App` (API only).
 - All `@opentelemetry/*` packages are upgraded together: two copies of `@opentelemetry/instrumentation` or `import-in-the-middle` make patching fail silently. [`tracing.e2e-spec.ts`](../../../apps/api/test/tracing.e2e-spec.ts) fails when NestJS, express or pg spans disappear, or when a route loses its access rules under the instrumentation.
 - Queries outside a request (the outbox relay polls every second) are **not** traced (`requireParentSpan`), otherwise every poll would be a trace.
