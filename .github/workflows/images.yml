@@ -1,14 +1,16 @@
 # Production images (Dockerfile, docs/modules/platform/deployment.md).
 # - merge to main: builds them and publishes them to GHCR, tagged with the
 #   commit id, which is what deploy.sh takes;
-# - pull request that touches the images or infra/: rehearses an installation,
-#   a recovery from backup and a failed release on the runner. Nothing is
+# - pull request that touches the images or infra/: builds them, nothing more;
+# - by hand (Actions → Images → Run workflow): rehearses an installation, a
+#   recovery from backup and a failed release on the runner. Nothing is
 #   published and no secret is used.
 name: Images
 
 on:
   push:
     branches: [main]
+  workflow_dispatch:
   pull_request:
     paths:
       - Dockerfile
@@ -53,8 +55,18 @@ jobs:
           echo "$GH_TOKEN" | docker login ghcr.io --username ${{ github.actor }} --password-stdin
           docker push "$IMAGE"
 
-  rehearsal:
+  build:
     if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: for app in api web admin; do docker build --target "$app" . || exit 1; done
+
+  rehearsal:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

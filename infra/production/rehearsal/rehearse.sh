@@ -271,13 +271,15 @@ expect "calls of the watchdog" 2 "$(heartbeats)"
 
 step "The database is lost"
 last_order=$(paid_order)
-moment=$(date -u +%s)
-echo "Order $last_order is paid; waiting until the log has left the server"
-until [ "$(sql "select last_archived_time > to_timestamp($moment) from pg_stat_archiver")" = t ]; do
-  [ $(($(date -u +%s) - moment)) -lt 120 ] || die "the log was not sent within two minutes"
+paid_at=$SECONDS
+# The file of the log with this order, not just any file sent after it.
+segment=$(sql 'select pg_walfile_name(pg_current_wal_insert_lsn())')
+echo "Order $last_order is paid; waiting until $segment has left the server"
+until [ "$(sql "select left(last_archived_wal, 24) >= '$segment' from pg_stat_archiver")" = t ]; do
+  [ $((SECONDS - paid_at)) -lt 120 ] || die "the log was not sent within two minutes"
   sleep 2
 done
-echo "The log left the server $(($(date -u +%s) - moment)) s after the payment"
+echo "The log left the server $((SECONDS - paid_at)) s after the payment"
 flower kill postgres
 flower rm --force postgres
 docker volume rm "${COMPOSE_PROJECT_NAME}_postgres-data" >/dev/null

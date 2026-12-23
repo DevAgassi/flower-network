@@ -39,7 +39,7 @@ The copies are encrypted with `BACKUP_PASSPHRASE`. **Without it nobody can read 
 
   When all is well, it calls `WATCHDOG_URL`. **The alarm is silence:** a service outside the server (healthchecks.io, for example) writes to the owner when the calls stop. That also covers a dead server and a dead timetable.
 
-- **Every pull request** that changes the images or `infra/` loses its database, then the whole server, and recovers both in the [rehearsal](deployment.md#rehearsal).
+- **By hand**, after a change in `infra/`: the [rehearsal](deployment.md#rehearsal) loses the database, then the whole server, and recovers both.
 
 ## When S3 does not answer
 

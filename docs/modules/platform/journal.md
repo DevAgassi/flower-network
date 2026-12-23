@@ -11,11 +11,13 @@ Problems we hit, why they happened and how we solved them. Newest first. Entries
 
 ### The rehearsal failed on GitHub and passed at home
 
-- **When:** 2026-12-24 · PLT-10 (#81), first run of `images.yml`
-- **Symptom:** "watch.sh did not notice" that the backup storage was down. The same script had passed on a developer's computer.
-- **Cause:** the script waited for `failed_count > 0` in `pg_stat_archiver`. Until the first `backup.sh` creates the place in the bucket, PostgreSQL cannot send its log, so the counter was already 10 and the wait ended at once. On the faster runner `watch.sh` looked before the new failure happened.
-- **Fix:** [`rehearse.sh`](../../../infra/production/rehearsal/rehearse.sh) waits for a failure later than the moment the storage was stopped.
-- **Lesson:** a test that waits for an event must tell a new event from an old one; a counter since the start cannot.
+- **When:** 2026-12-24 · PLT-10 (#81), first runs of `images.yml`
+- **Symptom:** first "watch.sh did not notice" that the backup storage was down; in a later run a paid order was missing after the recovery. The same script had passed on a developer's computer.
+- **Cause:** two waits in the script ended too early, which only a fast computer shows.
+  - It waited for `failed_count > 0` in `pg_stat_archiver`. Until the first `backup.sh` creates the place in the bucket, PostgreSQL cannot send its log, so the counter was already 10.
+  - It waited for `last_archived_time` later than the payment, with the time cut to whole seconds. The file sent just before the payment passed, and the database was deleted while the order was still only on the server.
+- **Fix:** [`rehearse.sh`](../../../infra/production/rehearsal/rehearse.sh) waits for a failure later than the moment the storage was stopped, and for the very file of the log that holds the order.
+- **Lesson:** a test that waits for an event must tell it from an older one of the same kind: wait for the thing itself, not for a counter or a time near it.
 
 ### The pages of the images had no styles
 
