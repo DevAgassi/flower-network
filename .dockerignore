@@ -1,0 +1,26 @@
+# Only what the image builds read. Everything else, secrets first, never
+# reaches the Docker daemon.
+**
+
+!apps/
+!packages/
+!docs/
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!turbo.json
+!.gitignore
+
+**/node_modules
+**/dist
+**/.output
+**/.nitro
+**/.tanstack
+**/.turbo
+**/.openapi-build
+**/coverage
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+**/*.local
+**/*.log

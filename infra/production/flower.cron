@@ -1,0 +1,10 @@
+# Copy to /etc/cron.d/flower. Times are those of the server (UTC); the night
+# hours are the quiet ones of the shop. Output: journalctl -t flower-backup,
+# -t flower-restore-check, -t flower-watch.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+15 1 * * 0    flower  /opt/flower/infra/production/backup.sh full 2>&1 | logger -t flower-backup
+15 1 * * 1-6  flower  /opt/flower/infra/production/backup.sh diff 2>&1 | logger -t flower-backup
+15 3 * * 0    flower  /opt/flower/infra/production/restore-check.sh 2>&1 | logger -t flower-restore-check
+*/10 * * * *  flower  /opt/flower/infra/production/watch.sh 2>&1 | logger -t flower-watch

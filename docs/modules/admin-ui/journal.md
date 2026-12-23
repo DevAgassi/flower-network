@@ -9,6 +9,22 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### The built admin answered 500 when the API was down
+
+- **When:** 2026-12-23 · PLT-10 (#81), found by the health check of the container
+- **Symptom:** `pnpm start` of the admin without the API: every page is `500`. In `pnpm dev` the same page opens and says that the server does not answer.
+- **Cause:** with `spa.enabled` the prerendered shell is made at build, but the built server does not serve it: it renders the page again on every request, and the root loader calls the API. TanStack Start answers with the shell only when `TSS_SHELL=true` is set for the process. `vite dev` sets it; a built server does not.
+- **Fix:** `TSS_SHELL=true` in the `start` script and in the image. Checked without an API: `/`, `/login` and `/orders` are `200`.
+- **Lesson:** test the built app without the services behind it; the dev server hides the difference.
+
+### The shell was missing in an image without any error
+
+- **When:** 2026-12-23 · PLT-10 (#81)
+- **Symptom:** the build of the admin in Docker succeeded, but the page was not prerendered.
+- **Cause:** for the prerender Vite starts its preview server on `localhost`, which in the container was `::1`, and the build asked `127.0.0.1`. The failed request does not fail the build.
+- **Fix:** `preview.host: '127.0.0.1'` in [`vite.config.ts`](../../../apps/admin/vite.config.ts).
+- **Lesson:** use `127.0.0.1` between processes of one machine, not `localhost`.
+
 ### Switching the language could destroy unsent text
 
 - **When:** 2026-12-23 · ADM-05 (#114), found in review

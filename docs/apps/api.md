@@ -35,7 +35,7 @@ src/
   worker.ts               worker entry point: starts tracing, then imports processes/worker.ts
   processes/              what each process does once started
   bootstrap.ts            startup log levels, runOrExit()
-  migrate-outbox.ts       outbox schema migration (part of db:migrate)
+  migrate.ts              applies the migrations: Drizzle and outbox schema (db:migrate, releases)
   app.module.ts           root module: config, database, schedule, outbox, health, business modules
   config/                 environment schema and AppConfigModule
   database/               DatabaseModule, schema registry

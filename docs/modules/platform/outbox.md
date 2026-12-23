@@ -86,7 +86,7 @@ It writes nothing to the database, and deleting a missing S3 key succeeds, so it
 
 - `AppOutboxModule.register()` configures `OutboxModule` with a `PostgresOutboxStore` that writes through Drizzle (`fromDrizzle(db)`), in the PostgreSQL schema `nest_outbox` (`messages`, `inbox`, `dead_letters`).
 - Relay settings: poll every 1 s, lease 30 s, publish timeout 10 s. `OUTBOX_RELAY` turns the relay on or off in a process.
-- Outside production the store creates its schema at startup; in production `pnpm db:migrate` applies it ([`migrate-outbox.ts`](../../../apps/api/src/migrate-outbox.ts)) and the app refuses to start while it is behind.
+- Outside production the store creates its schema at startup; in production `pnpm db:migrate` applies it ([`migrate-database.ts`](../../../apps/api/src/database/migrate-database.ts)) and the app refuses to start while it is behind.
 - `OutboxRetention` deletes inbox records older than 30 days every day at 03:00 (the package never deletes them itself). It runs only where the relay runs.
 - `GET /health` reports `outbox: down` when the outbox tables cannot be read.
 

@@ -41,6 +41,7 @@ pnpm api:generate                      # after changing a controller/contract: o
 pnpm --filter @flower/api user:create --email <e> --name "<n>" --role owner  # first owner, prints its password once
 gh roadmap sync --dry-run              # after editing ROADMAP.md; without --dry-run it writes to GitHub
                                        # a ROADMAP description becomes the issue title: keep it short, details go in the issue body
+bash infra/production/rehearsal/rehearse.sh  # production stack in local Docker: install, backup, recovery, releases (9 min, ports 80 and 443)
 node scripts/agents/feature-context.mjs <ID>   # ROADMAP row, dependencies, issue, module docs, lessons, ADRs, architecture sections
 node scripts/agents/session-metrics.mjs --feature <ID>   # tokens and cost of a feature session (--append writes the CSV row)
 ```
@@ -80,6 +81,8 @@ apps/api/drizzle/         SQL migrations (generated)
 apps/api/openapi.json     API contract (generated)
 apps/web/src/             storefront, TanStack Start: routes/, catalog/ (API calls, URL helpers), lib/api.server.ts (API client), seo/, env.server.ts, server-plugins/ (admin and POS: apps/admin)
 apps/admin/src/           admin + future POS (ADR-14), TanStack Start SPA mode; server/ functions hold the session cookie
+Dockerfile                production images: api (also worker, migrations), web, admin
+infra/production/         production server: compose, Caddy, backups, deploy.sh (docs/modules/platform/deployment.md, runbook.md)
 packages/api-client/      @flower/api-client — typed client generated from openapi.json
 packages/i18n/            @flower/i18n — locales, Intl formatting, React glue, catalog check
 packages/shared/          @flower/shared — non-HTTP code shared by api and web

@@ -34,7 +34,7 @@ IDs keep their numbers (`ADR-14` in prose); file names are zero-padded so they s
 | [ADR-4](ADR-004-payment-providers.md)                  | Payment providers side by side              | accepted | 2026-12-04 | PAY-02 ([#64](https://github.com/DevAgassi/flower-network/issues/64))   |
 | [ADR-5](ADR-005-notification-channels.md)              | Notification channels                       | accepted | 2026-12-04 | NTF-01 ([#65](https://github.com/DevAgassi/flower-network/issues/65))   |
 | [ADR-6](ADR-006-pickup-hold.md)                        | Pickup hold per location                    | accepted | 2026-12-03 | ORD-03 ([#62](https://github.com/DevAgassi/flower-network/issues/62))   |
-| [ADR-7](ADR-007-deployment-target.md)                  | Deployment target                           | proposed | —          | PLT-10 ([#81](https://github.com/DevAgassi/flower-network/issues/81))   |
+| [ADR-7](ADR-007-deployment-target.md)                  | Deployment target                           | accepted | 2026-12-23 | PLT-10 ([#81](https://github.com/DevAgassi/flower-network/issues/81))   |
 | [ADR-8](ADR-008-delivery-zones.md)                     | Delivery zones as radius bands              | accepted | 2026-11-30 | FUL-02 ([#57](https://github.com/DevAgassi/flower-network/issues/57))   |
 | [ADR-9](ADR-009-cart-module.md)                        | Cart is a separate module in PostgreSQL     | accepted | 2026-11-15 | CRT-01 ([#54](https://github.com/DevAgassi/flower-network/issues/54))   |
 | [ADR-10](ADR-010-monorepo.md)                          | Monorepo on pnpm and Turborepo              | accepted | 2026-11-15 | PLT-02                                                                  |

@@ -1,0 +1,24 @@
+global:
+  scrape_interval: 15s
+
+rule_files:
+  # The same rules as in development (infra/prometheus/rules).
+  - '/etc/prometheus-rules/*.yml'
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Found by name, so every container is scraped when there are several.
+  - job_name: api
+    dns_sd_configs:
+      - names: ['api']
+        type: A
+        port: 9465
+
+  - job_name: worker
+    dns_sd_configs:
+      - names: ['worker']
+        type: A
+        port: 9464

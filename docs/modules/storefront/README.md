@@ -145,7 +145,7 @@ STF-04. Code: [`lib/api.server.ts`](../../../apps/web/src/lib/api.server.ts), [`
 
 ## Limits and not done yet
 
-- API outages: no automatic retry (the visitor presses "Try again"), no serving of cached pages during an outage, and one text for "unavailable" and for bugs. A static maintenance page for a down web server is PLT-10.
+- API outages: no automatic retry (the visitor presses "Try again"), no serving of cached pages during an outage, and one text for "unavailable" and for bugs. When the web server itself is down, Caddy shows a static page ([Deployment](../platform/deployment.md#network)).
 - The sitemap is not split above 50 000 URLs (the `volume` seed has about 650 products) and is built on every request, without caching.
 - `q` is an `ilike '%…%'` scan over product names, without an index: fine for a few thousand products. A search with `q` is limited to 60 per minute per address (`search` group, besides `read`: 600 per minute; [Rate limits](../platform/rate-limits.md)).
 - `og:locale` is the bare locale (`uk`), not `language_TERRITORY`.

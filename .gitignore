@@ -20,6 +20,10 @@ coverage/
 .env.*
 !.env.example
 *.local
+# Settings and state of a production server (infra/production)
+infra/production/server.conf
+infra/production/app.conf
+infra/production/state/
 
 # Logs and OS files
 *.log

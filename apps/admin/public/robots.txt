@@ -1,0 +1,3 @@
+# The admin is for staff only. The container's health check also asks for this file.
+User-agent: *
+Disallow: /
