@@ -39,7 +39,7 @@ const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
 
 /** Payment providers the API can run (ADR-4). */
-export const PAYMENT_PROVIDER_NAMES = ['fake', 'liqpay'] as const;
+export const PAYMENT_PROVIDER_NAMES = ['fake', 'liqpay', 'monobank'] as const;
 export type PaymentProviderName = (typeof PAYMENT_PROVIDER_NAMES)[number];
 
 /** Fiscal providers the API can run (FSC-01); `none` records nothing. */
@@ -338,6 +338,12 @@ export const envSchema = z
     LIQPAY_PRIVATE_KEY: optional(z.string().min(1)),
     // 'true' adds `sandbox: 1` to checkouts and counts the `sandbox` status as paid.
     LIQPAY_SANDBOX: optional(z.enum(['true', 'false'])),
+    // Merchant token of monobank acquiring (PAY-04).
+    MONOBANK_TOKEN: optional(z.string().min(1)),
+    // 'true' lets a test token open invoices, which are paid without real money.
+    MONOBANK_SANDBOX: optional(z.enum(['true', 'false'])),
+    // Changed only to use a local fake monobank (`pnpm --filter @flower/api monobank:fake`).
+    MONOBANK_API_URL: optional(z.url({ protocol: /^https?$/ })),
     // Fiscal provider of the counter's cash register (FSC-01). Default 'stub'
     // outside production and 'none' (nothing recorded) in production; 'stub'
     // is refused in production.
@@ -425,26 +431,33 @@ export const envSchema = z
         message: `must be one of LOCALES (${env.LOCALES.join(', ')})`,
       });
     }
-    if (env.PAYMENT_PROVIDERS?.includes('liqpay')) {
-      for (const key of ['LIQPAY_PUBLIC_KEY', 'LIQPAY_PRIVATE_KEY'] as const) {
+    const credentials = {
+      liqpay: ['LIQPAY_PUBLIC_KEY', 'LIQPAY_PRIVATE_KEY'],
+      monobank: ['MONOBANK_TOKEN'],
+    } as const;
+    const redirecting = (['liqpay', 'monobank'] as const).filter((name) =>
+      env.PAYMENT_PROVIDERS?.includes(name),
+    );
+    for (const name of redirecting) {
+      for (const key of credentials[name]) {
         if (!env[key]) {
           ctx.addIssue({
             code: 'custom',
             path: [key],
-            message: 'is required when PAYMENT_PROVIDERS has liqpay',
+            message: `is required when PAYMENT_PROVIDERS has ${name}`,
           });
         }
       }
-      // Outside production the URLs default to the local dev servers.
-      for (const key of ['API_PUBLIC_URL', 'STOREFRONT_URL'] as const) {
-        if (env.NODE_ENV === 'production' && !env[key]) {
-          ctx.addIssue({
-            code: 'custom',
-            path: [key],
-            message:
-              'is required in production when PAYMENT_PROVIDERS has liqpay',
-          });
-        }
+    }
+    // The provider calls the API and sends the customer back to the shop.
+    // Outside production the URLs default to the local dev servers.
+    for (const key of ['API_PUBLIC_URL', 'STOREFRONT_URL'] as const) {
+      if (redirecting[0] && env.NODE_ENV === 'production' && !env[key]) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: `is required in production when PAYMENT_PROVIDERS has ${redirecting[0]}`,
+        });
       }
     }
     const channels = env.NOTIFICATION_CHANNELS ?? ['email'];
@@ -505,16 +518,15 @@ export const envSchema = z
         }
       }
     }
-    if (
-      env.NODE_ENV === 'production' &&
-      env.CHECKBOX_API_URL?.startsWith('http:')
-    ) {
-      // The licence key and the cashier's token travel with every request.
-      ctx.addIssue({
-        code: 'custom',
-        path: ['CHECKBOX_API_URL'],
-        message: 'must use https in production',
-      });
+    // The licence key and tokens travel with every request.
+    for (const key of ['CHECKBOX_API_URL', 'MONOBANK_API_URL'] as const) {
+      if (env.NODE_ENV === 'production' && env[key]?.startsWith('http:')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: 'must use https in production',
+        });
+      }
     }
     if (env.FISCAL_PROVIDER === 'checkbox') {
       const paymentProviders =
@@ -636,6 +648,10 @@ export const envSchema = z
       SMS_PROVIDER: env.SMS_PROVIDER ?? ('fake' as const),
       TURBOSMS_VIBER_TRANSACTIONAL: env.TURBOSMS_VIBER_TRANSACTIONAL === 'true',
       LIQPAY_SANDBOX: env.LIQPAY_SANDBOX === 'true',
+      MONOBANK_SANDBOX: env.MONOBANK_SANDBOX === 'true',
+      MONOBANK_API_URL: (
+        env.MONOBANK_API_URL ?? 'https://api.monobank.ua'
+      ).replace(/\/+$/, ''),
       CHECKBOX_API_URL: (
         env.CHECKBOX_API_URL ?? 'https://api.checkbox.ua'
       ).replace(/\/+$/, ''),

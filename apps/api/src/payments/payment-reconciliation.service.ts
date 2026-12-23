@@ -95,7 +95,10 @@ export class PaymentReconciliation {
           if (!provider?.fetchStatus) continue;
           result.checked += 1;
           try {
-            const status = await provider.fetchStatus(payment.id);
+            const status = await provider.fetchStatus({
+              paymentId: payment.id,
+              providerRef: payment.providerRef,
+            });
             if (status.status === 'completed' || status.status === 'failed') {
               if (await this.payments.settleFromStatus(payment, status)) {
                 result.settled += 1;

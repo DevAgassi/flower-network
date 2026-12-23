@@ -237,6 +237,7 @@
     "confirmingPaymentSlow": "The payment is not confirmed yet. Refresh the page in a minute.",
     "paymentProviders": {
       "liqpay": "LiqPay",
+      "monobank": "Plata by mono",
       "fake": "Test payment"
     },
     "paymentMethods": {

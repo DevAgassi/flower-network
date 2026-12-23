@@ -1057,8 +1057,8 @@ describe('Payments (e2e)', () => {
       // Only the attempts of this run get an answer; others stay pending.
       fetchStatus = vi
         .spyOn(liqpay, 'fetchStatus')
-        .mockImplementation((id: string) =>
-          Promise.resolve(answers.get(id) ?? { status: 'pending' }),
+        .mockImplementation(({ paymentId }) =>
+          Promise.resolve(answers.get(paymentId) ?? { status: 'pending' }),
         );
     });
     afterEach(() => fetchStatus.mockRestore());

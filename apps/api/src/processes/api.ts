@@ -14,6 +14,8 @@ await runOrExit(async () => {
     abortOnError: false,
     bufferLogs: true,
     logger: STARTUP_LOG_LEVELS,
+    // monobank signs the raw bytes of its webhooks (PAY-04).
+    rawBody: true,
   });
   // From here on every log line goes through pino (JSON in production).
   app.useLogger(app.get(Logger));

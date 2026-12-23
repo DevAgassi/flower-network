@@ -27,6 +27,16 @@ describe('assertCanSeed', () => {
     ).not.toThrow();
   });
 
+  it('refuses to open monobank invoices', () => {
+    const input = { nodeEnv: 'development', filledTables: [], reset: true };
+    expect(() =>
+      assertCanSeed({ ...input, defaultPaymentProvider: 'monobank' }),
+    ).toThrow(/PAYMENT_PROVIDERS=fake/);
+    expect(() =>
+      assertCanSeed({ ...input, defaultPaymentProvider: 'liqpay' }),
+    ).not.toThrow();
+  });
+
   it('allows an empty database', () => {
     expect(() =>
       assertCanSeed({ nodeEnv: undefined, filledTables: [], reset: false }),

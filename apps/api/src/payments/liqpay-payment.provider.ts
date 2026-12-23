@@ -4,6 +4,7 @@ import {
   InvalidWebhookError,
   type ParsedWebhook,
   type PaymentProvider,
+  type PaymentReference,
   type ProviderPaymentResult,
   type ProviderRefundResult,
   type ProviderStatus,
@@ -136,7 +137,10 @@ export class LiqPayProvider implements PaymentProvider {
     };
   }
 
-  async fetchStatus(paymentId: string): Promise<ProviderStatus> {
+  /** LiqPay finds a payment by our id (the `order_id` of the checkout). */
+  async fetchStatus({
+    paymentId,
+  }: Pick<PaymentReference, 'paymentId'>): Promise<ProviderStatus> {
     const { data, signature } = this.sign({
       version: 3,
       public_key: this.options.publicKey,

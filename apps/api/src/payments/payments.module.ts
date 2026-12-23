@@ -14,6 +14,7 @@ import {
 } from './payment-providers.js';
 import { PaymentsController } from './payments.controller.js';
 import { PaymentsService } from './payments.service.js';
+import { RefundReconciliation } from './refund-reconciliation.service.js';
 import { RefundsController } from './refunds.controller.js';
 import { RefundsService } from './refunds.service.js';
 
@@ -34,6 +35,7 @@ import { RefundsService } from './refunds.service.js';
     PaymentReconciliation,
     PaymentEventRetention,
     RefundsService,
+    RefundReconciliation,
     CounterRefundDrawer,
     {
       provide: PAYMENT_PROVIDER_LIST,

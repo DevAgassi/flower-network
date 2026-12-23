@@ -91,7 +91,26 @@ A `failed` answer is `201` with state `failed`. If the provider **throws**, or i
 - `completed`: `result` is `ok` and `status` is `reversed`, `success` or missing.
 - Anything else (an in-progress status), an HTTP error, a timeout or an unreadable answer **throws**: the money may or may not have gone, the refund stays `pending`.
 
-[`FakePaymentProvider.refund`](../../../apps/api/src/payments/fake-payment.provider.ts) completes at once. Provider webhooks are not used for refunds; LiqPay `reversed` stays `ignored` ([Payments](payments.md#liqpay)).
+### monobank refund
+
+[`MonobankProvider.refund`](../../../apps/api/src/payments/monobank-payment.provider.ts) calls `POST /api/merchant/invoice/cancel` with the invoice id, the `amount` (a part of the payment is fine) and `extRef` = our refund id.
+
+- `completed`: status `success`.
+- `failed`: status `failure`, or an HTTP error monobank documents as a refusal (400, 403, 404, 405, 429) with its `errCode` in the body.
+- Anything else **throws** and the refund stays `pending`: `processing`, a timeout, a server error, an answer that is not monobank's JSON.
+
+The request is never repeated: the documentation does not say that a second one with the same `extRef` is safe.
+
+[`FakePaymentProvider.refund`](../../../apps/api/src/payments/fake-payment.provider.ts) completes at once. Provider webhooks are not used for refunds; `reversed` of LiqPay and monobank stays `ignored` ([Payments](payments.md#liqpay)).
+
+### Refund reconciliation
+
+[`RefundReconciliation`](../../../apps/api/src/payments/refund-reconciliation.service.ts) is a cron every 5 minutes (skipped with `OUTBOX_RELAY=off`). It takes `pending` refunds older than 2 minutes whose provider has `fetchRefundStatus`, in pages of 50, up to 10 pages per run, and asks what became of each. Only monobank has it: the status of an invoice lists its cancellations (`cancelList`) with our `extRef`.
+
+- `success` with the refund's amount: settled `completed`, with the bank's reference (`rrn` or the approval code) as `provider_ref`;
+- `failure`: settled `failed`;
+- `processing`, or not in the list: stays `pending`, because the request may still be on its way. A person may resolve it;
+- an error, or another amount, is logged and the run continues.
 
 ### Counter payment
 
@@ -106,9 +125,9 @@ One transaction, no provider call:
 
 ### Resolving a pending refund
 
-`POST /refunds/{id}/resolve` is for a refund the provider did not answer. A person checks the provider's merchant cabinet and records `completed` or `failed` with a note (and optionally the provider's reference). It works once: `resolved_by` and `resolution_note` are stored, and a second call is `409 refund_not_pending`. A `failed` resolution frees the limit; a `completed` one moves the order like any completed refund.
+`POST /refunds/{id}/resolve` is for a refund the provider did not answer and [reconciliation](#refund-reconciliation) cannot settle (every LiqPay refund, and a monobank one that never reached the bank). A person checks the provider's merchant cabinet and records `completed` or `failed` with a note (and optionally the provider's reference). It works once: `resolved_by` and `resolution_note` are stored, and a second call is `409 refund_not_pending`. A `failed` resolution frees the limit; a `completed` one moves the order like any completed refund.
 
-The app never retries a pending refund and never fails it by itself: a retry could pay twice, and an automatic `failed` would let staff pay twice.
+The app never retries a pending refund and never fails it without the provider's word: a retry could pay twice, and a guessed `failed` would let staff pay twice.
 
 ## Locks
 
@@ -170,9 +189,14 @@ Every refund state change writes `state_changes` (entity `refund`; actor `null` 
 - Waiving writes no `state_changes` row, no outbox event and no metric: it moves no money and no state.
 - The queue lives in `orders` (it reads returns); the refund writer stays `RefundsService`.
 
+## Decisions (PAY-04)
+
+- A pending refund is settled automatically only from the provider's own record of that refund (`extRef`), never from the state of the whole payment: two partial refunds could not be told apart.
+- "Not in the list" is not a failure: a request that timed out may still arrive.
+
 ## Not done yet
 
 - Customer email about a refund (a later NTF feature).
 - Store credit, gift cards, refund to another payment method.
-- Automatic reconciliation of a `pending` refund: LiqPay gives no way to read it.
-- monobank and WayForPay refunds: PAY-04, PAY-05 implement `refund` with their providers.
+- Automatic reconciliation of a `pending` LiqPay refund: LiqPay gives no way to read it.
+- WayForPay refunds: PAY-05 implements `refund` with its provider.

@@ -134,7 +134,7 @@ export const paymentEvents = pgTable(
       .primaryKey()
       .$defaultFn(() => uuidv7()),
     provider: varchar('provider', { length: 50 }).notNull(),
-    /** Provider-specific idempotency key (LiqPay: `{payment_id}:{status}`). */
+    /** Provider-specific idempotency key (LiqPay: `{payment_id}:{status}`, monobank: `{invoiceId}:{status}:{modifiedDate}`). */
     eventKey: varchar('event_key', { length: 200 }).notNull(),
     /** Null when the event names no attempt of ours. */
     paymentId: uuid('payment_id').references(() => payments.id),

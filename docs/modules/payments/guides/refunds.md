@@ -50,8 +50,10 @@ A refund of a counter payment needs the store's **open cash shift** (see [Cash s
 
 Sometimes the provider does not answer: the page says the refund is **Pending**. The money may or may not have gone back. Do not press **Refund** again: a pending refund already counts against the limits, so it cannot be sent twice.
 
+A refund through **monobank** usually settles by itself: the app asks the bank again every five minutes. Wait about ten minutes and open the refund again. If it is still **Pending**, or the payment was made through LiqPay:
+
 1. Open the pending refund (a link is shown in the message, or find it in the list with **State** = Pending).
-2. Check the refund in the provider's merchant cabinet (LiqPay).
+2. Check the refund in the merchant cabinet of the provider that took the payment (LiqPay or monobank).
 3. Press **Resolve**, choose **The money went back** or **The money did not go back**, write a note about what you checked, and press **Resolve**.
 
 You can resolve a refund once. If the money did not go back, the limit is free again and you can refund anew.

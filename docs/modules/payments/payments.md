@@ -29,7 +29,7 @@ Code: [`payments.schema.ts`](../../../apps/api/src/payments/payments.schema.ts).
 | `id`                                      | UUIDv7                                                                                   |
 | `order_id`                                | FK `orders`                                                                              |
 | `method`                                  | enum `payment_method`                                                                    |
-| `provider`                                | `PaymentProvider.name` of the provider that took it (`fake`, `liqpay`)                   |
+| `provider`                                | `PaymentProvider.name` of the provider that took it (`liqpay`, `monobank`)               |
 | `amount`                                  | `bigint` minor units of the network currency; what the attempt asked for                 |
 | `cash_rounding`                           | signed `bigint`, default 0; rounding of a counter cash payment (POS-07), see below       |
 | `state`                                   | enum `payment_state`: `pending` until the provider answers, then `completed` or `failed` |
@@ -70,26 +70,37 @@ interface PaymentProvider {
     | { status: 'failed'; providerRef: string | null; reason: string }
     | { status: 'pending'; providerRef: string; redirectUrl: string }
   >;
-  parseWebhook(request: { headers; body }): ParsedWebhook; // throws InvalidWebhookError
-  fetchStatus?(paymentId: string): Promise<ProviderStatus>; // optional
+  parseWebhook(request: {
+    headers;
+    body;
+    rawBody?;
+  }): ParsedWebhook | Promise<ParsedWebhook>; // throws InvalidWebhookError
+  fetchStatus?(payment: {
+    paymentId: string;
+    providerRef: string | null;
+  }): Promise<ProviderStatus>; // optional
   refund?(input: RefundInput): Promise<ProviderRefundResult>; // optional (PAY-03)
+  fetchRefundStatus?(input: RefundInput): Promise<ProviderRefundStatus>; // optional (PAY-04)
 }
 ```
+
+- `parseWebhook` gets the parsed `body` and the `rawBody` as it was received (`rawBody: true` in [`processes/api.ts`](../../../apps/api/src/processes/api.ts); an e2e app needs `createNestApplication({ rawBody: true })`). It may be asynchronous: monobank's public key may have to be loaded. An error other than `InvalidWebhookError` means "could not be checked now" and is answered with a server error, so the provider repeats the webhook.
 
 - `ParsedWebhook`: `eventKey` (unique with the provider name), `paymentId` (null when unknown), the raw `status`, `outcome` (`completed`, `failed`, `pending` or `ignored`), `providerRef`, `amount`, `currency`, `reason?`, `payload` (stored as is).
 - `fetchStatus` is for reconciliation and is absent when the provider settles at once. It answers `completed` (with the `amount` and `currency` taken), `failed`, `pending` or `not_found`, and throws when the provider cannot be reached.
 - `expiresAt` is the order's payment deadline, so a provider session does not outlive the hold.
 - `refund` sends money back for a completed payment. `RefundInput`: `refundId`, `paymentId`, `providerRef`, `amount`, `currency`. It answers `completed` (with `providerRef`) or `failed` (with `reason`); **throwing means the outcome is unknown**, and the refund stays `pending`. It is absent when the provider cannot refund (`409 refund_unavailable`). See [Refunds](refunds.md#flows).
+- `fetchRefundStatus` tells what became of a refund made earlier: `completed`, `failed` or `unknown` (no final answer yet). It is absent when the provider does not report refunds one by one (LiqPay). See [Refund reconciliation](refunds.md#refund-reconciliation).
 
 ### Providers and the registry
 
-Several providers run side by side (ADR-4). The variable `PAYMENT_PROVIDERS` is a comma list (`fake`, `liqpay`; see [Configuration](../platform/configuration.md)):
+Several providers run side by side (ADR-4). The variable `PAYMENT_PROVIDERS` is a comma list (`fake`, `liqpay`, `monobank`; see [Configuration](../platform/configuration.md)):
 
 - the first is the default; empty or `none` turns online payment off;
 - default `fake` outside production, empty in production; `fake` in production is refused at startup;
-- `liqpay` needs its keys (see [LiqPay](#liqpay)).
+- `liqpay` needs its keys (see [LiqPay](#liqpay)), `monobank` its token (see [monobank](#monobank)).
 
-[`payment-providers.ts`](../../../apps/api/src/payments/payment-providers.ts): `createPaymentProviders(config)` builds the enabled providers, injected as the `PAYMENT_PROVIDER_LIST` token. The `PaymentProviders` registry wraps it: `get(name)`, `enabled()`, `available(currency)` and `default(currency)`. A provider declares the `currencies` it accepts (`fake`: every currency, LiqPay: `UAH`, `USD`, `EUR`); one that does not accept the network currency is not offered.
+[`payment-providers.ts`](../../../apps/api/src/payments/payment-providers.ts): `createPaymentProviders(config)` builds the enabled providers, injected as the `PAYMENT_PROVIDER_LIST` token. The `PaymentProviders` registry wraps it: `get(name)`, `enabled()`, `available(currency)` and `default(currency)`. A provider declares the `currencies` it accepts (`fake`: every currency, LiqPay: `UAH`, `USD`, `EUR`, monobank: `UAH`); one that does not accept the network currency is not offered.
 
 Each attempt records `payments.provider`; its webhooks and status checks go to that provider. With no provider available (none enabled, or none accepting the network currency), `GET /payments/methods` lists only `in_store`, `POST /orders` with `online` answers `409` and `POST /orders/guest/payments` answers `409`. Orders learn this through `OnlinePaymentGate` (orders module): the payments module registers the check there, because it imports orders and not the other way round.
 
@@ -109,6 +120,24 @@ Each attempt records `payments.provider`; its webhooks and status checks go to t
 - Event key: `{liqpay payment_id or order_id}:{status}`.
 - There is no void call for an unpaid LiqPay checkout: `expired_date` closes it.
 - Locally, LiqPay webhooks need a public tunnel to the API.
+
+### monobank
+
+[`MonobankProvider`](../../../apps/api/src/payments/monobank-payment.provider.ts), Plata by mono (PAY-04). Built against the OpenAPI document monobank publishes on [its reference page](https://api.monobank.ua/docs/acquiring.html). Every request carries the header `X-Token`, has a 10 s timeout and follows no redirect.
+
+- An attempt is an **invoice**: `POST /api/merchant/invoice/create` with `amount` (minor units), `ccy` 980, `merchantPaymInfo.reference` = our payment id, `merchantPaymInfo.destination` `Order <number>`, `redirectUrl` = the order page, `webHookUrl` = `{API_PUBLIC_URL}/payments/webhooks/monobank`, `validity` = the seconds left until the order's payment deadline, `paymentType` `debit`. `invoiceId` becomes `provider_ref`, `pageUrl` becomes `redirect_url`.
+- Less than a minute before the deadline no invoice is opened: the attempt is `failed`.
+- **Test token.** A test token takes no money, but its payments would confirm real orders. Before the first invoice the provider asks `GET /api/merchant/details` for the merchant (once per process). When its id starts with `test_`, every attempt is `failed` with a warning in the log, unless `MONOBANK_SANDBOX=true`. While the merchant cannot be read, no invoice is opened. The prefix is not in monobank's documents, only in the example of a public SDK, so it is on the list to check below.
+- Webhook status mapping: `success` → completed; `failure`, `expired` → failed; `created`, `processing` → pending; `reversed` (a refund), `hold` (not used) and an unknown status → ignored. A `success` without amount and currency is rejected.
+- Event key: `{invoiceId}:{status}:{modifiedDate}`. monobank repeats a status when the invoice changes (a partial refund keeps `success`), and promises no order of delivery.
+- **Signature.** `x-sign` is base64 of a DER ECDSA signature over the SHA-256 of the raw body. The public key comes from `GET /api/merchant/pubkey` and stays in memory ([`monobank-webhook-key.ts`](../../../apps/api/src/payments/monobank-webhook-key.ts)). A signature that does not match loads the key again and is checked once more, so a key change needs no restart. The key is requested at most once a minute, whatever is posted: forged webhooks cannot make the API flood monobank. A wrong signature is `400`; while the last key request failed, the answer is a server error, because the webhook may be a real one signed with a new key.
+- Status: `GET /api/merchant/invoice/status` by the invoice id, so an attempt without one is `not_found` (the customer never got the page). `expired` and `reversed` fail an attempt that is still pending. monobank sends no webhook for an unpaid expired invoice; [Reconciliation](#reconciliation) closes it.
+- Refunds: [Refunds](refunds.md#monobank-refund).
+- Receipts stay with our own [fiscal module](../fiscal/README.md). The cash register (PRRO) option in monobank's merchant cabinet must be **off**, or the customer gets two receipts for one payment and monobank requires a list of goods in every invoice.
+
+**Local development.** monobank has no shared test token. `pnpm --filter @flower/api monobank:fake` starts a [local fake](../../../apps/api/test/fake-monobank-server.ts) on `http://127.0.0.1:3190` with a payment page (Pay, Decline) and signed webhooks. Run the API with `PAYMENT_PROVIDERS=monobank`, any `MONOBANK_TOKEN` and `MONOBANK_API_URL=http://127.0.0.1:3190`.
+
+**Before it is switched on for customers.** The adapter has not talked to monobank itself yet. A real or test token is needed to check a payment and refunds, the smallest accepted `validity`, and that the merchant id of a test token starts with `test_`. The list is in [#243](https://github.com/DevAgassi/flower-network/issues/243); until it is done, leave `monobank` out of `PAYMENT_PROVIDERS` in production.
 
 ## Starting a payment
 
@@ -168,7 +197,7 @@ If the provider completes a payment after the order was cancelled or expired, th
 3. the event is inserted into `payment_events` with `ON CONFLICT DO NOTHING`; a duplicate has no effect;
 4. `completed` and `failed` go to `settleIn`.
 
-Answers: `200 { received: true }` when processed or duplicate; `400` bad signature or payload (nothing is stored, the payload is never logged); `404` unknown or disabled provider.
+Answers: `200 { received: true }` when processed or duplicate; `400` bad signature or payload (nothing is stored, the payload is never logged); `404` unknown or disabled provider; a server error when the webhook could not be checked (no public key) or stored, so the provider repeats it.
 
 - Unknown payment: stored `ignored`, a warning.
 - Mismatch: stored `mismatch`, an error log, the payment is not settled.
@@ -246,12 +275,20 @@ Tag `payments`. Code: [`payments.controller.ts`](../../../apps/api/src/payments/
 | Reconciliation leaves `pending` alone          | money may still arrive; only `not_found` after 30 minutes becomes `abandoned`                                                           |
 | Webhook payload stored raw                     | for investigation; never exposed, never logged                                                                                          |
 
+## Decisions (PAY-04)
+
+- monobank is a second provider next to LiqPay, not a replacement: the customer chooses on the order page.
+- `fetchStatus` takes the provider's reference together with our payment id: monobank finds a payment only by its invoice id, LiqPay only by our id.
+- The webhook signature is checked over the raw bytes, never over the parsed JSON written again.
+- The key is loaded on demand with a limit, not on a schedule: a change is noticed at the first webhook that needs it.
+- Fiscal receipts are not delegated to monobank: one cash register for all providers.
+- `MONOBANK_API_URL` exists for the local fake only; production refuses a plain `http` address.
+
 ## Accepted trade-off: the order token in `result_url`
 
-The guest order token is part of LiqPay's `result_url`, so LiqPay sees it. The token only opens the order's status page and starts its payment; LiqPay is a regulated payment institution that already processes the payment itself. Leaving the token out would need the browser to remember it across the redirect, which breaks when a bank app returns the customer to another browser. Revisit when customer accounts or order notifications give another way back to the order.
+The guest order token is part of LiqPay's `result_url` and monobank's `redirectUrl`, so the provider sees it. The token only opens the order's status page and starts its payment; the provider is a regulated payment institution that already processes the payment itself. Leaving the token out would need the browser to remember it across the redirect, which breaks when a bank app returns the customer to another browser. Revisit when customer accounts or order notifications give another way back to the order.
 
 ## Not done yet
 
-- monobank: PAY-04. WayForPay: PAY-05.
-- Refunds by monobank and WayForPay: PAY-04, PAY-05. Other gaps: [Refunds](refunds.md#not-done-yet). POS payments and payment at pickup: POS-01 / POS-05 (done).
+- WayForPay payments and refunds: PAY-05. Other gaps: [Refunds](refunds.md#not-done-yet). POS payments and payment at pickup: POS-01 / POS-05 (done).
 - An admin screen for orders and payments; choosing the provider per location or in the admin.

@@ -2195,7 +2195,7 @@ export interface paths {
         put?: never;
         /**
          * Payment provider webhook
-         * @description Public, called by the payment provider (LiqPay posts `application/x-www-form-urlencoded` with `data` and `signature`). The provider verifies the request itself. `200` when processed or already processed; `400` bad signature or payload (nothing stored); `404` unknown or disabled provider. Not for the storefront.
+         * @description Public, called by the payment provider (LiqPay posts `application/x-www-form-urlencoded` with `data` and `signature`; monobank posts JSON signed in the `x-sign` header). The provider verifies the request itself. `200` when processed or already processed; `400` bad signature or payload (nothing stored); `404` unknown or disabled provider; a server error when it could not be checked or stored, so the provider repeats it. Not for the storefront.
          */
         post: operations["Payments_webhook"];
         delete?: never;
@@ -5432,7 +5432,7 @@ export interface components {
         PaymentMethods: {
             /** @description Payment methods the storefront may offer: `online` only when a payment provider accepts the network currency; `in_store` is only for pickup orders */
             methods: ("online" | "in_store")[];
-            /** @description Names of the enabled providers that accept the network currency, the default first (`liqpay`, `fake`); empty when online payment is off. Pass one as `provider` to start a payment */
+            /** @description Names of the enabled providers that accept the network currency, the default first (`liqpay`, `monobank`, `fake`); empty when online payment is off. Pass one as `provider` to start a payment */
             providers: string[];
         };
         StartPayment: {

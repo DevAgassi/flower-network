@@ -5,7 +5,7 @@
  * a provider only through this interface.
  */
 export interface PaymentProvider {
-  /** Stored in `payments.provider`; stable, lowercase (`fake`, `liqpay`). */
+  /** Stored in `payments.provider`; stable, lowercase (`liqpay`, `monobank`). */
   readonly name: string;
   /** ISO 4217 codes the provider accepts; `['*']` = every currency. */
   readonly currencies: readonly string[];
@@ -17,15 +17,17 @@ export interface PaymentProvider {
   createPayment(input: CreatePaymentInput): Promise<ProviderPaymentResult>;
   /**
    * Verifies a webhook of the provider and turns it into an event. Throws
-   * `InvalidWebhookError` for a bad signature or payload.
+   * `InvalidWebhookError` for a bad signature or payload. A promise when the
+   * check needs the provider (monobank's public key); any other error means
+   * the webhook could not be checked now and the provider should repeat it.
    */
-  parseWebhook(request: WebhookRequest): ParsedWebhook;
+  parseWebhook(request: WebhookRequest): ParsedWebhook | Promise<ParsedWebhook>;
   /**
    * Asks the provider for the status of an attempt (reconciliation). Absent
    * when the provider settles synchronously. Throws when the provider cannot
    * be reached or answers with an error.
    */
-  fetchStatus?(paymentId: string): Promise<ProviderStatus>;
+  fetchStatus?(payment: PaymentReference): Promise<ProviderStatus>;
   /**
    * Sends money back for a completed payment (PAY-03). Called outside any
    * database transaction. Absent when the provider cannot refund (the refund
@@ -34,10 +36,25 @@ export interface PaymentProvider {
    * **Throwing means the outcome is unknown**: the provider may or may not
    * have paid the money back (a timeout, a dropped connection, an unreadable
    * answer). Never treat a throw as `failed`: the app leaves the refund
-   * `pending` and a person resolves it. Return `failed` only when the
-   * provider clearly refused.
+   * `pending` until `fetchRefundStatus` or a person settles it. Return
+   * `failed` only when the provider clearly refused.
    */
   refund?(input: RefundInput): Promise<ProviderRefundResult>;
+  /**
+   * Asks what became of a refund whose outcome is unknown (PAY-04). Absent
+   * when the provider does not report refunds one by one. `unknown` = no
+   * final answer yet, the refund stays `pending`. Throws when the provider
+   * cannot be reached or answers with an error.
+   */
+  fetchRefundStatus?(input: RefundInput): Promise<ProviderRefundStatus>;
+}
+
+/** An attempt as a status request names it. */
+export interface PaymentReference {
+  /** Our payment id. */
+  paymentId: string;
+  /** The provider's own id of the payment; null when it never answered with one. */
+  providerRef: string | null;
 }
 
 export interface RefundInput {
@@ -58,6 +75,9 @@ export type ProviderRefundResult =
   | { status: 'completed'; providerRef: string | null }
   /** The provider refused; `reason` is its own text, never customer data. */
   | { status: 'failed'; reason: string };
+
+/** What the provider knows about a refund made earlier. */
+export type ProviderRefundStatus = ProviderRefundResult | { status: 'unknown' };
 
 export interface CreatePaymentInput {
   /** Our payment id: the provider's idempotency key / order reference. */
@@ -92,6 +112,11 @@ export interface WebhookRequest {
   headers: Record<string, string | string[] | undefined>;
   /** Parsed body: an object for form or JSON bodies. */
   body: unknown;
+  /**
+   * The body as it was received, for signatures over the raw bytes. Absent
+   * for an empty body or a content type the API does not parse.
+   */
+  rawBody?: Buffer;
 }
 
 /** A verified webhook, reduced to what the app acts on. */

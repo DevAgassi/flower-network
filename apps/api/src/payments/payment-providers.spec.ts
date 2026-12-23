@@ -38,7 +38,10 @@ describe('PaymentProviders', () => {
 
   it('builds the configured providers from the config', () => {
     const values: Record<string, unknown> = {
-      PAYMENT_PROVIDERS: ['liqpay', 'fake'],
+      PAYMENT_PROVIDERS: ['liqpay', 'monobank', 'fake'],
+      MONOBANK_TOKEN: 'token',
+      MONOBANK_SANDBOX: false,
+      MONOBANK_API_URL: 'https://api.monobank.ua',
       LIQPAY_PUBLIC_KEY: 'pub',
       LIQPAY_PRIVATE_KEY: 'priv',
       LIQPAY_SANDBOX: true,
@@ -46,7 +49,13 @@ describe('PaymentProviders', () => {
     };
     const config = { get: (key: string) => values[key] };
     const list = createPaymentProviders(config as never);
-    expect(list.map((p) => p.name)).toEqual(['liqpay', 'fake']);
+    expect(list.map((p) => p.name)).toEqual(['liqpay', 'monobank', 'fake']);
+    // monobank acquires in hryvnias only.
+    const registry = new PaymentProviders(list);
+    expect(registry.available('USD').map((p) => p.name)).toEqual([
+      'liqpay',
+      'fake',
+    ]);
     values.PAYMENT_PROVIDERS = [];
     expect(createPaymentProviders(config as never)).toEqual([]);
   });

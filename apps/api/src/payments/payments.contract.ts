@@ -11,7 +11,7 @@ export const paymentMethodsSchema = z
     }),
     providers: z.array(z.string()).meta({
       description:
-        'Names of the enabled providers that accept the network currency, the default first (`liqpay`, `fake`); empty when online payment is off. Pass one as `provider` to start a payment',
+        'Names of the enabled providers that accept the network currency, the default first (`liqpay`, `monobank`, `fake`); empty when online payment is off. Pass one as `provider` to start a payment',
     }),
   })
   .meta({ id: 'PaymentMethods' });
