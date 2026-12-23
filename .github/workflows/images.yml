@@ -1,0 +1,76 @@
+# Production images (Dockerfile, docs/modules/platform/deployment.md).
+# - merge to main: builds them and publishes them to GHCR, tagged with the
+#   commit id, which is what deploy.sh takes;
+# - pull request that touches the images or infra/: builds them, nothing more;
+# - by hand (Actions → Images → Run workflow): rehearses an installation, a
+#   recovery from backup and a failed release on the runner. Nothing is
+#   published and no secret is used.
+name: Images
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - infra/**
+      - '**/package.json'
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/workflows/images.yml
+
+# Pull requests only: every commit of main keeps its images.
+concurrency:
+  group: images-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        app: [api, web, admin]
+    env:
+      IMAGE: ghcr.io/devagassi/flower-network/${{ matrix.app }}:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: docker build --target ${{ matrix.app }} --tag "$IMAGE" .
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io --username ${{ github.actor }} --password-stdin
+          docker push "$IMAGE"
+
+  build:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: for app in api web admin; do docker build --target "$app" . || exit 1; done
+
+  rehearsal:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rehearse production
+        run: bash infra/production/rehearsal/rehearse.sh

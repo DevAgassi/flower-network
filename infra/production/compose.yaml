@@ -1,0 +1,329 @@
+# Production stack: one Linux server, Docker Compose (ADR-7).
+# Do not call `docker compose` here directly: `./flower <arguments>` adds the
+# settings and the running version. Manual: docs/modules/platform/deployment.md.
+#
+# Only Caddy has public ports (80, 443). Values come from server.conf (this
+# file, `${...}`) and app.conf (the API and the worker).
+
+name: flower-production
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 20m
+    max-file: '5'
+
+# Containers of our own code: no root, no writes to the image, no new rights.
+x-app: &app
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  stop_grace_period: 30s
+  logging: *logging
+
+x-api: &api
+  <<: *app
+  image: ${IMAGE_REGISTRY}/api:${IMAGE_TAG:?use ./flower or deploy.sh}
+  env_file: app.conf
+
+x-api-environment: &api-environment
+  DATABASE_URL: postgres://flower:${DATABASE_PASSWORD:?}@postgres:5432/flower
+  REDIS_URL: redis://redis:6379
+  STOREFRONT_URL: https://${SHOP_DOMAIN:?}
+  API_PUBLIC_URL: https://${API_DOMAIN:?}
+  LOCALES: ${LOCALES:-en,uk}
+  DEFAULT_LOCALE: ${DEFAULT_LOCALE:-en}
+  # Everything on the edge network is ours: Caddy, the storefront, the admin.
+  TRUST_PROXY: ${EDGE_SUBNET:-172.30.80.0/24},${EDGE_SUBNET_V6:-fd30:f10e:80::/64}
+  # The worker publishes the outbox messages, not the API.
+  OUTBOX_RELAY: 'off'
+
+x-backup-environment: &backup-environment
+  PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_S3_BUCKET:?}
+  PGBACKREST_REPO1_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:?}
+  PGBACKREST_REPO1_S3_REGION: ${BACKUP_S3_REGION:?}
+  PGBACKREST_REPO1_S3_URI_STYLE: ${BACKUP_S3_URI_STYLE:-host}
+  PGBACKREST_REPO1_S3_KEY: ${BACKUP_S3_ACCESS_KEY:?}
+  PGBACKREST_REPO1_S3_KEY_SECRET: ${BACKUP_S3_SECRET_KEY:?}
+  PGBACKREST_REPO1_CIPHER_PASS: ${BACKUP_PASSPHRASE:?}
+
+services:
+  caddy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?}
+      SHOP_DOMAIN: ${SHOP_DOMAIN:?}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:?}
+      API_DOMAIN: ${API_DOMAIN:?}
+    volumes:
+      # The folder, not the file: a file mounted alone keeps its old content
+      # after `git checkout` replaces it.
+      - ./caddy:/etc/caddy:ro
+      # Certificates: without this volume every start asks for new ones and
+      # soon meets the limit of the certificate authority.
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge]
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    logging: *logging
+
+  web:
+    <<: *app
+    image: ${IMAGE_REGISTRY}/web:${IMAGE_TAG}
+    environment:
+      PORT: 3000
+      API_URL: http://api:3001
+      SITE_URL: https://${SHOP_DOMAIN}
+      MAP_TILE_URL: ${MAP_TILE_URL:-}
+      LOCALES: ${LOCALES:-en,uk}
+      DEFAULT_LOCALE: ${DEFAULT_LOCALE:-en}
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [edge]
+    # robots.txt needs no API: the check is about this process only.
+    healthcheck: &http-check
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/robots.txt').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+
+  admin:
+    <<: *app
+    image: ${IMAGE_REGISTRY}/admin:${IMAGE_TAG}
+    environment:
+      PORT: 3000
+      API_URL: http://api:3001
+      LOCALES: ${LOCALES:-en,uk}
+      DEFAULT_LOCALE: ${DEFAULT_LOCALE:-en}
+      DOCS_EDITING: ${DOCS_EDITING:-none}
+      DOCS_GITHUB_TOKEN: ${DOCS_GITHUB_TOKEN:-}
+      DOCS_GITHUB_REPOSITORY: ${DOCS_GITHUB_REPOSITORY:-}
+      DOCS_GITHUB_BRANCH: ${DOCS_GITHUB_BRANCH:-}
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [edge]
+    healthcheck: *http-check
+
+  api:
+    <<: *api
+    environment:
+      <<: *api-environment
+    depends_on: &api-needs
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [edge, data, monitoring]
+    healthcheck:
+      <<: *http-check
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3001/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+
+  worker:
+    <<: *api
+    command: [node, dist/worker.js]
+    environment:
+      <<: *api-environment
+      OUTBOX_RELAY: 'on'
+    depends_on: *api-needs
+    # Its own way out for mail and fiscal requests is the monitoring network.
+    networks: [data, monitoring]
+    healthcheck:
+      <<: *http-check
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:9464/metrics').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+
+  # Run once by deploy.sh before the new version starts.
+  migrate:
+    <<: *api
+    profiles: [tools]
+    restart: 'no'
+    command: [node, dist/migrate.js]
+    environment:
+      <<: *api-environment
+    depends_on: *api-needs
+    networks: [data]
+
+  postgres: &postgres
+    image: flower-postgres:17
+    build: ./postgres
+    restart: unless-stopped
+    environment:
+      <<: *backup-environment
+      # A folder inside the volume, so restore.sh can put the old files aside.
+      PGDATA: /var/lib/postgresql/data/pgdata
+      POSTGRES_DB: flower
+      # Password of the application role: set when the volume is empty
+      # (postgres/init-app-role.sh) and again by every release and recovery.
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_INITDB_ARGS: --data-checksums
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${POSTGRES_SHARED_BUFFERS:-2GB}
+      - -c
+      - effective_cache_size=${POSTGRES_CACHE_SIZE:-6GB}
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - max_wal_size=4GB
+      - -c
+      - wal_compression=on
+      # Every change goes to the backup, at the latest a minute after it.
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_timeout=60
+      - -c
+      - archive_command=pgbackrest --stanza=main archive-push %p
+      # The detail of an error quotes the row, with a customer's data in it.
+      - -c
+      - log_error_verbosity=terse
+    shm_size: 512m
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [data]
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, flower, -d, flower]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    # A stop writes everything to the disk first; a kill means a recovery.
+    stop_grace_period: 2m
+    logging: *logging
+
+  # Sessions, limits and the live feed. Losing it signs everybody out.
+  redis:
+    image: redis:8.8-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --appendonly
+      - 'yes'
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - redis-data:/data
+    networks: [data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  # Only for restore-check.sh: a database started from the latest backup ...
+  restore-check-db:
+    image: flower-postgres:17
+    profiles: [tools]
+    entrypoint: [restore-check.sh]
+    environment:
+      <<: *backup-environment
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      # No name: deleted together with the container.
+      - /var/lib/postgresql/data
+    networks: [data]
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, flower, -d, flower]
+      interval: 5s
+      timeout: 5s
+      retries: 720
+    logging: *logging
+
+  # ... and the check of the data in it.
+  restore-check-verify:
+    <<: *api
+    profiles: [tools]
+    restart: 'no'
+    command: [node, dist/seed/verify.js]
+    environment:
+      <<: *api-environment
+      DATABASE_URL: postgres://flower:${DATABASE_PASSWORD}@restore-check-db:5432/flower
+    networks: [data]
+
+  # Metrics and charts, reachable only on the server itself: open them through
+  # an SSH tunnel.
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.retention.size=5GB
+    ports:
+      - '127.0.0.1:${PROMETHEUS_PORT:-9090}:9090'
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - ../prometheus/rules:/etc/prometheus-rules:ro
+      - prometheus-data:/prometheus
+    networks: [monitoring]
+    logging: *logging
+
+  grafana:
+    image: grafana/grafana:13.2.6
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?}
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+    ports:
+      - '127.0.0.1:${GRAFANA_PORT:-3030}:3000'
+    volumes:
+      - ../grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    networks: [monitoring]
+    logging: *logging
+
+networks:
+  # Fixed addresses: the API trusts X-Forwarded-For only from here. IPv6 is on
+  # because without it Docker hides the addresses of all IPv6 visitors behind
+  # one, and they would share one rate limit.
+  edge:
+    enable_ipv6: true
+    ipam:
+      config:
+        - subnet: ${EDGE_SUBNET:-172.30.80.0/24}
+        - subnet: ${EDGE_SUBNET_V6:-fd30:f10e:80::/64}
+  data:
+  monitoring:
+
+volumes:
+  caddy-data:
+  caddy-config:
+  postgres-data:
+  redis-data:
+  prometheus-data:
+  grafana-data:

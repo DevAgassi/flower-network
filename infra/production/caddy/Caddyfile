@@ -1,0 +1,79 @@
+# The only program open to the internet: HTTPS and three names.
+# Certificates are requested and renewed by Caddy itself.
+{
+	email {$ACME_EMAIL}
+
+	# Addresses of visitors and paths (an order page has its secret in the
+	# path) stay out of the logs. There is no access log for the same reason.
+	log default {
+		format filter {
+			request>uri delete
+			request>headers delete
+			request>remote_ip delete
+			request>remote_port delete
+			request>client_ip delete
+			wrap json
+		}
+	}
+}
+
+(headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		# No other site may show ours in a frame and catch the clicks.
+		Content-Security-Policy "frame-ancestors 'none'"
+		-Server
+	}
+}
+
+# While a container restarts (a release takes seconds) requests wait for it.
+# X-Forwarded-For sent by a visitor is dropped: Caddy believes no proxy here.
+(app) {
+	reverse_proxy {args[0]} {
+		lb_try_duration 20s
+		lb_try_interval 250ms
+	}
+	handle_errors 502 503 504 {
+		root * /etc/caddy
+		rewrite * /maintenance.html
+		header Retry-After 60
+		header Cache-Control no-store
+		file_server {
+			status 503
+		}
+	}
+}
+
+{$SHOP_DOMAIN} {
+	import headers
+	encode zstd gzip
+	import app web:3000
+}
+
+{$ADMIN_DOMAIN} {
+	import headers
+	# The order feed is an endless answer; compressing it would delay events.
+	@compressible not path /api/pos/feed
+	encode @compressible zstd gzip
+	import app admin:3000
+}
+
+# Browsers never call the API: the storefront and the admin do. The internet
+# needs it only for the messages of payment providers.
+{$API_DOMAIN} {
+	import headers
+	handle /payments/webhooks/* {
+		request_body {
+			max_size 1MB
+		}
+		reverse_proxy api:3001 {
+			lb_try_duration 20s
+			lb_try_interval 250ms
+		}
+	}
+	handle {
+		respond 404
+	}
+}

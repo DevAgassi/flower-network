@@ -13,6 +13,8 @@ TanStack Start 1 on Vite with Nitro 3: the staff admin panel, and later the flor
 
 Start runs with `spa.enabled`: pages render in the browser and the HTML shell is prerendered at build. The app still has a server (Nitro) for **server functions**. They hold the session token, so the browser never sees it and never calls the API directly. Flow: browser → server function → API with `Authorization: Bearer` and `X-Forwarded-For`.
 
+The built server needs `TSS_SHELL=true` (set in `start` and in the image). Without it the server renders every page itself and answers `500` when the API is down ([journal](../modules/admin-ui/journal.md)).
+
 ## Source layout
 
 ```
@@ -177,7 +179,7 @@ The product page (`/products/$id`) has a **Photos** card ([`product-photos.tsx`]
 | ---------------------------------------- | ----------------------------------------------------------------------- |
 | `dev`                                    | Vite dev server on port 3002                                            |
 | `build`                                  | Builds to `.output/` and prerenders the shell                           |
-| `start`                                  | Runs `.output/server/index.mjs` in production                           |
+| `start`                                  | Runs `.output/server/index.mjs` in production mode                      |
 | `lint` / `typecheck`                     | oxlint / tsc                                                            |
 | `test`                                   | Vitest (cookie helpers, navigation, catalogs, docs library and editing) |
 

@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# `docker compose` with the settings and the running version, for example:
+#   ./flower ps
+#   ./flower logs --since 1h api
+source "$(dirname "$0")/lib.sh"
+compose "$@"

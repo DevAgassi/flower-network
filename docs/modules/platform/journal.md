@@ -9,6 +9,40 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### The rehearsal failed on GitHub and passed at home
+
+- **When:** 2026-12-24 · PLT-10 (#81), first runs of `images.yml`
+- **Symptom:** first "watch.sh did not notice" that the backup storage was down; in a later run a paid order was missing after the recovery. The same script had passed on a developer's computer.
+- **Cause:** two waits in the script ended too early, which only a fast computer shows.
+  - It waited for `failed_count > 0` in `pg_stat_archiver`. Until the first `backup.sh` creates the place in the bucket, PostgreSQL cannot send its log, so the counter was already 10.
+  - It waited for `last_archived_time` later than the payment, with the time cut to whole seconds. The file sent just before the payment passed, and the database was deleted while the order was still only on the server.
+- **Fix:** [`rehearse.sh`](../../../infra/production/rehearsal/rehearse.sh) waits for a failure later than the moment the storage was stopped, and for the very file of the log that holds the order.
+- **Lesson:** a test that waits for an event must tell it from an older one of the same kind: wait for the thing itself, not for a counter or a time near it.
+
+### The pages of the images had no styles
+
+- **When:** 2026-12-23 · PLT-10 (#81), found in the browser; every script was green
+- **Symptom:** pages from the Docker images linked to a stylesheet that answered `404`. The same build on a developer's computer was fine.
+- **Cause:** Tailwind reads all files that `.gitignore` does not exclude. The image build had no `.gitignore`, so the build of the server also read the finished build of the browser part, found other class names, and gave its stylesheet another name.
+- **Fix:** the [`Dockerfile`](../../../Dockerfile) copies `.gitignore`. The rehearsal requests every script and stylesheet that a page links to.
+- **Lesson:** `200` for a page says nothing about what a visitor sees; open a new way of running the shop in a browser once.
+
+### A release held visitors for 20 seconds
+
+- **When:** 2026-12-23 · PLT-10 (#81), measured in the rehearsal
+- **Symptom:** requests during a release took up to 20 s, two of 160 got the maintenance page. The replacement was expected to take a few seconds.
+- **Cause:** Compose first stops the API, then the storefront. The storefront finishes its open requests before it stops, and these waited 14 s for the API that was gone.
+- **Fix:** the new containers, started for the check before the switch, get the names `api`, `web` and `admin` on Caddy's network and serve while the old ones are replaced ([`deploy.sh`](../../../infra/production/deploy.sh)).
+- **Lesson:** measure an interruption with requests running; the time a script needs and the time a visitor waits are different things.
+
+### Every release would have restarted PostgreSQL
+
+- **When:** 2026-12-23 · PLT-10 (#81), found in the rehearsal
+- **Symptom:** a second release of the same version stopped and started the database, although nothing in it had changed.
+- **Cause:** the image of PostgreSQL is built on the server. Docker adds a build record with the time in it, so the same files give an image with a new id, and Compose replaces the container.
+- **Fix:** `BUILDX_NO_DEFAULT_ATTESTATIONS=1` in [`lib.sh`](../../../infra/production/lib.sh). The rehearsal compares the start time of PostgreSQL before and after a release.
+- **Lesson:** "the image did not change" means "its id did not change"; check what a repeated deploy restarts.
+
 ### Values of failed queries reached logs and stored errors
 
 - **When:** 2026-12-23 · [#241](https://github.com/DevAgassi/flower-network/issues/241); replaces the fix of the entry below

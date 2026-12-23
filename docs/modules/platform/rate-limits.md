@@ -72,7 +72,7 @@ The storefront server calls the API on behalf of visitors. Every such call goes 
 
 ## Not done
 
-- WAF, CDN or bot protection, and attacks spread over many addresses: deployment, PLT-10 ([#81](https://github.com/DevAgassi/flower-network/issues/81)).
+- WAF, CDN or bot protection, and attacks spread over many addresses: a service in front of the server ([Deployment](deployment.md#a-proxy-in-front)).
 - Limits on staff routes: `AuthGuard` already requires a session.
 
 The existing `LoginLimiter` and `CustomerAuthLimiter` stay as they are.

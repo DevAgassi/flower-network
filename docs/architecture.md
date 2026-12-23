@@ -78,7 +78,7 @@ Verified against the `package.json` files and `compose.yaml`.
 
 **Observability:** structured JSON logs (pino) with request and trace ids, OpenTelemetry tracing, Prometheus metrics, Grafana. See [Observability](modules/platform/observability.md).
 
-**Quality and delivery:** oxlint, Vitest, Prettier; CI on GitHub Actions ([CI](process/ci.md)); [load tests](modules/platform/load-tests.md) with k6, run by hand. PostgreSQL backups belong to the deployment decision, [ADR-7](decisions/ADR-007-deployment-target.md).
+**Quality and delivery:** oxlint, Vitest, Prettier; CI on GitHub Actions ([CI](process/ci.md)); [load tests](modules/platform/load-tests.md) with k6, run by hand. Production is one Linux server with Docker Compose, Caddy in front and copies of the database at another provider ([ADR-7](decisions/ADR-007-deployment-target.md), [Deployment](modules/platform/deployment.md), [Backups](modules/platform/backups.md)).
 
 ## Backend modules
 

@@ -20,7 +20,7 @@ const ENV_READ = ['process', 'env'].join('.');
 /** CLI entry points and boot code that print to the terminal on purpose. */
 const CONSOLE_ALLOWED = new Set([
   'apps/api/src/bootstrap.ts',
-  'apps/api/src/migrate-outbox.ts',
+  'apps/api/src/migrate.ts',
   'apps/api/src/identity/create-user.ts',
   'apps/api/src/observability/tracing.ts',
   'apps/api/src/openapi/generate.ts',

@@ -129,7 +129,7 @@ Label values must come from a small fixed set (location codes, topics) — never
 
 ### Alert rules
 
-Prometheus alert rules live in [infra/prometheus/rules/](../../../infra/prometheus/rules/inventory.yml) (`*.yml`), loaded through `rule_files` in `prometheus.yml` and mounted into the container by `compose.yaml`. Now: `InventoryLedgerMismatch`, `InventoryLedgerReconciliationStale` and `InventoryLedgerReconciliationMissing` (an `absent()` rule: the staleness rule needs the series to exist) ([Reconciliation](../inventory/ledger.md#reconciliation)), `AnalyticsViewsStale` and `AnalyticsViewsMissing` ([Analytics](../analytics/README.md#metrics-and-alerts)). Alerts show in the Prometheus UI only: delivery to people (Alertmanager, chat, e-mail) is not set up yet, see PLT-10 ([#81](https://github.com/DevAgassi/flower-network/issues/81)).
+Prometheus alert rules live in [infra/prometheus/rules/](../../../infra/prometheus/rules/inventory.yml) (`*.yml`), loaded through `rule_files` in `prometheus.yml` and mounted into the container by `compose.yaml`, also in production, where Prometheus and Grafana are opened [through SSH](runbook.md#logs-and-charts). Now: `InventoryLedgerMismatch`, `InventoryLedgerReconciliationStale` and `InventoryLedgerReconciliationMissing` (an `absent()` rule: the staleness rule needs the series to exist) ([Reconciliation](../inventory/ledger.md#reconciliation)), `AnalyticsViewsStale` and `AnalyticsViewsMissing` ([Analytics](../analytics/README.md#metrics-and-alerts)). Alerts show in the Prometheus UI only: delivery to people (Alertmanager, chat, e-mail) is not set up yet, see PLT-10 ([#81](https://github.com/DevAgassi/flower-network/issues/81)).
 
 ### Grafana dashboard
 

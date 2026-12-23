@@ -90,7 +90,35 @@ One API process; PostgreSQL and Redis in Docker Desktop, k6 on the same machine 
 
 What this means for the choice of storage: [ADR-9](../../decisions/ADR-009-cart-module.md#result-of-the-check-plt-09).
 
+## Storefront pages and the size of the server
+
+Measured on 2026-12-23 on the production containers ([Deployment](deployment.md)), one process of each, on the same machine as above, with the data of `flower_load` (187 products). A visit is five pages: home, the product list, two products, a category. Every visit has its own address, so the rate limits are on.
+
+| Load                 | Pages/s | p95    | Storefront, one core | API, one core | PostgreSQL, one core |
+| -------------------- | ------- | ------ | -------------------- | ------------- | -------------------- |
+| Peak hour (factor 1) | 20      | 23 ms  | 17%                  | 20%           | 12%                  |
+| Factor 5, the target | 105     | 22 ms  | 52%                  | 65%           | 54%                  |
+| Factor 8.6           | 180     | 150 ms | 92%                  | 101%          | 106%                 |
+
+No request failed. About 180 pages a second is the limit of one API process; more `api` containers are the next step.
+
+### Size of the server
+
+- **Start with 4 vCPU and 8 GB of memory.** The peak hour needs about half a core of this machine, and we assume that a core of a rented server is half as fast. All containers together used 1.4 GB, PostgreSQL may take 2 GB more for its cache, and a release runs the applications twice.
+- **For 14 February and 8 March take 8 vCPU and 16 GB** for a week: factor 5 needs 1.7 cores here, so 3-4 rented ones, plus the counters, orders and HTTPS. Then set `POSTGRES_SHARED_BUFFERS=4GB` and `POSTGRES_CACHE_SIZE=12GB`.
+- **Disk: 80 GB**, SSD. The database grows by about 1 GB a year; the rest is for images, recovery copies and up to 8 GB of the log when the backup storage is down.
+
+### Running it
+
+```bash
+KEEP=1 infra/production/rehearsal/rehearse.sh
+docker run --rm -i --network flower-rehearsal_edge -e RATE=21 grafana/k6:2.4.0 run - \
+  <infra/production/rehearsal/storefront-load.js
+infra/production/rehearsal/rehearse.sh down
+```
+
+`RATE` is visits a second: 4 is the assumed peak hour. The `tiny` data of the rehearsal gives faster pages than the table; for the table the rehearsal database was filled with a dump of `flower_load`.
+
 ## Not covered
 
-- Server-side rendering of the storefront under load, and the size of the production server: PLT-10 ([#81](https://github.com/DevAgassi/flower-network/issues/81)).
-- Attacks from many addresses: PLT-10.
+- Attacks from many addresses: a service in front of the server ([Deployment](deployment.md#a-proxy-in-front)).

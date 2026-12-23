@@ -7,7 +7,7 @@ audience: [developer]
 
 # Monorepo and build
 
-pnpm 12 workspaces with Turborepo 2 ([ADR-10](../../decisions/ADR-010-monorepo.md)). Every app is built and deployed independently; shared code lives in packages.
+pnpm 12 workspaces with Turborepo 2 ([ADR-10](../../decisions/ADR-010-monorepo.md)). Every app is built and deployed independently ([images](deployment.md#images)); shared code lives in packages.
 
 ## Layout
 

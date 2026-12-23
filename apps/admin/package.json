@@ -9,7 +9,7 @@
     "dev": "vite dev --port 3002",
     "build": "vite build",
     "preview": "vite preview",
-    "start": "NODE_ENV=production node .output/server/index.mjs",
+    "start": "NODE_ENV=production TSS_SHELL=true node .output/server/index.mjs",
     "lint": "oxlint src/",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

@@ -30,6 +30,10 @@ export default defineConfig(({ command }) => {
 
   return {
     resolve: { tsconfigPaths: true },
+    // The preview server that prerenders the shell. With the default
+    // `localhost` it listens on ::1 while the build asks 127.0.0.1 in a
+    // container without IPv6, and the prerender fails without failing the build.
+    preview: { host: '127.0.0.1' },
     plugins: [
       validateDocs(),
       devtools(),

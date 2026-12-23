@@ -59,6 +59,14 @@ pnpm api:generate && git status --short   # must print nothing new
 2. Run the local command from the table above, fix, push. Generated-file steps print what to run (`pnpm api:generate`, `db:generate`).
 3. Do not merge around a red check: the branch rule blocks it, and a red `main` blocks everyone.
 
+## Images of production
+
+[`images.yml`](../../.github/workflows/images.yml) is a second workflow, not required for a merge:
+
+- **Pull request** that changes the `Dockerfile`, a `package.json`, the lockfile or `infra/`: builds the images and publishes nothing. Red means that `main` could not publish them: do not merge.
+- **By hand** (Actions → Images → Run workflow; the button is there once the workflow is on `main`): the [rehearsal](../modules/platform/deployment.md#rehearsal) installs production on the runner, recovers a deleted database and a deleted server, and releases a broken version. It does not run on pull requests while there is no production server: whoever changes `infra/` runs it on their computer.
+- **Merge to `main`**: builds the images and publishes them, tagged with the commit id. A [release](../modules/platform/runbook.md#release) needs them.
+
 ## Changing the workflow
 
 - Keep job names `checks` and `database`: the branch rule on `main` requires them by name. Renaming a job means updating the rule (repository **Settings → Branches**).
