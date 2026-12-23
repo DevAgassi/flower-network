@@ -237,6 +237,7 @@
     "confirmingPaymentSlow": "Оплата ще не підтвердилася. Оновіть сторінку за хвилину.",
     "paymentProviders": {
       "liqpay": "LiqPay",
+      "monobank": "Plata by mono",
       "fake": "Тестова оплата"
     },
     "paymentMethods": {

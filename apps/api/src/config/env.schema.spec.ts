@@ -41,6 +41,8 @@ describe('parseEnv', () => {
       PAYMENT_PROVIDERS: ['fake'],
       FISCAL_PROVIDER: 'stub',
       LIQPAY_SANDBOX: false,
+      MONOBANK_SANDBOX: false,
+      MONOBANK_API_URL: 'https://api.monobank.ua',
       CHECKBOX_API_URL: 'https://api.checkbox.ua',
       CHECKBOX_REGISTERS: {},
       CHECKBOX_TAX_CODES: [],
@@ -115,6 +117,8 @@ describe('parseEnv', () => {
       PAYMENT_PROVIDERS: [],
       FISCAL_PROVIDER: 'none',
       LIQPAY_SANDBOX: false,
+      MONOBANK_SANDBOX: false,
+      MONOBANK_API_URL: 'https://api.monobank.ua',
       CHECKBOX_API_URL: 'https://api.checkbox.ua',
       CHECKBOX_REGISTERS: {},
       CHECKBOX_TAX_CODES: [],
@@ -582,6 +586,46 @@ describe('parseEnv', () => {
         API_PUBLIC_URL: 'https://api.example.com',
         STOREFRONT_URL: 'https://shop.example.com',
       });
+    });
+
+    it('requires the token and, in production, both URLs and https for monobank', () => {
+      expect(() => parseEnv({ PAYMENT_PROVIDERS: 'monobank' })).toThrow(
+        /MONOBANK_TOKEN: is required when PAYMENT_PROVIDERS has monobank/,
+      );
+      const monobank = {
+        PAYMENT_PROVIDERS: 'monobank',
+        MONOBANK_TOKEN: 'token',
+      };
+      expect(
+        parseEnv({ ...monobank, MONOBANK_API_URL: 'http://127.0.0.1:3190/' }),
+      ).toMatchObject({
+        PAYMENT_PROVIDERS: ['monobank'],
+        MONOBANK_TOKEN: 'token',
+        MONOBANK_API_URL: 'http://127.0.0.1:3190',
+      });
+      expect(() =>
+        parseEnv({ ...production, STOREFRONT_URL: undefined, ...monobank }),
+      ).toThrow(
+        /API_PUBLIC_URL: is required[\s\S]*STOREFRONT_URL: is required/,
+      );
+      expect(() =>
+        parseEnv({
+          ...production,
+          ...monobank,
+          API_PUBLIC_URL: 'https://api.example.com',
+          STOREFRONT_URL: 'https://shop.example.com',
+          MONOBANK_API_URL: 'http://mono.example',
+        }),
+      ).toThrow(/MONOBANK_API_URL: must use https in production/);
+    });
+
+    it('reads MONOBANK_SANDBOX and rejects other values', () => {
+      expect(parseEnv({ MONOBANK_SANDBOX: 'true' }).MONOBANK_SANDBOX).toBe(
+        true,
+      );
+      expect(() => parseEnv({ MONOBANK_SANDBOX: 'yes' })).toThrow(
+        /MONOBANK_SANDBOX/,
+      );
     });
 
     it('reads LIQPAY_SANDBOX and rejects other values', () => {

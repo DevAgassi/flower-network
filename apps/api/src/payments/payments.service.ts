@@ -322,7 +322,10 @@ export class PaymentsService implements OnModuleInit {
     if (!provider?.fetchStatus) return asIs;
     let status;
     try {
-      status = await provider.fetchStatus(payment.id);
+      status = await provider.fetchStatus({
+        paymentId: payment.id,
+        providerRef: payment.providerRef,
+      });
     } catch (err) {
       this.logger.warn(
         `Status of payment ${payment.id} is unknown: ${err instanceof Error ? err.message : String(err)}`,
@@ -386,7 +389,7 @@ export class PaymentsService implements OnModuleInit {
     if (!provider) throw new NotFoundException('Unknown payment provider');
     let event: ParsedWebhook;
     try {
-      event = provider.parseWebhook(request);
+      event = await provider.parseWebhook(request);
     } catch (err) {
       if (!(err instanceof InvalidWebhookError)) throw err;
       this.count(provider.name, 'invalid');

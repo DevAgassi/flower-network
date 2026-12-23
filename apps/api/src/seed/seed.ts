@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 import { ConsoleLogger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { runOrExit } from '../bootstrap.js';
+import { AppConfigService } from '../config/app-config.module.js';
 import { loadEnv } from '../config/env-files.js';
 import { DATABASE, type Database } from '../database/database.module.js';
 import { ObjectStorage } from '../storage/object-storage.js';
@@ -127,6 +128,9 @@ await runOrExit(async () => {
       nodeEnv: env.NODE_ENV,
       filledTables: filled,
       reset: values.reset,
+      defaultPaymentProvider: app
+        .get(AppConfigService, { strict: false })
+        .get('PAYMENT_PROVIDERS', { infer: true })[0],
     });
     if (filled.length) {
       const keys = await mediaStorageKeys(db);

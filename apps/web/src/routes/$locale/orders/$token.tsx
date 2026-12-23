@@ -74,7 +74,9 @@ function OrderStatus() {
 
   const providers = order.paymentProviders;
   const providerLabel = (name: string) =>
-    name === 'liqpay' || name === 'fake' ? t(`paymentProviders.${name}`) : name;
+    name === 'liqpay' || name === 'monobank' || name === 'fake'
+      ? t(`paymentProviders.${name}`)
+      : name;
 
   async function payNow(provider?: string) {
     if (paying) return;

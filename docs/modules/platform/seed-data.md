@@ -121,6 +121,7 @@ Receipts and transfers refill each location to a target level. The targets come 
 ## Guards
 
 - `NODE_ENV=production` is refused.
+- `monobank` as the first of `PAYMENT_PROVIDERS` is refused: every online order would open a real invoice. Run the seed with `PAYMENT_PROVIDERS=fake`.
 - A database that holds business data is refused unless `--reset` is given. The message names the filled tables.
 - `--reset` truncates every table of the `public` schema **except `users`** (the list comes from the catalog, so new modules are included automatically), restarts identities (document numbers start from 1 again) and deletes staff whose email ends in `@seed.flower.test`. The owner and all other staff are kept. The `drizzle` and `nest_outbox` schemas are not touched. Sessions of deleted staff stay in Redis and fail authentication.
 

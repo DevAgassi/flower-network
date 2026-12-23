@@ -17,10 +17,10 @@ Which payment provider to use was open until Stage 3. Choosing one would tie the
 
 ## Decision
 
-1. Providers sit behind the `PaymentProvider` interface, and several run side by side. A registry is configured by `PAYMENT_PROVIDERS` (a comma-separated list; the first is the default). Today: `fake` (development and tests, forbidden in production) and `liqpay`.
+1. Providers sit behind the `PaymentProvider` interface, and several run side by side. A registry is configured by `PAYMENT_PROVIDERS` (a comma-separated list; the first is the default). Today: `fake` (development and tests, forbidden in production), `liqpay` and `monobank`.
 2. LiqPay is first (PAY-02, Checkout API v3, the payment link is signed locally).
 3. Webhooks are idempotent: `POST /payments/webhooks/{provider}` writes to the `payment_events` journal, unique by `(provider, event_key)`, checking amount and currency. A cron reconciliation (`PaymentReconciliation`) settles attempts that are stuck.
-4. monobank (PAY-04) and WayForPay (PAY-05) are planned as new implementations of the same interface.
+4. monobank is second (PAY-04, Plata by mono). It added two things to the interface: a webhook check over the raw body that may be asynchronous (the bank's public key), and an optional status of one refund, used to settle refunds without an answer. WayForPay (PAY-05) is planned as a new implementation of the same interface.
 
 ## Consequences
 

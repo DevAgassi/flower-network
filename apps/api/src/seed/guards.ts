@@ -7,9 +7,16 @@ export function assertCanSeed(input: {
   /** Business tables that hold data (`nonEmptyTables`). */
   filledTables: readonly string[];
   reset: boolean;
+  /** The first of `PAYMENT_PROVIDERS`: the seed pays its online orders there. */
+  defaultPaymentProvider?: string;
 }): void {
   if (input.nodeEnv === 'production') {
     throw new Error('The seed never runs with NODE_ENV=production');
+  }
+  if (input.defaultPaymentProvider === 'monobank') {
+    throw new Error(
+      'The seed would open a real monobank invoice for every online order: run it with PAYMENT_PROVIDERS=fake',
+    );
   }
   if (input.filledTables.length && !input.reset) {
     throw new Error(

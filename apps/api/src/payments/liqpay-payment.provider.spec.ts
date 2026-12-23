@@ -246,7 +246,7 @@ describe('LiqPayProvider.fetchStatus', () => {
       amount: 123.45,
       currency: 'uah',
     });
-    expect(await make().fetchStatus(PAYMENT_ID)).toEqual({
+    expect(await make().fetchStatus({ paymentId: PAYMENT_ID })).toEqual({
       status: 'completed',
       providerRef: '7',
       amount: 12345n,
@@ -274,15 +274,19 @@ describe('LiqPayProvider.fetchStatus', () => {
       payment_id: 8,
       err_description: 'Declined',
     });
-    expect(await make().fetchStatus(PAYMENT_ID)).toEqual({
+    expect(await make().fetchStatus({ paymentId: PAYMENT_ID })).toEqual({
       status: 'failed',
       providerRef: '8',
       reason: 'Declined',
     });
     answer({ result: 'ok', status: 'wait_accept' });
-    expect(await make().fetchStatus(PAYMENT_ID)).toEqual({ status: 'pending' });
+    expect(await make().fetchStatus({ paymentId: PAYMENT_ID })).toEqual({
+      status: 'pending',
+    });
     answer({ result: 'ok', status: 'sandbox' });
-    expect(await make().fetchStatus(PAYMENT_ID)).toEqual({ status: 'pending' });
+    expect(await make().fetchStatus({ paymentId: PAYMENT_ID })).toEqual({
+      status: 'pending',
+    });
     answer({
       result: 'ok',
       status: 'sandbox',
@@ -290,34 +294,38 @@ describe('LiqPayProvider.fetchStatus', () => {
       amount: 10,
       currency: 'UAH',
     });
-    expect(await make(true).fetchStatus(PAYMENT_ID)).toEqual({
+    expect(await make(true).fetchStatus({ paymentId: PAYMENT_ID })).toEqual({
       status: 'completed',
       providerRef: '9',
       amount: 1000n,
       currency: 'UAH',
     });
     answer({ result: 'ok', status: 'success', payment_id: 10 });
-    await expect(make().fetchStatus(PAYMENT_ID)).rejects.toThrow(
+    await expect(make().fetchStatus({ paymentId: PAYMENT_ID })).rejects.toThrow(
       /no amount or currency/,
     );
   });
 
   it('answers not_found for an unknown order', async () => {
     answer({ result: 'error', status: 'error', err_code: 'payment_not_found' });
-    expect(await make().fetchStatus(PAYMENT_ID)).toEqual({
+    expect(await make().fetchStatus({ paymentId: PAYMENT_ID })).toEqual({
       status: 'not_found',
     });
   });
 
   it('throws on HTTP errors, API errors and network failures', async () => {
     answer({}, 500);
-    await expect(make().fetchStatus(PAYMENT_ID)).rejects.toThrow(/500/);
+    await expect(make().fetchStatus({ paymentId: PAYMENT_ID })).rejects.toThrow(
+      /500/,
+    );
     answer({ result: 'error', err_code: 'invalid_signature' });
-    await expect(make().fetchStatus(PAYMENT_ID)).rejects.toThrow(
+    await expect(make().fetchStatus({ paymentId: PAYMENT_ID })).rejects.toThrow(
       /invalid_signature/,
     );
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
-    await expect(make().fetchStatus(PAYMENT_ID)).rejects.toThrow('offline');
+    await expect(make().fetchStatus({ paymentId: PAYMENT_ID })).rejects.toThrow(
+      'offline',
+    );
   });
 });
 

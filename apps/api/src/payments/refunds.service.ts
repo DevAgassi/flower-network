@@ -143,8 +143,8 @@ function isUniqueViolation(error: unknown): boolean {
  * key serialize and the second finds the first's row.
  *
  * A provider that throws leaves the refund `pending` (the money may or may
- * not have gone): it counts against every limit and a person resolves it
- * (`resolve`).
+ * not have gone): it counts against every limit until `RefundReconciliation`
+ * learns the outcome from the provider or a person resolves it (`resolve`).
  */
 @Injectable()
 export class RefundsService implements OnModuleInit {
@@ -382,7 +382,7 @@ export class RefundsService implements OnModuleInit {
       );
     } catch (err) {
       // The provider answered but the answer could not be stored: the refund
-      // stays pending and a person resolves it.
+      // stays pending, like after no answer.
       throw this.unknownOutcome(refund, err);
     }
   }

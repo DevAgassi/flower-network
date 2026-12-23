@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { AppConfigService } from '../config/app-config.module.js';
 import { FakePaymentProvider } from './fake-payment.provider.js';
 import { LiqPayProvider } from './liqpay-payment.provider.js';
+import { MonobankProvider } from './monobank-payment.provider.js';
 import {
   PAYMENT_PROVIDER_LIST,
   type PaymentProvider,
@@ -9,7 +10,7 @@ import {
 
 /**
  * Builds the providers named by `PAYMENT_PROVIDERS`, in config order. The
- * config schema guarantees the LiqPay keys and URLs when `liqpay` is listed.
+ * config schema guarantees the keys, token and URLs of the listed providers.
  */
 export function createPaymentProviders(
   config: AppConfigService,
@@ -23,6 +24,13 @@ export function createPaymentProviders(
           publicKey: config.get('LIQPAY_PUBLIC_KEY', { infer: true })!,
           privateKey: config.get('LIQPAY_PRIVATE_KEY', { infer: true })!,
           sandbox: config.get('LIQPAY_SANDBOX', { infer: true }),
+          apiPublicUrl: config.get('API_PUBLIC_URL', { infer: true }),
+        });
+      case 'monobank':
+        return new MonobankProvider({
+          token: config.get('MONOBANK_TOKEN', { infer: true })!,
+          apiUrl: config.get('MONOBANK_API_URL', { infer: true }),
+          sandbox: config.get('MONOBANK_SANDBOX', { infer: true }),
           apiPublicUrl: config.get('API_PUBLIC_URL', { infer: true }),
         });
     }
