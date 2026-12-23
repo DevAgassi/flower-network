@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### NestJS spans would have carried query values into traces
+
+- **When:** 2026-12-23 · PLT-13 (#98); closes "No NestJS spans in traces" below
+- **Symptom:** none in use, found while adding `@opentelemetry/instrumentation-nestjs-core` 0.74.0 (the first release we checked that supports Nest 12). Its spans record every exception with the message and the stack.
+- **Cause:** the message of Drizzle's `DrizzleQueryError` ends with `params: <values>`, so a failed query would have sent emails, phones and token hashes to the trace storage. The `pg` spans record the driver's error, which does not have the list of values.
+- **Fix:** [`QueryParamsRedactor`](../../../apps/api/src/observability/query-params-redactor.ts), a span processor in front of the exporting one, replaces the values in the status, the message and the stack.
+- **Lesson:** an instrumentation that records exceptions exports whatever the libraries put into error messages; read what it records before turning it on.
+
 ### k6 in Docker lost connections to an API on the host
 
 - **When:** 2026-12-22 · PLT-09 (#80)
