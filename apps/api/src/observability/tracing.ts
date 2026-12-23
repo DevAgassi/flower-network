@@ -7,6 +7,7 @@ import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { registerInstrumentations } from '@opentelemetry/instrumentation';
 import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
+import { NestInstrumentation } from '@opentelemetry/instrumentation-nestjs-core';
 import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import { BatchSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace';
@@ -17,16 +18,14 @@ import {
 } from 'import-in-the-middle/register-hooks.mjs';
 import { loadEnv } from '../config/env-files.js';
 import type { Env } from '../config/env.schema.js';
+import { QueryParamsRedactor } from './query-params-redactor.js';
 
 /**
  * Modules that go through the ESM hook: the ones the instrumentations below
  * patch. Without the hook express is not traced, because Nest 12 (ESM)
  * imports it. A regular expression is matched against the file URL, so it
- * also covers a package's internal files.
- *
- * No NestJS instrumentation: @opentelemetry/instrumentation-nestjs-core
- * supports @nestjs/core < 12 only. Express spans already name the route.
- * Added back in PLT-13 (#98) once a release supports Nest 12.
+ * also covers a package's internal files. Of @nestjs/core only the two files
+ * its instrumentation patches go through the hook.
  */
 const INSTRUMENTED_MODULES: Array<string | RegExp> = [
   'http',
@@ -34,6 +33,7 @@ const INSTRUMENTED_MODULES: Array<string | RegExp> = [
   'node:http',
   'node:https',
   /\/node_modules\/(express|pg)\//,
+  /\/node_modules\/@nestjs\/core\/(nest-factory|router\/router-execution-context)\.js$/,
 ];
 
 /** Requests that never get a trace: Prometheus scrapes every 15 s. */
@@ -74,6 +74,7 @@ export function startTracing(serviceName: string): void {
       'deployment.environment.name': env.NODE_ENV,
     }),
     spanProcessors: [
+      new QueryParamsRedactor(),
       new BatchSpanProcessor({
         exporter: new OTLPTraceExporter({ url: `${endpoint}/v1/traces` }),
       }),
@@ -93,6 +94,7 @@ export function startTracing(serviceName: string): void {
           UNTRACED_PATHS.has(req.url?.split('?')[0] ?? ''),
       }),
       new ExpressInstrumentation(),
+      new NestInstrumentation(),
       // requireParentSpan: queries outside a request (the outbox relay polls
       // every second) would otherwise each become a separate trace.
       new PgInstrumentation({ requireParentSpan: true }),

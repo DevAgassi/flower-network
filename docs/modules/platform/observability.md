@@ -59,13 +59,28 @@ await import('./processes/api.js');
 
 The instrumentations patch libraries as they load, so anything imported earlier would not be traced. NestJS 12 is ESM: `startTracing()` registers import-in-the-middle's synchronous loader hook (`module.registerHooks`, Node.js 24.11.1+) for the instrumented packages only.
 
-| Instrumented | Spans                                                                   |
-| ------------ | ----------------------------------------------------------------------- |
-| `http`       | One root span per incoming request (`GET /health`); outgoing HTTP calls |
-| `express`    | Middlewares and the route handler (`request handler - /health`)         |
-| `pg`         | Every query inside a request (`pg.query:SELECT flower`), pool connects  |
+| Instrumented   | Spans                                                                   |
+| -------------- | ----------------------------------------------------------------------- |
+| `http`         | One root span per incoming request (`GET /health`); outgoing HTTP calls |
+| `express`      | Middlewares and the route handler (`request handler - /health`)         |
+| `@nestjs/core` | The controller method with everything around it, and the handler alone  |
+| `pg`           | Every query inside a request (`pg.query:SELECT flower`), pool connects  |
 
-- There are **no NestJS spans**: `@opentelemetry/instrumentation-nestjs-core` supports `@nestjs/core` < 12 only. The express route span already names the route. Added in PLT-13 ([#98](https://github.com/DevAgassi/flower-network/issues/98)) once upstream supports Nest 12.
+A request through all of them (middlewares left out):
+
+```
+GET /staff                          (http)
+  request handler - /staff          (express)
+    StaffController.list            (nestjs: guards, interceptors, pipes, handler)
+      list                          (nestjs: the handler alone)
+        pg.query:SELECT flower      (pg)
+```
+
+- The time between the start of `StaffController.list` and the start of `list` is what guards, interceptors and pipes took. A request that a guard or a pipe stopped has no `list` span.
+- A NestJS span is marked as an **error for every exception**, also for an expected `401` or `404`. To find real failures filter by the `http` span's status code (`http.response.status_code`), not by `error=true`.
+- Values of a failed query are not exported with the spans: Drizzle puts them into the error message, and [`QueryParamsRedactor`](../../../apps/api/src/observability/query-params-redactor.ts) replaces them with `[redacted]` before the export. The SQL text stays.
+- The process start is one more trace, `Create Nest App` (API only).
+- All `@opentelemetry/*` packages are upgraded together: two copies of `@opentelemetry/instrumentation` or `import-in-the-middle` make patching fail silently. [`tracing.e2e-spec.ts`](../../../apps/api/test/tracing.e2e-spec.ts) fails when NestJS, express or pg spans disappear, or when a route loses its access rules under the instrumentation.
 - Queries outside a request (the outbox relay polls every second) are **not** traced (`requireParentSpan`), otherwise every poll would be a trace.
 - `/metrics` requests are not traced.
 - Spans are batched and sent over OTLP/HTTP to `OTEL_EXPORTER_OTLP_ENDPOINT`. In development it defaults to the local Jaeger; elsewhere tracing is off unless the variable is set. Buffered spans are flushed on shutdown.
