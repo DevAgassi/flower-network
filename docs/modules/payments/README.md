@@ -74,7 +74,7 @@ flowchart LR
 ## Not yet
 
 - WayForPay payments and refunds: PAY-05.
-- monobank for real customers: the adapter waits for a check with a real or test token ([Payments](payments.md#monobank)).
+- monobank for real customers: blocked until there is a real or test token to check the adapter with, [#243](https://github.com/DevAgassi/flower-network/issues/243) ([Payments](payments.md#monobank)).
 - Customer email, store credit and automatic reconciliation of pending LiqPay refunds: [Refunds](refunds.md#not-done-yet).
 - POS payments (`pos_cash`, `pos_card`) and payment at pickup: POS-01 / POS-05.
 - An admin screen for orders and payments; choosing the provider per location or in the admin.

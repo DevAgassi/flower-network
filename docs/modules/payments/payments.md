@@ -137,7 +137,7 @@ Each attempt records `payments.provider`; its webhooks and status checks go to t
 
 **Local development.** monobank has no shared test token. `pnpm --filter @flower/api monobank:fake` starts a [local fake](../../../apps/api/test/fake-monobank-server.ts) on `http://127.0.0.1:3190` with a payment page (Pay, Decline) and signed webhooks. Run the API with `PAYMENT_PROVIDERS=monobank`, any `MONOBANK_TOKEN` and `MONOBANK_API_URL=http://127.0.0.1:3190`.
 
-**Before it is switched on for customers.** The adapter has not talked to monobank itself yet. A real or test token is needed to check a payment and refunds, the smallest accepted `validity`, and that the merchant id of a test token starts with `test_`. The list is in [#243](https://github.com/DevAgassi/flower-network/issues/243); until it is done, leave `monobank` out of `PAYMENT_PROVIDERS` in production.
+**Before it is switched on for customers.** The adapter has not talked to monobank itself yet. A real or test token is needed to check a payment and refunds, the smallest accepted `validity`, and that the merchant id of a test token starts with `test_`. **We start this work when there is a token**; until then [#243](https://github.com/DevAgassi/flower-network/issues/243), which has the list, is blocked. A test token is issued to any client of the bank at https://api.monobank.ua/. Until #243 is done, leave `monobank` out of `PAYMENT_PROVIDERS` in production.
 
 ## Starting a payment
 
