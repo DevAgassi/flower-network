@@ -17,6 +17,9 @@ import {
 /** Pause after the last letter before the text is searched. */
 const TYPING_PAUSE_MS = 400;
 
+/** Fields the visitor types in. */
+type TextField = 'q' | 'from' | 'to';
+
 const trimSlash = (path: string) => path.replace(/\/+$/, '');
 
 /**
@@ -44,7 +47,9 @@ export function useListingFilters(
   const [filters, setFilters] = useState(() => filtersOf(search, stores));
   const latest = useRef(filters);
   const applied = useRef(targetKey);
-  const typed = useRef(false);
+  /** The field typed in last, and the one whose text made the last step of Back. */
+  const typing = useRef<TextField>('q');
+  const typed = useRef<TextField>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   function show(next: ListingFilters) {
@@ -52,7 +57,7 @@ export function useListingFilters(
     setFilters(next);
   }
 
-  function apply(text: boolean) {
+  function apply(text: TextField | null) {
     clearTimeout(timer.current);
     // The visitor is already leaving: do not call them back.
     if (trimSlash(router.latestLocation.pathname) !== pathname) return;
@@ -64,7 +69,7 @@ export function useListingFilters(
       to: '.',
       search: next,
       // One text is one step of Back, not a step per pause.
-      replace: text && typed.current,
+      replace: text !== null && text === typed.current,
       resetScroll: false,
     });
     typed.current = text;
@@ -74,7 +79,7 @@ export function useListingFilters(
     if (!target || targetKey === applied.current) return;
     clearTimeout(timer.current);
     applied.current = targetKey;
-    typed.current = false;
+    typed.current = null;
     show(filtersOf(target, stores));
     // The key stands for `target`, a new object on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -89,21 +94,22 @@ export function useListingFilters(
       target !== null &&
       (targetKey !== filtersKey(pathname, parseListingSearch({ ...search })) ||
         target.cursor !== search.cursor),
-    /** Applies a tick, a store or a cleared field at once. */
+    /** Applies a tick, a store, an order or cleared filters at once. */
     choose(change: Partial<ListingFilters>) {
       // First: "all stores" must not get the former store back.
       if ('store' in change) rememberStore(change.store);
       show({ ...latest.current, ...change });
-      apply(false);
+      apply(null);
     },
-    /** Applies the text after a pause. */
-    type(q: string) {
-      show({ ...latest.current, q });
+    /** Applies a text after a pause, an emptied field at once. */
+    type(field: TextField, text: string) {
+      typing.current = field;
+      show({ ...latest.current, [field]: text });
       clearTimeout(timer.current);
-      if (q) timer.current = setTimeout(() => apply(true), TYPING_PAUSE_MS);
-      else apply(true);
+      if (text) timer.current = setTimeout(() => apply(field), TYPING_PAUSE_MS);
+      else apply(field);
     },
     /** Applies the text now (Enter). */
-    submit: () => apply(true),
+    submit: () => apply(typing.current),
   };
 }

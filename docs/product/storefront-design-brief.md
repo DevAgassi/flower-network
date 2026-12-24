@@ -110,7 +110,7 @@ Checked against the code on 2026-12-24. The design may use these blocks; each ne
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Campaign pages; content of the home page     | The sections exist (STF-06), their content is in code: no content module, no screen in the admin         |
 | Old price and discount on a card             | Promotions work only through a promo code at checkout; no old price on a product                         |
-| Price filter, sorting, counts per value      | Filters by one category, options, name and shop; always newest first                                     |
+| Counts per filter value; popular first       | Price filter and sorting by price exist (STF-10); values that find nothing are off, without numbers      |
 | Occasion and flower as filters together      | Both exist as category trees, but a listing accepts one category at a time                               |
 | "Today from 16:00" on a card                 | Slots are known at checkout, not in the catalog                                                          |
 | "Fresh today", markdown of ageing flowers    | Stock batches have a receipt date; the storefront does not get it, no markdown rule                      |

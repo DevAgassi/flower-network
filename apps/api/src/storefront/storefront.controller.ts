@@ -11,6 +11,7 @@ import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
   MAX_FILTER_OPTION_VALUES,
   MAX_SITEMAP_PAGE,
+  PRODUCT_SORTS,
   type SitemapPageDto,
   type SitemapQuery,
   sitemapPageSchema,
@@ -90,6 +91,20 @@ const ProductFilterQueries = () =>
       description:
         'Only products with a storefront variant available (> 0) in this store; the same variant satisfies `optionValueIds`. 400 when it is not an active store',
     }),
+    ApiQuery({
+      name: 'priceFrom',
+      required: false,
+      type: String,
+      description:
+        'Lowest price in minor units, included; the same variant satisfies the price, `optionValueIds` and `locationId`',
+    }),
+    ApiQuery({
+      name: 'priceTo',
+      required: false,
+      type: String,
+      description:
+        'Highest price in minor units, included; below `priceFrom` nothing matches',
+    }),
   );
 
 /** Public, read-only catalog for the storefront (STF-01). */
@@ -148,8 +163,15 @@ export class StorefrontController {
   @RateLimit(['read', 'search'])
   @Public()
   @ApiOperation({
-    summary: 'Products for the storefront, newest first',
+    summary: 'Products for the storefront',
     description: `Public. ${VISIBILITY} Filters combine with AND.`,
+  })
+  @ApiQuery({
+    name: 'sort',
+    required: false,
+    enum: PRODUCT_SORTS,
+    description:
+      '`newest` (default), or by the lowest price of the product; equal prices are newest first',
   })
   @ApiQuery({
     name: 'limit',
@@ -157,7 +179,13 @@ export class StorefrontController {
     type: Number,
     description: `Page size, 1–${MAX_PAGE_SIZE} (default 50)`,
   })
-  @ApiQuery(cursorQuery)
+  @ApiQuery({
+    name: 'cursor',
+    required: false,
+    type: String,
+    description:
+      '`nextCursor` of the previous page, opaque; 400 when it comes from another `sort`',
+  })
   @ProductFilterQueries()
   @ApiResponse({
     status: HttpStatus.OK,
@@ -194,7 +222,7 @@ export class StorefrontController {
   @ApiOperation({
     summary: 'Filter values that still find a product',
     description:
-      'Public. Takes the filters of `GET /storefront/products` and says which option values and stores are worth offering next to them; every other one would add nothing or give an empty list.',
+      'Public. Takes the filters of `GET /storefront/products` and says which option values and stores are worth offering next to them, and between which prices the products are; every other value would add nothing or give an empty list.',
   })
   @ProductFilterQueries()
   @ApiResponse({
@@ -210,10 +238,16 @@ export class StorefrontController {
     if (query.locationId && !stores.includes(query.locationId)) {
       throw new BadRequestException('locationId is not an active store');
     }
-    return this.storefront.usableFilters(
-      query,
-      await this.availability.availableVariantIdsByLocation(stores),
-    );
+    const { priceMin, priceMax, ...usable } =
+      await this.storefront.usableFilters(
+        query,
+        await this.availability.availableVariantIdsByLocation(stores),
+      );
+    return {
+      ...usable,
+      priceMin: priceMin === null ? null : toMoney(priceMin),
+      priceMax: priceMax === null ? null : toMoney(priceMax),
+    };
   }
 
   @Get('products/:slug')

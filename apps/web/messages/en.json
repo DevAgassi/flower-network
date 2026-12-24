@@ -88,6 +88,18 @@
     "first": "First page",
     "store": "Store",
     "allStores": "All stores",
+    "price": "Price",
+    "priceFrom": "Price from",
+    "priceTo": "Price to",
+    "from": "From",
+    "to": "To",
+    "priceRange": "Products from {min} to {max}",
+    "sort": "Sort by",
+    "sorts": {
+      "newest": "Newest first",
+      "price_asc": "Price: low to high",
+      "price_desc": "Price: high to low"
+    },
     "next": "Next page"
   },
   "product": {

@@ -115,6 +115,7 @@ GET /products?limit=50&cursor=0193…  → { items: [...], nextCursor: null }   
 
 - Newest first by UUIDv7 `id`; the next page is `id < cursor`. No `OFFSET` scans and no `COUNT(*)` on live tables ([Analytics](../../architecture.md#analytics)), and pages stay correct while rows are inserted.
 - In a module: spread `paginationQuery` into the query schema, fetch `limit + 1` rows ordered by `id desc`, return `toPage(rows, limit)`; the response schema is `pageSchema(itemSchema, 'ThingPage')`.
+- A list in another order needs the sort value in the cursor (`<price>_<id>` of the [storefront products](../storefront/README.md#api)); its schema is the third argument of `pageSchema`. Clients treat every cursor as opaque.
 - Short directories that never grow large (locations) return a plain array.
 
 ## Money

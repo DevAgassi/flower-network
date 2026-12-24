@@ -4095,13 +4095,11 @@
             "name": "cursor",
             "required": false,
             "in": "query",
-            "description": "`nextCursor` of the previous page",
             "schema": {
-              "description": "`nextCursor` of the previous page; omit for the first page",
               "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            }
+              "pattern": "^(?:\\d{1,18}_)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "description": "`nextCursor` of the previous page, opaque; 400 when it comes from another `sort`"
           },
           {
             "name": "locale",
@@ -4158,6 +4156,44 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
+          },
+          {
+            "name": "priceFrom",
+            "required": false,
+            "in": "query",
+            "description": "Lowest price in minor units, included; the same variant satisfies the price, `optionValueIds` and `locationId`",
+            "schema": {
+              "description": "Non-negative integer amount in minor units as a string, at most 10000000000",
+              "example": "12500",
+              "type": "string",
+              "pattern": "^\\d{1,11}$"
+            }
+          },
+          {
+            "name": "priceTo",
+            "required": false,
+            "in": "query",
+            "description": "Highest price in minor units, included; below `priceFrom` nothing matches",
+            "schema": {
+              "description": "Non-negative integer amount in minor units as a string, at most 10000000000",
+              "example": "12500",
+              "type": "string",
+              "pattern": "^\\d{1,11}$"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "newest",
+                "price_asc",
+                "price_desc"
+              ],
+              "type": "string"
+            },
+            "description": "`newest` (default), or by the lowest price of the product; equal prices are newest first"
           }
         ],
         "responses": {
@@ -4201,7 +4237,7 @@
             }
           }
         },
-        "summary": "Products for the storefront, newest first",
+        "summary": "Products for the storefront",
         "tags": [
           "storefront"
         ],
@@ -4215,7 +4251,7 @@
     },
     "/storefront/filters": {
       "get": {
-        "description": "Public. Takes the filters of `GET /storefront/products` and says which option values and stores are worth offering next to them; every other one would add nothing or give an empty list.",
+        "description": "Public. Takes the filters of `GET /storefront/products` and says which option values and stores are worth offering next to them, and between which prices the products are; every other value would add nothing or give an empty list.",
         "operationId": "Storefront_filters",
         "parameters": [
           {
@@ -4272,6 +4308,30 @@
               "type": "string",
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "priceFrom",
+            "required": false,
+            "in": "query",
+            "description": "Lowest price in minor units, included; the same variant satisfies the price, `optionValueIds` and `locationId`",
+            "schema": {
+              "description": "Non-negative integer amount in minor units as a string, at most 10000000000",
+              "example": "12500",
+              "type": "string",
+              "pattern": "^\\d{1,11}$"
+            }
+          },
+          {
+            "name": "priceTo",
+            "required": false,
+            "in": "query",
+            "description": "Highest price in minor units, included; below `priceFrom` nothing matches",
+            "schema": {
+              "description": "Non-negative integer amount in minor units as a string, at most 10000000000",
+              "example": "12500",
+              "type": "string",
+              "pattern": "^\\d{1,11}$"
             }
           }
         ],
@@ -18893,8 +18953,7 @@
             "nullable": true,
             "description": "Pass as `cursor` to get the next page; null on the last",
             "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            "pattern": "^(?:\\d{1,18}_)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
           }
         },
         "required": [
@@ -19003,7 +19062,7 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             },
-            "description": "Option values that find a product together with the store and the chosen values of the other option types"
+            "description": "Option values that find a product together with the store, the price and the chosen values of the other option types"
           },
           "locationIds": {
             "type": "array",
@@ -19012,13 +19071,33 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             },
-            "description": "Active stores with a product for the chosen option values; the chosen store does not narrow them"
+            "description": "Active stores with a product for the chosen option values and price; the chosen store does not narrow them"
+          },
+          "priceMin": {
+            "nullable": true,
+            "description": "Lowest price of a variant for the other filters, minor units; the chosen price does not narrow it. Null when they find nothing",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "priceMax": {
+            "nullable": true,
+            "description": "Highest price, like `priceMin`",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
           }
         },
         "required": [
           "optionTypeIds",
           "optionValueIds",
-          "locationIds"
+          "locationIds",
+          "priceMin",
+          "priceMax"
         ],
         "additionalProperties": false
       },

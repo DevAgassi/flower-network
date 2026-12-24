@@ -1,10 +1,12 @@
 import type { ApiSchemas } from '@flower/api-client';
+import { currencyFractionDigits } from '@flower/i18n';
 import { apiFailure } from '#/lib/api.server';
 import { visitorApi } from '#/lib/visitor-api.server';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { moneyFormatter } from '#/i18n/money.server';
 import { getNetworkSettings } from '#/i18n/network-settings';
+import { LISTING_SORTS } from './catalog-paths';
 import { type NetworkClock, clockIn } from './store-hours';
 
 // Server functions over the public storefront API (STF-01): the API address
@@ -22,7 +24,11 @@ export type ProductCard = ApiSchemas['StorefrontProductCard'] & {
   priceMinText: string;
 };
 export type StoreOption = ApiSchemas['StorefrontLocation'];
-export type UsableFilters = ApiSchemas['StorefrontFilters'];
+export type UsableFilters = ApiSchemas['StorefrontFilters'] & {
+  /** `priceMin` and `priceMax` formatted; null when there is no product. */
+  priceMinText: string | null;
+  priceMaxText: string | null;
+};
 /** Pieces of one variant by store id (absent means none), and the network's clock. */
 export type VariantStock = { clock: NetworkClock; qty: Record<string, number> };
 export type ProductPage = { items: ProductCard[]; nextCursor: string | null };
@@ -61,7 +67,29 @@ const filtersInput = localeInput.extend({
   options: z.string().max(800).optional(),
   q: z.string().max(100).optional(),
   store: z.uuid().optional(),
+  from: z.number().int().positive().optional(),
+  to: z.number().int().positive().optional(),
 });
+
+/** The filters as the API takes them: prices in minor units of the network currency. */
+async function filterQuery(data: z.output<typeof filtersInput>) {
+  const { from, to } = data;
+  const digits =
+    from || to
+      ? currencyFractionDigits((await getNetworkSettings()).currency)
+      : 0;
+  const minor = (price: number | undefined) =>
+    price ? String(price * 10 ** digits) : undefined;
+  return {
+    locale: data.locale,
+    taxonId: data.taxonId,
+    optionValueIds: data.options,
+    q: data.q,
+    locationId: data.store,
+    priceFrom: minor(from),
+    priceTo: minor(to),
+  };
+}
 
 /**
  * Filter values that still find a product. Null when the API does not answer:
@@ -72,17 +100,15 @@ export const getUsableFilters = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<UsableFilters | null> => {
     try {
       const { data: body } = await api().GET('/storefront/filters', {
-        params: {
-          query: {
-            locale: data.locale,
-            taxonId: data.taxonId,
-            optionValueIds: data.options,
-            q: data.q,
-            locationId: data.store,
-          },
-        },
+        params: { query: await filterQuery(data) },
       });
-      return body ?? null;
+      if (!body) return null;
+      const format = await moneyFormatter(data.locale);
+      return {
+        ...body,
+        priceMinText: body.priceMin && format(body.priceMin),
+        priceMaxText: body.priceMax && format(body.priceMax),
+      };
     } catch {
       return null;
     }
@@ -92,20 +118,18 @@ export const listProducts = createServerFn({ method: 'GET' })
   .validator(
     filtersInput.extend({
       limit: z.number().int().min(1).max(200),
-      cursor: z.uuid().optional(),
+      cursor: z.string().max(60).optional(),
+      sort: z.enum(LISTING_SORTS).optional(),
     }),
   )
   .handler(async ({ data }): Promise<ProductPage> => {
     const { data: body, response } = await api().GET('/storefront/products', {
       params: {
         query: {
-          locale: data.locale,
+          ...(await filterQuery(data)),
           limit: data.limit,
-          taxonId: data.taxonId,
-          optionValueIds: data.options,
-          q: data.q,
           cursor: data.cursor,
-          locationId: data.store,
+          sort: data.sort,
         },
       },
     });

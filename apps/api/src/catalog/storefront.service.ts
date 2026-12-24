@@ -6,10 +6,13 @@ import {
   eq,
   exists,
   getTableColumns,
+  gt,
+  gte,
   ilike,
   inArray,
   isNull,
   lt,
+  lte,
   notExists,
   or,
   type SQL,
@@ -55,6 +58,12 @@ import {
   TAXON_TRANSLATIONS,
   TAXONOMY_TRANSLATIONS,
 } from './catalog.translations.js';
+import {
+  parseProductCursor,
+  priceCursor,
+  type ProductCursor,
+} from './product-cursor.js';
+import type { ProductSort } from './storefront.contract.js';
 import {
   TaxonPhotoService,
   type TaxonPhotoView,
@@ -167,6 +176,11 @@ export interface StorefrontProductsQuery {
   taxonId?: string;
   optionValueIds?: string[];
   q?: string;
+  /** Both ends included, minor units. */
+  priceFrom?: bigint;
+  priceTo?: bigint;
+  /** By price means by the lowest price; `cursor` must be of the same order. */
+  sort?: ProductSort;
 }
 
 export interface SitemapEntry {
@@ -193,6 +207,21 @@ export function groupByOptionType(
   return [...groups.values()];
 }
 
+/** The products behind the cursor in the order of the list. */
+function after(
+  cursor: ProductCursor,
+  sort: ProductSort | undefined,
+  lowestPrice: SQL,
+): SQL {
+  const older = lt(products.id, cursor.id);
+  if (cursor.price === null) return older;
+  const beyond = sort === 'price_asc' ? gt : lt;
+  return or(
+    beyond(lowestPrice, cursor.price),
+    and(eq(lowestPrice, cursor.price), older),
+  ) as SQL;
+}
+
 /** Another variant of the same product, for the "hidden master" rule. */
 const otherVariant = alias(productVariants, 'other_variant');
 
@@ -215,7 +244,7 @@ export class StorefrontCatalogService {
   /**
    * `options.variantIds` is an allow-list: a product matches only through one
    * of its storefront variants in the list (the same variant that satisfies
-   * the option filter). Empty list: empty page.
+   * the option and price filters). Empty list: empty page.
    */
   async listProducts(
     query: StorefrontProductsQuery,
@@ -243,8 +272,16 @@ export class StorefrontCatalogService {
     const inTaxon = query.taxonId
       ? await inTaxonSubtree(this.db, query.taxonId)
       : undefined;
+    const byPrice = query.sort === 'price_asc' || query.sort === 'price_desc';
+    const lowestPrice = this.lowestPrice();
+    const cursor = query.cursor ? parseProductCursor(query.cursor) : undefined;
     const rows = await this.db
-      .select({ id: products.id, slug: products.slug, name })
+      .select({
+        id: products.id,
+        slug: products.slug,
+        name,
+        lowestPrice: byPrice ? lowestPrice : sql<null>`null`,
+      })
       .from(products)
       .leftJoin(
         productTranslations,
@@ -252,20 +289,34 @@ export class StorefrontCatalogService {
       )
       .where(
         and(
-          this.visibleProduct(groups, options.variantIds),
-          query.cursor ? lt(products.id, query.cursor) : undefined,
+          this.visibleProduct(groups, {
+            variantIds: options.variantIds,
+            priceFrom: query.priceFrom,
+            priceTo: query.priceTo,
+          }),
+          cursor ? after(cursor, query.sort, lowestPrice) : undefined,
           inTaxon,
           query.q ? ilike(name, likePattern(query.q)) : undefined,
         ),
       )
-      .orderBy(desc(products.id))
+      // Equal prices: newest first, as in the list by age.
+      .orderBy(
+        ...(byPrice
+          ? [query.sort === 'price_asc' ? asc(lowestPrice) : desc(lowestPrice)]
+          : []),
+        desc(products.id),
+      )
       .limit(query.limit + 1);
     const page = toPage(rows, query.limit);
     const ids = page.items.map((r) => r.id);
     const variants = await this.storefrontVariants(ids);
     const images = await this.firstImages(ids, locale);
+    const lastPrice = page.items.at(-1)?.lowestPrice;
     return {
-      nextCursor: page.nextCursor,
+      nextCursor:
+        page.nextCursor && lastPrice
+          ? priceCursor(page.nextCursor, BigInt(lastPrice))
+          : page.nextCursor,
       // A row passed the visibility filter; a price removed between the two
       // queries leaves it without variants, and it is left out.
       items: page.items.flatMap((row) => {
@@ -273,7 +324,9 @@ export class StorefrontCatalogService {
         if (!amounts.length) return [];
         return [
           {
-            ...row,
+            id: row.id,
+            slug: row.slug,
+            name: row.name,
             image: images.get(row.id) ?? null,
             priceMin: amounts.reduce(min),
             priceMax: amounts.reduce(max),
@@ -290,7 +343,7 @@ export class StorefrontCatalogService {
    * products at once: a few thousand rows at most in a flower catalog.
    */
   async usableFilters(
-    query: Omit<StorefrontProductsQuery, 'limit' | 'cursor'> & {
+    query: Omit<StorefrontProductsQuery, 'limit' | 'cursor' | 'sort'> & {
       locationId?: string;
     },
     available: ReadonlyMap<string, readonly string[]>,
@@ -305,11 +358,13 @@ export class StorefrontCatalogService {
     const rows = await this.db
       .select({
         variantId: productVariants.id,
+        price: prices.amount,
         valueId: optionValues.id,
         optionTypeId: optionTypes.id,
       })
       .from(productVariants)
       .innerJoin(products, eq(products.id, productVariants.productId))
+      .innerJoin(prices, eq(prices.variantId, productVariants.id))
       .leftJoin(
         productTranslations,
         translationJoin(PRODUCT_TRANSLATIONS, products.id, locale),
@@ -349,21 +404,35 @@ export class StorefrontCatalogService {
             : undefined,
         ),
       );
-    const candidates = new Map<string, TypedOptionValue[]>();
-    for (const { variantId, valueId, optionTypeId } of rows) {
-      const values = candidates.get(variantId) ?? [];
-      if (valueId && optionTypeId) values.push({ id: valueId, optionTypeId });
-      candidates.set(variantId, values);
+    const candidates = new Map<
+      string,
+      { id: string; price: bigint; values: TypedOptionValue[] }
+    >();
+    for (const { variantId, price, valueId, optionTypeId } of rows) {
+      const candidate = candidates.get(variantId) ?? {
+        id: variantId,
+        price,
+        values: [],
+      };
+      if (valueId && optionTypeId) {
+        candidate.values.push({ id: valueId, optionTypeId });
+      }
+      candidates.set(variantId, candidate);
     }
     const usable = usableFilters(
-      [...candidates].map(([id, values]) => ({ id, values })),
-      chosen,
+      [...candidates.values()],
+      {
+        options: chosen,
+        locationId: query.locationId,
+        priceFrom: query.priceFrom,
+        priceTo: query.priceTo,
+      },
       available,
-      query.locationId,
     );
-    // Only unknown ids: the list is empty in every store until they are gone.
+    // Only unknown ids: the list is empty for every store and price until
+    // they are gone.
     return query.optionValueIds?.length && !chosen.length
-      ? { ...usable, locationIds: [] }
+      ? { ...usable, locationIds: [], priceMin: null, priceMax: null }
       : usable;
   }
 
@@ -671,14 +740,37 @@ export class StorefrontCatalogService {
     ) as SQL;
   }
 
+  /** The lowest price among the storefront variants, inside a query on `products`. */
+  private lowestPrice(): SQL<string> {
+    return sql<string>`(${this.db
+      .select({ amount: sql`min(${prices.amount})` })
+      .from(productVariants)
+      .innerJoin(prices, eq(prices.variantId, productVariants.id))
+      .where(
+        and(
+          eq(productVariants.productId, products.id),
+          this.storefrontVariant(),
+        ),
+      )})`;
+  }
+
   /**
    * Condition on `products`: live, active, with a storefront variant that
-   * has one value of every option group.
+   * has one value of every option group and passes the other filters too.
    */
   private visibleProduct(
     optionGroups: string[][],
-    variantIds?: readonly string[],
+    {
+      variantIds,
+      priceFrom,
+      priceTo,
+    }: {
+      variantIds?: readonly string[];
+      priceFrom?: bigint;
+      priceTo?: bigint;
+    } = {},
   ): SQL {
+    const priced = priceFrom !== undefined || priceTo !== undefined;
     return and(
       isNull(products.deletedAt),
       eq(products.status, 'active'),
@@ -692,6 +784,24 @@ export class StorefrontCatalogService {
               this.storefrontVariant(),
               variantIds
                 ? sql`${productVariants.id} = ANY(${sql.param([...variantIds])}::uuid[])`
+                : undefined,
+              priced
+                ? exists(
+                    this.db
+                      .select({ one: sql`1` })
+                      .from(prices)
+                      .where(
+                        and(
+                          eq(prices.variantId, productVariants.id),
+                          priceFrom === undefined
+                            ? undefined
+                            : gte(prices.amount, priceFrom),
+                          priceTo === undefined
+                            ? undefined
+                            : lte(prices.amount, priceTo),
+                        ),
+                      ),
+                  )
                 : undefined,
               ...optionGroups.map((group) =>
                 exists(

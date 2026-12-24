@@ -693,7 +693,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Products for the storefront, newest first
+         * Products for the storefront
          * @description Public. Only visible products: live, `active`, with at least one variant a customer can buy (live, sellable, priced). Filters combine with AND.
          */
         get: operations["Storefront_products"];
@@ -714,7 +714,7 @@ export interface paths {
         };
         /**
          * Filter values that still find a product
-         * @description Public. Takes the filters of `GET /storefront/products` and says which option values and stores are worth offering next to them; every other one would add nothing or give an empty list.
+         * @description Public. Takes the filters of `GET /storefront/products` and says which option values and stores are worth offering next to them, and between which prices the products are; every other value would add nothing or give an empty list.
          */
         get: operations["Storefront_filters"];
         put?: never;
@@ -3472,10 +3472,7 @@ export interface components {
         };
         StorefrontProductPage: {
             items: components["schemas"]["StorefrontProductCard"][];
-            /**
-             * Format: uuid
-             * @description Pass as `cursor` to get the next page; null on the last
-             */
+            /** @description Pass as `cursor` to get the next page; null on the last */
             nextCursor: string | null;
         };
         StorefrontProductCard: {
@@ -3503,10 +3500,14 @@ export interface components {
         StorefrontFilters: {
             /** @description Option types the products of the taxon and the search have at all; the chosen options and store do not narrow them */
             optionTypeIds: string[];
-            /** @description Option values that find a product together with the store and the chosen values of the other option types */
+            /** @description Option values that find a product together with the store, the price and the chosen values of the other option types */
             optionValueIds: string[];
-            /** @description Active stores with a product for the chosen option values; the chosen store does not narrow them */
+            /** @description Active stores with a product for the chosen option values and price; the chosen store does not narrow them */
             locationIds: string[];
+            /** @description Lowest price of a variant for the other filters, minor units; the chosen price does not narrow it. Null when they find nothing */
+            priceMin: components["schemas"]["MoneyAmount"] | null;
+            /** @description Highest price, like `priceMin` */
+            priceMax: components["schemas"]["MoneyAmount"] | null;
         };
         StorefrontProduct: {
             /** Format: uuid */
@@ -9181,7 +9182,7 @@ export interface operations {
             query?: {
                 /** @description Page size, 1–200 (default 50) */
                 limit?: number;
-                /** @description `nextCursor` of the previous page */
+                /** @description `nextCursor` of the previous page, opaque; 400 when it comes from another `sort` */
                 cursor?: string;
                 /** @description Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content */
                 locale?: string;
@@ -9193,6 +9194,12 @@ export interface operations {
                 q?: string;
                 /** @description Only products with a storefront variant available (> 0) in this store; the same variant satisfies `optionValueIds`. 400 when it is not an active store */
                 locationId?: string;
+                /** @description Lowest price in minor units, included; the same variant satisfies the price, `optionValueIds` and `locationId` */
+                priceFrom?: string;
+                /** @description Highest price in minor units, included; below `priceFrom` nothing matches */
+                priceTo?: string;
+                /** @description `newest` (default), or by the lowest price of the product; equal prices are newest first */
+                sort?: "newest" | "price_asc" | "price_desc";
             };
             header?: never;
             path?: never;
@@ -9242,6 +9249,10 @@ export interface operations {
                 q?: string;
                 /** @description Only products with a storefront variant available (> 0) in this store; the same variant satisfies `optionValueIds`. 400 when it is not an active store */
                 locationId?: string;
+                /** @description Lowest price in minor units, included; the same variant satisfies the price, `optionValueIds` and `locationId` */
+                priceFrom?: string;
+                /** @description Highest price in minor units, included; below `priceFrom` nothing matches */
+                priceTo?: string;
             };
             header?: never;
             path?: never;

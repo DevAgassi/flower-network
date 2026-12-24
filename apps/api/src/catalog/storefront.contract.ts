@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { localeQuery } from '../i18n/translations.contract.js';
-import { moneyAmount } from '../openapi/money.contract.js';
+import { moneyAmount, moneyInput } from '../openapi/money.contract.js';
 import { pageSchema, paginationQuery } from '../openapi/pagination.contract.js';
 import { kitTypeSchema, taxonPhotoSchema } from './catalog.contract.js';
+import { PRODUCT_CURSOR } from './product-cursor.js';
 
 /** Most option values one product filter may name. */
 export const MAX_FILTER_OPTION_VALUES = 20;
@@ -33,12 +34,30 @@ const productFilters = {
       description:
         'Only products with a storefront variant available in this active store',
     }),
+  priceFrom: moneyInput.optional(),
+  priceTo: moneyInput.optional(),
 };
 
-export const storefrontProductsQuerySchema = z.object({
-  ...paginationQuery,
-  ...productFilters,
-});
+/** Orders of the product list; by price means by the lowest price of a product. */
+export const PRODUCT_SORTS = ['newest', 'price_asc', 'price_desc'] as const;
+export type ProductSort = (typeof PRODUCT_SORTS)[number];
+
+/** `<id>` in the list by age, `<price>_<id>` in a list by price. */
+const productCursor = z.string().regex(PRODUCT_CURSOR);
+
+export const storefrontProductsQuerySchema = z
+  .object({
+    ...paginationQuery,
+    ...productFilters,
+    sort: z.enum(PRODUCT_SORTS).default('newest'),
+    cursor: productCursor.optional(),
+  })
+  // Of another order it would skip products without a word.
+  .refine(
+    ({ cursor, sort }) =>
+      !cursor || cursor.includes('_') === (sort !== 'newest'),
+    { path: ['cursor'], message: 'The cursor belongs to another sort' },
+  );
 export type StorefrontProductsQuery = z.infer<
   typeof storefrontProductsQuerySchema
 >;
@@ -57,11 +76,18 @@ export const storefrontFiltersSchema = z
     }),
     optionValueIds: z.array(z.uuid()).meta({
       description:
-        'Option values that find a product together with the store and the chosen values of the other option types',
+        'Option values that find a product together with the store, the price and the chosen values of the other option types',
     }),
     locationIds: z.array(z.uuid()).meta({
       description:
-        'Active stores with a product for the chosen option values; the chosen store does not narrow them',
+        'Active stores with a product for the chosen option values and price; the chosen store does not narrow them',
+    }),
+    priceMin: moneyAmount.nullable().meta({
+      description:
+        'Lowest price of a variant for the other filters, minor units; the chosen price does not narrow it. Null when they find nothing',
+    }),
+    priceMax: moneyAmount.nullable().meta({
+      description: 'Highest price, like `priceMin`',
     }),
   })
   .meta({ id: 'StorefrontFilters' });
@@ -114,6 +140,7 @@ export const storefrontProductCardSchema = z
 export const storefrontProductPageSchema = pageSchema(
   storefrontProductCardSchema,
   'StorefrontProductPage',
+  productCursor,
 );
 
 const optionValueSchema = z

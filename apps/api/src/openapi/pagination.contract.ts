@@ -21,12 +21,19 @@ export const paginationQuery = {
   }),
 };
 
-/** `{ items, nextCursor }`; `nextCursor` is null on the last page. */
-export function pageSchema<T extends ZodType>(item: T, id: string) {
+/**
+ * `{ items, nextCursor }`; `nextCursor` is null on the last page. A list that
+ * can be sorted by something else than the id gives its own cursor schema.
+ */
+export function pageSchema<T extends ZodType>(
+  item: T,
+  id: string,
+  cursor: ZodType<string> = z.uuid(),
+) {
   return z
     .object({
       items: z.array(item),
-      nextCursor: z.uuid().nullable().meta({
+      nextCursor: cursor.nullable().meta({
         description: 'Pass as `cursor` to get the next page; null on the last',
       }),
     })

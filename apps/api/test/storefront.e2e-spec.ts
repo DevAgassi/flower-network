@@ -415,6 +415,93 @@ describe('Storefront catalog (e2e)', () => {
       await get('/storefront/products?optionValueIds=nope').expect(400);
     });
 
+    it('matches the price range with both ends, on the variant of the options', async () => {
+      const tree = await newTree();
+      const type = await newOptionType(['Short', 'Long']);
+      const [short, long] = type.values;
+      const plain = await newProduct({ price: '300' });
+      const ranged = await newProduct();
+      await admin
+        .put(`/products/${ranged.id}/option-types`, {
+          optionTypeIds: [type.id],
+        })
+        .expect(200);
+      await addVariant(ranged.id, [short], '100');
+      await addVariant(ranged.id, [long], '500');
+      await link(plain.id, [tree.child]);
+      await link(ranged.id, [tree.child]);
+      const by = (query: string) => slugsIn(`taxonId=${tree.child}&${query}`);
+
+      expect(await by('priceFrom=300')).toEqual(
+        [plain.slug, ranged.slug].sort(),
+      );
+      expect(await by('priceTo=300')).toEqual([plain.slug, ranged.slug].sort());
+      expect(await by('priceFrom=300&priceTo=300')).toEqual([plain.slug]);
+      expect(await by('priceTo=100')).toEqual([ranged.slug]);
+      expect(await by('priceFrom=501')).toEqual([]);
+      // Between its two variants the product has nothing to sell.
+      expect(await by('priceFrom=101&priceTo=499')).toEqual([plain.slug]);
+      // The long one costs 500, the price of the short one does not count.
+      expect(await by(`optionValueIds=${long}&priceTo=499`)).toEqual([]);
+      expect(await by(`optionValueIds=${long}&priceTo=500`)).toEqual([
+        ranged.slug,
+      ]);
+      for (const bad of ['-1', '1.5', 'nope', '99999999999']) {
+        await get(`/storefront/products?priceFrom=${bad}`).expect(400);
+      }
+    });
+
+    it('sorts by the lowest price and pages through equal prices', async () => {
+      const tree = await newTree();
+      const type = await newOptionType(['Short', 'Long']);
+      const dear = await newProduct({ price: '900' });
+      const equalOld = await newProduct({ price: '300' });
+      const equalNew = await newProduct({ price: '300' });
+      const ranged = await newProduct();
+      await admin
+        .put(`/products/${ranged.id}/option-types`, {
+          optionTypeIds: [type.id],
+        })
+        .expect(200);
+      await addVariant(ranged.id, [type.values[0]], '1500');
+      await addVariant(ranged.id, [type.values[1]], '200');
+      for (const p of [dear, equalOld, equalNew, ranged]) {
+        await link(p.id, [tree.child]);
+      }
+
+      /** Every page of one product, in order. */
+      const walk = async (sort: string) => {
+        const slugs: string[] = [];
+        let cursor: string | null = null;
+        do {
+          const { body } = await get(
+            `/storefront/products?taxonId=${tree.child}&limit=1&sort=${sort}${cursor ? `&cursor=${cursor}` : ''}`,
+          ).expect(200);
+          const page = body as Page<Card>;
+          slugs.push(...page.items.map((i) => i.slug));
+          cursor = page.nextCursor;
+        } while (cursor && slugs.length < 10);
+        return slugs;
+      };
+
+      expect(await walk('price_asc')).toEqual(
+        [ranged, equalNew, equalOld, dear].map((p) => p.slug),
+      );
+      expect(await walk('price_desc')).toEqual(
+        [dear, equalNew, equalOld, ranged].map((p) => p.slug),
+      );
+      expect(await walk('newest')).toEqual(
+        [ranged, equalNew, equalOld, dear].map((p) => p.slug),
+      );
+
+      const id = randomUUID();
+      const list = '/storefront/products?limit=1';
+      await get(`${list}&sort=price_asc&cursor=${id}`).expect(400);
+      await get(`${list}&cursor=300_${id}`).expect(400);
+      await get(`${list}&sort=price_asc&cursor=x_${id}`).expect(400);
+      await get(`${list}&sort=cheap`).expect(400);
+    });
+
     it('searches the name in the requested locale', async () => {
       const product = await newProduct({ price: '100' });
       const term = `${TAG}zz${counter}`;
@@ -753,7 +840,7 @@ describe('Storefront catalog (e2e)', () => {
         await link(p.id, [tree.child]);
       }
       const redShort = await addVariant(a.id, [red, cm50], '100');
-      const whiteLong = await addVariant(b.id, [white, cm60], '100');
+      const whiteLong = await addVariant(b.id, [white, cm60], '300');
       await addVariant(b.id, [blue, cm60]); // no price: not in the storefront
       await setStock(redShort, SHOP_A, 2);
       await setStock(whiteLong, SHOP_B, 2);
@@ -798,6 +885,24 @@ describe('Storefront catalog (e2e)', () => {
       expect(await usable(`&optionValueIds=${randomUUID()}`)).toEqual(
         [red, white, cm50, cm60].sort(),
       );
+      expect(await usable('&priceFrom=101')).toEqual(
+        [white, cm60, SHOP_B].sort(),
+      );
+
+      const range = async (query = '') => {
+        const { body } = await get(
+          `/storefront/filters?taxonId=${tree.parent}${query}`,
+        ).expect(200);
+        return [body.priceMin, body.priceMax];
+      };
+      expect(await range()).toEqual(['100', '300']);
+      expect(await range('&priceFrom=200&priceTo=250')).toEqual(['100', '300']);
+      expect(await range(`&optionValueIds=${red}`)).toEqual(['100', '100']);
+      expect(await range(`&locationId=${SHOP_B}`)).toEqual(['300', '300']);
+      expect(await range(`&optionValueIds=${randomUUID()}`)).toEqual([
+        null,
+        null,
+      ]);
       await get(`/storefront/filters?locationId=${WAREHOUSE}`).expect(400);
       await get(`/storefront/filters?taxonId=${randomUUID()}`).expect(400);
     });

@@ -9,7 +9,8 @@ import {
 import {
   PAGE_SIZE,
   activeStoreId,
-  parseListingSearch,
+  isListingView,
+  validateListingSearch,
 } from '#/catalog/catalog-paths';
 import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
 import { withChosenStore } from '#/catalog/chosen-store';
@@ -18,7 +19,7 @@ import { seoHead } from '#/seo/seo';
 
 /** Every visible product; the header search lands here (`?q=`). */
 export const Route = createFileRoute('/$locale/products')({
-  validateSearch: parseListingSearch,
+  validateSearch: validateListingSearch,
   search: { middlewares: [withChosenStore] },
   loaderDeps: ({ search }) => search,
   loader: async ({ params, deps }) => {
@@ -42,9 +43,7 @@ export const Route = createFileRoute('/$locale/products')({
     return seoHead(siteOf(data), {
       path: '/products',
       title: `${search.q ? t('listing.searchTitle', { q: search.q }) : t('listing.title')} · ${t('meta.title')}`,
-      noindex: Boolean(
-        search.q || search.options || search.cursor || search.store,
-      ),
+      noindex: isListingView({ ...search }),
     });
   },
   component: AllProducts,
