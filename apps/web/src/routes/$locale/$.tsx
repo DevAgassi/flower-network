@@ -24,10 +24,11 @@ import { NotFoundPage } from '#/components/not-found-page';
 import { seoHead } from '#/seo/seo';
 
 /**
- * A category: `/{locale}/c/{taxonomy}/{taxon path…}`, products of the taxon
- * and all its descendants. The path is resolved from the layout's trees.
+ * A category: `/{locale}/{taxonomy}/{taxon path…}`, products of the taxon
+ * and all its descendants. The path is resolved from the layout's trees; a
+ * page of its own (`/cart`) wins, and no tree can take its name.
  */
-export const Route = createFileRoute('/$locale/c/$')({
+export const Route = createFileRoute('/$locale/$')({
   validateSearch: parseListingSearch,
   loaderDeps: ({ search }) => search,
   loader: async ({ params, deps, parentMatchPromise }) => {
@@ -60,7 +61,7 @@ export const Route = createFileRoute('/$locale/c/$')({
     const { taxonomy, taxon } = loaderData;
     const search = match.search;
     return seoHead(siteOf(data), {
-      path: `/c/${categorySplat(taxonomy.slug, taxon.path)}`,
+      path: `/${categorySplat(taxonomy.slug, taxon.path)}`,
       title: `${taxon.name} · ${t('meta.title')}`,
       noindex: Boolean(
         search.q || search.options || search.cursor || search.store,
@@ -87,7 +88,7 @@ function Category() {
             <li key={step.id}>
               {'/ '}
               <Link
-                to="/$locale/c/$"
+                to="/$locale/$"
                 params={{
                   locale,
                   _splat: categorySplat(taxonomy.slug, step.path),
@@ -107,7 +108,7 @@ function Category() {
           {children.map((child) => (
             <li key={child.id}>
               <Link
-                to="/$locale/c/$"
+                to="/$locale/$"
                 params={{
                   locale,
                   _splat: categorySplat(taxonomy.slug, child.path),

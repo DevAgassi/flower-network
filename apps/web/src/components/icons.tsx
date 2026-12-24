@@ -124,6 +124,26 @@ export function ChevronIcon({ className }: { className?: string }) {
   return <SmallIcon d="M5 7.5L10 12.5L15 7.5" className={className} />;
 }
 
+export function PreviousIcon() {
+  return <SmallIcon d="M12.5 4L6.5 10L12.5 16" />;
+}
+
+export function NextIcon() {
+  return <SmallIcon d="M7.5 4L13.5 10L7.5 16" />;
+}
+
+export function SmallCloseIcon() {
+  return <SmallIcon d="M4.5 4.5L15.5 15.5M15.5 4.5L4.5 15.5" />;
+}
+
+export function ExpandIcon() {
+  return <SmallIcon d="M12 3H17V8M8 17H3V12M17 3L11.5 8.5M3 17L8.5 11.5" />;
+}
+
+export function PlayIcon() {
+  return <SmallIcon d="M6 3.5L16 10L6 16.5Z" className="fill-current" />;
+}
+
 export function CloseIcon() {
   return (
     <Icon>

@@ -22,8 +22,8 @@ export type ProductCard = ApiSchemas['StorefrontProductCard'] & {
   priceMinText: string;
 };
 export type StoreOption = ApiSchemas['StorefrontLocation'];
-/** A store with the pieces of one variant it can sell now. */
-export type StoreStock = { store: StoreOption; availableQty: number };
+/** Pieces of one variant by store id (absent means none), and the network's clock. */
+export type VariantStock = { clock: NetworkClock; qty: Record<string, number> };
 export type ProductPage = { items: ProductCard[]; nextCursor: string | null };
 type ApiProduct = ApiSchemas['StorefrontProduct'];
 export type Product = Omit<ApiProduct, 'variants'> & {
@@ -135,38 +135,34 @@ export const getActiveStores = createServerFn({ method: 'GET' })
  * The clock of the network, for "open today until…". It comes from the
  * server because the visitor's clock and time zone may be others.
  */
-export const getNetworkClock = createServerFn({ method: 'GET' }).handler(
-  async (): Promise<NetworkClock> => {
-    const { timeZone } = await getNetworkSettings();
-    return clockIn(new Date(), timeZone);
-  },
+export const getNetworkClock = createServerFn({ method: 'GET' }).handler(() =>
+  networkClock(),
 );
 
+async function networkClock(): Promise<NetworkClock> {
+  const { timeZone } = await getNetworkSettings();
+  return clockIn(new Date(), timeZone);
+}
+
 /**
- * Stores that can sell the variant now, with quantities (fresh stock, read by
- * the client after hydration). Store names come in the page locale.
+ * Pieces of the variant each store can sell now, read by the client after
+ * hydration, with the clock that tells whether a store is still open today.
  */
 export const getVariantStock = createServerFn({ method: 'GET' })
-  .validator(localeInput.extend({ variantId: z.uuid() }))
-  .handler(async ({ data }): Promise<StoreStock[]> => {
-    const [availability, stores] = await Promise.all([
+  .validator(z.object({ variantId: z.uuid() }))
+  .handler(async ({ data }): Promise<VariantStock> => {
+    const [{ data: body, response }, clock] = await Promise.all([
       api().GET('/availability', {
         params: { query: { variantIds: data.variantId } },
       }),
-      api().GET('/storefront/locations', {
-        params: { query: { locale: data.locale } },
-      }),
+      networkClock(),
     ]);
-    if (!availability.data) {
-      throw apiFailure('/availability', availability.response.status);
-    }
-    if (!stores.data) {
-      throw apiFailure('/storefront/locations', stores.response.status);
-    }
-    const byStore = new Map(stores.data.items.map((s) => [s.id, s]));
-    const rows = availability.data.items[0]?.locations ?? [];
-    return rows.flatMap((row) => {
-      const store = byStore.get(row.locationId);
-      return store ? [{ store, availableQty: row.availableQty }] : [];
-    });
+    if (!body) throw apiFailure('/availability', response.status);
+    const rows = body.items[0]?.locations ?? [];
+    return {
+      clock,
+      qty: Object.fromEntries(
+        rows.map((row) => [row.locationId, row.availableQty]),
+      ),
+    };
   });

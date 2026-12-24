@@ -125,6 +125,7 @@ describe('pickVariant', () => {
     optionValueIds,
     price: '100',
     priceText: '1.00',
+    components: [],
   });
   const variants = [
     v('red-50', ['red', '50']),

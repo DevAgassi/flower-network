@@ -13,7 +13,7 @@ function CategoryLink({
   const { locale } = localeRoute.useLoaderData();
   return (
     <Link
-      to="/$locale/c/$"
+      to="/$locale/$"
       params={{ locale, _splat: link.splat }}
       className={className}
     >
@@ -36,10 +36,7 @@ export function SiteMenu() {
           <div key={group.id}>
             <h2 className="mb-2.5 font-serif text-xl leading-[1.3] font-medium tracking-[-0.015em]">
               {group.splat ? (
-                <Link
-                  to="/$locale/c/$"
-                  params={{ locale, _splat: group.splat }}
-                >
+                <Link to="/$locale/$" params={{ locale, _splat: group.splat }}>
                   {group.title}
                 </Link>
               ) : (

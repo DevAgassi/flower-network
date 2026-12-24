@@ -67,6 +67,7 @@ Not checked: switching a `stocked` kit to `made_to_order` while it still has sto
 
 - The PUT replaces the whole recipe: `kitType` and the full list of components. `{ "kitType": "none", "components": [] }` clears it.
 - `Variant.components` is `[{ variantId, sku, productName, qty }]` in recipe order; it is empty for `none`.
+- The storefront shows the recipe to customers without ids, SKUs and prices: `components` of [`GET /storefront/products/{slug}`](../storefront/README.md#api) (STF-07). Everything put into a recipe, wrapping included, is therefore public.
 - Owner and admin manage; every staff member reads ([roles](../identity/roles.md#permission-matrix)).
 
 ```json

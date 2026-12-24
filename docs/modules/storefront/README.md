@@ -9,7 +9,7 @@ audience: [developer]
 
 What a customer sees: category and product pages, search, option filters, sitemap, and the cart and checkout. A public read-only catalog API, the store directory of the locations module, and the pages in [`apps/web`](../../apps/web.md).
 
-Roadmap: STF-01 ([#52](https://github.com/DevAgassi/flower-network/issues/52)), STF-02 ([#53](https://github.com/DevAgassi/flower-network/issues/53)), STF-03 ([#60](https://github.com/DevAgassi/flower-network/issues/60)), STF-04 ([#193](https://github.com/DevAgassi/flower-network/issues/193), API outages), STF-05 ([#250](https://github.com/DevAgassi/flower-network/issues/250), [design](design.md)), PAY-01 ([#63](https://github.com/DevAgassi/flower-network/issues/63), payment step) in [ROADMAP.md](../../../ROADMAP.md) · Code: controller in [`apps/api/src/storefront/`](../../../apps/api/src/storefront/), `storefront.service.ts` and `storefront.contract.ts` in [`apps/api/src/catalog/`](../../../apps/api/src/catalog/), [`apps/web/src/`](../../../apps/web/src/) (`catalog/`, `cart/`, `checkout/`, `seo/`, `routes/$locale/`)
+Roadmap: STF-01 ([#52](https://github.com/DevAgassi/flower-network/issues/52)), STF-02 ([#53](https://github.com/DevAgassi/flower-network/issues/53)), STF-03 ([#60](https://github.com/DevAgassi/flower-network/issues/60)), STF-04 ([#193](https://github.com/DevAgassi/flower-network/issues/193), API outages), STF-05 ([#250](https://github.com/DevAgassi/flower-network/issues/250), [design](design.md)), STF-07 ([#252](https://github.com/DevAgassi/flower-network/issues/252), product page), PAY-01 ([#63](https://github.com/DevAgassi/flower-network/issues/63), payment step) in [ROADMAP.md](../../../ROADMAP.md) · Code: controller in [`apps/api/src/storefront/`](../../../apps/api/src/storefront/), `storefront.service.ts` and `storefront.contract.ts` in [`apps/api/src/catalog/`](../../../apps/api/src/catalog/), [`apps/web/src/`](../../../apps/web/src/) (`catalog/`, `product/`, `cart/`, `checkout/`, `seo/`, `routes/$locale/`)
 
 ## Visibility
 
@@ -21,14 +21,14 @@ All endpoints are `@Public()` (tag `storefront`). Code: [`storefront.controller.
 
 `locale` is the [content locale query parameter](../platform/localization.md#the-locale-query-parameter): missing or unsupported means base content, never an error. Names, descriptions and alt texts fall back per field.
 
-| Endpoint                          | Returns                                                                                                                                                                                                                                                        |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /storefront/taxonomies`      | Every live taxonomy in position order, each with its live taxons depth-first: `id`, `parentId`, `slug`, `path`, `name`, `description`, `photo` (`url`, `width`, `height`, or null), `position`, `depth`.                                                       |
-| `GET /storefront/option-types`    | Live option types in position order with live values: `id`, `slug`, `name`.                                                                                                                                                                                    |
-| `GET /storefront/products`        | Cursor page of visible products, newest first: `id`, `slug`, `name`, `image` (first photo: `url`, `width`, `height`, `alt`, or null), `priceMin`, `priceMax` (money strings, over all storefront variants, not only the ones an option filter matched).        |
-| `GET /storefront/products/{slug}` | One product: `id`, `slug`, `name`, `description`, `media`, `optionTypes` (only types and values used by its storefront variants), `variants` (`id`, `sku`, `kitType`, `optionValueIds` in type order, `price`), `taxons`, `updatedAt`. `404` when not visible. |
-| `GET /storefront/sitemap`         | Cursor page of visible products: `id`, `slug`, `updatedAt`. `limit` 1–1000, default 1000.                                                                                                                                                                      |
-| `GET /storefront/locations`       | Active stores for the checkout and the order page; lives in the [locations module](../locations/locations.md#storefront-directory).                                                                                                                            |
+| Endpoint                          | Returns                                                                                                                                                                                                                                                                      |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /storefront/taxonomies`      | Every live taxonomy in position order, each with its live taxons depth-first: `id`, `parentId`, `slug`, `path`, `name`, `description`, `photo` (`url`, `width`, `height`, or null), `position`, `depth`.                                                                     |
+| `GET /storefront/option-types`    | Live option types in position order with live values: `id`, `slug`, `name`.                                                                                                                                                                                                  |
+| `GET /storefront/products`        | Cursor page of visible products, newest first: `id`, `slug`, `name`, `image` (first photo: `url`, `width`, `height`, `alt`, or null), `priceMin`, `priceMax` (money strings, over all storefront variants, not only the ones an option filter matched).                      |
+| `GET /storefront/products/{slug}` | One product: `id`, `slug`, `name`, `description`, `media`, `optionTypes` (only types and values used by its storefront variants), `variants` (`id`, `sku`, `kitType`, `optionValueIds` in type order, `price`, `components`), `taxons`, `updatedAt`. `404` when not visible. |
+| `GET /storefront/sitemap`         | Cursor page of visible products: `id`, `slug`, `updatedAt`. `limit` 1–1000, default 1000.                                                                                                                                                                                    |
+| `GET /storefront/locations`       | Active stores for the checkout and the order page; lives in the [locations module](../locations/locations.md#storefront-directory).                                                                                                                                          |
 
 `GET /storefront/products` query:
 
@@ -40,6 +40,8 @@ All endpoints are `@Public()` (tag `storefront`). Code: [`storefront.controller.
 
 The product `taxons` list holds `id`, `taxonomyId`, `taxonomySlug`, `path`, `name` of live taxons of live taxonomies. Product `media` items: `id`, `url`, `width`, `height`, `alt`, `variantId`; photos bound to a variant that is not a storefront variant (a hidden master, an unpriced variant) are left out.
 
+Variant `components` say what a bouquet is made of: `name`, `options` (names of its option values) and `qty`, in recipe order, empty for a variant that is not a kit. Ids, SKUs and prices of the parts are left out on purpose: a part may be a product the storefront does not show.
+
 `StorefrontController` lives in the composition module [`apps/api/src/storefront/`](../../../apps/api/src/storefront/storefront.module.ts), which imports the catalog, inventory and locations modules (`InventoryModule` imports `CatalogModule`, so catalog cannot call inventory). `StorefrontCatalogService` stays in catalog; its `listProducts` takes an optional allow-list of variant ids (`= ANY($1::uuid[])` inside the variant `EXISTS`; an empty list is an empty page). With `locationId` the controller fills it from `AvailabilityService.availableVariantIds`.
 
 Tests: [`storefront.spec.ts`](../../../apps/api/src/catalog/storefront.spec.ts), [`storefront.e2e-spec.ts`](../../../apps/api/test/storefront.e2e-spec.ts).
@@ -48,24 +50,24 @@ Tests: [`storefront.spec.ts`](../../../apps/api/src/catalog/storefront.spec.ts),
 
 Every page lives under `/{locale}/`, where `locale` is exactly a value of `LOCALES` (anything else is `404`). `/` redirects (302) to the preferred locale: cookie, `Accept-Language`, network default, `DEFAULT_LOCALE` ([Localization](../platform/localization.md#choosing-the-locale)).
 
-| URL                                            | Page                                                                                                                       |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `/{locale}`                                    | Home by the design: seven [sections](design.md#sections), see [Home page](#home-page).                                     |
-| `/{locale}/products`                           | All products. The header search lands here with `?q=`.                                                                     |
-| `/{locale}/c/{taxonomy}/{taxon path segments}` | A category: breadcrumbs, child chips, products of the subtree. The path is resolved from the taxonomies; unknown is `404`. |
-| `/{locale}/p/{slug}`                           | A product: gallery, option buttons, price, breadcrumbs from the first taxon, stock in stores.                              |
-| `/{locale}/stores`                             | Active stores: address, phone, hours, and a button to the products of the store.                                           |
-| `/{locale}/cart`                               | The cart: lines, quantities, store choice. Private, `noindex`.                                                             |
-| `/{locale}/checkout`                           | Checkout form. Private, `noindex`.                                                                                         |
-| `/{locale}/orders/{token}`                     | Order status for the guest link. Private, `noindex`.                                                                       |
-| `/sitemap.xml`, `/robots.txt`                  | Server routes, no locale prefix.                                                                                           |
+| URL                                          | Page                                                                                                                                                        |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/{locale}`                                  | Home by the design: seven [sections](design.md#sections), see [Home page](#home-page).                                                                      |
+| `/{locale}/products`                         | All products. The header search lands here with `?q=`.                                                                                                      |
+| `/{locale}/{taxonomy}/{taxon path segments}` | A category (`/uk/categories/flowers/roses`): breadcrumbs, child chips, products of the subtree. The path is resolved from the taxonomies; unknown is `404`. |
+| `/{locale}/p/{slug}`                         | A product by the design, see [Product page](#product-page).                                                                                                 |
+| `/{locale}/stores`                           | Active stores: address, phone, hours, and a button to the products of the store.                                                                            |
+| `/{locale}/cart`                             | The cart: lines, quantities, store choice. Private, `noindex`.                                                                                              |
+| `/{locale}/checkout`                         | Checkout form. Private, `noindex`.                                                                                                                          |
+| `/{locale}/orders/{token}`                   | Order status for the guest link. Private, `noindex`.                                                                                                        |
+| `/sitemap.xml`, `/robots.txt`                | Server routes, no locale prefix.                                                                                                                            |
 
 - The `/$locale` layout route loads the i18n state, the taxonomies and the active stores, reloaded on navigation after 5 minutes (`staleTime`); the root shell takes `<html lang>` from it.
+- **A category has no prefix of its own** (STF-07), so its tree must not be named like a page: `cart`, `products` and the others are refused as the slug of a taxonomy (`STOREFRONT_PAGES` in [`catalog.contract.ts`](../../../apps/api/src/catalog/catalog.contract.ts), `400`). A new page is added there and to `PAGE_TABS` in [`navigation.ts`](../../../apps/web/src/catalog/navigation.ts); a unit test compares both with the route files.
 - Option buttons on a product page choose the variant through `?variant=<uuid>` (`pickVariant`).
 - Prices are formatted by the server functions (`priceMinText` on cards, `priceText` on variants), never in components: Node and the browser ship different CLDR data, and text formatted on both sides breaks hydration ([journal](journal.md)).
 - Listing pages have typed search params: `q` (2–100), `options` (comma-separated option value uuids: lowercase, deduplicated, sorted, at most 20), `cursor` (uuid). `parseListingSearch` drops invalid values and never errors. The filter form and the Next / First page links only change the URL; the loader depends on the search. Page size is 24.
 - `store` (STF-02): a lowercase store uuid. The loader reads the active stores (`getActiveStores`, no private headers, so pages stay cacheable) and drops a `store` that is not among them (`activeStoreId`): an old link to an archived store shows the unfiltered page, not an error. The store select of the filter form ("All stores" plus the active stores) sets it; the form, Reset, Next / First and the category chips keep it. A page with `store` is `noindex`.
-- The product page block "Available in stores" lists the active stores that can sell the chosen variant, with "{count} left", or "Not in stock in any store now". It is read on the client after hydration (`getVariantStock` over `GET /availability`, `useQuery`), like the cart badge, so the product HTML stays cacheable and the stock fresh. It follows `?variant=`.
 - The store choice lives only in the URL, not in a cookie: catalog pages do not read cookies. The store select of the header changes `?store=` on a listing and keeps its filters; on any other page it opens `/products` of that store.
 - **Navigation** (STF-05): on a computer the header holds the catalog menu, search, store, cart and account, with a row of categories below; on a phone the header holds the menu and the account, and a tab bar at the bottom holds home, catalog, search, stores and cart. The menu and the search field belong to the address they were opened on, so any navigation closes them ([`route.tsx`](../../../apps/web/src/routes/$locale/route.tsx)). Menu columns come from the taxonomies (`menuGroups` in [`navigation.ts`](../../../apps/web/src/catalog/navigation.ts)).
 - **Button of a card** (STF-05): different prices mean a choice, so the button opens the product page. With one price it reads the product on the click: one variant goes to the cart, several open the product page. The listing API does not return the number of variants.
@@ -89,6 +91,27 @@ STF-06, [`index.tsx`](../../../apps/web/src/routes/$locale/index.tsx). The route
 - A network without one of the two trees, without products or without stores has no such section.
 - Texts are in the message catalogs (`home`). They promise only what the system does: when a rule changes (guest orders, delivery slots, cards), check them.
 - "Today until 20:00" comes from `nextOpening` in [`store-hours.ts`](../../../apps/web/src/catalog/store-hours.ts) and the clock of `getNetworkClock`: the server gives the weekday and the time of the network time zone, because the clock and the zone of the visitor may be others.
+
+## Product page
+
+STF-07, [`$slug.tsx`](../../../apps/web/src/routes/$locale/p/$slug.tsx). The first screen is in [`product/`](../../../apps/web/src/product/), the rest are [sections](design.md#sections).
+
+| Part             | Content                                                                                                                             |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Photo            | The photos of the product, those of the chosen variant first. They change by themselves only after the visitor presses Play         |
+| Full screen      | A native modal `<dialog>`: arrow keys, swipe, small photos; Escape closes it and the focus goes back                                |
+| Occasions        | Links to the taxons of the tree `occasions` the product is in                                                                       |
+| Card             | Name, price, options, stock, quantity and the buy button. Sold out in every store: the button is off                                |
+| Buy bar          | On a phone, above the tab bar, once the button of the card is out of sight. Quantity and result are shared with the card (`useBuy`) |
+| Description      | Only when the product has one                                                                                                       |
+| Composition      | The `components` of the chosen variant; none for a product that is not a bouquet                                                    |
+| Where to pick up | Every active store: pieces of the chosen variant and when the store is open next                                                    |
+| At home          | Care advice for days 1, 3 and 5; only for the top categories `bouquets` and `flowers` (`careOf`)                                    |
+| Similar          | Up to 5 other products of the first category of the product, newest first                                                           |
+
+- The stock is read on the client after hydration (`useShopStock`: `getVariantStock` over `GET /availability`), like the cart badge, so the product HTML stays cacheable and the stock fresh. It follows `?variant=`. When it cannot be read, the card says so and the button stays on: the checkout checks the stock again.
+- With the stock the server sends its clock, for the same reason as on the [home page](#home-page).
+- The view is keyed by the product: another product starts with its own quantity, photo and result. A choice of a size keeps the photo unless the variant has photos of its own (`galleryKey`).
 
 ## Cart and checkout
 

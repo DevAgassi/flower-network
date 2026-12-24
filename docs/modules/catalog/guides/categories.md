@@ -12,7 +12,7 @@ Open **Categories** in the menu. Products are grouped in independent **category 
 ## Add a category tree
 
 1. Press **Add category tree**.
-2. Enter the name. The slug is filled in for you; change it if needed (lowercase letters, digits, single hyphens).
+2. Enter the name. The slug is filled in for you; change it if needed (lowercase letters, digits, single hyphens). It is part of the web address of every category in the tree: `/uk/occasions/love`. The names of the shop's own pages, such as `cart`, `products` or `stores`, are not accepted.
 3. Optionally set the position: trees are listed by position, lowest first.
 4. Save.
 

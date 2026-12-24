@@ -231,6 +231,21 @@ describe('Catalog: taxonomies and taxons (e2e)', () => {
       .expect(409);
   });
 
+  it('refuses a tree named like a page of the storefront', async () => {
+    const category = await newTaxonomy();
+    await as('admin')
+      .post('/taxonomies', { name: 'Cart', slug: 'cart' })
+      .expect(400);
+    await as('admin')
+      .patch(`/taxonomies/${category}`, { slug: 'products' })
+      .expect(400);
+    // Only the whole name is taken, and only for a tree.
+    await as('admin')
+      .patch(`/taxonomies/${category}`, { slug: `${TAG}-cart` })
+      .expect(200);
+    await newTaxon(category, 'cart');
+  });
+
   it('deletes a subtree and unlinks its products', async () => {
     const category = await newTaxonomy();
     const flowers = await newTaxon(category, 'flowers');

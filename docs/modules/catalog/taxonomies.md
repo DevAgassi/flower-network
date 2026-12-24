@@ -62,7 +62,7 @@ The storefront shows top-level categories and occasions as tiles with a photo ([
 | Endpoint                      | Permission       | Response                                                                            |
 | ----------------------------- | ---------------- | ----------------------------------------------------------------------------------- |
 | `GET /taxonomies`             | session          | `200 Taxonomy[]`                                                                    |
-| `POST /taxonomies`            | `catalog:manage` | `201`; `409` slug taken                                                             |
+| `POST /taxonomies`            | `catalog:manage` | `201`; `400` slug is the name of a storefront page, `409` slug taken                |
 | `PATCH /taxonomies/:id`       | `catalog:manage` | `200`; `404`, `409`                                                                 |
 | `DELETE /taxonomies/:id`      | `catalog:manage` | `204`                                                                               |
 | `GET /taxonomies/:id/taxons`  | session          | `200 Taxon[]`, the whole tree depth-first                                           |
@@ -78,7 +78,7 @@ The storefront shows top-level categories and occasions as tiles with a photo ([
 
 `PATCH /taxonomies/:id` and `PATCH /taxons/:id` take `translations` (`name` per locale, for a taxon also `description`); `Taxonomy` and `Taxon` return it. Each field falls back to the base text on its own. Rules: [Content translations](../platform/localization.md#content-translations). Slugs are not translated.
 
-Storefront category pages (`/{locale}/c/…`) are done in STF-01: [Storefront](../storefront/README.md#pages).
+The slug of a taxonomy is the first part of the category address on the storefront: `/uk/categories/flowers` ([Storefront](../storefront/README.md#pages)). So it cannot be the name of a page there: `cart`, `products`, `stores` and so on are `400`.
 
 ## Not yet
 

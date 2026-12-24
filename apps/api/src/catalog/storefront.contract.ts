@@ -107,6 +107,17 @@ export const storefrontOptionTypeListSchema = z
   .object({ items: z.array(storefrontOptionTypeSchema) })
   .meta({ id: 'StorefrontOptionTypeList' });
 
+const componentSchema = z
+  .object({
+    name: z.string(),
+    options: z.array(z.string()).meta({
+      description:
+        'Names of its option values, in the order of its option types',
+    }),
+    qty: z.number().int().meta({ description: 'Pieces in one bouquet' }),
+  })
+  .meta({ id: 'StorefrontComponent' });
+
 export const storefrontProductSchema = z
   .object({
     id: z.uuid(),
@@ -144,6 +155,10 @@ export const storefrontProductSchema = z
             }),
             price: moneyAmount.meta({
               description: 'Selling price per piece, minor units',
+            }),
+            components: z.array(componentSchema).meta({
+              description:
+                'What a bouquet is made of, in recipe order; empty when the variant is not a kit',
             }),
           })
           .meta({ id: 'StorefrontVariant' }),

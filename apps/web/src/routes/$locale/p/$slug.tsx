@@ -4,23 +4,35 @@ import {
   notFound,
   useNavigate,
 } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
-import { useSyncExternalStore, useState } from 'react';
+import { useRef } from 'react';
 import { useTranslations } from 'use-intl';
-import { getProduct, getVariantStock } from '#/catalog/catalog.functions';
-import {
-  categorySplat,
-  pickVariant,
-  taxonTrail,
-} from '#/catalog/catalog-paths';
+import { getProduct, listProducts } from '#/catalog/catalog.functions';
+import { categorySplat, taxonTrail } from '#/catalog/catalog-paths';
 import {
   localeDataOf,
   localeRoute,
   siteOf,
   translatorOf,
 } from '#/catalog/locale-data';
-import { AddToCart } from '#/components/add-to-cart';
 import { NotFoundPage } from '#/components/not-found-page';
+import { BuyBar } from '#/product/buy-bar';
+import { BuyCard, PICKUP_ID } from '#/product/buy-card';
+import {
+  careOf,
+  galleryKey,
+  galleryPhotos,
+  occasionLinks,
+  similarProducts,
+  taxonLink,
+} from '#/product/product-content';
+import { ProductStage } from '#/product/product-stage';
+import { useBuy } from '#/product/use-buy';
+import { useShopStock } from '#/product/use-shop-stock';
+import { BouquetLife } from '#/sections/bouquet-life';
+import { Facts } from '#/sections/facts';
+import { PRODUCT_ROW_SIZE, ProductRow } from '#/sections/product-row';
+import { PageSections } from '#/sections/section-parts';
+import { TextBlock } from '#/sections/text-block';
 import { seoHead } from '#/seo/seo';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -37,214 +49,171 @@ function parseProductSearch(raw: Record<string, unknown>): {
 /** A product page: `/{locale}/p/{slug}`; 404 when the storefront hides it. */
 export const Route = createFileRoute('/$locale/p/$slug')({
   validateSearch: parseProductSearch,
-  loader: async ({ params }) => {
-    const product = await getProduct({
-      data: { locale: params.locale, slug: params.slug },
-    });
+  loader: async ({ params: { locale, slug } }) => {
+    const product = await getProduct({ data: { locale, slug } });
     if (!product) throw notFound();
-    return product;
+    const category = product.taxons[0];
+    // One more than the row holds: the product itself may be among them.
+    const page = category
+      ? await listProducts({
+          data: { locale, taxonId: category.id, limit: PRODUCT_ROW_SIZE + 1 },
+        })
+      : null;
+    return { product, similar: similarProducts(page?.items ?? [], product.id) };
   },
   head: ({ matches, loaderData }) => {
     const data = localeDataOf(matches);
     if (!data || !loaderData) return {};
+    const { product } = loaderData;
     const t = translatorOf(data);
     return seoHead(siteOf(data), {
-      path: `/p/${loaderData.slug}`,
-      title: `${loaderData.name} · ${t('meta.title')}`,
-      description: loaderData.description,
-      image: loaderData.media[0]?.url,
+      path: `/p/${product.slug}`,
+      title: `${product.name} · ${t('meta.title')}`,
+      description: product.description,
+      image: product.media[0]?.url,
       type: 'product',
     });
   },
-  component: ProductView,
+  component: ProductPage,
   notFoundComponent: NotFoundPage,
 });
 
-const subscribeNothing = () => () => {};
-
-/**
- * Stores with the variant in stock. Read on the client after hydration, so
- * the product HTML stays cacheable and the stock is fresh.
- */
-function StoreAvailability({
-  locale,
-  variantId,
-}: {
-  locale: string;
-  variantId: string;
-}) {
-  const t = useTranslations('product');
-  const mounted = useSyncExternalStore(
-    subscribeNothing,
-    () => true,
-    () => false,
-  );
-  const { data, isError } = useQuery({
-    queryKey: ['variant-stock', locale, variantId],
-    queryFn: () => getVariantStock({ data: { locale, variantId } }),
-    enabled: mounted,
-    staleTime: 30_000,
-  });
-  return (
-    <section className="mt-6" aria-label={t('availability.title')}>
-      <h2 className="font-medium">{t('availability.title')}</h2>
-      {isError ? (
-        <p className="text-sm text-neutral-600">{t('availability.failed')}</p>
-      ) : !data ? (
-        <p className="text-sm text-neutral-600">{t('availability.loading')}</p>
-      ) : data.length === 0 ? (
-        <p className="text-sm text-neutral-600">{t('availability.none')}</p>
-      ) : (
-        <ul className="text-sm">
-          {data.map(({ store, availableQty }) => (
-            <li key={store.id}>
-              {store.name}: {t('availability.left', { count: availableQty })}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
+function ProductPage() {
+  const { product } = Route.useLoaderData();
+  // Another product is another page: its own quantity, photo and result.
+  return <ProductView key={product.id} />;
 }
+
+const LIFE_STEPS = ['fresh', 'bloom', 'dry'] as const;
 
 function ProductView() {
   const t = useTranslations('product');
-  const product = Route.useLoaderData();
+  const { product, similar } = Route.useLoaderData();
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const { locale, taxonomies } = localeRoute.useLoaderData();
+  const { locale, stores } = localeRoute.useLoaderData();
 
   const variant =
     product.variants.find((v) => v.id === search.variant) ??
     product.variants[0];
-  const photos = [...product.media].sort(
-    (a, b) =>
-      Number(b.variantId === variant.id) - Number(a.variantId === variant.id),
-  );
-  const [shown, setShown] = useState<string | null>(null);
-  const main = photos.find((p) => p.id === shown) ?? photos[0];
+  const stock = useShopStock(stores, variant.id);
+  const buy = useBuy(locale, variant.id);
+  const cardButton = useRef<HTMLButtonElement>(null);
+  const care = careOf(product.taxons);
+  const category = product.taxons[0];
 
+  return (
+    <article className="-mt-3 md:-mt-[30px]">
+      <Breadcrumbs />
+      <PageSections>
+        <ProductStage
+          photos={galleryPhotos(product.media, variant.id)}
+          galleryKey={galleryKey(product.media, variant.id)}
+          name={product.name}
+          occasions={{
+            title: t('occasions'),
+            links: occasionLinks(product.taxons, locale),
+          }}
+        >
+          <BuyCard
+            product={product}
+            variant={variant}
+            onChoose={(id) =>
+              void navigate({
+                search: { variant: id },
+                replace: true,
+                resetScroll: false,
+              })
+            }
+            inShops={stock.inShops}
+            buy={buy}
+            locale={locale}
+            buttonRef={cardButton}
+          />
+        </ProductStage>
+        <TextBlock title={t('about')} text={product.description ?? ''} />
+        <Facts
+          tables={[
+            {
+              title: t('composition.title'),
+              rows: variant.components.map((part, index) => ({
+                id: String(index),
+                name: part.name,
+                note: part.options.join(', '),
+                value: t('composition.qty', { count: part.qty }),
+              })),
+            },
+            { id: PICKUP_ID, title: t('pickup.title'), rows: stock.rows },
+          ]}
+        />
+        {care && (
+          <BouquetLife
+            title={t(`life.${care}`)}
+            steps={LIFE_STEPS.map((step) => ({
+              drawing: step,
+              title: t(`life.${step}.title`),
+              text: t(`life.${step}.text`),
+            }))}
+          />
+        )}
+        <ProductRow
+          title={t('similar.title')}
+          link={
+            category && {
+              ...taxonLink(category, locale),
+              label: t('similar.all'),
+            }
+          }
+          products={similar}
+        />
+      </PageSections>
+      <BuyBar
+        buy={buy}
+        priceText={variant.priceText}
+        soldOut={stock.inShops === 0}
+        locale={locale}
+        cardButton={cardButton}
+      />
+    </article>
+  );
+}
+
+/** The way from the home page to the product's category; a phone has the header instead. */
+function Breadcrumbs() {
+  const t = useTranslations('product');
+  const tNav = useTranslations('nav');
+  const { product } = Route.useLoaderData();
+  const { locale, taxonomies } = localeRoute.useLoaderData();
   const placed = product.taxons[0];
   const taxonomy = placed && taxonomies.find((x) => x.id === placed.taxonomyId);
   const trail = taxonomy ? taxonTrail(taxonomy, placed.path) : [];
-
   return (
-    <article>
-      {taxonomy && (
-        <nav
-          aria-label={taxonomy.name}
-          className="mb-4 text-sm text-neutral-600"
-        >
-          <ol className="flex flex-wrap gap-1">
-            {trail.map((step, i) => (
-              <li key={step.id}>
-                {i > 0 && '/ '}
-                <Link
-                  to="/$locale/c/$"
-                  params={{
-                    locale,
-                    _splat: categorySplat(taxonomy.slug, step.path),
-                  }}
-                  className="hover:underline"
-                >
-                  {step.name}
-                </Link>
-              </li>
-            ))}
-          </ol>
-        </nav>
-      )}
-      <div className="grid gap-8 md:grid-cols-2">
-        <div>
-          <div className="aspect-square overflow-hidden rounded-card bg-sky">
-            {main ? (
-              <img
-                src={main.url}
-                width={main.width}
-                height={main.height}
-                alt={main.alt ?? product.name}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full items-center justify-center text-neutral-500">
-                {t('noPhoto')}
-              </div>
-            )}
-          </div>
-          {photos.length > 1 && (
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {photos.map((photo) => (
-                <li key={photo.id}>
-                  <button
-                    type="button"
-                    onClick={() => setShown(photo.id)}
-                    aria-pressed={photo.id === main?.id}
-                    className="block h-16 w-16 overflow-hidden rounded border aria-pressed:ring-2"
-                  >
-                    <img
-                      src={photo.url}
-                      width={photo.width}
-                      height={photo.height}
-                      alt={photo.alt ?? product.name}
-                      loading="lazy"
-                      className="h-full w-full object-cover"
-                    />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <div>
-          <h1 className="section-title">{product.name}</h1>
-          <p className="mt-2 text-2xl">{variant.priceText}</p>
-          {product.optionTypes.map((type) => (
-            <fieldset key={type.id} className="mt-4">
-              <legend className="font-medium">{type.name}</legend>
-              <div className="mt-1 flex flex-wrap gap-2">
-                {type.values.map((value) => {
-                  const selected = variant.optionValueIds.includes(value.id);
-                  return (
-                    <button
-                      key={value.id}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => {
-                        const next = pickVariant(
-                          product.variants,
-                          variant,
-                          value.id,
-                        );
-                        if (!next) return;
-                        setShown(null);
-                        void navigate({
-                          search: { variant: next.id },
-                          replace: true,
-                          resetScroll: false,
-                        });
-                      }}
-                      className="min-h-11 rounded border bg-white px-4 aria-pressed:border-blue aria-pressed:bg-sky aria-pressed:ring-1 aria-pressed:ring-blue"
-                    >
-                      {value.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </fieldset>
+    <nav
+      aria-label={t('breadcrumbs')}
+      className="mb-[18px] text-sm text-stone max-md:hidden"
+    >
+      <ol className="flex flex-wrap gap-x-2">
+        <li>
+          <Link to="/$locale" params={{ locale }}>
+            {tNav('home')}
+          </Link>
+        </li>
+        {taxonomy &&
+          trail.map((step) => (
+            <li key={step.id} className="flex gap-x-2">
+              <span aria-hidden="true">/</span>
+              <Link
+                to="/$locale/$"
+                params={{
+                  locale,
+                  _splat: categorySplat(taxonomy.slug, step.path),
+                }}
+              >
+                {step.name}
+              </Link>
+            </li>
           ))}
-          {variant.kitType === 'made_to_order' && (
-            <p className="mt-4 text-sm text-neutral-600">{t('madeToOrder')}</p>
-          )}
-          <AddToCart locale={locale} variantId={variant?.id} />
-          <StoreAvailability locale={locale} variantId={variant.id} />
-          <p className="mt-2 text-xs text-neutral-500">
-            {t('sku', { sku: variant.sku })}
-          </p>
-          {product.description && (
-            <p className="mt-6 whitespace-pre-line">{product.description}</p>
-          )}
-        </div>
-      </div>
-    </article>
+      </ol>
+    </nav>
   );
 }

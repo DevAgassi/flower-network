@@ -3217,14 +3217,20 @@ export interface components {
         };
         CreateTaxonomyRequest: {
             name: string;
-            /** @example roses */
+            /**
+             * @description First part of the category address on the storefront. Not a name of its pages: a, account, cart, checkout, orders, p, products, s, stores
+             * @example categories
+             */
             slug: string;
             /** @default 0 */
             position: number;
         };
         UpdateTaxonomyRequest: {
             name?: string;
-            /** @example roses */
+            /**
+             * @description First part of the category address on the storefront. Not a name of its pages: a, account, cart, checkout, orders, p, products, s, stores
+             * @example categories
+             */
             slug?: string;
             position?: number;
             /**
@@ -3517,6 +3523,15 @@ export interface components {
             optionValueIds: string[];
             /** @description Selling price per piece, minor units */
             price: components["schemas"]["MoneyAmount"];
+            /** @description What a bouquet is made of, in recipe order; empty when the variant is not a kit */
+            components: components["schemas"]["StorefrontComponent"][];
+        };
+        StorefrontComponent: {
+            name: string;
+            /** @description Names of its option values, in the order of its option types */
+            options: string[];
+            /** @description Pieces in one bouquet */
+            qty: number;
         };
         StorefrontProductTaxon: {
             /** Format: uuid */
