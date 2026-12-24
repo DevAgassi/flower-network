@@ -60,6 +60,11 @@ import {
   type TaxonPhotoView,
 } from './taxon-photo.service.js';
 import { depthFirst } from './taxonomy.service.js';
+import {
+  type TypedOptionValue,
+  type UsableFilters,
+  usableFilters,
+} from './usable-filters.js';
 
 export interface StorefrontImage {
   url: string;
@@ -228,7 +233,7 @@ export class StorefrontCatalogService {
       products.name,
     );
     const groups = query.optionValueIds?.length
-      ? await this.optionGroups(query.optionValueIds)
+      ? groupByOptionType(await this.liveOptionValues(query.optionValueIds))
       : [];
     // Every id unknown or deleted: a stale link narrows to nothing rather
     // than silently showing the unfiltered catalog.
@@ -276,6 +281,90 @@ export class StorefrontCatalogService {
         ];
       }),
     };
+  }
+
+  /**
+   * Which option values and stores still find a product of `listProducts`
+   * for the same query. `available` holds the variants every active store can
+   * sell, the chosen one included. Reads the variants of all matching
+   * products at once: a few thousand rows at most in a flower catalog.
+   */
+  async usableFilters(
+    query: Omit<StorefrontProductsQuery, 'limit' | 'cursor'> & {
+      locationId?: string;
+    },
+    available: ReadonlyMap<string, readonly string[]>,
+  ): Promise<UsableFilters> {
+    const locale = this.contentLocales.resolve(query.locale);
+    const chosen = query.optionValueIds?.length
+      ? await this.liveOptionValues(query.optionValueIds)
+      : [];
+    const inTaxon = query.taxonId
+      ? await inTaxonSubtree(this.db, query.taxonId)
+      : undefined;
+    const rows = await this.db
+      .select({
+        variantId: productVariants.id,
+        valueId: optionValues.id,
+        optionTypeId: optionTypes.id,
+      })
+      .from(productVariants)
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .leftJoin(
+        productTranslations,
+        translationJoin(PRODUCT_TRANSLATIONS, products.id, locale),
+      )
+      .leftJoin(
+        variantOptionValues,
+        eq(variantOptionValues.variantId, productVariants.id),
+      )
+      .leftJoin(
+        optionValues,
+        and(
+          eq(optionValues.id, variantOptionValues.optionValueId),
+          isNull(optionValues.deletedAt),
+        ),
+      )
+      .leftJoin(
+        optionTypes,
+        and(
+          eq(optionTypes.id, optionValues.optionTypeId),
+          isNull(optionTypes.deletedAt),
+        ),
+      )
+      .where(
+        and(
+          isNull(products.deletedAt),
+          eq(products.status, 'active'),
+          this.storefrontVariant(),
+          inTaxon,
+          query.q
+            ? ilike(
+                localizedColumn<string>(
+                  productTranslations.name,
+                  products.name,
+                ),
+                likePattern(query.q),
+              )
+            : undefined,
+        ),
+      );
+    const candidates = new Map<string, TypedOptionValue[]>();
+    for (const { variantId, valueId, optionTypeId } of rows) {
+      const values = candidates.get(variantId) ?? [];
+      if (valueId && optionTypeId) values.push({ id: valueId, optionTypeId });
+      candidates.set(variantId, values);
+    }
+    const usable = usableFilters(
+      [...candidates].map(([id, values]) => ({ id, values })),
+      chosen,
+      available,
+      query.locationId,
+    );
+    // Only unknown ids: the list is empty in every store until they are gone.
+    return query.optionValueIds?.length && !chosen.length
+      ? { ...usable, locationIds: [] }
+      : usable;
   }
 
   /** One visible product by slug; `404` for an unknown, draft, deleted or unpriced one. */
@@ -624,11 +713,13 @@ export class StorefrontCatalogService {
   }
 
   /**
-   * The filter's option values grouped by type. Unknown and deleted ids (or
-   * values of a deleted type) are dropped, so a stale link still lists
-   * products instead of failing.
+   * The filter's option values with their types, in the order given. Unknown
+   * and deleted ids (or values of a deleted type) are dropped, so a stale
+   * link still lists products instead of failing.
    */
-  private async optionGroups(ids: readonly string[]): Promise<string[][]> {
+  private async liveOptionValues(
+    ids: readonly string[],
+  ): Promise<TypedOptionValue[]> {
     const rows = await this.db
       .select({ id: optionValues.id, optionTypeId: optionValues.optionTypeId })
       .from(optionValues)
@@ -641,8 +732,7 @@ export class StorefrontCatalogService {
         ),
       );
     const order = new Map(ids.map((id, i) => [id, i]));
-    rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-    return groupByOptionType(rows);
+    return rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
   }
 
   /**

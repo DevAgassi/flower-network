@@ -705,6 +705,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/storefront/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Filter values that still find a product
+         * @description Public. Takes the filters of `GET /storefront/products` and says which option values and stores are worth offering next to them; every other one would add nothing or give an empty list.
+         */
+        get: operations["Storefront_filters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/storefront/products/{slug}": {
         parameters: {
             query?: never;
@@ -3479,6 +3499,14 @@ export interface components {
             width: number;
             height: number;
             alt: string | null;
+        };
+        StorefrontFilters: {
+            /** @description Option types the products of the taxon and the search have at all; the chosen options and store do not narrow them */
+            optionTypeIds: string[];
+            /** @description Option values that find a product together with the store and the chosen values of the other option types */
+            optionValueIds: string[];
+            /** @description Active stores with a product for the chosen option values; the chosen store does not narrow them */
+            locationIds: string[];
         };
         StorefrontProduct: {
             /** Format: uuid */
@@ -9178,6 +9206,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StorefrontProductPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: read, search); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Storefront_filters: {
+        parameters: {
+            query?: {
+                /** @description Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content */
+                locale?: string;
+                /** @description Only products in this taxon or any of its descendants; 400 when unknown */
+                taxonId?: string;
+                /** @description Comma-separated option value uuids, 1–20: the product has one variant with, for every option type named, one of its given values (OR inside a type, AND across types). Unknown or deleted ids are ignored; when all are, nothing matches */
+                optionValueIds?: string;
+                /** @description Search in product names in the requested locale, 2–100 characters */
+                q?: string;
+                /** @description Only products with a storefront variant available (> 0) in this store; the same variant satisfies `optionValueIds`. 400 when it is not an active store */
+                locationId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorefrontFilters"];
                 };
             };
             400: {

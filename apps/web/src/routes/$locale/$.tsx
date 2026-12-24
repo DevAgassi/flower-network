@@ -2,6 +2,7 @@ import { Link, createFileRoute, notFound } from '@tanstack/react-router';
 import {
   getActiveStores,
   getOptionTypes,
+  getUsableFilters,
   listProducts,
 } from '#/catalog/catalog.functions';
 import {
@@ -19,6 +20,7 @@ import {
   siteOf,
   translatorOf,
 } from '#/catalog/locale-data';
+import { withChosenStore } from '#/catalog/chosen-store';
 import { ProductListing } from '#/components/product-listing';
 import { NotFoundPage } from '#/components/not-found-page';
 import { seoHead } from '#/seo/seo';
@@ -30,6 +32,7 @@ import { seoHead } from '#/seo/seo';
  */
 export const Route = createFileRoute('/$locale/$')({
   validateSearch: parseListingSearch,
+  search: { middlewares: [withChosenStore] },
   loaderDeps: ({ search }) => search,
   loader: async ({ params, deps, parentMatchPromise }) => {
     const layout = (await parentMatchPromise).loaderData;
@@ -38,21 +41,20 @@ export const Route = createFileRoute('/$locale/$')({
     if (!category) throw notFound();
     const stores = await getActiveStores({ data: { locale: params.locale } });
     // A store that is gone (an old link) shows the unfiltered page.
-    const { store: chosen, ...rest } = deps;
+    const { store: chosen, cursor, ...rest } = deps;
     const store = activeStoreId(chosen, stores);
-    const [page, optionTypes] = await Promise.all([
-      listProducts({
-        data: {
-          locale: params.locale,
-          limit: PAGE_SIZE,
-          taxonId: category.taxon.id,
-          ...rest,
-          store,
-        },
-      }),
+    const filters = {
+      locale: params.locale,
+      taxonId: category.taxon.id,
+      ...rest,
+      store,
+    };
+    const [page, optionTypes, usable] = await Promise.all([
+      listProducts({ data: { ...filters, limit: PAGE_SIZE, cursor } }),
       getOptionTypes({ data: { locale: params.locale } }),
+      getUsableFilters({ data: filters }),
     ]);
-    return { ...category, page, optionTypes, stores };
+    return { ...category, page, optionTypes, stores, usable };
   },
   head: ({ matches, match, loaderData }) => {
     const data = localeDataOf(matches);
@@ -73,7 +75,8 @@ export const Route = createFileRoute('/$locale/$')({
 });
 
 function Category() {
-  const { taxonomy, taxon, page, optionTypes, stores } = Route.useLoaderData();
+  const { taxonomy, taxon, page, optionTypes, stores, usable } =
+    Route.useLoaderData();
   const search = Route.useSearch();
   const { locale } = localeRoute.useLoaderData();
   const trail = taxonTrail(taxonomy, taxon.path);
@@ -126,6 +129,7 @@ function Category() {
         page={page}
         optionTypes={optionTypes}
         stores={stores}
+        usable={usable}
         search={search}
       />
     </>

@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 import {
   getActiveStores,
   getOptionTypes,
+  getUsableFilters,
   listProducts,
 } from '#/catalog/catalog.functions';
 import {
@@ -11,25 +12,27 @@ import {
   parseListingSearch,
 } from '#/catalog/catalog-paths';
 import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
+import { withChosenStore } from '#/catalog/chosen-store';
 import { ProductListing } from '#/components/product-listing';
 import { seoHead } from '#/seo/seo';
 
 /** Every visible product; the header search lands here (`?q=`). */
 export const Route = createFileRoute('/$locale/products')({
   validateSearch: parseListingSearch,
+  search: { middlewares: [withChosenStore] },
   loaderDeps: ({ search }) => search,
   loader: async ({ params, deps }) => {
     const stores = await getActiveStores({ data: { locale: params.locale } });
     // A store that is gone (an old link) shows the unfiltered page.
-    const { store: chosen, ...rest } = deps;
+    const { store: chosen, cursor, ...rest } = deps;
     const store = activeStoreId(chosen, stores);
-    const [page, optionTypes] = await Promise.all([
-      listProducts({
-        data: { locale: params.locale, limit: PAGE_SIZE, ...rest, store },
-      }),
+    const filters = { locale: params.locale, ...rest, store };
+    const [page, optionTypes, usable] = await Promise.all([
+      listProducts({ data: { ...filters, limit: PAGE_SIZE, cursor } }),
       getOptionTypes({ data: { locale: params.locale } }),
+      getUsableFilters({ data: filters }),
     ]);
-    return { page, optionTypes, stores };
+    return { page, optionTypes, stores, usable };
   },
   head: ({ matches, match }) => {
     const data = localeDataOf(matches);
@@ -49,7 +52,7 @@ export const Route = createFileRoute('/$locale/products')({
 
 function AllProducts() {
   const t = useTranslations('listing');
-  const { page, optionTypes, stores } = Route.useLoaderData();
+  const { page, optionTypes, stores, usable } = Route.useLoaderData();
   const search = Route.useSearch();
   return (
     <>
@@ -60,6 +63,7 @@ function AllProducts() {
         page={page}
         optionTypes={optionTypes}
         stores={stores}
+        usable={usable}
         search={search}
       />
     </>

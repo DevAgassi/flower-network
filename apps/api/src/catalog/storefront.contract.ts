@@ -9,8 +9,7 @@ export const MAX_FILTER_OPTION_VALUES = 20;
 /** Largest page of `GET /storefront/sitemap`. */
 export const MAX_SITEMAP_PAGE = 1000;
 
-export const storefrontProductsQuerySchema = z.object({
-  ...paginationQuery,
+const productFilters = {
   ...localeQuery,
   taxonId: z.uuid().optional().meta({
     description: 'Only products in this taxon or any of its descendants',
@@ -34,10 +33,39 @@ export const storefrontProductsQuerySchema = z.object({
       description:
         'Only products with a storefront variant available in this active store',
     }),
+};
+
+export const storefrontProductsQuerySchema = z.object({
+  ...paginationQuery,
+  ...productFilters,
 });
 export type StorefrontProductsQuery = z.infer<
   typeof storefrontProductsQuerySchema
 >;
+
+/** The filters of the product list, without its paging. */
+export const storefrontFiltersQuerySchema = z.object(productFilters);
+export type StorefrontFiltersQuery = z.infer<
+  typeof storefrontFiltersQuerySchema
+>;
+
+export const storefrontFiltersSchema = z
+  .object({
+    optionTypeIds: z.array(z.uuid()).meta({
+      description:
+        'Option types the products of the taxon and the search have at all; the chosen options and store do not narrow them',
+    }),
+    optionValueIds: z.array(z.uuid()).meta({
+      description:
+        'Option values that find a product together with the store and the chosen values of the other option types',
+    }),
+    locationIds: z.array(z.uuid()).meta({
+      description:
+        'Active stores with a product for the chosen option values; the chosen store does not narrow them',
+    }),
+  })
+  .meta({ id: 'StorefrontFilters' });
+export type StorefrontFiltersDto = z.infer<typeof storefrontFiltersSchema>;
 
 export const storefrontLocaleQuerySchema = z.object(localeQuery);
 export type StorefrontLocaleQuery = z.infer<typeof storefrontLocaleQuerySchema>;

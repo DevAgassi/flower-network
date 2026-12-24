@@ -1,4 +1,5 @@
 import {
+  applyDecorators,
   BadRequestException,
   Controller,
   Get,
@@ -14,12 +15,16 @@ import {
   type SitemapQuery,
   sitemapPageSchema,
   sitemapQuerySchema,
+  type StorefrontFiltersDto,
+  type StorefrontFiltersQuery,
   type StorefrontLocaleQuery,
   type StorefrontOptionTypeListDto,
   type StorefrontProductDto,
   type StorefrontProductPageDto,
   type StorefrontProductsQuery,
   type StorefrontTaxonomyListDto,
+  storefrontFiltersQuerySchema,
+  storefrontFiltersSchema,
   storefrontLocaleQuerySchema,
   storefrontOptionTypeListSchema,
   storefrontProductPageSchema,
@@ -51,6 +56,41 @@ const cursorQuery = {
   format: 'uuid',
   description: '`nextCursor` of the previous page',
 } as const;
+
+/** The query parameters of `productFilters`, shared by the list and its filters. */
+const ProductFilterQueries = () =>
+  applyDecorators(
+    ApiQuery(localeApiQuery),
+    ApiQuery({
+      name: 'taxonId',
+      required: false,
+      type: String,
+      format: 'uuid',
+      description:
+        'Only products in this taxon or any of its descendants; 400 when unknown',
+    }),
+    ApiQuery({
+      name: 'optionValueIds',
+      required: false,
+      type: String,
+      description: `Comma-separated option value uuids, 1–${MAX_FILTER_OPTION_VALUES}: the product has one variant with, for every option type named, one of its given values (OR inside a type, AND across types). Unknown or deleted ids are ignored; when all are, nothing matches`,
+    }),
+    ApiQuery({
+      name: 'q',
+      required: false,
+      type: String,
+      description:
+        'Search in product names in the requested locale, 2–100 characters',
+    }),
+    ApiQuery({
+      name: 'locationId',
+      required: false,
+      type: String,
+      format: 'uuid',
+      description:
+        'Only products with a storefront variant available (> 0) in this store; the same variant satisfies `optionValueIds`. 400 when it is not an active store',
+    }),
+  );
 
 /** Public, read-only catalog for the storefront (STF-01). */
 @ApiTags('storefront')
@@ -111,7 +151,6 @@ export class StorefrontController {
     summary: 'Products for the storefront, newest first',
     description: `Public. ${VISIBILITY} Filters combine with AND.`,
   })
-  @ApiQuery(localeApiQuery)
   @ApiQuery({
     name: 'limit',
     required: false,
@@ -119,35 +158,7 @@ export class StorefrontController {
     description: `Page size, 1–${MAX_PAGE_SIZE} (default 50)`,
   })
   @ApiQuery(cursorQuery)
-  @ApiQuery({
-    name: 'taxonId',
-    required: false,
-    type: String,
-    format: 'uuid',
-    description:
-      'Only products in this taxon or any of its descendants; 400 when unknown',
-  })
-  @ApiQuery({
-    name: 'optionValueIds',
-    required: false,
-    type: String,
-    description: `Comma-separated option value uuids, 1–${MAX_FILTER_OPTION_VALUES}: the product has one variant with, for every option type named, one of its given values (OR inside a type, AND across types). Unknown or deleted ids are ignored; when all are, nothing matches`,
-  })
-  @ApiQuery({
-    name: 'q',
-    required: false,
-    type: String,
-    description:
-      'Search in product names in the requested locale, 2–100 characters',
-  })
-  @ApiQuery({
-    name: 'locationId',
-    required: false,
-    type: String,
-    format: 'uuid',
-    description:
-      'Only products with a storefront variant available (> 0) in this store; the same variant satisfies `optionValueIds`. 400 when it is not an active store',
-  })
+  @ProductFilterQueries()
   @ApiResponse({
     status: HttpStatus.OK,
     standardSchema: storefrontProductPageSchema,
@@ -175,6 +186,34 @@ export class StorefrontController {
         priceMax: toMoney(item.priceMax),
       })),
     };
+  }
+
+  @Get('filters')
+  @RateLimit(['read', 'search'])
+  @Public()
+  @ApiOperation({
+    summary: 'Filter values that still find a product',
+    description:
+      'Public. Takes the filters of `GET /storefront/products` and says which option values and stores are worth offering next to them; every other one would add nothing or give an empty list.',
+  })
+  @ProductFilterQueries()
+  @ApiResponse({
+    status: HttpStatus.OK,
+    standardSchema: storefrontFiltersSchema,
+  })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  async filters(
+    @Query({ schema: storefrontFiltersQuerySchema })
+    query: StorefrontFiltersQuery,
+  ): Promise<StorefrontFiltersDto> {
+    const stores = await this.locations.activeStoreIds();
+    if (query.locationId && !stores.includes(query.locationId)) {
+      throw new BadRequestException('locationId is not an active store');
+    }
+    return this.storefront.usableFilters(
+      query,
+      await this.availability.availableVariantIdsByLocation(stores),
+    );
   }
 
   @Get('products/:slug')

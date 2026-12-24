@@ -44,7 +44,8 @@ export const RATE_LIMIT_POLICY = Symbol('RATE_LIMIT_POLICY');
  */
 export const DEFAULT_GROUP_LIMITS: Record<RateLimitGroup, GroupLimit> = {
   read: { limit: 600, windowSeconds: 60 },
-  search: { limit: 60, windowSeconds: 60 },
+  // A search on the storefront is two requests: the products and the filters.
+  search: { limit: 120, windowSeconds: 60 },
   write: { limit: 120, windowSeconds: 60 },
   'cart-create': { limit: 60, windowSeconds: 60 * 60 },
   coupon: { limit: 20, windowSeconds: 15 * 60 },

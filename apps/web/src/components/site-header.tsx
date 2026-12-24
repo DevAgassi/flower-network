@@ -1,12 +1,13 @@
-import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 import { useCustomerQuery } from '#/account/use-customer';
 import { cartCount } from '#/cart/cart-logic';
 import { useCartQuery } from '#/cart/use-cart';
-import { activeStoreId, parseListingSearch } from '#/catalog/catalog-paths';
+import { rememberStore } from '#/catalog/chosen-store';
 import { localeRoute } from '#/catalog/locale-data';
-import { isListing, topLinks } from '#/catalog/navigation';
+import { topLinks } from '#/catalog/navigation';
+import { useStoreChoice } from '#/catalog/use-chosen-store';
 import { buttonClass } from './button-class';
 import { CatalogIcon, CloseIcon, PersonIcon } from './icons';
 import { SiteMenu, SiteMenuPhone } from './site-menu';
@@ -17,7 +18,6 @@ export type HeaderPanel = 'menu' | 'search' | null;
 const PANEL_ID = 'site-panel';
 
 interface SiteHeaderProps {
-  pathname: string;
   panel: HeaderPanel;
   setPanel: (panel: HeaderPanel) => void;
 }
@@ -27,7 +27,7 @@ interface SiteHeaderProps {
  * store, cart, account; then the categories), a phone gets the catalog
  * button, the logo and the account: the rest is in the tab bar.
  */
-export function SiteHeader({ pathname, panel, setPanel }: SiteHeaderProps) {
+export function SiteHeader({ panel, setPanel }: SiteHeaderProps) {
   const t = useTranslations('nav');
   const { locale, taxonomies } = localeRoute.useLoaderData();
   const menuOpen = panel === 'menu';
@@ -56,7 +56,7 @@ export function SiteHeader({ pathname, panel, setPanel }: SiteHeaderProps) {
             onDone={() => setPanel(null)}
             className="min-w-0 flex-[1_1_240px]"
           />
-          <StorePicker pathname={pathname} />
+          <StorePicker />
           <CartLink />
           <AccountLink />
         </div>
@@ -188,25 +188,28 @@ function SearchForm({
 }
 
 /**
- * The store whose products are listed. The choice lives in the URL only
- * (`?store=`): on a listing page it keeps the other filters, elsewhere it
- * opens the products of that store.
+ * The store the visitor shops in: on a listing the one of the URL, elsewhere
+ * the remembered one. A choice keeps the other filters of a listing; on any
+ * other page it opens the products of that store. A store without products
+ * is off, as in the filter panel.
  */
-function StorePicker({ pathname }: { pathname: string }) {
+function StorePicker() {
   const t = useTranslations('nav');
   const { locale, stores } = localeRoute.useLoaderData();
   const navigate = useNavigate();
-  const search = parseListingSearch(useSearch({ strict: false }));
+  const { listing, search, chosen, usable } = useStoreChoice(locale, stores);
   if (!stores.length) return null;
 
   return (
     <label className="flex h-11 items-center gap-1 text-[15px]">
       {t('store')}
       <select
-        value={activeStoreId(search.store, stores) ?? ''}
+        value={chosen ?? ''}
         onChange={(event) => {
           const store = event.target.value || undefined;
-          if (isListing(pathname)) {
+          // First: "all stores" must not get the former store back.
+          rememberStore(store);
+          if (listing) {
             // The cursor belongs to the list of the previous store.
             void navigate({
               to: '.',
@@ -224,7 +227,13 @@ function StorePicker({ pathname }: { pathname: string }) {
       >
         <option value="">{t('allStores')}</option>
         {stores.map((store) => (
-          <option key={store.id} value={store.id}>
+          <option
+            key={store.id}
+            value={store.id}
+            disabled={
+              store.id !== chosen && usable?.includes(store.id) === false
+            }
+          >
             {store.name}
           </option>
         ))}

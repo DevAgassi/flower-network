@@ -151,6 +151,68 @@
   }
 }
 
+/*
+ * Checkbox and radio button: 20 px, blue when chosen. In forced colours the
+ * browser draws its own, because it drops our background.
+ */
+@utility check-box {
+  appearance: none;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--color-field);
+  border-radius: 6px;
+  background: white center / 14px no-repeat;
+  cursor: inherit;
+
+  &:hover:not(:disabled) {
+    border-color: var(--color-blue);
+  }
+
+  &:checked {
+    border-color: var(--color-blue);
+    background-color: var(--color-blue);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 7.5L5.5 10.5L11.5 3.5'/%3E%3C/svg%3E");
+  }
+
+  &:disabled {
+    border-color: var(--color-line);
+    background-color: var(--color-mist);
+  }
+
+  @media (forced-colors: active) {
+    appearance: auto;
+  }
+}
+
+@utility radio-dot {
+  appearance: none;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--color-field);
+  border-radius: 50%;
+  background: white;
+  cursor: inherit;
+
+  &:hover:not(:disabled) {
+    border-color: var(--color-blue);
+  }
+
+  &:checked {
+    border: 6px solid var(--color-blue);
+  }
+
+  &:disabled {
+    border-color: var(--color-line);
+    background-color: var(--color-mist);
+  }
+
+  @media (forced-colors: active) {
+    appearance: auto;
+  }
+}
+
 /* A row that scrolls sideways without a visible scrollbar. */
 @utility swipe-row {
   display: flex;
