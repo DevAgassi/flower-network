@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### A bad value in the address of a listing gave a 500
+
+- **When:** 2026-12-24 · STF-10 (#259); there since STF-01
+- **Symptom:** `/uk/products?cursor=x`, `?options=nope` and `?q=a` showed the error page, although `parseListingSearch` drops such values and its unit tests passed.
+- **Cause:** the router lays the result of `validateSearch` over the raw search. A key the function leaves out is not removed, so the loader got the raw value and the server function refused it. The sign-in page already had a comment about this; the listings did not follow it.
+- **Fix:** the listing routes use `validateListingSearch` in [`catalog-paths.ts`](../../../apps/web/src/catalog/catalog-paths.ts), which returns every key, `undefined` for a dropped one. The type of `NO_SEARCH` fails to compile when a new param is forgotten.
+- **Lesson:** `validateSearch` returns all its keys, always. Check a bad address in the browser, not only in the unit test of the parser.
+
 ### The remembered store survived a quick Back
 
 - **When:** 2026-12-24 · STF-09 (#257)

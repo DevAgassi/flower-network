@@ -6,13 +6,18 @@ import type {
   UsableFilters,
 } from '#/catalog/catalog.functions';
 import { MAX_FILTER_OPTIONS } from '#/catalog/catalog-paths';
-import { toggleOption } from '#/catalog/listing-filters';
+import {
+  NO_FILTERS,
+  priceDigits,
+  toggleOption,
+} from '#/catalog/listing-filters';
 import type { useListingFilters } from '#/catalog/use-listing-filters';
 import { buttonClass } from './button-class';
 import { ChevronIcon, SearchIcon } from './icons';
 
-/** The key of the store group; the others are ids of option types. */
+/** Keys of the groups of our own; the others are ids of option types. */
 const STORE_GROUP = 'store';
+const PRICE_GROUP = 'price';
 
 /**
  * The side panel of a listing (STF-09). Nothing to confirm: a choice applies
@@ -52,7 +57,14 @@ export function ListingFilters({
         group.chosen > 0 || usable?.optionTypeIds.includes(group.id) !== false,
     );
   const full = filters.options.length >= MAX_FILTER_OPTIONS;
-  const chosenCount = filters.options.length + (filters.store ? 1 : 0);
+  const priced = Boolean(filters.from || filters.to);
+  const chosenCount =
+    filters.options.length + (filters.store ? 1 : 0) + (priced ? 1 : 0);
+  const rangeId = `${formId}-range`;
+  const range =
+    usable?.priceMinText && usable.priceMaxText
+      ? t('priceRange', { min: usable.priceMinText, max: usable.priceMaxText })
+      : null;
 
   // A choice made before the page was hydrated is only in the DOM so far.
   useEffect(() => {
@@ -61,16 +73,26 @@ export function ListingFilters({
     const q = String(data.get('q') ?? '');
     const options = data.getAll('option').map(String);
     const store = String(data.get('store') ?? '') || undefined;
+    const from = priceDigits(String(data.get('from') ?? ''));
+    const to = priceDigits(String(data.get('to') ?? ''));
     const shown = new Set(groups.flatMap((g) => g.values.map((v) => v.id)));
     const known = filters.options.filter((id) => shown.has(id));
     if (
       q !== filters.q ||
       store !== filters.store ||
+      from !== filters.from ||
+      to !== filters.to ||
       options.length !== known.length ||
       options.some((id) => !known.includes(id))
     ) {
       // The store only when it was touched: it is remembered as a choice.
-      choose({ q, options, ...(store !== filters.store && { store }) });
+      choose({
+        q,
+        options,
+        from,
+        to,
+        ...(store !== filters.store && { store }),
+      });
     }
     // Only once, against the state of the first render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -83,6 +105,7 @@ export function ListingFilters({
       setFolded(
         new Set([
           ...(filters.store ? [] : [STORE_GROUP]),
+          ...(priced ? [] : [PRICE_GROUP]),
           ...groups.filter((g) => !g.chosen).map((g) => g.id),
         ]),
       );
@@ -128,13 +151,15 @@ export function ListingFilters({
         }}
         className={`mt-3 rounded-card bg-white p-4 text-[15px] shadow-sm outline-none md:mt-0 md:block ${open ? '' : 'hidden'}`}
       >
+        {/* With several text fields a browser needs a button for Enter. */}
+        <button type="submit" hidden tabIndex={-1} />
         <div className="flex min-h-7 items-center justify-between gap-3">
           <h2 className="text-[17px] font-semibold">{t('filters')}</h2>
-          {(filters.q || filters.options.length > 0) && (
+          {(filters.q || filters.options.length > 0 || priced) && (
             <button
               type="button"
               onClick={() => {
-                choose({ q: '', options: [] });
+                choose(NO_FILTERS);
                 // The button disappears with the filters; the focus stays here.
                 form.current?.focus({ preventScroll: true });
               }}
@@ -153,7 +178,7 @@ export function ListingFilters({
             type="search"
             enterKeyHint="search"
             value={filters.q}
-            onChange={(event) => type(event.target.value)}
+            onChange={(event) => type('q', event.target.value)}
             maxLength={100}
             aria-label={t('search')}
             placeholder={t('search')}
@@ -186,6 +211,39 @@ export function ListingFilters({
                 </label>
               );
             })}
+          </FilterGroup>
+        )}
+        {/* No products and no price to take back: nothing to choose from. */}
+        {(priced || usable?.priceMin !== null) && (
+          <FilterGroup
+            title={t('price')}
+            chosen={priced ? 1 : 0}
+            {...foldProps(PRICE_GROUP)}
+          >
+            <div className="flex items-center gap-2 pt-1">
+              {(['from', 'to'] as const).map((field) => (
+                <input
+                  key={field}
+                  name={field}
+                  type="text"
+                  inputMode="numeric"
+                  enterKeyHint="done"
+                  value={filters[field]}
+                  onChange={(event) =>
+                    type(field, priceDigits(event.target.value))
+                  }
+                  aria-label={t(field === 'from' ? 'priceFrom' : 'priceTo')}
+                  aria-describedby={range ? rangeId : undefined}
+                  placeholder={t(field === 'from' ? 'from' : 'to')}
+                  className="h-11 w-full min-w-0 rounded-control border bg-white px-3 text-base text-ink placeholder:text-stone md:text-[15px]"
+                />
+              ))}
+            </div>
+            {range && (
+              <p id={rangeId} className="mt-2 text-sm text-stone">
+                {range}
+              </p>
+            )}
           </FilterGroup>
         )}
         {groups.map((group) => (

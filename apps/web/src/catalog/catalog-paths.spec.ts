@@ -6,10 +6,12 @@ import {
   categorySplat,
   childTaxons,
   findCategory,
+  isListingView,
   normalizeOptions,
   parseListingSearch,
   pickVariant,
   taxonTrail,
+  validateListingSearch,
 } from './catalog-paths';
 
 const A = '0190a1b2-0000-7000-8000-00000000000a';
@@ -73,6 +75,67 @@ describe('parseListingSearch', () => {
 
   it('accepts a query the router parsed as a number', () => {
     expect(parseListingSearch({ q: 123 })).toEqual({ q: '123' });
+  });
+
+  it('keeps a price range of whole numbers, the lower one first', () => {
+    expect(parseListingSearch({ from: 100, to: '500' })).toEqual({
+      from: 100,
+      to: 500,
+    });
+    expect(parseListingSearch({ from: 500, to: 100 })).toEqual({
+      from: 100,
+      to: 500,
+    });
+    expect(parseListingSearch({ to: 9_999_999 })).toEqual({ to: 9_999_999 });
+    for (const bad of [0, -5, 1.5, 10_000_000, 1e21, 'x', '', null, [5]]) {
+      expect(parseListingSearch({ from: bad, to: bad })).toEqual({});
+    }
+  });
+
+  it('keeps a known sort and a cursor of that sort only', () => {
+    const byPrice = `300_${A}`;
+    expect(parseListingSearch({ sort: 'price_asc', cursor: byPrice })).toEqual({
+      sort: 'price_asc',
+      cursor: byPrice,
+    });
+    expect(parseListingSearch({ sort: 'price_asc', cursor: A })).toEqual({
+      sort: 'price_asc',
+    });
+    expect(parseListingSearch({ cursor: byPrice })).toEqual({});
+    expect(parseListingSearch({ sort: 'newest', cursor: A })).toEqual({
+      cursor: A,
+    });
+    expect(
+      parseListingSearch({ sort: 'price_desc', cursor: `x_${A}` }),
+    ).toEqual({ sort: 'price_desc' });
+  });
+});
+
+describe('validateListingSearch', () => {
+  it('covers every bad value when the router lays it over the raw search', () => {
+    const raw = {
+      q: 'a',
+      options: 'nope',
+      cursor: 'x',
+      store: 'nope',
+      from: 'abc',
+      to: -1,
+      sort: 'cheap',
+    };
+    expect({ ...raw, ...validateListingSearch(raw) }).toEqual({});
+    expect({ ...raw, ...validateListingSearch({ ...raw, to: 5 }) }).toEqual({
+      to: 5,
+    });
+  });
+});
+
+describe('isListingView', () => {
+  it('is false for the list itself, whatever else is in the address', () => {
+    expect(isListingView({})).toBe(false);
+    expect(isListingView({ utm_source: 'mail', from: 0 })).toBe(false);
+    expect(isListingView({ sort: 'price_asc' })).toBe(true);
+    expect(isListingView({ to: 500 })).toBe(true);
+    expect(isListingView({ store: A })).toBe(true);
   });
 });
 

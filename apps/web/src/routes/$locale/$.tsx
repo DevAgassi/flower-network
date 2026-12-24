@@ -11,8 +11,9 @@ import {
   categorySplat,
   childTaxons,
   findCategory,
-  parseListingSearch,
+  isListingView,
   taxonTrail,
+  validateListingSearch,
 } from '#/catalog/catalog-paths';
 import {
   localeDataOf,
@@ -31,7 +32,7 @@ import { seoHead } from '#/seo/seo';
  * page of its own (`/cart`) wins, and no tree can take its name.
  */
 export const Route = createFileRoute('/$locale/$')({
-  validateSearch: parseListingSearch,
+  validateSearch: validateListingSearch,
   search: { middlewares: [withChosenStore] },
   loaderDeps: ({ search }) => search,
   loader: async ({ params, deps, parentMatchPromise }) => {
@@ -61,13 +62,10 @@ export const Route = createFileRoute('/$locale/$')({
     if (!data || !loaderData) return {};
     const t = translatorOf(data);
     const { taxonomy, taxon } = loaderData;
-    const search = match.search;
     return seoHead(siteOf(data), {
       path: `/${categorySplat(taxonomy.slug, taxon.path)}`,
       title: `${taxon.name} · ${t('meta.title')}`,
-      noindex: Boolean(
-        search.q || search.options || search.cursor || search.store,
-      ),
+      noindex: isListingView({ ...match.search }),
     });
   },
   component: Category,

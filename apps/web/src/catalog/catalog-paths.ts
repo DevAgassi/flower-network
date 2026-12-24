@@ -12,17 +12,61 @@ export interface ListingSearch {
   q?: string;
   /** Option value ids, comma-separated, lowercase, sorted. */
   options?: string;
-  /** `nextCursor` of the previous page. */
+  /** `nextCursor` of the previous page; it fits `sort` only. */
   cursor?: string;
   /** Id of a store: only products available there (STF-02). */
   store?: string;
+  /** Price range in whole units of the currency, both ends included (STF-10). */
+  from?: number;
+  to?: number;
+  /** Absent: newest first. */
+  sort?: ListingSort;
 }
+
+/** Orders a visitor can choose besides "newest first", the default. */
+export const LISTING_SORTS = ['price_asc', 'price_desc'] as const;
+export type ListingSort = (typeof LISTING_SORTS)[number];
+
+/** Digits of a price in the filter. */
+export const MAX_PRICE_DIGITS = 7;
 
 export const MAX_FILTER_OPTIONS = 20;
 /** Products per listing page. */
 export const PAGE_SIZE = 24;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const PRICE = new RegExp(`^\\d{1,${MAX_PRICE_DIGITS}}$`);
+
+/** The sort a value names; undefined for "newest first" and anything unknown. */
+export function listingSort(value: unknown): ListingSort | undefined {
+  return LISTING_SORTS.find((sort) => sort === value);
+}
+
+/**
+ * A price range as the URL keeps it: whole numbers above zero, the lower one
+ * first, whichever field it was typed in.
+ */
+export function priceRange(
+  from: unknown,
+  to: unknown,
+): Pick<ListingSearch, 'from' | 'to'> {
+  const price = (value: unknown) =>
+    (typeof value === 'string' || typeof value === 'number') &&
+    PRICE.test(String(value))
+      ? Number(value)
+      : 0;
+  let [low, high] = [price(from), price(to)];
+  if (low && high && low > high) [low, high] = [high, low];
+  return { ...(low ? { from: low } : {}), ...(high ? { to: high } : {}) };
+}
+
+/** `<id>` in the list by age, `<price>_<id>` in a list by price. */
+function fitsSort(cursor: string, sort: ListingSort | undefined): boolean {
+  const [price, id] = cursor.split('_');
+  return sort
+    ? /^\d{1,18}$/.test(price) && UUID.test(id ?? '')
+    : UUID.test(cursor);
+}
 
 /** Valid, deduplicated, sorted option value ids; at most MAX_FILTER_OPTIONS. */
 export function normalizeOptions(ids: readonly string[]): string[] {
@@ -33,8 +77,8 @@ export function normalizeOptions(ids: readonly string[]): string[] {
 }
 
 /**
- * `validateSearch` of the listing pages: keeps the valid params and drops
- * the rest, so a hand-edited or stale URL still shows a page, never an error.
+ * The search of a listing page: keeps the valid params and drops the rest,
+ * so a hand-edited or stale URL still shows a page, never an error.
  * The router parses JSON-looking values, so `q=123` arrives as a number.
  */
 export function parseListingSearch(
@@ -50,13 +94,44 @@ export function parseListingSearch(
     const options = normalizeOptions(raw.options.split(','));
     if (options.length) search.options = options.join(',');
   }
-  if (typeof raw.cursor === 'string' && UUID.test(raw.cursor.toLowerCase())) {
+  const sort = listingSort(raw.sort);
+  if (
+    typeof raw.cursor === 'string' &&
+    fitsSort(raw.cursor.toLowerCase(), sort)
+  ) {
     search.cursor = raw.cursor.toLowerCase();
   }
   if (typeof raw.store === 'string' && UUID.test(raw.store.toLowerCase())) {
     search.store = raw.store.toLowerCase();
   }
+  Object.assign(search, priceRange(raw.from, raw.to));
+  if (sort) search.sort = sort;
   return search;
+}
+
+const NO_SEARCH: { [Key in keyof Required<ListingSearch>]: undefined } = {
+  q: undefined,
+  options: undefined,
+  cursor: undefined,
+  store: undefined,
+  from: undefined,
+  to: undefined,
+  sort: undefined,
+};
+
+/**
+ * `validateSearch` of the listing routes. Every key is there: the router lays
+ * the result over the raw search, so a key left out would keep its bad value.
+ */
+export function validateListingSearch(
+  raw: Record<string, unknown>,
+): ListingSearch {
+  return { ...NO_SEARCH, ...parseListingSearch(raw) };
+}
+
+/** True for a view of a list, not the list itself: search engines skip it. */
+export function isListingView(search: Record<string, unknown>): boolean {
+  return Object.keys(parseListingSearch(search)).length > 0;
 }
 
 /** The chosen store when it is among the active stores; a stale id is dropped. */

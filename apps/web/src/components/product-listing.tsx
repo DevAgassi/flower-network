@@ -9,6 +9,7 @@ import type {
 import type { ListingSearch } from '#/catalog/catalog-paths';
 import { useListingFilters } from '#/catalog/use-listing-filters';
 import { ListingFilters } from './listing-filters';
+import { ListingSort } from './listing-sort';
 import { ProductGrid } from './product-card';
 
 interface ProductListingProps {
@@ -42,35 +43,38 @@ export function ProductListing({
         stores={stores}
         usable={usable}
       />
-      <section
-        aria-busy={state.pending}
-        className={`min-w-0 transition-opacity ${state.pending ? 'opacity-50 delay-150' : ''}`}
-      >
-        <p role="status" className="sr-only">
-          {state.pending ? null : t('shown', { count: page.items.length })}
-        </p>
-        <ProductGrid products={page.items} />
-        <nav className="mt-8 flex gap-4" aria-label={t('paging')}>
-          {search.cursor && (
-            <Link
-              to="."
-              search={{ ...search, cursor: undefined }}
-              className="underline"
-            >
-              {t('first')}
-            </Link>
-          )}
-          {page.nextCursor && (
-            <Link
-              to="."
-              search={{ ...search, cursor: page.nextCursor }}
-              className="underline"
-            >
-              {t('next')}
-            </Link>
-          )}
-        </nav>
-      </section>
+      <div className="min-w-0">
+        <ListingSort state={state} />
+        <section
+          aria-busy={state.pending}
+          className={`transition-opacity ${state.pending ? 'opacity-50 delay-150' : ''}`}
+        >
+          <p role="status" className="sr-only">
+            {state.pending ? null : t('shown', { count: page.items.length })}
+          </p>
+          <ProductGrid products={page.items} />
+          <nav className="mt-8 flex gap-4" aria-label={t('paging')}>
+            {search.cursor && (
+              <Link
+                to="."
+                search={{ ...search, cursor: undefined }}
+                className="underline"
+              >
+                {t('first')}
+              </Link>
+            )}
+            {page.nextCursor && (
+              <Link
+                to="."
+                search={{ ...search, cursor: page.nextCursor }}
+                className="underline"
+              >
+                {t('next')}
+              </Link>
+            )}
+          </nav>
+        </section>
+      </div>
     </div>
   );
 }
