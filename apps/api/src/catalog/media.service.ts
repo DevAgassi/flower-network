@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  HttpException,
   Inject,
   Injectable,
   Logger,
@@ -34,6 +33,7 @@ import {
   productVariants,
 } from './catalog.schema.js';
 import { MEDIA_TRANSLATIONS } from './catalog.translations.js';
+import { storeThenSave } from './image-upload.js';
 import {
   MEDIA_LIMITS,
   MediaRejectedException,
@@ -132,58 +132,38 @@ export class ProductMediaService {
     const image = await processImage(file);
     const id = uuidv7();
     const storageKey = `media/products/${productId}/${id}.webp`;
-    await this.storage.put({
-      key: storageKey,
-      body: image.data,
-      contentType: image.contentType,
-    });
-    try {
-      const row = await this.db.transaction(async (tx) => {
-        const position = await this.assertCanAdd(
-          tx,
-          productId,
-          fields.variantId ?? null,
-          true,
-        );
-        const [inserted] = await tx
-          .insert(productMedia)
-          .values({
-            id,
+    const row = await storeThenSave(
+      this.storage,
+      this.logger,
+      storageKey,
+      image,
+      () =>
+        this.db.transaction(async (tx) => {
+          const position = await this.assertCanAdd(
+            tx,
             productId,
-            variantId: fields.variantId ?? null,
-            storageKey,
-            contentType: image.contentType,
-            width: image.width,
-            height: image.height,
-            byteSize: image.data.length,
-            alt: normalizeAlt(fields.alt),
-            position,
-          })
-          .returning();
-        return inserted;
-      });
-      return this.view(row, {});
-    } catch (error) {
-      // Only a refusal (limit, variant, product gone) surely rolled back. Any
-      // other error may come after a COMMIT whose reply was lost, and then
-      // deleting the object would leave a row pointing at nothing.
-      if (!(error instanceof HttpException)) {
-        this.logger.warn(
-          `Upload of ${storageKey} failed after the object was stored; the object is kept`,
-        );
-        throw error;
-      }
-      await this.storage.delete(storageKey).catch((cleanupError: unknown) => {
-        this.logger.warn(
-          `Object ${storageKey} of a failed upload was not deleted: ${
-            cleanupError instanceof Error
-              ? cleanupError.message
-              : String(cleanupError)
-          }`,
-        );
-      });
-      throw error;
-    }
+            fields.variantId ?? null,
+            true,
+          );
+          const [inserted] = await tx
+            .insert(productMedia)
+            .values({
+              id,
+              productId,
+              variantId: fields.variantId ?? null,
+              storageKey,
+              contentType: image.contentType,
+              width: image.width,
+              height: image.height,
+              byteSize: image.data.length,
+              alt: normalizeAlt(fields.alt),
+              position,
+            })
+            .returning();
+          return inserted;
+        }),
+    );
+    return this.view(row, {});
   }
 
   async update(

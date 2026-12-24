@@ -15,6 +15,8 @@ export const MEDIA_LIMITS = {
   concurrency: 2,
   /** Longest edge of the stored image. */
   maxEdge: 2048,
+  /** The same for a taxon photo: it is shown in a tile, never full screen. */
+  taxonMaxEdge: 1200,
   /** Photos per product. */
   perProduct: 20,
   /** WebP quality of the stored image. */
@@ -88,11 +90,17 @@ const unsupported = () =>
  * (never enlarges) and encodes WebP. Metadata (EXIF with GPS, XMP, ICC) is
  * not copied: sharp drops it unless asked to keep it.
  */
-export function processImage(input: Buffer): Promise<ProcessedImage> {
-  return limited(() => convert(input));
+export function processImage(
+  input: Buffer,
+  maxEdge: number = MEDIA_LIMITS.maxEdge,
+): Promise<ProcessedImage> {
+  return limited(() => convert(input, maxEdge));
 }
 
-async function convert(input: Buffer): Promise<ProcessedImage> {
+async function convert(
+  input: Buffer,
+  maxEdge: number,
+): Promise<ProcessedImage> {
   if (input.length === 0) throw unsupported();
   if (input.length > MEDIA_LIMITS.maxBytes) {
     throw new MediaRejectedException(
@@ -118,8 +126,8 @@ async function convert(input: Buffer): Promise<ProcessedImage> {
     const { data, info } = await sharp(input, options)
       .autoOrient()
       .resize({
-        width: MEDIA_LIMITS.maxEdge,
-        height: MEDIA_LIMITS.maxEdge,
+        width: maxEdge,
+        height: maxEdge,
         fit: 'inside',
         withoutEnlargement: true,
       })

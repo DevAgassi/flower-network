@@ -26,9 +26,53 @@
     "signIn": "Sign in"
   },
   "home": {
-    "title": "Flowers and bouquets",
-    "newest": "New arrivals",
-    "seeAll": "See all products"
+    "hero": {
+      "title": "Fresh flowers, delivered or picked up",
+      "text": "A courier brings the bouquet at the time you choose. Or pick it up yourself in a store nearby.",
+      "choice": "What is the occasion?",
+      "action": "Find a bouquet"
+    },
+    "categories": {
+      "title": "What are you looking for?",
+      "all": "Whole catalog"
+    },
+    "newest": {
+      "title": "New arrivals",
+      "all": "Show all"
+    },
+    "occasions": "What is the occasion?",
+    "banner": {
+      "title": "We open every rose by hand",
+      "text": "The florist bends the petals back one by one. The flower becomes twice as large, and the bouquet fuller."
+    },
+    "shops": {
+      "title": "Pick up in a store nearby",
+      "text": "Choose a store to see the flowers it has now.",
+      "all": "All stores",
+      "openUntil": "Today until {time}",
+      "today": "Today from {time}",
+      "tomorrow": "Tomorrow from {time}",
+      "weekday": "{day} from {time}"
+    },
+    "questions": {
+      "title": "Frequent questions",
+      "pickup": {
+        "ask": "Can I pick up the bouquet myself?",
+        "answer": "Yes. At the checkout choose pickup and the store where it suits you to collect the order."
+      },
+      "slot": {
+        "ask": "Can I choose the delivery time?",
+        "answer": "Yes. At the checkout we show the free delivery hours, and you choose the one that suits you."
+      },
+      "card": {
+        "ask": "Can I add a greeting card?",
+        "answer": "Yes. Write the text of the card at the checkout."
+      },
+      "account": {
+        "ask": "Do I need an account?",
+        "answer": "No. A name and a phone number are enough to order."
+      }
+    }
   },
   "listing": {
     "title": "All products",

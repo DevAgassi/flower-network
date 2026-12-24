@@ -166,6 +166,8 @@ export const taxons = pgTable(
     path: ltree('path').notNull(),
     /** Order among siblings. */
     position: integer('position').notNull().default(0),
+    /** A line of text for the storefront; null = none. */
+    description: varchar('description', { length: 300 }),
     ...timestamps,
   },
   (t) => [
@@ -176,6 +178,38 @@ export const taxons = pgTable(
       .where(sql`${t.deletedAt} is null`),
     index('taxons_path_gist').using('gist', t.path),
     check('taxons_slug_format', sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
+    check('taxons_description_not_blank', sql`btrim(${t.description}) <> ''`),
+  ],
+);
+
+/**
+ * The photo of a taxon, at most one (STF-06). The bytes live in S3 under
+ * `storage_key`; a new upload replaces the row and gets a new key. Deleted
+ * with its taxon: a soft-deleted taxon has no photo. No alt text: the photo
+ * always stands next to the taxon's name (docs/modules/catalog/taxonomies.md).
+ */
+export const taxonPhotos = pgTable(
+  'taxon_photos',
+  {
+    taxonId: uuid('taxon_id')
+      .primaryKey()
+      .references(() => taxons.id, { onDelete: 'cascade' }),
+    storageKey: varchar('storage_key', { length: 300 }).notNull(),
+    contentType: varchar('content_type', { length: 100 }).notNull(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    byteSize: integer('byte_size').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('taxon_photos_storage_key_unique').on(t.storageKey),
+    check('taxon_photos_key_format', sql`${t.storageKey} ~ '^media/'`),
+    check(
+      'taxon_photos_size_positive',
+      sql`${t.width} > 0 and ${t.height} > 0 and ${t.byteSize} > 0`,
+    ),
   ],
 );
 
@@ -455,12 +489,21 @@ export const taxonTranslations = pgTable(
       .notNull()
       .references(() => taxons.id, { onDelete: 'cascade' }),
     locale,
-    name: varchar('name', { length: 100 }).notNull(),
+    name: varchar('name', { length: 100 }),
+    description: varchar('description', { length: 300 }),
     ...translationTimestamps,
   },
   (t) => [
     primaryKey({ columns: [t.taxonId, t.locale] }),
+    check(
+      'taxon_translations_not_empty',
+      sql`num_nonnulls(${t.name}, ${t.description}) > 0`,
+    ),
     check('taxon_translations_name_not_blank', sql`btrim(${t.name}) <> ''`),
+    check(
+      'taxon_translations_description_not_blank',
+      sql`btrim(${t.description}) <> ''`,
+    ),
   ],
 );
 

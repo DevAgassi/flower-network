@@ -85,7 +85,7 @@ Seven tables, each owned by its module's schema. Migration [`0022_content-transl
 | ---------------------------- | ----------------- | ------------------------------------------------ |
 | `product_translations`       | `product_id`      | `name` varchar(200), `description` text (null)   |
 | `taxonomy_translations`      | `taxonomy_id`     | `name` (null)                                    |
-| `taxon_translations`         | `taxon_id`        | `name` (null)                                    |
+| `taxon_translations`         | `taxon_id`        | `name` (null), `description` varchar(300) (null) |
 | `option_type_translations`   | `option_type_id`  | `name` (null)                                    |
 | `option_value_translations`  | `option_value_id` | `name` varchar(100), NOT NULL                    |
 | `product_media_translations` | `media_id`        | `alt` varchar(300), NOT NULL                     |

@@ -31,22 +31,36 @@ import {
   TAXON_TRANSLATIONS,
   TAXONOMY_TRANSLATIONS,
 } from './catalog.translations.js';
+import {
+  TaxonPhotoService,
+  type TaxonPhotoView,
+} from './taxon-photo.service.js';
 
 /** A taxonomy with its stored translations, as the API returns it. */
 export type TaxonomyView = Taxonomy & { translations: Translations<'name'> };
 
-/** A taxon with its depth and stored translations, as the API returns it. */
+type TaxonText = 'name' | 'description';
+
+/** A taxon with its depth, photo and stored translations, as the API returns it. */
 export type TaxonNode = Taxon & {
   depth: number;
-  translations: Translations<'name'>;
+  photo: TaxonPhotoView | null;
+  translations: Translations<TaxonText>;
 };
 
-/** Changes of a taxonomy or a taxon name: base fields and translations. */
-interface NameChanges {
+/** Changes of a taxonomy or a taxon: base fields and translations. */
+interface NodeChanges<F extends string> {
   name?: string;
   slug?: string;
   position?: number;
-  translations?: TranslationsPatch<'name'>;
+  translations?: TranslationsPatch<F>;
+}
+
+/** An empty text is none; undefined stays "not given". */
+function normalizeText(
+  text: string | null | undefined,
+): string | null | undefined {
+  return text === undefined ? undefined : text?.trim() || null;
 }
 
 /** `true` when `path` is `ancestor` or lies below it. */
@@ -105,6 +119,7 @@ export class TaxonomyService {
     @Inject(DATABASE) private readonly db: Database,
     private readonly catalog: CatalogService,
     private readonly contentLocales: ContentLocales,
+    private readonly photos: TaxonPhotoService,
   ) {}
 
   async listTaxonomies(): Promise<TaxonomyView[]> {
@@ -150,7 +165,7 @@ export class TaxonomyService {
   /** Base fields and translations change in one transaction. */
   async updateTaxonomy(
     id: string,
-    changes: NameChanges,
+    changes: NodeChanges<'name'>,
   ): Promise<TaxonomyView> {
     const { translations: patch, ...fields } = changes;
     const translationChanges = this.contentLocales.changes(patch, ['name']);
@@ -204,14 +219,15 @@ export class TaxonomyService {
       .select()
       .from(taxons)
       .where(and(eq(taxons.taxonomyId, taxonomyId), liveTaxon));
-    const translations = await readTranslations(
-      this.db,
-      TAXON_TRANSLATIONS,
-      rows.map((r) => r.id),
-    );
+    const ids = rows.map((r) => r.id);
+    const [translations, photos] = await Promise.all([
+      readTranslations(this.db, TAXON_TRANSLATIONS, ids),
+      this.photos.forTaxons(ids),
+    ]);
     return depthFirst(
       rows.map((row) => ({
         ...row,
+        photo: photos.get(row.id) ?? null,
         translations: translations.get(row.id) ?? {},
       })),
     );
@@ -223,19 +239,27 @@ export class TaxonomyService {
       .from(taxons)
       .where(and(eq(taxons.id, id), liveTaxon));
     if (!row) throw new NotFoundException('Taxon not found');
-    const translations = await readTranslations(this.db, TAXON_TRANSLATIONS, [
-      id,
+    const [translations, photos] = await Promise.all([
+      readTranslations(this.db, TAXON_TRANSLATIONS, [row.id]),
+      this.photos.forTaxons([row.id]),
     ]);
     return {
       ...row,
       depth: row.path.split('.').length,
-      translations: translations.get(id) ?? {},
+      photo: photos.get(row.id) ?? null,
+      translations: translations.get(row.id) ?? {},
     };
   }
 
   async createTaxon(
     taxonomyId: string,
-    input: { name: string; slug: string; parentId?: string; position: number },
+    input: {
+      name: string;
+      slug: string;
+      parentId?: string;
+      position: number;
+      description?: string | null;
+    },
   ): Promise<TaxonNode> {
     await this.getTaxonomy(taxonomyId);
     const parent = input.parentId
@@ -244,7 +268,13 @@ export class TaxonomyService {
     const path = parent ? `${parent.path}.${input.slug}` : input.slug;
     const [row] = await this.db
       .insert(taxons)
-      .values({ ...input, taxonomyId, parentId: parent?.id ?? null, path })
+      .values({
+        ...input,
+        description: normalizeText(input.description),
+        taxonomyId,
+        parentId: parent?.id ?? null,
+        path,
+      })
       .returning()
       .catch(conflictOnDuplicate('A sibling taxon already uses this slug'));
     return this.getTaxon(row.id);
@@ -256,11 +286,14 @@ export class TaxonomyService {
    */
   async updateTaxon(
     id: string,
-    changes: NameChanges & { parentId?: string | null },
+    changes: NodeChanges<TaxonText> & {
+      parentId?: string | null;
+      description?: string | null;
+    },
   ): Promise<TaxonNode> {
     const translationChanges = this.contentLocales.changes(
       changes.translations,
-      ['name'],
+      TAXON_TRANSLATIONS.fields,
     );
     const current = await this.getTaxon(id);
     const slug = changes.slug ?? current.slug;
@@ -291,6 +324,7 @@ export class TaxonomyService {
           .set({
             name: changes.name,
             position: changes.position,
+            description: normalizeText(changes.description),
             slug,
             parentId,
           })
@@ -398,6 +432,7 @@ export class TaxonomyService {
     return parent;
   }
 
+  /** Deletes the taxons' photos too: nothing shows a deleted taxon again. */
   private async softDeleteTaxons(
     tx: Transaction,
     where: ReturnType<typeof and>,
@@ -408,7 +443,9 @@ export class TaxonomyService {
       .set({ deletedAt: now })
       .where(where)
       .returning({ id: taxons.id });
-    return rows.map((r) => r.id);
+    const ids = rows.map((r) => r.id);
+    await this.photos.removeAll(tx, ids);
+    return ids;
   }
 
   /** Links are not history: removed together with their taxons. */

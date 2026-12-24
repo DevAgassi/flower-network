@@ -8,6 +8,8 @@ const taxon = (id: string, path: string, parentId: string | null = null) => ({
   slug: path.split('.').at(-1) ?? path,
   path,
   name: id.toUpperCase(),
+  description: null,
+  photo: null,
   position: 0,
   depth: path.split('.').length,
 });

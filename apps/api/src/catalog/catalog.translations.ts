@@ -21,10 +21,10 @@ export const TAXONOMY_TRANSLATIONS: TranslationTable<'name'> = {
   fields: ['name'],
 };
 
-export const TAXON_TRANSLATIONS: TranslationTable<'name'> = {
+export const TAXON_TRANSLATIONS: TranslationTable<'name' | 'description'> = {
   table: taxonTranslations,
   owner: 'taxonId',
-  fields: ['name'],
+  fields: ['name', 'description'],
 };
 
 export const OPTION_TYPE_TRANSLATIONS: TranslationTable<'name'> = {

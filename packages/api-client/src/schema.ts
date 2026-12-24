@@ -511,6 +511,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/taxons/{id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the photo of a taxon
+         * @description JPEG, PNG or WebP up to 15 MB, detected from the bytes. Re-encoded as WebP, at most 1200 px, metadata removed. Takes the place of the former photo. `400` carries a `code`: `unsupported_image`, `image_too_large`.
+         */
+        put: operations["Taxons_setPhoto"];
+        post?: never;
+        /**
+         * Delete the photo of a taxon
+         * @description The row goes at once; the stored object is removed afterwards through the outbox.
+         */
+        delete: operations["Taxons_removePhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/taxons/{id}": {
         parameters: {
             query?: never;
@@ -529,7 +553,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Rename, move or reorder a taxon
+         * Rename, move, reorder or describe a taxon
          * @description A new slug or parent rewrites the paths of the whole subtree. Moving into its own subtree is rejected. `translations` adds, replaces or deletes translations by locale in the same transaction as the other fields; a locale not in LOCALES is `400` with `code: unsupported_locale` and changes nothing.
          */
         patch: operations["Taxons_update"];
@@ -3235,10 +3259,26 @@ export interface components {
             /** @description 1 for a top-level taxon */
             depth: number;
             position: number;
+            description: string | null;
+            photo: components["schemas"]["TaxonPhoto"] | null;
             /** @description Every stored translation by locale; a null field falls back to the base value */
             translations: {
-                [key: string]: components["schemas"]["NameTranslation"];
+                [key: string]: components["schemas"]["TaxonTranslation"];
             };
+        };
+        /** @description Decorative: shown next to the name of the taxon, so it has no alt text */
+        TaxonPhoto: {
+            /**
+             * Format: uri
+             * @description Anonymous public URL of the WebP image
+             */
+            url: string;
+            width: number;
+            height: number;
+        };
+        TaxonTranslation: {
+            name: string | null;
+            description: string | null;
         };
         CreateTaxonRequest: {
             name: string;
@@ -3251,6 +3291,8 @@ export interface components {
             parentId?: string;
             /** @default 0 */
             position: number;
+            /** @description A line of text for the storefront; empty or null = none */
+            description?: string | null;
         };
         UpdateTaxonRequest: {
             name?: string;
@@ -3262,6 +3304,8 @@ export interface components {
              */
             parentId?: string | null;
             position?: number;
+            /** @description A line of text for the storefront; empty or null = none */
+            description?: string | null;
             /**
              * @description Translations by locale (one of LOCALES). An object replaces that locale (omitted or empty fields become null, so the base value shows); null or an object with every field empty deletes it; locales not named stay
              * @example {
@@ -3271,9 +3315,13 @@ export interface components {
              *     }
              */
             translations?: {
-                [key: string]: components["schemas"]["NameTranslationInput"];
+                [key: string]: components["schemas"]["TaxonTranslationInput"];
             };
         };
+        TaxonTranslationInput: {
+            name?: string | null;
+            description?: string | null;
+        } | null;
         /** @description An axis a product varies by */
         OptionType: {
             /** Format: uuid */
@@ -3373,6 +3421,8 @@ export interface components {
              */
             path: string;
             name: string;
+            description: string | null;
+            photo: components["schemas"]["TaxonPhoto"] | null;
             position: number;
             /** @description From 1 */
             depth: number;
@@ -8343,6 +8393,123 @@ export interface operations {
             };
             /** @description A sibling uses this slug */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Taxons_setPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Taxon"];
+                };
+            };
+            /** @description No file, `unsupported_image` or `image_too_large` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `catalog:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Taxon not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Taxons_removePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `catalog:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such taxon, or it has no photo */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

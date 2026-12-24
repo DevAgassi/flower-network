@@ -298,6 +298,18 @@ export const INVARIANTS: readonly Invariant[] = [
     `,
   },
   {
+    name: 'taxon_photos_consistent',
+    description:
+      'a taxon photo belongs to a live taxon and its object key is media/taxons/<taxon_id>/<file>',
+    query: sql`
+      select p.taxon_id, p.storage_key
+      from taxon_photos p
+      join taxons t on t.id = p.taxon_id
+      where t.deleted_at is not null
+        or p.storage_key not like 'media/taxons/' || p.taxon_id::text || '/%'
+    `,
+  },
+  {
     // The CHECK constraints say the same; this catches one dropped by mistake.
     name: 'translations_not_empty',
     description:
@@ -311,7 +323,8 @@ export const INVARIANTS: readonly Invariant[] = [
       where name is null or btrim(name) = ''
       union all
       select 'taxon', taxon_id, locale from taxon_translations
-      where name is null or btrim(name) = ''
+      where num_nonnulls(name, description) = 0
+        or btrim(name) = '' or btrim(description) = ''
       union all
       select 'option_type', option_type_id, locale from option_type_translations
       where name is null or btrim(name) = ''

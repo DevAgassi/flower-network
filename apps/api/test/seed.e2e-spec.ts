@@ -311,6 +311,15 @@ describe('Seed generator (e2e)', () => {
       expect(violated).toContain('batches_equal_stock');
     });
 
+    it('a photo left on a deleted category', async () => {
+      expect(
+        await violatedBy(sql`
+          update taxons set deleted_at = now()
+          where id = (select taxon_id from taxon_photos limit 1)
+        `),
+      ).toContain('taxon_photos_consistent');
+    });
+
     it('a batch that lost pieces without a consumption', async () => {
       expect(
         await violatedBy(sql`

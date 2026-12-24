@@ -3,7 +3,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { onUnauthorized } from './api';
 import { authMiddleware } from './auth-middleware';
-import { type Failure, failure } from './failure';
+import { type Failure, failure, mediaFailure } from './failure';
 
 export type Taxonomy = ApiSchemas['Taxonomy'];
 export type Taxon = ApiSchemas['Taxon'];
@@ -19,6 +19,8 @@ const slugSchema = z
   .max(100)
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 const positionSchema = z.number().int().min(0).max(10_000);
+/** An empty text clears it. */
+const descriptionSchema = z.string().trim().max(300);
 
 export const listTaxonomies = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
@@ -134,6 +136,7 @@ export const createTaxon = createServerFn({ method: 'POST' })
       slug: slugSchema,
       parentId: idSchema.optional(),
       position: positionSchema,
+      description: descriptionSchema,
     }),
   )
   .handler(
@@ -160,6 +163,7 @@ export const updateTaxon = createServerFn({ method: 'POST' })
       /** `null` moves the taxon to the top level. */
       parentId: idSchema.nullable().optional(),
       position: positionSchema.optional(),
+      description: descriptionSchema.optional(),
     }),
   )
   .handler(
@@ -173,6 +177,53 @@ export const updateTaxon = createServerFn({ method: 'POST' })
       });
       if (!data) return failure(response, 'slugTaken');
       return { ok: true, taxon: data };
+    },
+  );
+
+/**
+ * Sets or replaces the photo of a taxon. The input is a `FormData` (id,
+ * file), forwarded to the API as multipart like a product photo.
+ */
+export const setTaxonPhoto = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator((data: FormData) => {
+    if (!(data instanceof FormData)) throw new Error('Expected FormData');
+    return z
+      .object({ id: idSchema, file: z.instanceof(File) })
+      .parse({ id: data.get('id'), file: data.get('file') });
+  })
+  .handler(
+    async ({
+      context,
+      data: { id, file },
+    }): Promise<{ ok: true } | Failure> => {
+      const { error, response } = await context.api.PUT('/taxons/{id}/photo', {
+        params: { path: { id } },
+        // The generated type has the file as a string; the serializer builds
+        // the real multipart body.
+        body: { file: '' },
+        bodySerializer: () => {
+          const form = new FormData();
+          form.set('file', file, file.name);
+          return form;
+        },
+      });
+      if (!response.ok) return mediaFailure(response, error);
+      return { ok: true };
+    },
+  );
+
+export const deleteTaxonPhoto = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(z.object({ id: idSchema }))
+  .handler(
+    async ({ context, data: { id } }): Promise<{ ok: true } | Failure> => {
+      const { response } = await context.api.DELETE('/taxons/{id}/photo', {
+        params: { path: { id } },
+      });
+      // 404: someone deleted it already, which is what was asked for.
+      if (!response.ok && response.status !== 404) return failure(response);
+      return { ok: true };
     },
   );
 

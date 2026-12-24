@@ -24,6 +24,15 @@ export function taxonNameEn(path: string): string {
   return TAXON_NAMES[path] ?? humanize(path.split('.').at(-1) as string);
 }
 
+/** `OCCASION_TEXTS` in English, by slug. */
+export const OCCASION_TEXTS_EN: Record<string, string> = {
+  birthday: 'Bright bouquets, arrangements and small gifts',
+  love: 'Roses and soft bouquets for someone close',
+  wedding: 'Bridal bouquets and flowers for the guests',
+  thanks: 'Quiet bouquets to say thank you',
+  apology: 'Soft flowers when words are hard to find',
+};
+
 /** English name of an option value; null when it reads the same (sizes S/M/L). */
 export function optionValueNameEn(
   typeSlug: string,

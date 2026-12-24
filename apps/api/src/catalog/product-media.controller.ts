@@ -1,24 +1,17 @@
 import {
   BadRequestException,
   Body,
-  CallHandler,
   Controller,
   Delete,
-  ExecutionContext,
   HttpCode,
   HttpStatus,
-  Injectable,
-  type NestInterceptor,
   Param,
-  PayloadTooLargeException,
   Patch,
   Post,
   Put,
   StandardSchemaValidationPipe,
   UploadedFile,
-  UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBody,
   ApiConsumes,
@@ -26,7 +19,6 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { catchError, type Observable, throwError } from 'rxjs';
 import { TRANSLATIONS_NOTE } from '../i18n/translations.contract.js';
 import { RequirePermission } from '../identity/auth.decorators.js';
 import { apiErrorSchema } from '../openapi/errors.contract.js';
@@ -42,45 +34,13 @@ import {
   updateMediaRequestSchema,
   uploadMediaFieldsSchema,
 } from './catalog.contract.js';
-import { MEDIA_LIMITS, MediaRejectedException } from './media-image.js';
+import { ImageUpload, type UploadedImage } from './image-upload.js';
 import { ProductMediaService } from './media.service.js';
 
 const error = (status: HttpStatus, description?: string) =>
   ({ status, description, standardSchema: apiErrorSchema }) as const;
 
 const fieldsPipe = new StandardSchemaValidationPipe();
-
-/** The part of a multer file this controller uses (memory storage). */
-interface UploadedImage {
-  buffer: Buffer;
-}
-
-/**
- * Multer reports an oversized file as 413; the admin expects the same 400
- * with `code: image_too_large` that the image check gives.
- */
-@Injectable()
-class FileTooLargeInterceptor implements NestInterceptor {
-  intercept(
-    _context: ExecutionContext,
-    next: CallHandler,
-  ): Observable<unknown> {
-    return next
-      .handle()
-      .pipe(
-        catchError((err: unknown) =>
-          throwError(() =>
-            err instanceof PayloadTooLargeException
-              ? new MediaRejectedException(
-                  'image_too_large',
-                  `The file is larger than ${MEDIA_LIMITS.maxBytes / 1024 / 1024} MB`,
-                )
-              : err,
-          ),
-        ),
-      );
-  }
-}
 
 /** Photos of a product (CAT-05). Staff with `catalog:manage` only. */
 @ApiTags('catalog')
@@ -90,12 +50,7 @@ export class ProductMediaController {
 
   @Post()
   @RequirePermission('catalog:manage')
-  @UseInterceptors(
-    FileTooLargeInterceptor,
-    FileInterceptor('file', {
-      limits: { fileSize: MEDIA_LIMITS.maxBytes, files: 1, fields: 5 },
-    }),
-  )
+  @ImageUpload(5)
   @ApiOperation({
     summary: 'Upload a photo of a product',
     description:

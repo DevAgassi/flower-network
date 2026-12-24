@@ -4,6 +4,8 @@ import { visitorApi } from '#/lib/visitor-api.server';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { moneyFormatter } from '#/i18n/money.server';
+import { getNetworkSettings } from '#/i18n/network-settings';
+import { type NetworkClock, clockIn } from './store-hours';
 
 // Server functions over the public storefront API (STF-01): the API address
 // stays on the server. Content is read in the page's URL locale.
@@ -128,6 +130,17 @@ export const getActiveStores = createServerFn({ method: 'GET' })
     if (!body) throw apiFailure('/storefront/locations', response.status);
     return body.items;
   });
+
+/**
+ * The clock of the network, for "open today until…". It comes from the
+ * server because the visitor's clock and time zone may be others.
+ */
+export const getNetworkClock = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<NetworkClock> => {
+    const { timeZone } = await getNetworkSettings();
+    return clockIn(new Date(), timeZone);
+  },
+);
 
 /**
  * Stores that can sell the variant now, with quantities (fresh stock, read by

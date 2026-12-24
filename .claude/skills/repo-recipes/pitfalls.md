@@ -41,7 +41,7 @@ Short rules distilled from the module journals and review findings. The journal 
 - A test that fails before its restore step cascades; fix the first failure, restore in `finally`.
 - A dev server started in the background survives `/clear` and holds its port; the next `pnpm dev` silently moves to another port. Stop what you start.
 - To redo an unmerged migration in the dev database (container `flower-network-postgres-1`): drop its objects, delete the last row of `drizzle.migrations`, run `pnpm db:migrate`. Never edit a migration that is on `main`.
-- `pnpm api:generate` while the dev API runs from the same checkout can kill the dev server.
+- `nest build` (also inside `pnpm db:migrate`, `db:seed`, `db:verify`) while the dev API runs from the same checkout kills the dev server; `pnpm api:generate` is safe, it builds into its own folder.
 - The secrets hook blocks any shell command whose text mentions the environment file name, even inside a script: use the Write and Edit tools for such files' neighbours, and `git add -A`.
 
 ## Seed

@@ -69,6 +69,8 @@ Refusals are `400` with a machine-readable `code` the admin translates:
 
 ## Write order
 
+The photo of a category ([Taxonomies](taxonomies.md#photo)) uses the same processing and the same order; the shared part is [`image-upload.ts`](../../../apps/api/src/catalog/image-upload.ts).
+
 1. Cheap checks first (live product, variant of this product, fewer than 20 photos), then the CPU work.
 2. **The object is written first, then the row**, in a transaction that locks the product row (`FOR UPDATE`, the lock variant writes take too). The limit and the "variant of this product" rule are checked again under that lock, so two parallel uploads cannot exceed 20.
 3. If the transaction fails with an `HttpException` (limit, variant, product gone), the object is deleted again (best effort; a failure is logged). Any other error may come after a COMMIT whose reply was lost, so the object is kept: a row must never point at nothing.
@@ -104,4 +106,4 @@ New photos go to the end of the list (`max(position) + 1`).
 
 ## Not yet
 
-Responsive sizes and an image resizer or CDN, video and documents, taxon and location images, presigned direct uploads, a sweep of orphaned objects, image editing.
+Responsive sizes and an image resizer or CDN, video and documents, location images, presigned direct uploads, a sweep of orphaned objects, image editing.

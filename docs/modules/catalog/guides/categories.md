@@ -25,6 +25,17 @@ Use the edit button in the row to rename a tree or change its position.
 3. Enter the name and slug and, if needed, a position. Siblings are listed by position, then by name.
 4. Save.
 
+## Add a photo and a short text
+
+The home page of the shop shows the first six top-level categories and the first three occasions as tiles with a photo. An occasion also shows its short text.
+
+1. Open the tree and edit the category.
+2. Write the **Short text**, up to 300 characters. One line reads best.
+3. Under **Photo** choose a JPEG, PNG or WebP file up to 15 MB. The tile cuts the edges off, so keep the flowers in the middle.
+4. Save. A new photo takes the place of the former one.
+
+To remove the photo, press **Delete the photo** and save. The tile then shows a coloured surface. To choose which categories come first, change their position.
+
 ## Move a category
 
 1. Open the tree and edit the category.
@@ -43,4 +54,5 @@ Deleting cannot be undone.
 - **"This slug is already used."** Choose another slug.
 - **"This item no longer exists."** Someone else deleted it. Reload the page.
 - **"Check the form: some values are not accepted."** Fix the marked fields.
+- **"This file is not a JPEG, PNG or WebP image."** Choose another file. The name and the text are already saved; only the photo is missing.
 - **"You are not allowed to do this."** Your role does not allow it. Ask the owner.

@@ -3016,6 +3016,176 @@
         "x-required-permission": "catalog:manage"
       }
     },
+    "/taxons/{id}/photo": {
+      "put": {
+        "description": "JPEG, PNG or WebP up to 15 MB, detected from the bytes. Re-encoded as WebP, at most 1200 px, metadata removed. Takes the place of the former photo. `400` carries a `code`: `unsupported_image`, `image_too_large`.",
+        "operationId": "Taxons_setPhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Taxon"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No file, `unsupported_image` or `image_too_large`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `catalog:manage` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Taxon not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set the photo of a taxon",
+        "tags": [
+          "catalog"
+        ],
+        "x-required-permission": "catalog:manage"
+      },
+      "delete": {
+        "description": "The row goes at once; the stored object is removed afterwards through the outbox.",
+        "operationId": "Taxons_removePhoto",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `catalog:manage` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such taxon, or it has no photo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete the photo of a taxon",
+        "tags": [
+          "catalog"
+        ],
+        "x-required-permission": "catalog:manage"
+      }
+    },
     "/taxons/{id}": {
       "patch": {
         "description": "A new slug or parent rewrites the paths of the whole subtree. Moving into its own subtree is rejected. `translations` adds, replaces or deletes translations by locale in the same transaction as the other fields; a locale not in LOCALES is `400` with `code: unsupported_locale` and changes nothing.",
@@ -3109,7 +3279,7 @@
             "bearer": []
           }
         ],
-        "summary": "Rename, move or reorder a taxon",
+        "summary": "Rename, move, reorder or describe a taxon",
         "tags": [
           "catalog"
         ],
@@ -18026,10 +18196,22 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "photo": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaxonPhoto"
+              }
+            ]
+          },
           "translations": {
             "type": "object",
             "additionalProperties": {
-              "$ref": "#/components/schemas/NameTranslation"
+              "$ref": "#/components/schemas/TaxonTranslation"
             },
             "description": "Every stored translation by locale; a null field falls back to the base value"
           }
@@ -18043,7 +18225,54 @@
           "path",
           "depth",
           "position",
+          "description",
+          "photo",
           "translations"
+        ],
+        "additionalProperties": false
+      },
+      "TaxonPhoto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Anonymous public URL of the WebP image"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "height": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "url",
+          "width",
+          "height"
+        ],
+        "additionalProperties": false,
+        "description": "Decorative: shown next to the name of the taxon, so it has no alt text"
+      },
+      "TaxonTranslation": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "nullable": true,
+            "type": "string"
+          },
+          "description": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description"
         ],
         "additionalProperties": false
       },
@@ -18073,6 +18302,12 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 10000
+          },
+          "description": {
+            "nullable": true,
+            "description": "A line of text for the storefront; empty or null = none",
+            "type": "string",
+            "maxLength": 300
           }
         },
         "required": [
@@ -18107,10 +18342,16 @@
             "minimum": 0,
             "maximum": 10000
           },
+          "description": {
+            "nullable": true,
+            "description": "A line of text for the storefront; empty or null = none",
+            "type": "string",
+            "maxLength": 300
+          },
           "translations": {
             "type": "object",
             "additionalProperties": {
-              "$ref": "#/components/schemas/NameTranslationInput"
+              "$ref": "#/components/schemas/TaxonTranslationInput"
             },
             "description": "Translations by locale (one of LOCALES). An object replaces that locale (omitted or empty fields become null, so the base value shows); null or an object with every field empty deletes it; locales not named stay",
             "example": {
@@ -18120,6 +18361,23 @@
             }
           }
         }
+      },
+      "TaxonTranslationInput": {
+        "nullable": true,
+        "type": "object",
+        "properties": {
+          "name": {
+            "nullable": true,
+            "type": "string",
+            "maxLength": 100
+          },
+          "description": {
+            "nullable": true,
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "additionalProperties": false
       },
       "OptionType": {
         "type": "object",
@@ -18401,6 +18659,18 @@
           "name": {
             "type": "string"
           },
+          "description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "photo": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaxonPhoto"
+              }
+            ]
+          },
           "position": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -18419,6 +18689,8 @@
           "slug",
           "path",
           "name",
+          "description",
+          "photo",
           "position",
           "depth"
         ],

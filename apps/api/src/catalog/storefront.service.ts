@@ -54,6 +54,10 @@ import {
   TAXON_TRANSLATIONS,
   TAXONOMY_TRANSLATIONS,
 } from './catalog.translations.js';
+import {
+  TaxonPhotoService,
+  type TaxonPhotoView,
+} from './taxon-photo.service.js';
 import { depthFirst } from './taxonomy.service.js';
 
 export interface StorefrontImage {
@@ -128,6 +132,8 @@ export interface StorefrontTaxon {
   slug: string;
   path: string;
   name: string;
+  description: string | null;
+  photo: TaxonPhotoView | null;
   position: number;
   depth: number;
 }
@@ -189,6 +195,7 @@ export class StorefrontCatalogService {
     @Inject(DATABASE) private readonly db: Database,
     private readonly contentLocales: ContentLocales,
     private readonly storage: ObjectStorage,
+    private readonly taxonPhotos: TaxonPhotoService,
   ) {}
 
   /**
@@ -418,6 +425,10 @@ export class StorefrontCatalogService {
       .select({
         ...getTableColumns(taxons),
         name: localizedColumn<string>(taxonTranslations.name, taxons.name),
+        description: localizedColumn<string | null>(
+          taxonTranslations.description,
+          taxons.description,
+        ),
       })
       .from(taxons)
       .leftJoin(
@@ -433,6 +444,7 @@ export class StorefrontCatalogService {
           isNull(taxons.deletedAt),
         ),
       );
+    const photos = await this.taxonPhotos.forTaxons(nodes.map((n) => n.id));
     return trees.map((tree) => ({
       ...tree,
       taxons: depthFirst(nodes.filter((n) => n.taxonomyId === tree.id)).map(
@@ -442,6 +454,8 @@ export class StorefrontCatalogService {
           slug: n.slug,
           path: n.path,
           name: n.name,
+          description: n.description,
+          photo: photos.get(n.id) ?? null,
           position: n.position,
           depth: n.depth,
         }),

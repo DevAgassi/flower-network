@@ -393,6 +393,13 @@
       "when": 1797968365610,
       "tag": "0055_phone_sign_in",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798136698701,
+      "tag": "0056_taxon_photo_and_text",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,7 @@ import { CartService } from '../cart/cart.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { ProductMediaService } from '../catalog/media.service.js';
 import { OptionTypeService } from '../catalog/option-types.service.js';
+import { TaxonPhotoService } from '../catalog/taxon-photo.service.js';
 import { TaxonomyService } from '../catalog/taxonomy.service.js';
 import { AddressBookService } from '../customers/address-book.service.js';
 import { DeliverySlotsService } from '../fulfillment/delivery-slots.service.js';
@@ -43,6 +44,7 @@ export interface SeedServices {
   catalog: CatalogService;
   media: ProductMediaService;
   taxonomy: TaxonomyService;
+  taxonPhotos: TaxonPhotoService;
   optionTypes: OptionTypeService;
   receipts: GoodsReceiptsService;
   writeOffs: WriteOffsService;
@@ -82,6 +84,7 @@ export function resolveServices(app: INestApplicationContext): SeedServices {
     catalog: get(CatalogService),
     media: get(ProductMediaService),
     taxonomy: get(TaxonomyService),
+    taxonPhotos: get(TaxonPhotoService),
     optionTypes: get(OptionTypeService),
     receipts: get(GoodsReceiptsService),
     writeOffs: get(WriteOffsService),

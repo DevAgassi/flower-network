@@ -89,6 +89,15 @@ export const OCCASIONS: [name: string, slug: string][] = [
   ['Вибачення', 'apology'],
 ];
 
+/** The line of text under an occasion on the storefront, by slug. */
+export const OCCASION_TEXTS: Record<string, string> = {
+  birthday: 'Яскраві букети, композиції та невеликі подарунки',
+  love: 'Троянди й ніжні букети для близької людини',
+  wedding: 'Букети нареченої та квіти для гостей',
+  thanks: 'Стримані букети, щоб сказати «дякую»',
+  apology: 'Ніжні квіти, коли складно знайти слова',
+};
+
 /** A kind of goods; one product per cultivar (and per series number). */
 export interface Species {
   group: StockGroup;

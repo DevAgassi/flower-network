@@ -32,6 +32,7 @@ The time checks tolerate 60 seconds of clock skew: PostgreSQL's `now()` and Node
 - `media_variant_of_product` — a photo bound to a variant is bound to a variant of its own product
 - `media_positions` — photo positions are not negative
 - `media_storage_key_format` — a photo object key is `media/products/<product_id>/<file>`
+- `taxon_photos_consistent` — the photo of a category belongs to a category that is not deleted, and its object key is `media/taxons/<taxon_id>/<file>`
 - `translations_not_empty` — a translation row has at least one field and no blank one (repeats the CHECK constraints, catches a dropped one)
 - `orders_have_their_shipment` — every order has its one shipment at the order's store, and `orders.shipment_state` equals the shipment state
 - `order_state_matches_shipment` — the order state fits the shipment method and state (allowed triples of order state, method and shipment state; `returned` goes with a `returned` shipment)
