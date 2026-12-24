@@ -283,7 +283,7 @@ The `Issue` column is filled in once the issue is created.
 | ORD-07 | E_ORD_S4 | Trigram indexes (`pg_trgm`) for the staff order search | ADM-08 | done | [#228](https://github.com/DevAgassi/flower-network/issues/228) |
 | PAY-03 | E_PAY_S4 | Refunds | PAY-02, ORD-04 | done | [#75](https://github.com/DevAgassi/flower-network/issues/75) |
 | PAY-04 | E_PAY_S4 | monobank (Plata by mono) payment provider | PAY-02 | done | [#167](https://github.com/DevAgassi/flower-network/issues/167) |
-| PAY-05 | E_PAY_S4 | WayForPay payment provider | PAY-02 | todo | [#168](https://github.com/DevAgassi/flower-network/issues/168) |
+| PAY-05 | E_PAY_S4 | WayForPay payment provider | PAY-02 | done | [#168](https://github.com/DevAgassi/flower-network/issues/168) |
 | PAY-06 | E_PAY_S4 | Received returns awaiting a refund | PAY-03 | done | [#206](https://github.com/DevAgassi/flower-network/issues/206) |
 | ANL-01 | E_ANL_S4 | Materialized views + concurrent refresh cron | ORD-02, INV-03 | done | [#76](https://github.com/DevAgassi/flower-network/issues/76) |
 | ANL-02 | E_ANL_S4 | Rollup table via outbox, idempotent increments | PLT-04, ORD-02 | done | [#77](https://github.com/DevAgassi/flower-network/issues/77) |

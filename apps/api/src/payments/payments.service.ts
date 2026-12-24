@@ -379,12 +379,13 @@ export class PaymentsService implements OnModuleInit {
    * event_key)` and does nothing. An event for an unknown attempt is stored
    * `ignored`; one whose amount or currency differs from the attempt is
    * stored `mismatch`, logged as an error and not settled. `404` unknown or
-   * disabled provider.
+   * disabled provider. Returns the answer the provider expects, if it expects
+   * one; a repeat gets it too, or the provider would never stop.
    */
   async handleWebhook(
     providerName: string,
     request: WebhookRequest,
-  ): Promise<void> {
+  ): Promise<Record<string, unknown> | undefined> {
     const provider = this.providers.get(providerName);
     if (!provider) throw new NotFoundException('Unknown payment provider');
     let event: ParsedWebhook;
@@ -400,6 +401,7 @@ export class PaymentsService implements OnModuleInit {
       this.recordEvent(tx, provider.name, event, currency),
     );
     this.count(provider.name, outcome);
+    return event.reply;
   }
 
   private async recordEvent(

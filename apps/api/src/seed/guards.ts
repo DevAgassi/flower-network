@@ -15,9 +15,10 @@ export function assertCanSeed(input: {
   if (input.nodeEnv === 'production') {
     throw new Error('The seed never runs with NODE_ENV=production');
   }
-  if (input.defaultPaymentProvider === 'monobank') {
+  const provider = input.defaultPaymentProvider;
+  if (provider === 'monobank' || provider === 'wayforpay') {
     throw new Error(
-      'The seed would open a real monobank invoice for every online order: run it with PAYMENT_PROVIDERS=fake',
+      `The seed would open a real ${provider} payment for every online order: run it with PAYMENT_PROVIDERS=fake`,
     );
   }
   if (input.jobsRunning) {

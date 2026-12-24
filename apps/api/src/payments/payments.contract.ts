@@ -11,7 +11,7 @@ export const paymentMethodsSchema = z
     }),
     providers: z.array(z.string()).meta({
       description:
-        'Names of the enabled providers that accept the network currency, the default first (`liqpay`, `monobank`, `fake`); empty when online payment is off. Pass one as `provider` to start a payment',
+        'Names of the enabled providers that accept the network currency, the default first (`liqpay`, `monobank`, `wayforpay`, `fake`); empty when online payment is off. Pass one as `provider` to start a payment',
     }),
   })
   .meta({ id: 'PaymentMethods' });
@@ -36,9 +36,11 @@ export const webhookProviderSchema = z
   .regex(/^[a-z0-9_-]{1,50}$/)
   .meta({ description: 'Provider name, as in `GET /payments/methods`' });
 
-export const webhookAckSchema = z
-  .object({ received: z.literal(true) })
-  .meta({ id: 'WebhookAck' });
+export const webhookAckSchema = z.record(z.string(), z.unknown()).meta({
+  id: 'WebhookAck',
+  description:
+    '`{ received: true }`, or the answer the provider expects (WayForPay: `orderReference`, `status`, `time`, `signature`)',
+});
 export type WebhookAckDto = z.infer<typeof webhookAckSchema>;
 
 export const guestPaymentSchema = z

@@ -58,3 +58,13 @@ Problems we hit, why they happened and how we solved them. Newest first. Entries
 **Fix.** One exception to idempotency: `completed` after `failed` is recorded, with a warning. `failed` still never overrides `completed`. The order side accepts `failed` → `paid`.
 
 **Lesson.** "Settled means final" is wrong when the outcome comes from an outside system: a failure is a guess, a success is a fact. Never drop a success silently.
+
+## 2026-12-24 · WayForPay behaves differently from its documentation (PAY-05)
+
+**Symptom.** Requests to the public test merchant showed four things the wiki does not say. A status request for an unknown order, or one with a wrong signature, answers `Declined`. The callback is JSON labelled `application/x-www-form-urlencoded`, so the parsed body is one long form key. The customer comes back to the order page with a `POST`, not a `GET`. A callback can arrive 45 seconds after the event.
+
+**Cause.** `Declined` is WayForPay's general "no", for payments and requests alike. The other three are how its servers work.
+
+**Fix.** A payment fails only on a `Declined` that carries its amount. The callback is read from the raw body. The order page answers `POST` with a redirect. The local fake copies all of it, and the unit tests use a captured callback.
+
+**Lesson.** Before writing an adapter, call the provider's test account and keep its real answers for the tests and the fake. A fake written from the documentation only repeats its mistakes.

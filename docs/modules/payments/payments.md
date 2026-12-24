@@ -81,26 +81,31 @@ interface PaymentProvider {
   }): Promise<ProviderStatus>; // optional
   refund?(input: RefundInput): Promise<ProviderRefundResult>; // optional (PAY-03)
   fetchRefundStatus?(input: RefundInput): Promise<ProviderRefundStatus>; // optional (PAY-04)
+  fetchRefundedTotal?(payment: {
+    paymentId: string;
+    providerRef: string | null;
+  }): Promise<bigint | null>; // optional (PAY-05)
 }
 ```
 
 - `parseWebhook` gets the parsed `body` and the `rawBody` as it was received (`rawBody: true` in [`processes/api.ts`](../../../apps/api/src/processes/api.ts); an e2e app needs `createNestApplication({ rawBody: true })`). It may be asynchronous: monobank's public key may have to be loaded. An error other than `InvalidWebhookError` means "could not be checked now" and is answered with a server error, so the provider repeats the webhook.
 
-- `ParsedWebhook`: `eventKey` (unique with the provider name), `paymentId` (null when unknown), the raw `status`, `outcome` (`completed`, `failed`, `pending` or `ignored`), `providerRef`, `amount`, `currency`, `reason?`, `payload` (stored as is).
+- `ParsedWebhook`: `eventKey` (unique with the provider name), `paymentId` (null when unknown), the raw `status`, `outcome` (`completed`, `failed`, `pending` or `ignored`), `providerRef`, `amount`, `currency`, `reason?`, `payload` (stored as is), `reply?` (the body the provider expects in answer to the webhook; without it the answer is `{ received: true }`).
 - `fetchStatus` is for reconciliation and is absent when the provider settles at once. It answers `completed` (with the `amount` and `currency` taken), `failed`, `pending` or `not_found`, and throws when the provider cannot be reached.
 - `expiresAt` is the order's payment deadline, so a provider session does not outlive the hold.
 - `refund` sends money back for a completed payment. `RefundInput`: `refundId`, `paymentId`, `providerRef`, `amount`, `currency`. It answers `completed` (with `providerRef`) or `failed` (with `reason`); **throwing means the outcome is unknown**, and the refund stays `pending`. It is absent when the provider cannot refund (`409 refund_unavailable`). See [Refunds](refunds.md#flows).
-- `fetchRefundStatus` tells what became of a refund made earlier: `completed`, `failed` or `unknown` (no final answer yet). It is absent when the provider does not report refunds one by one (LiqPay). See [Refund reconciliation](refunds.md#refund-reconciliation).
+- `fetchRefundStatus` tells what became of a refund made earlier: `completed`, `failed` or `unknown` (no final answer yet). It is absent when the provider does not report refunds one by one (LiqPay, WayForPay). See [Refund reconciliation](refunds.md#refund-reconciliation).
+- `fetchRefundedTotal` tells how much went back for a payment in all, or `null` when the provider cannot say now. It is for a provider that reports only this sum (WayForPay).
 
 ### Providers and the registry
 
-Several providers run side by side (ADR-4). The variable `PAYMENT_PROVIDERS` is a comma list (`fake`, `liqpay`, `monobank`; see [Configuration](../platform/configuration.md)):
+Several providers run side by side (ADR-4). The variable `PAYMENT_PROVIDERS` is a comma list (`fake`, `liqpay`, `monobank`, `wayforpay`; see [Configuration](../platform/configuration.md)):
 
 - the first is the default; empty or `none` turns online payment off;
 - default `fake` outside production, empty in production; `fake` in production is refused at startup;
-- `liqpay` needs its keys (see [LiqPay](#liqpay)), `monobank` its token (see [monobank](#monobank)).
+- `liqpay` needs its keys (see [LiqPay](#liqpay)), `monobank` its token (see [monobank](#monobank)), `wayforpay` its merchant account and secret key (see [WayForPay](#wayforpay)).
 
-[`payment-providers.ts`](../../../apps/api/src/payments/payment-providers.ts): `createPaymentProviders(config)` builds the enabled providers, injected as the `PAYMENT_PROVIDER_LIST` token. The `PaymentProviders` registry wraps it: `get(name)`, `enabled()`, `available(currency)` and `default(currency)`. A provider declares the `currencies` it accepts (`fake`: every currency, LiqPay: `UAH`, `USD`, `EUR`, monobank: `UAH`); one that does not accept the network currency is not offered.
+[`payment-providers.ts`](../../../apps/api/src/payments/payment-providers.ts): `createPaymentProviders(config)` builds the enabled providers, injected as the `PAYMENT_PROVIDER_LIST` token. The `PaymentProviders` registry wraps it: `get(name)`, `enabled()`, `available(currency)` and `default(currency)`. A provider declares the `currencies` it accepts (`fake`: every currency, LiqPay: `UAH`, `USD`, `EUR`, monobank and WayForPay: `UAH`); one that does not accept the network currency is not offered.
 
 Each attempt records `payments.provider`; its webhooks and status checks go to that provider. With no provider available (none enabled, or none accepting the network currency), `GET /payments/methods` lists only `in_store`, `POST /orders` with `online` answers `409` and `POST /orders/guest/payments` answers `409`. Orders learn this through `OnlinePaymentGate` (orders module): the payments module registers the check there, because it imports orders and not the other way round.
 
@@ -138,6 +143,28 @@ Each attempt records `payments.provider`; its webhooks and status checks go to t
 **Local development.** monobank has no shared test token. `pnpm --filter @flower/api monobank:fake` starts a [local fake](../../../apps/api/test/fake-monobank-server.ts) on `http://127.0.0.1:3190` with a payment page (Pay, Decline) and signed webhooks. Run the API with `PAYMENT_PROVIDERS=monobank`, any `MONOBANK_TOKEN` and `MONOBANK_API_URL=http://127.0.0.1:3190`.
 
 **Before it is switched on for customers.** The adapter has not talked to monobank itself yet. A real or test token is needed to check a payment and refunds, the smallest accepted `validity`, and that the merchant id of a test token starts with `test_`. **We start this work when there is a token**; until then [#243](https://github.com/DevAgassi/flower-network/issues/243), which has the list, is blocked. A test token is issued to any client of the bank at https://api.monobank.ua/. Until #243 is done, leave `monobank` out of `PAYMENT_PROVIDERS` in production.
+
+### WayForPay
+
+[`WayForPayProvider`](../../../apps/api/src/payments/wayforpay-payment.provider.ts) (PAY-05), built against [its wiki](https://wiki.wayforpay.com/) and checked with its public test merchant. Messages in both directions are signed with HMAC-MD5 over some of their fields joined with `;`. Every request has a 10 s timeout and follows no redirect.
+
+- An attempt is a **purchase**: a form posted to `{WAYFORPAY_PAY_URL}?behavior=offline`, which answers with the address of the payment page (`url`, our `redirect_url`). `orderReference` = our payment id, also stored as `provider_ref`; one product line `Order <number>`; `amount` in major units; `merchantDomainName` = the host of `STOREFRONT_URL`; `orderTimeout` and `orderLifetime` = the seconds left until the order's payment deadline; `language` `UA` or `EN`. The customer's name, email and phone are not sent.
+- Less than a minute before the deadline no page is opened: the attempt is `failed`.
+- **Callback** (`serviceUrl` = `{API_PUBLIC_URL}/payments/webhooks/wayforpay`). The body is JSON, but it is labelled `application/x-www-form-urlencoded`, so the provider reads the raw body only. The signature covers the merchant, order, amount, currency, authorization code, masked card, status and reason code. The answer is a signed `accept`; without it WayForPay repeats the callback for four days, so a duplicate gets it too.
+- Status mapping: `Approved` → completed; `Declined`, `Expired` → failed; `InProcessing`, `Pending`, `WaitingAuthComplete` → pending; `Refunded`, `Voided`, `RefundInProcessing` and an unknown status → ignored. An `Approved` without amount and currency is rejected.
+- After a decline the page offers another try, so `Approved` can follow `Declined` for the same attempt. It is [recorded](#settling) like any late success.
+- Event key: `{orderReference}:{status}:{reasonCode}`, signed fields only.
+- `recToken` (it can charge the card again) is removed before the payload is stored.
+- **Status** (`CHECK_STATUS`). WayForPay reports an unknown order and a refused request (a wrong signature) as `Declined` too. Reason 1127 is `not_found`; any other answer without an amount is an error, never a failed payment.
+- **Return.** WayForPay sends the customer back to the order page with a `POST` form. The page's `POST` handler reads nothing from it, because the fields prove nothing, and redirects (`303`) to the ordinary page with `?payment=return`.
+- Refunds: [Refunds](refunds.md#wayforpay-refund).
+- Receipts stay with our own [fiscal module](../fiscal/README.md). The cash register (PRRO) service in the merchant cabinet must be **off**, or the customer gets two receipts for one payment.
+
+**Test merchant.** WayForPay publishes a [test merchant](https://wiki.wayforpay.com/view/852472) with its secret key. It works outside production. Production refuses to start with it: anyone knows the key and could sign a paid order.
+
+**Local development.** `pnpm --filter @flower/api wayforpay:fake` starts a [local fake](../../../apps/api/test/fake-wayforpay-server.ts) on `http://127.0.0.1:3191` with a payment page (Pay, Decline), a `POST` return and signed callbacks. Run the API with `PAYMENT_PROVIDERS=wayforpay`, `WAYFORPAY_MERCHANT_ACCOUNT=fake_shop`, `WAYFORPAY_SECRET_KEY=fake-secret`, `WAYFORPAY_API_URL=http://127.0.0.1:3191/api` and `WAYFORPAY_PAY_URL=http://127.0.0.1:3191/pay`. The real test merchant needs a public tunnel to the API for its callbacks; without one [Reconciliation](#reconciliation) settles the attempt.
+
+**Checked with WayForPay itself:** the purchase and its page, the signatures, a cancelled and an expired payment, their callback, the return by `POST`, the status answers. **Not checked,** because it needs a card or a contract: an approved payment, a refund that goes through, and `refundAmount` while a refund waits. Until [#247](https://github.com/DevAgassi/flower-network/issues/247), which has the list, is done, leave `wayforpay` out of `PAYMENT_PROVIDERS` in production.
 
 ## Starting a payment
 
@@ -197,7 +224,7 @@ If the provider completes a payment after the order was cancelled or expired, th
 3. the event is inserted into `payment_events` with `ON CONFLICT DO NOTHING`; a duplicate has no effect;
 4. `completed` and `failed` go to `settleIn`.
 
-Answers: `200 { received: true }` when processed or duplicate; `400` bad signature or payload (nothing is stored, the payload is never logged); `404` unknown or disabled provider; a server error when the webhook could not be checked (no public key) or stored, so the provider repeats it.
+Answers: `200` when processed or duplicate, with `{ received: true }` or the provider's own `reply` (WayForPay: a signed `accept`), sent after the transaction; `400` bad signature or payload (nothing is stored, the payload is never logged); `404` unknown or disabled provider; a server error when the webhook could not be checked (no public key) or stored, so the provider repeats it.
 
 - Unknown payment: stored `ignored`, a warning.
 - Mismatch: stored `mismatch`, an error log, the payment is not settled.
@@ -241,7 +268,7 @@ Tag `payments`. Code: [`payments.controller.ts`](../../../apps/api/src/payments/
 | ------ | ------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET`  | `/payments/methods`             | public                         | `{ methods, providers }`: `online` (only with a provider) and `in_store`; the providers offered for the network currency                                                                    |
 | `POST` | `/orders/guest/payments`        | public, header `X-Order-Token` | optional body `{ provider?, locale? }`; opens an online payment for the amount still owed → `201` guest payment: `id`, `method`, `amount`, `state`, `redirectUrl`, `createdAt`, `settledAt` |
-| `POST` | `/payments/webhooks/{provider}` | public, signed by the provider | [webhook](#webhooks) → `200 { received: true }`                                                                                                                                             |
+| `POST` | `/payments/webhooks/{provider}` | public, signed by the provider | [webhook](#webhooks) → `200 { received: true }`, or the answer the provider expects                                                                                                         |
 | `GET`  | `/orders/{number}/payments`     | `orders:read`                  | the order's payments, oldest first: the guest payment plus `provider`, `providerRef`                                                                                                        |
 
 - `POST /orders/guest/payments`: `400` missing or malformed token header, unknown provider or unsupported locale; `404` unknown token; `409` no provider is available, the order is paid in the store, already paid, not `placed` any more, or past its payment deadline; `502` the provider failed (the attempt is `failed`, try again). A repeated call while an attempt is open returns the same pending payment. A failed attempt may be retried until the deadline.
@@ -284,11 +311,20 @@ Tag `payments`. Code: [`payments.controller.ts`](../../../apps/api/src/payments/
 - Fiscal receipts are not delegated to monobank: one cash register for all providers.
 - `MONOBANK_API_URL` exists for the local fake only; production refuses a plain `http` address.
 
-## Accepted trade-off: the order token in `result_url`
+## Decisions (PAY-05)
 
-The guest order token is part of LiqPay's `result_url` and monobank's `redirectUrl`, so the provider sees it. The token only opens the order's status page and starts its payment; the provider is a regulated payment institution that already processes the payment itself. Leaving the token out would need the browser to remember it across the redirect, which breaks when a bank app returns the customer to another browser. Revisit when customer accounts or order notifications give another way back to the order.
+- WayForPay is a third provider next to LiqPay and monobank; the customer chooses on the order page.
+- The purchase is opened by the API (`behavior=offline`), not by a form in the browser: an attempt then has a plain `redirect_url` like the other providers, and a refusal is known at once.
+- `Declined` fails a payment only together with its amount, because the same status answers an unknown order and a refused request.
+- The answer to a webhook belongs to the provider (`ParsedWebhook.reply`); the controller knows no provider.
+- No sandbox variable: the test merchant is recognised by its published name, and production refuses it.
+- The return form is not trusted: the outcome comes only from the callback and the status request.
+
+## Accepted trade-off: the order token in the return address
+
+The guest order token is part of LiqPay's `result_url`, monobank's `redirectUrl` and WayForPay's `returnUrl`, so the provider sees it. The token only opens the order's status page and starts its payment; the provider is a regulated payment institution that already processes the payment itself. Leaving the token out would need the browser to remember it across the redirect, which breaks when a bank app returns the customer to another browser. Revisit when customer accounts or order notifications give another way back to the order.
 
 ## Not done yet
 
-- WayForPay payments and refunds: PAY-05. Other gaps: [Refunds](refunds.md#not-done-yet). POS payments and payment at pickup: POS-01 / POS-05 (done).
+- Gaps of refunds: [Refunds](refunds.md#not-done-yet). POS payments and payment at pickup: POS-01 / POS-05 (done).
 - An admin screen for orders and payments; choosing the provider per location or in the admin.

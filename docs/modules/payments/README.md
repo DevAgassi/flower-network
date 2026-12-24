@@ -24,6 +24,7 @@ Roadmap: PAY-01 ([#63](https://github.com/DevAgassi/flower-network/issues/63)), 
 | `PaymentProviders` registry: the enabled providers, by currency                                                       | [`payment-providers.ts`](../../../apps/api/src/payments/payment-providers.ts)                                                                                                      | [Payments](payments.md#providers-and-the-registry)  |
 | `LiqPayProvider`: LiqPay Checkout                                                                                     | [`liqpay-payment.provider.ts`](../../../apps/api/src/payments/liqpay-payment.provider.ts)                                                                                          | [Payments](payments.md#liqpay)                      |
 | `MonobankProvider`: Plata by mono, and the bank's webhook key                                                         | [`monobank-payment.provider.ts`](../../../apps/api/src/payments/monobank-payment.provider.ts), [`monobank-webhook-key.ts`](../../../apps/api/src/payments/monobank-webhook-key.ts) | [Payments](payments.md#monobank)                    |
+| `WayForPayProvider`: WayForPay purchase page                                                                          | [`wayforpay-payment.provider.ts`](../../../apps/api/src/payments/wayforpay-payment.provider.ts)                                                                                    | [Payments](payments.md#wayforpay)                   |
 | `RefundReconciliation`: cron that settles refunds without an answer                                                   | [`refund-reconciliation.service.ts`](../../../apps/api/src/payments/refund-reconciliation.service.ts)                                                                              | [Refunds](refunds.md#refund-reconciliation)         |
 | `PaymentReconciliation`: cron that settles stuck attempts                                                             | [`payment-reconciliation.service.ts`](../../../apps/api/src/payments/payment-reconciliation.service.ts)                                                                            | [Payments](payments.md#reconciliation)              |
 | `PaymentEventRetention`: daily cron that clears old webhook payloads                                                  | [`payment-event-retention.service.ts`](../../../apps/api/src/payments/payment-event-retention.service.ts)                                                                          | [Payments](payments.md#payload-retention)           |
@@ -38,7 +39,7 @@ Roadmap: PAY-01 ([#63](https://github.com/DevAgassi/flower-network/issues/63)), 
 | Endpoints `/orders/{number}/refunds`, `/refunds`, `/refunds/{id}`, `/refunds/{id}/resolve`                            | [`refunds.controller.ts`](../../../apps/api/src/payments/refunds.controller.ts)                                                                                                    | [Refunds](refunds.md#api)                           |
 | Refund queue of received returns: `GET /returns?refundDue=true`, `POST /returns/{id}/waive-refund`                    | [`returns.controller.ts`](../../../apps/api/src/orders/returns.controller.ts)                                                                                                      | [Returns](../orders/returns.md#refund-queue-pay-06) |
 
-Tests: [`payments.e2e-spec.ts`](../../../apps/api/test/payments.e2e-spec.ts), [`payments-monobank.e2e-spec.ts`](../../../apps/api/test/payments-monobank.e2e-spec.ts), [`refunds.e2e-spec.ts`](../../../apps/api/test/refunds.e2e-spec.ts).
+Tests: [`payments.e2e-spec.ts`](../../../apps/api/test/payments.e2e-spec.ts), [`payments-monobank.e2e-spec.ts`](../../../apps/api/test/payments-monobank.e2e-spec.ts), [`payments-wayforpay.e2e-spec.ts`](../../../apps/api/test/payments-wayforpay.e2e-spec.ts), [`refunds.e2e-spec.ts`](../../../apps/api/test/refunds.e2e-spec.ts).
 
 ## How it fits together
 
@@ -48,7 +49,7 @@ flowchart LR
   staff[staff, orders:read] --> ctl
   ctl --> svc[PaymentsService]
   svc --> reg[PaymentProviders registry]
-  reg -->|createPayment, outside any transaction| prov[PaymentProvider<br/>fake | liqpay | monobank]
+  reg -->|createPayment, outside any transaction| prov[PaymentProvider<br/>fake | liqpay | monobank | wayforpay]
   prov -. webhook .-> ctl
   rec[PaymentReconciliation cron] -->|fetchStatus| prov
   rec -->|settleFromStatus| svc
@@ -69,11 +70,11 @@ flowchart LR
 - At most one `pending` payment per order.
 - A webhook is verified by the provider's signature, stored once per `(provider, event_key)`, and settles only when amount and currency match the attempt.
 - The payment row is locked `FOR UPDATE` before the `payment_events` insert.
-- Refunds: `RefundsService` is the only writer of `refunds.state`; `refund_total` goes through `OrderUpdater`, the payment state through `OrderTransitions.recordRefund`. The provider's refund call is outside any transaction; a provider that does not answer leaves the refund `pending` (never sent again) until the provider reports its outcome (monobank, `RefundReconciliation`) or a person resolves it. Every create takes an `Idempotency-Key`. Counter refunds run inside the store's open cash shift.
+- Refunds: `RefundsService` is the only writer of `refunds.state`; `refund_total` goes through `OrderUpdater`, the payment state through `OrderTransitions.recordRefund`. The provider's refund call is outside any transaction; a provider that does not answer leaves the refund `pending` (never sent again) until the provider reports its outcome (monobank, WayForPay, `RefundReconciliation`) or a person resolves it. Every create takes an `Idempotency-Key`. Counter refunds run inside the store's open cash shift.
 
 ## Not yet
 
-- WayForPay payments and refunds: PAY-05.
+- WayForPay for real customers: waits for a merchant account to check a payment and a refund with, [#247](https://github.com/DevAgassi/flower-network/issues/247) ([Payments](payments.md#wayforpay)).
 - monobank for real customers: blocked until there is a real or test token to check the adapter with, [#243](https://github.com/DevAgassi/flower-network/issues/243) ([Payments](payments.md#monobank)).
 - Customer email, store credit and automatic reconciliation of pending LiqPay refunds: [Refunds](refunds.md#not-done-yet).
 - POS payments (`pos_cash`, `pos_card`) and payment at pickup: POS-01 / POS-05.

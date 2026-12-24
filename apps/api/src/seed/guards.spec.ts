@@ -27,11 +27,13 @@ describe('assertCanSeed', () => {
     ).not.toThrow();
   });
 
-  it('refuses to open monobank invoices', () => {
+  it('refuses to open payments at monobank and WayForPay', () => {
     const input = { nodeEnv: 'development', filledTables: [], reset: true };
-    expect(() =>
-      assertCanSeed({ ...input, defaultPaymentProvider: 'monobank' }),
-    ).toThrow(/PAYMENT_PROVIDERS=fake/);
+    for (const defaultPaymentProvider of ['monobank', 'wayforpay']) {
+      expect(() => assertCanSeed({ ...input, defaultPaymentProvider })).toThrow(
+        /PAYMENT_PROVIDERS=fake/,
+      );
+    }
     expect(() =>
       assertCanSeed({ ...input, defaultPaymentProvider: 'liqpay' }),
     ).not.toThrow();

@@ -29,7 +29,8 @@
     "db:verify": "nest build && node dist/seed/verify.js",
     "load": "nest build && node load/run.mjs",
     "load:carts": "nest build && node load/cart-storage.mjs",
-    "monobank:fake": "node test/run-fake-monobank.mjs"
+    "monobank:fake": "node test/run-fake-monobank.mjs",
+    "wayforpay:fake": "node test/run-fake-wayforpay.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1179.0",

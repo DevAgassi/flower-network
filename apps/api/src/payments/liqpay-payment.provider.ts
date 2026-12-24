@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { formatAmount, parseAmount } from './decimal-amount.js';
 import {
   type CreatePaymentInput,
   InvalidWebhookError,
@@ -298,28 +299,6 @@ function idText(value: unknown): string | null {
   return typeof value === 'string' || typeof value === 'number'
     ? String(value)
     : null;
-}
-
-/** Minor units to LiqPay's decimal string; every LiqPay currency has 2 digits. */
-function formatAmount(minor: bigint): string {
-  const whole = minor / 100n;
-  const cents = (minor % 100n).toString().padStart(2, '0');
-  return `${whole}.${cents}`;
-}
-
-/**
- * LiqPay's decimal (`100`, `100.5`, `"100.50"`) to minor units, without float
- * math. Absent = null; anything else malformed is an invalid webhook, because
- * the amount check must not be skipped by garbage.
- */
-function parseAmount(value: unknown): bigint | null {
-  if (value === undefined || value === null) return null;
-  if (typeof value !== 'string' && typeof value !== 'number') {
-    throw new InvalidWebhookError();
-  }
-  const match = /^(\d{1,15})(?:\.(\d{1,2}))?$/.exec(String(value));
-  if (!match) throw new InvalidWebhookError();
-  return BigInt(match[1]!) * 100n + BigInt((match[2] ?? '').padEnd(2, '0'));
 }
 
 /** The provider's own explanation, never customer data. */

@@ -2,7 +2,7 @@ import { createFileRoute, notFound, useRouter } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { safeRedirectUrl } from '#/checkout/checkout-logic';
+import { paymentReturnPath, safeRedirectUrl } from '#/checkout/checkout-logic';
 import { getGuestOrder, startPayment } from '#/checkout/checkout.functions';
 import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
 import { NotFoundPage } from '#/components/not-found-page';
@@ -17,6 +17,18 @@ export const Route = createFileRoute('/$locale/orders/$token')({
   // `?payment=return`: the provider sent the customer back to this page.
   validateSearch: (search: Record<string, unknown>): { payment?: 'return' } =>
     search.payment === 'return' ? { payment: 'return' } : {},
+  server: {
+    handlers: {
+      // WayForPay sends the customer back with a form (PAY-05). Its fields are
+      // not signed, so they are not read: the order itself knows the outcome.
+      // The redirect turns the POST into an ordinary visit that can be reloaded.
+      POST: ({ params }) =>
+        new Response(null, {
+          status: 303,
+          headers: { Location: paymentReturnPath(params) },
+        }),
+    },
+  },
   loader: async ({ params }) => {
     const order = await getGuestOrder({
       data: { locale: params.locale, token: params.token },
@@ -74,7 +86,10 @@ function OrderStatus() {
 
   const providers = order.paymentProviders;
   const providerLabel = (name: string) =>
-    name === 'liqpay' || name === 'monobank' || name === 'fake'
+    name === 'liqpay' ||
+    name === 'monobank' ||
+    name === 'wayforpay' ||
+    name === 'fake'
       ? t(`paymentProviders.${name}`)
       : name;
 
