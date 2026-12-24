@@ -10,6 +10,7 @@ import {
 import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
   MAX_FILTER_OPTION_VALUES,
+  MAX_FILTER_TAXONS,
   MAX_SITEMAP_PAGE,
   PRODUCT_SORTS,
   type SitemapPageDto,
@@ -69,6 +70,12 @@ const ProductFilterQueries = () =>
       format: 'uuid',
       description:
         'Only products in this taxon or any of its descendants; 400 when unknown',
+    }),
+    ApiQuery({
+      name: 'taxonIds',
+      required: false,
+      type: String,
+      description: `Comma-separated taxon uuids, 1–${MAX_FILTER_TAXONS}, on top of \`taxonId\`: for every taxonomy named, the product is in one of its given taxons or below it (OR inside a taxonomy, AND across taxonomies). Unknown or deleted ids are ignored; when all are, nothing matches`,
     }),
     ApiQuery({
       name: 'optionValueIds',
@@ -222,7 +229,7 @@ export class StorefrontController {
   @ApiOperation({
     summary: 'Filter values that still find a product',
     description:
-      'Public. Takes the filters of `GET /storefront/products` and says which option values and stores are worth offering next to them, and between which prices the products are; every other value would add nothing or give an empty list.',
+      'Public. Takes the filters of `GET /storefront/products` and says which option values, taxons and stores are worth offering next to them, and between which prices the products are; every other value would add nothing or give an empty list.',
   })
   @ProductFilterQueries()
   @ApiResponse({

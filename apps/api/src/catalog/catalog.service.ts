@@ -190,6 +190,18 @@ export async function inTaxonSubtree(
     .from(taxons)
     .where(and(eq(taxons.id, taxonId), isNull(taxons.deletedAt)));
   if (!taxon) throw new BadRequestException('Unknown taxon');
+  return underTaxons(db, taxon.taxonomyId, [taxon.path]);
+}
+
+/**
+ * Condition on `products`: linked to one of the paths of the taxonomy or to a
+ * live taxon below one of them.
+ */
+export function underTaxons(
+  db: Database,
+  taxonomyId: string,
+  paths: readonly string[],
+): SQL {
   return exists(
     db
       .select({ id: productTaxons.productId })
@@ -198,9 +210,9 @@ export async function inTaxonSubtree(
       .where(
         and(
           eq(productTaxons.productId, products.id),
-          eq(taxons.taxonomyId, taxon.taxonomyId),
+          eq(taxons.taxonomyId, taxonomyId),
           isNull(taxons.deletedAt),
-          sql`${taxons.path} <@ ${taxon.path}::ltree`,
+          or(...paths.map((path) => sql`${taxons.path} <@ ${path}::ltree`)),
         ),
       ),
   );

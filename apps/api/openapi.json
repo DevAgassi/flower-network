@@ -4125,6 +4125,15 @@
             }
           },
           {
+            "name": "taxonIds",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma-separated taxon uuids, 1–20, on top of `taxonId`: for every taxonomy named, the product is in one of its given taxons or below it (OR inside a taxonomy, AND across taxonomies). Unknown or deleted ids are ignored; when all are, nothing matches"
+          },
+          {
             "name": "optionValueIds",
             "required": false,
             "in": "query",
@@ -4251,7 +4260,7 @@
     },
     "/storefront/filters": {
       "get": {
-        "description": "Public. Takes the filters of `GET /storefront/products` and says which option values and stores are worth offering next to them, and between which prices the products are; every other value would add nothing or give an empty list.",
+        "description": "Public. Takes the filters of `GET /storefront/products` and says which option values, taxons and stores are worth offering next to them, and between which prices the products are; every other value would add nothing or give an empty list.",
         "operationId": "Storefront_filters",
         "parameters": [
           {
@@ -4276,6 +4285,15 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
+          },
+          {
+            "name": "taxonIds",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma-separated taxon uuids, 1–20, on top of `taxonId`: for every taxonomy named, the product is in one of its given taxons or below it (OR inside a taxonomy, AND across taxonomies). Unknown or deleted ids are ignored; when all are, nothing matches"
           },
           {
             "name": "optionValueIds",
@@ -19053,7 +19071,7 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             },
-            "description": "Option types the products of the taxon and the search have at all; the chosen options and store do not narrow them"
+            "description": "Option types the products of `taxonId` and the search have at all; the other filters do not narrow them"
           },
           "optionValueIds": {
             "type": "array",
@@ -19062,7 +19080,25 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             },
-            "description": "Option values that find a product together with the store, the price and the chosen values of the other option types"
+            "description": "Option values that find a product together with the store, the price, the chosen taxons and the chosen values of the other option types"
+          },
+          "taxonomyIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "description": "Taxonomies the products of `taxonId` and the search belong to at all, like `optionTypeIds`"
+          },
+          "taxonIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "description": "Taxons that find a product, in them or below, together with the store, the price, the chosen option values and the chosen taxons of the other taxonomies"
           },
           "locationIds": {
             "type": "array",
@@ -19071,7 +19107,7 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             },
-            "description": "Active stores with a product for the chosen option values and price; the chosen store does not narrow them"
+            "description": "Active stores with a product for the chosen option values, taxons and price; the chosen store does not narrow them"
           },
           "priceMin": {
             "nullable": true,
@@ -19095,6 +19131,8 @@
         "required": [
           "optionTypeIds",
           "optionValueIds",
+          "taxonomyIds",
+          "taxonIds",
           "locationIds",
           "priceMin",
           "priceMax"

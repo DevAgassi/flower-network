@@ -9,10 +9,17 @@ import {
 import {
   PAGE_SIZE,
   activeStoreId,
+  filterTrees,
   isListingView,
+  shownCategories,
   validateListingSearch,
 } from '#/catalog/catalog-paths';
-import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
+import {
+  localeDataOf,
+  localeRoute,
+  siteOf,
+  translatorOf,
+} from '#/catalog/locale-data';
 import { withChosenStore } from '#/catalog/chosen-store';
 import { ProductListing } from '#/components/product-listing';
 import { seoHead } from '#/seo/seo';
@@ -22,12 +29,19 @@ export const Route = createFileRoute('/$locale/products')({
   validateSearch: validateListingSearch,
   search: { middlewares: [withChosenStore] },
   loaderDeps: ({ search }) => search,
-  loader: async ({ params, deps }) => {
-    const stores = await getActiveStores({ data: { locale: params.locale } });
-    // A store that is gone (an old link) shows the unfiltered page.
-    const { store: chosen, cursor, ...rest } = deps;
+  loader: async ({ params, deps, parentMatchPromise }) => {
+    const { store: chosen, categories: ticked, cursor, ...rest } = deps;
+    const [stores, layout] = await Promise.all([
+      getActiveStores({ data: { locale: params.locale } }),
+      ticked ? parentMatchPromise : undefined,
+    ]);
+    // A store or a category that is gone (an old link) does not filter.
     const store = activeStoreId(chosen, stores);
-    const filters = { locale: params.locale, ...rest, store };
+    const categories = shownCategories(
+      ticked,
+      layout?.loaderData?.taxonomies ?? [],
+    );
+    const filters = { locale: params.locale, ...rest, categories, store };
     const [page, optionTypes, usable] = await Promise.all([
       listProducts({ data: { ...filters, limit: PAGE_SIZE, cursor } }),
       getOptionTypes({ data: { locale: params.locale } }),
@@ -53,6 +67,7 @@ function AllProducts() {
   const t = useTranslations('listing');
   const { page, optionTypes, stores, usable } = Route.useLoaderData();
   const search = Route.useSearch();
+  const { taxonomies } = localeRoute.useLoaderData();
   return (
     <>
       <h1 className="section-title mb-6">
@@ -60,6 +75,7 @@ function AllProducts() {
       </h1>
       <ProductListing
         page={page}
+        trees={filterTrees(taxonomies)}
         optionTypes={optionTypes}
         stores={stores}
         usable={usable}

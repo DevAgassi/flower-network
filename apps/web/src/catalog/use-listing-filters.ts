@@ -9,6 +9,7 @@ import { type ListingSearch, parseListingSearch } from './catalog-paths';
 import { rememberStore } from './chosen-store';
 import {
   type ListingFilters,
+  type Offered,
   filtersKey,
   filtersOf,
   searchOf,
@@ -28,10 +29,7 @@ const trimSlash = (path: string) => path.replace(/\/+$/, '');
  * so the panel keeps its own copy: quick choices build on each other. The copy
  * is replaced when the URL changes from outside (Back, the header, Reset).
  */
-export function useListingFilters(
-  search: ListingSearch,
-  stores: readonly { id: string }[],
-) {
+export function useListingFilters(search: ListingSearch, offered: Offered) {
   const navigate = useNavigate();
   const router = useRouter();
   const pathname = trimSlash(
@@ -44,7 +42,7 @@ export function useListingFilters(
   const target = here ? parseListingSearch(location.search) : null;
   const targetKey = target && filtersKey(pathname, target);
 
-  const [filters, setFilters] = useState(() => filtersOf(search, stores));
+  const [filters, setFilters] = useState(() => filtersOf(search, offered));
   const latest = useRef(filters);
   const applied = useRef(targetKey);
   /** The field typed in last, and the one whose text made the last step of Back. */
@@ -80,7 +78,7 @@ export function useListingFilters(
     clearTimeout(timer.current);
     applied.current = targetKey;
     typed.current = null;
-    show(filtersOf(target, stores));
+    show(filtersOf(target, offered));
     // The key stands for `target`, a new object on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetKey]);
