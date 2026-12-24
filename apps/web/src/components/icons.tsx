@@ -96,6 +96,34 @@ export function CatalogIcon() {
   );
 }
 
+// The small icons of the design: 20 px, 1.8 px stroke.
+function SmallIcon({ d, className }: { d: string; className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="20"
+      height="20"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d={d} />
+    </svg>
+  );
+}
+
+export function ArrowIcon() {
+  return <SmallIcon d="M4 10H16M11 5L16 10L11 15" className="flex-none" />;
+}
+
+export function ChevronIcon({ className }: { className?: string }) {
+  return <SmallIcon d="M5 7.5L10 12.5L15 7.5" className={className} />;
+}
+
 export function CloseIcon() {
   return (
     <Icon>

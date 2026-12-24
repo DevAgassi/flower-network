@@ -15,47 +15,33 @@ import {
 const A = '0190a1b2-0000-7000-8000-00000000000a';
 const B = '0190a1b2-0000-7000-8000-00000000000b';
 
+const taxon = (
+  id: string,
+  path: string,
+  name: string,
+  parentId: string | null = null,
+  position = 0,
+) => ({
+  id,
+  parentId,
+  slug: path.split('.').at(-1) ?? path,
+  path,
+  name,
+  description: null,
+  photo: null,
+  position,
+  depth: path.split('.').length,
+});
+
 const taxonomy: Taxonomy = {
   id: 't',
   slug: 'category',
   name: 'Category',
   taxons: [
-    {
-      id: 'f',
-      parentId: null,
-      slug: 'flowers',
-      path: 'flowers',
-      name: 'Flowers',
-      position: 0,
-      depth: 1,
-    },
-    {
-      id: 'r',
-      parentId: 'f',
-      slug: 'roses',
-      path: 'flowers.roses',
-      name: 'Roses',
-      position: 0,
-      depth: 2,
-    },
-    {
-      id: 'e',
-      parentId: 'r',
-      slug: 'ecuador',
-      path: 'flowers.roses.ecuador',
-      name: 'Ecuador',
-      position: 0,
-      depth: 3,
-    },
-    {
-      id: 'b',
-      parentId: null,
-      slug: 'bouquets',
-      path: 'bouquets',
-      name: 'Bouquets',
-      position: 1,
-      depth: 1,
-    },
+    taxon('f', 'flowers', 'Flowers'),
+    taxon('r', 'flowers.roses', 'Roses', 'f'),
+    taxon('e', 'flowers.roses.ecuador', 'Ecuador', 'r'),
+    taxon('b', 'bouquets', 'Bouquets', null, 1),
   ],
 };
 

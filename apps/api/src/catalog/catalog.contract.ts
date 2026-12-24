@@ -51,6 +51,15 @@ const nameTranslationsPatch = translationsPatch(
   { name: 100 },
   'NameTranslationInput',
 );
+const TAXON_DESCRIPTION_MAX = 300;
+const taxonTranslations = translationsView(
+  ['name', 'description'],
+  'TaxonTranslation',
+);
+const taxonTranslationsPatch = translationsPatch(
+  { name: 100, description: TAXON_DESCRIPTION_MAX },
+  'TaxonTranslationInput',
+);
 const mediaTranslations = translationsView(['alt'], 'MediaTranslation');
 const mediaTranslationsPatch = translationsPatch(
   { alt: 300 },
@@ -294,6 +303,29 @@ export const taxonomySchema = z
   })
   .meta({ id: 'Taxonomy', description: 'An independent tree of categories' });
 
+export const taxonPhotoSchema = z
+  .object({
+    url: z
+      .url()
+      .meta({ description: 'Anonymous public URL of the WebP image' }),
+    width: z.number().int(),
+    height: z.number().int(),
+  })
+  .meta({
+    id: 'TaxonPhoto',
+    description:
+      'Decorative: shown next to the name of the taxon, so it has no alt text',
+  });
+
+const taxonDescription = z
+  .string()
+  .trim()
+  .max(TAXON_DESCRIPTION_MAX)
+  .nullable()
+  .meta({
+    description: 'A line of text for the storefront; empty or null = none',
+  });
+
 export const taxonSchema = z
   .object({
     id: z.uuid(),
@@ -307,7 +339,9 @@ export const taxonSchema = z
     }),
     depth: z.number().int().meta({ description: '1 for a top-level taxon' }),
     position: z.number().int(),
-    translations: nameTranslations,
+    description: z.string().nullable(),
+    photo: taxonPhotoSchema.nullable(),
+    translations: taxonTranslations,
   })
   .meta({ id: 'Taxon' });
 
@@ -339,6 +373,7 @@ export const createTaxonRequestSchema = z
     slug: taxonSlug,
     parentId: z.uuid().optional().meta({ description: 'Omit for top level' }),
     position: position.default(0),
+    description: taxonDescription.optional(),
   })
   .meta({ id: 'CreateTaxonRequest' });
 
@@ -351,7 +386,8 @@ export const updateTaxonRequestSchema = z
         'Move under another taxon of the same taxonomy; null = top level',
     }),
     position,
-    translations: nameTranslationsPatch,
+    description: taxonDescription,
+    translations: taxonTranslationsPatch,
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, 'Nothing to change')

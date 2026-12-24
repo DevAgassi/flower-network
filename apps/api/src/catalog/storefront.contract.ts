@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { localeQuery } from '../i18n/translations.contract.js';
 import { moneyAmount } from '../openapi/money.contract.js';
 import { pageSchema, paginationQuery } from '../openapi/pagination.contract.js';
-import { kitTypeSchema } from './catalog.contract.js';
+import { kitTypeSchema, taxonPhotoSchema } from './catalog.contract.js';
 
 /** Most option values one product filter may name. */
 export const MAX_FILTER_OPTION_VALUES = 20;
@@ -189,6 +189,8 @@ export const storefrontTaxonomyListSchema = z
                     example: 'flowers.roses',
                   }),
                   name: z.string(),
+                  description: z.string().nullable(),
+                  photo: taxonPhotoSchema.nullable(),
                   position: z.number().int(),
                   depth: z.number().int().meta({ description: 'From 1' }),
                 })

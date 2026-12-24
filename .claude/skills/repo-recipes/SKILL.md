@@ -24,7 +24,7 @@ Read the recipe for the task, then copy its pattern. Each recipe names one refer
 4. **A new public route** (`@Public()`) goes into `publicOperations` in `apps/api/src/openapi/openapi.spec.ts`. That list is a deliberate review gate: add to it, never derive it.
 5. **Ids from clients are compared case-insensitively** (`z.uuid()` accepts upper case; Postgres returns lower case): normalise with `.toLowerCase()` before matching ids in JS (INV-04, INV-07).
 6. **Code is written with the Write and Edit tools**, never through a shell heredoc or `echo > file`: shells strip backslashes from regexes (FUL-03). A hook blocks shell writes of source files and formats every file you write.
-7. **Contract or controller changed → `pnpm api:generate`** and commit `apps/api/openapi.json` with `packages/api-client/src/schema.ts`. Never run it while the dev API is running from the same folder: it rebuilds into the dev server's output (ADM-07).
+7. **Contract or controller changed → `pnpm api:generate`** and commit `apps/api/openapi.json` with `packages/api-client/src/schema.ts`. It builds into `.openapi-build`, so the dev API may keep running.
 8. **Unknown or L3 territory** (locks and their order, raw SQL tricks, stock or money arithmetic, sessions and tokens): stop and report instead of improvising — see `docs/process/agents.md` → Code complexity levels.
 
 ## Checks before reporting

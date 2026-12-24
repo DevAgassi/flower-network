@@ -20,6 +20,11 @@
   --color-line: #e4e4e1;
   --color-field: #c9c9c5;
 
+  /* Tones: the surface behind a photo or in its place (sections) */
+  --color-tone-sky: #cfe3f5;
+  --color-tone-love: #e6c5cb;
+  --color-tone-birthday: #f3d3a8;
+
   /* Text */
   --color-ink: #1a1a19;
   --color-ink-soft: #d6d6d2; /* text on ink */

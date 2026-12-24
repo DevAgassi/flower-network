@@ -14,10 +14,11 @@ import {
   TaxonomiesController,
   TaxonsController,
 } from './taxonomies.controller.js';
+import { TaxonPhotoService } from './taxon-photo.service.js';
 import { TaxonomyService } from './taxonomy.service.js';
 
 /**
- * Products and variants (CAT-01), taxonomies and taxons (CAT-02), option types (CAT-03),
+ * Products and variants (CAT-01), taxonomies and taxons (CAT-02) with their photos (STF-06), option types (CAT-03),
  * prices (CAT-04), photos (CAT-05), bouquet recipes (CAT-06), the public storefront read model (STF-01, `StorefrontCatalogService`; its controller lives in `StorefrontModule`). Other modules use `CatalogService`.
  */
 @Module({
@@ -34,6 +35,7 @@ import { TaxonomyService } from './taxonomy.service.js';
     CatalogService,
     ProductMediaService,
     TaxonomyService,
+    TaxonPhotoService,
     OptionTypeService,
     StorefrontCatalogService,
   ],

@@ -324,6 +324,6 @@ The `Issue` column is filled in once the issue is created.
 | ID | Epic | Feature | Depends on | Status | Issue |
 |---|---|---|---|---|---|
 | STF-05 | E_STF_S5 | Storefront design: tokens, navigation, product card, stores page | STF-04 | done | [#250](https://github.com/DevAgassi/flower-network/issues/250) |
-| STF-06 | E_STF_S5 | Home page by the design | STF-05 | todo | [#251](https://github.com/DevAgassi/flower-network/issues/251) |
+| STF-06 | E_STF_S5 | Home page by the design | STF-05 | done | [#251](https://github.com/DevAgassi/flower-network/issues/251) |
 | STF-07 | E_STF_S5 | Product page by the design | STF-05 | todo | [#252](https://github.com/DevAgassi/flower-network/issues/252) |
 | STF-08 | E_STF_S5 | Listing, cart, checkout and account by the design | STF-05 | todo | [#253](https://github.com/DevAgassi/flower-network/issues/253) |

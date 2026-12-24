@@ -28,14 +28,15 @@ Roadmap: CAT-01 ([#34](https://github.com/DevAgassi/flower-network/issues/34)), 
 
 ## Data model
 
-| Table                                                                            | Holds                                                 | Details                       |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------- |
-| `products`, `product_variants`                                                   | what is sold; one master variant each, SKUs, kit type | [Products](products.md#data)  |
-| `taxonomies`, `taxons`, `product_taxons`                                         | category trees (`ltree` paths) and product placement  | [Taxonomies](taxonomies.md)   |
-| `option_types`, `option_values`, `product_option_types`, `variant_option_values` | what tells variants apart (Length, Size)              | [Options](options.md#data)    |
-| `variant_components`                                                             | bouquet recipe: component variant and pieces          | [Composition](composition.md) |
-| `prices`                                                                         | one current selling price per variant                 | [Prices](prices.md)           |
-| `product_media`                                                                  | photos in display order                               | [Photos](media.md)            |
+| Table                                                                            | Holds                                                 | Details                           |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------- | --------------------------------- |
+| `products`, `product_variants`                                                   | what is sold; one master variant each, SKUs, kit type | [Products](products.md#data)      |
+| `taxonomies`, `taxons`, `product_taxons`                                         | category trees (`ltree` paths) and product placement  | [Taxonomies](taxonomies.md)       |
+| `taxon_photos`                                                                   | the photo of a category                               | [Taxonomies](taxonomies.md#photo) |
+| `option_types`, `option_values`, `product_option_types`, `variant_option_values` | what tells variants apart (Length, Size)              | [Options](options.md#data)        |
+| `variant_components`                                                             | bouquet recipe: component variant and pieces          | [Composition](composition.md)     |
+| `prices`                                                                         | one current selling price per variant                 | [Prices](prices.md)               |
+| `product_media`                                                                  | photos in display order                               | [Photos](media.md)                |
 
 ## How it fits together
 
@@ -47,9 +48,9 @@ flowchart LR
   inv[inventory, INV-01] -. variant ids .-> svc
 ```
 
-- Data: `products`, `product_variants`, `taxonomies`, `taxons`, `product_taxons`, `option_types`, `option_values`, `product_option_types`, `variant_option_values`, `variant_components`, `prices`, `product_media`. Only this module reads or writes them; other modules call `CatalogService` (methods are added with their first consumer: `variantSummaries` — SKU and product name by variant id, soft-deleted included — for inventory; `assertStockable` — live, sellable, not `made_to_order` variants only, `400` otherwise — for goods receipts; `sellingPrices` — current selling price by variant id — for pricing; `madeToOrderKitsUsing` — for the availability list).
+- Data: `products`, `product_variants`, `taxonomies`, `taxons`, `product_taxons`, `option_types`, `option_values`, `product_option_types`, `variant_option_values`, `variant_components`, `prices`, `product_media`, `taxon_photos`. Only this module reads or writes them; other modules call `CatalogService` (methods are added with their first consumer: `variantSummaries` — SKU and product name by variant id, soft-deleted included — for inventory; `assertStockable` — live, sellable, not `made_to_order` variants only, `400` otherwise — for goods receipts; `sellingPrices` — current selling price by variant id — for pricing; `madeToOrderKitsUsing` — for the availability list).
 - Public reads: `StorefrontCatalogService` (exported) serves the read-only `GET /storefront/*` queries; `StorefrontController` lives in the composition module `apps/api/src/storefront/` (STF-01, STF-02, [Storefront](../storefront/README.md)). `CatalogService.madeToOrderKitsUsing` (ids of `made_to_order` kits using given components) serves inventory's availability list.
-- Events: `catalog.media.deleted` (a photo was deleted; its object is removed from S3 by the handler `catalog-media-object-cleanup`, see [Product photos](media.md#deleting-a-photo)).
+- Events: `catalog.media.deleted` (a photo was deleted; its object is removed from S3 by the handler `catalog-media-object-cleanup`, see [Product photos](media.md#deleting-a-photo)); `catalog.taxon-photo.deleted` (the photo of a category was replaced or deleted; handler `catalog-taxon-photo-object-cleanup`, see [Taxonomies](taxonomies.md#photo)).
 
 ## Guides
 

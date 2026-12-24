@@ -106,17 +106,16 @@ What others do was checked on 2026-12-24 from the page text of four florists (fl
 
 Checked against the code on 2026-12-24. The design may use these blocks; each needs a backend feature first.
 
-| Block                                               | Today                                                                               |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Campaign pages, banners, home page rows             | Nothing: no content module, no screen in the admin                                  |
-| Old price and discount on a card                    | Promotions work only through a promo code at checkout; no old price on a product    |
-| Price filter, sorting, counts per value             | Filters by one category, options, name and shop; always newest first                |
-| Occasion and flower as filters together             | Both exist as category trees, but a listing accepts one category at a time          |
-| "Today from 16:00" on a card                        | Slots are known at checkout, not in the catalog                                     |
-| "Fresh today", markdown of ageing flowers           | Stock batches have a receipt date; the storefront does not get it, no markdown rule |
-| Composition of a bouquet, add-ons, similar products | Recipes exist for staff but not in the storefront API; no links between products    |
-| Scene of a product and its occasion variants        | Nothing: a product has only a flat list of photos                                   |
-| Photo of the finished bouquet in the order          | Nothing: orders have no photos                                                      |
-| AI tag in a picture                                 | Upload removes all metadata, this tag too                                           |
-| Pictures of categories and occasions                | Photos belong to products only                                                      |
-| Several sizes of one picture                        | One WebP up to 2048 px for every screen: too heavy for a dense grid on a phone      |
+| Block                                               | Today                                                                                            |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Campaign pages; content of the home page            | The sections exist (STF-06), their content is in code: no content module, no screen in the admin |
+| Old price and discount on a card                    | Promotions work only through a promo code at checkout; no old price on a product                 |
+| Price filter, sorting, counts per value             | Filters by one category, options, name and shop; always newest first                             |
+| Occasion and flower as filters together             | Both exist as category trees, but a listing accepts one category at a time                       |
+| "Today from 16:00" on a card                        | Slots are known at checkout, not in the catalog                                                  |
+| "Fresh today", markdown of ageing flowers           | Stock batches have a receipt date; the storefront does not get it, no markdown rule              |
+| Composition of a bouquet, add-ons, similar products | Recipes exist for staff but not in the storefront API; no links between products                 |
+| Scene of a product and its occasion variants        | Nothing: a product has only a flat list of photos                                                |
+| Photo of the finished bouquet in the order          | Nothing: orders have no photos                                                                   |
+| AI tag in a picture                                 | Upload removes all metadata, this tag too                                                        |
+| Several sizes of one picture                        | One WebP up to 2048 px for every screen: too heavy for a dense grid on a phone                   |

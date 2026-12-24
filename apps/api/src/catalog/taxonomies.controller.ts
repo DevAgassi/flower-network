@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -8,9 +9,13 @@ import {
   Param,
   Patch,
   Post,
+  Put,
+  UploadedFile,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
   ApiOperation,
   ApiResponse,
   ApiTags,
@@ -34,6 +39,8 @@ import {
   type UpdateTaxonRequest,
   updateTaxonRequestSchema,
 } from './catalog.contract.js';
+import { ImageUpload, type UploadedImage } from './image-upload.js';
+import { TaxonPhotoService } from './taxon-photo.service.js';
 import {
   type TaxonNode,
   TaxonomyService,
@@ -140,16 +147,73 @@ export class TaxonomiesController {
   }
 }
 
-/** One taxon: rename, move, reorder, delete. */
+/** One taxon: rename, move, reorder, text and photo, delete. */
 @ApiTags('catalog')
 @Controller('taxons')
 export class TaxonsController {
-  constructor(private readonly taxonomy: TaxonomyService) {}
+  constructor(
+    private readonly taxonomy: TaxonomyService,
+    private readonly photos: TaxonPhotoService,
+  ) {}
+
+  @Put(':id/photo')
+  @RequirePermission('catalog:manage')
+  @ImageUpload()
+  @ApiOperation({
+    summary: 'Set the photo of a taxon',
+    description:
+      'JPEG, PNG or WebP up to 15 MB, detected from the bytes. Re-encoded as WebP, at most 1200 px, metadata removed. Takes the place of the former photo. `400` carries a `code`: `unsupported_image`, `image_too_large`.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiResponse({ status: HttpStatus.OK, standardSchema: taxonSchema })
+  @ApiResponse(
+    error(
+      HttpStatus.BAD_REQUEST,
+      'No file, `unsupported_image` or `image_too_large`',
+    ),
+  )
+  @ApiResponse(error(HttpStatus.FORBIDDEN))
+  @ApiResponse(error(HttpStatus.NOT_FOUND, 'Taxon not found'))
+  async setPhoto(
+    @Param('id', { schema: taxonIdSchema }) id: string,
+    @UploadedFile() file: UploadedImage | undefined,
+  ): Promise<TaxonDto> {
+    if (!file) throw new BadRequestException('The file field is required');
+    // Ids are stored lowercase, and the object key is made from this one.
+    const taxonId = id.toLowerCase();
+    await this.photos.set(taxonId, file.buffer);
+    return toTaxonDto(await this.taxonomy.getTaxon(taxonId));
+  }
+
+  @Delete(':id/photo')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermission('catalog:manage')
+  @ApiOperation({
+    summary: 'Delete the photo of a taxon',
+    description:
+      'The row goes at once; the stored object is removed afterwards through the outbox.',
+  })
+  @ApiResponse({ status: HttpStatus.NO_CONTENT, description: 'Deleted' })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(error(HttpStatus.FORBIDDEN))
+  @ApiResponse(error(HttpStatus.NOT_FOUND, 'No such taxon, or it has no photo'))
+  async removePhoto(
+    @Param('id', { schema: taxonIdSchema }) id: string,
+  ): Promise<void> {
+    await this.photos.remove(id);
+  }
 
   @Patch(':id')
   @RequirePermission('catalog:manage')
   @ApiOperation({
-    summary: 'Rename, move or reorder a taxon',
+    summary: 'Rename, move, reorder or describe a taxon',
     description: `A new slug or parent rewrites the paths of the whole subtree. Moving into its own subtree is rejected. ${TRANSLATIONS_NOTE}`,
   })
   @ApiResponse({ status: HttpStatus.OK, standardSchema: taxonSchema })
@@ -205,6 +269,8 @@ function toTaxonDto(taxon: TaxonNode): TaxonDto {
     path: taxon.path,
     depth: taxon.depth,
     position: taxon.position,
+    description: taxon.description,
+    photo: taxon.photo,
     translations: taxon.translations,
   };
 }

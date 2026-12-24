@@ -336,7 +336,9 @@ describe('Content translations (e2e)', () => {
       const tree = (
         await as('admin').get(`/taxonomies/${taxonomy.id}/taxons`).expect(200)
       ).body as WithTranslations[];
-      expect(tree[0].translations).toEqual({ [locale]: { name: 'Roses' } });
+      expect(tree[0].translations).toEqual({
+        [locale]: { name: 'Roses', description: null },
+      });
 
       const type = (
         await as('admin')

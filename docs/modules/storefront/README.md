@@ -23,7 +23,7 @@ All endpoints are `@Public()` (tag `storefront`). Code: [`storefront.controller.
 
 | Endpoint                          | Returns                                                                                                                                                                                                                                                        |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /storefront/taxonomies`      | Every live taxonomy in position order, each with its live taxons depth-first: `id`, `parentId`, `slug`, `path`, `name`, `position`, `depth`.                                                                                                                   |
+| `GET /storefront/taxonomies`      | Every live taxonomy in position order, each with its live taxons depth-first: `id`, `parentId`, `slug`, `path`, `name`, `description`, `photo` (`url`, `width`, `height`, or null), `position`, `depth`.                                                       |
 | `GET /storefront/option-types`    | Live option types in position order with live values: `id`, `slug`, `name`.                                                                                                                                                                                    |
 | `GET /storefront/products`        | Cursor page of visible products, newest first: `id`, `slug`, `name`, `image` (first photo: `url`, `width`, `height`, `alt`, or null), `priceMin`, `priceMax` (money strings, over all storefront variants, not only the ones an option filter matched).        |
 | `GET /storefront/products/{slug}` | One product: `id`, `slug`, `name`, `description`, `media`, `optionTypes` (only types and values used by its storefront variants), `variants` (`id`, `sku`, `kitType`, `optionValueIds` in type order, `price`), `taxons`, `updatedAt`. `404` when not visible. |
@@ -50,7 +50,7 @@ Every page lives under `/{locale}/`, where `locale` is exactly a value of `LOCAL
 
 | URL                                            | Page                                                                                                                       |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `/{locale}`                                    | Home: category chips and the 12 newest products.                                                                           |
+| `/{locale}`                                    | Home by the design: seven [sections](design.md#sections), see [Home page](#home-page).                                     |
 | `/{locale}/products`                           | All products. The header search lands here with `?q=`.                                                                     |
 | `/{locale}/c/{taxonomy}/{taxon path segments}` | A category: breadcrumbs, child chips, products of the subtree. The path is resolved from the taxonomies; unknown is `404`. |
 | `/{locale}/p/{slug}`                           | A product: gallery, option buttons, price, breadcrumbs from the first taxon, stock in stores.                              |
@@ -71,6 +71,24 @@ Every page lives under `/{locale}/`, where `locale` is exactly a value of `LOCAL
 - **Button of a card** (STF-05): different prices mean a choice, so the button opens the product page. With one price it reads the product on the click: one variant goes to the cart, several open the product page. The listing API does not return the number of variants.
 
 Code: [`catalog.functions.ts`](../../../apps/web/src/catalog/catalog.functions.ts) (server functions over the API), [`catalog-paths.ts`](../../../apps/web/src/catalog/catalog-paths.ts) (pure helpers: `parseListingSearch`, `normalizeOptions`, `categorySplat`, `findCategory`, `taxonTrail`, `childTaxons`, `pickVariant`, `activeStoreId`).
+
+## Home page
+
+STF-06, [`index.tsx`](../../../apps/web/src/routes/$locale/index.tsx). The route gives data to the sections; the pure part is [`home-content.ts`](../../../apps/web/src/catalog/home-content.ts).
+
+| Section      | Content                                                                                                     |
+| ------------ | ----------------------------------------------------------------------------------------------------------- |
+| First screen | Texts, up to 6 occasions to choose from, up to 3 photos of real products (first those not in the row below) |
+| Categories   | Top level of the tree with the slug `categories`, first 6 by position                                       |
+| New products | The 5 newest, 4 on a narrower screen                                                                        |
+| Occasions    | Top level of the tree with the slug `occasions`, first 3 by position, with photo and text                   |
+| Banner       | Text on a coloured surface                                                                                  |
+| Shops        | The first 4 active stores and when each is open next; more stores add a link to all                         |
+| Questions    | Pickup, delivery time, card, ordering without an account                                                    |
+
+- A network without one of the two trees, without products or without stores has no such section.
+- Texts are in the message catalogs (`home`). They promise only what the system does: when a rule changes (guest orders, delivery slots, cards), check them.
+- "Today until 20:00" comes from `nextOpening` in [`store-hours.ts`](../../../apps/web/src/catalog/store-hours.ts) and the clock of `getNetworkClock`: the server gives the weekday and the time of the network time zone, because the clock and the zone of the visitor may be others.
 
 ## Cart and checkout
 
@@ -162,4 +180,5 @@ STF-04. Code: [`lib/api.server.ts`](../../../apps/web/src/lib/api.server.ts), [`
 - Sorting other than newest first; a manual order of products in a taxon and its admin screen; a price range filter.
 - Responsive images, a resizer or CDN; `Cache-Control` and CDN setup.
 - Per-locale slugs and redirects from old slugs.
-- Hiding empty categories; taxon images and SEO texts.
+- Hiding empty categories; SEO texts of categories.
+- Page content from the admin (home page, promo pages): the texts and the order of the sections are in code.

@@ -1,10 +1,63 @@
 import { describe, expect, it } from 'vitest';
-import { hoursSpans } from './store-hours';
+import { clockIn, hoursSpans, nextOpening } from './store-hours';
 
 const day = (weekday: number, opensAt = '08:00', closesAt = '21:00') => ({
   weekday,
   opensAt,
   closesAt,
+});
+
+describe('clockIn', () => {
+  it('gives the day and time of the zone, not of UTC', () => {
+    // Sunday 22:30 UTC is Monday in Kyiv.
+    const instant = new Date('2026-12-20T22:30:00Z');
+    expect(clockIn(instant, 'Europe/Kyiv')).toEqual({
+      weekday: 1,
+      time: '00:30',
+    });
+    expect(clockIn(instant, 'America/New_York')).toEqual({
+      weekday: 7,
+      time: '17:30',
+    });
+  });
+});
+
+describe('nextOpening', () => {
+  // Monday to Friday 08:00–21:00, Saturday in two shifts, Sunday closed.
+  const week = [
+    ...[1, 2, 3, 4, 5].map((d) => day(d)),
+    day(6, '15:00', '18:00'),
+    day(6, '09:00', '13:00'),
+  ];
+
+  it.each([
+    ['open now', 1, '08:00', { kind: 'openUntil', time: '21:00' }],
+    ['before opening', 1, '07:59', { kind: 'today', time: '08:00' }],
+    ['closing time is closed', 1, '21:00', { kind: 'tomorrow', time: '08:00' }],
+    ['between two shifts', 6, '14:00', { kind: 'today', time: '15:00' }],
+    ['first shift is open', 6, '10:00', { kind: 'openUntil', time: '13:00' }],
+    [
+      'over the closed day',
+      6,
+      '18:30',
+      { kind: 'weekday', weekday: 1, time: '08:00' },
+    ],
+    ['on the closed day', 7, '12:00', { kind: 'tomorrow', time: '08:00' }],
+  ])('%s', (_name, weekday, time, expected) => {
+    expect(nextOpening(week, { weekday, time })).toEqual(expected);
+  });
+
+  it('finds the same day of the next week', () => {
+    expect(nextOpening([day(3)], { weekday: 3, time: '22:00' })).toEqual({
+      kind: 'weekday',
+      weekday: 3,
+      time: '08:00',
+    });
+  });
+
+  it('is null without hours', () => {
+    expect(nextOpening([], { weekday: 1, time: '12:00' })).toBeNull();
+  });
 });
 
 describe('hoursSpans', () => {
