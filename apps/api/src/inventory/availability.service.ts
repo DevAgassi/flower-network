@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, inArray, sql } from 'drizzle-orm';
 import { CatalogService } from '../catalog/catalog.service.js';
 import {
   DATABASE,
@@ -73,14 +73,35 @@ export class AvailabilityService {
   /**
    * Every variant the location can sell now (availability > 0, INV-07 rules):
    * shelf variants with free pieces plus `made_to_order` kits its components
-   * cover. One query on the location's rows plus the kit recipes.
+   * cover.
    */
   async availableVariantIds(
     locationId: string,
     db: Database | Transaction = this.db,
   ): Promise<string[]> {
+    const byLocation = await this.availableVariantIdsByLocation(
+      [locationId],
+      db,
+    );
+    return byLocation.get(locationId) ?? [];
+  }
+
+  /**
+   * `availableVariantIds` of several locations; every requested one is
+   * present. One query on their rows plus the kit recipes, however many
+   * locations there are.
+   */
+  async availableVariantIdsByLocation(
+    locationIds: readonly string[],
+    db: Database | Transaction = this.db,
+  ): Promise<Map<string, string[]>> {
+    const stock = new Map<string, Map<string, StockQuantities>>(
+      locationIds.map((id) => [id, new Map()]),
+    );
+    if (!stock.size) return new Map();
     const rows = await db
       .select({
+        locationId: locationStocks.locationId,
         variantId: locationStocks.variantId,
         physicalQty: locationStocks.physicalQty,
         reservedQty: locationStocks.reservedQty,
@@ -88,21 +109,19 @@ export class AvailabilityService {
       .from(locationStocks)
       .where(
         and(
-          eq(locationStocks.locationId, locationId),
+          inArray(locationStocks.locationId, [...stock.keys()]),
           sql`${locationStocks.physicalQty} - ${locationStocks.reservedQty} > 0`,
         ),
       );
-    const stock = new Map<string, StockQuantities>(
-      rows.map((r) => [r.variantId, r]),
+    for (const row of rows) stock.get(row.locationId)?.set(row.variantId, row);
+    const inStock = [...new Set(rows.map((r) => r.variantId))];
+    const kitIds = await this.catalog.madeToOrderKitsUsing(inStock, db);
+    const recipes = await this.catalog.kitRecipes([...inStock, ...kitIds], db);
+    return new Map(
+      [...stock].map(([locationId, own]) => [
+        locationId,
+        selectAvailableVariantIds(locationId, own, recipes, kitIds),
+      ]),
     );
-    const kitIds = await this.catalog.madeToOrderKitsUsing(
-      [...stock.keys()],
-      db,
-    );
-    const recipes = await this.catalog.kitRecipes(
-      [...stock.keys(), ...kitIds],
-      db,
-    );
-    return selectAvailableVariantIds(locationId, stock, recipes, kitIds);
   }
 }

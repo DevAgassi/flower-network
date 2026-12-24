@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { getActiveStores, getTaxonomies } from '#/catalog/catalog.functions';
 import type { LocaleData } from '#/catalog/locale-data';
 import { translatorOf } from '#/catalog/locale-data';
+import { useStoreMemory } from '#/catalog/use-chosen-store';
 import { NotFoundPage } from '#/components/not-found-page';
 import { SiteFooter } from '#/components/site-footer';
 import { type HeaderPanel, SiteHeader } from '#/components/site-header';
@@ -46,6 +47,7 @@ export const Route = createFileRoute('/$locale')({
 
 function LocaleLayout() {
   const { pathname, href } = useLocation();
+  useStoreMemory(Route.useLoaderData().stores);
   // The panel belongs to the address it was opened on, so any navigation
   // (a link, a search, Back) closes it.
   const [opened, setOpened] = useState<{ panel: HeaderPanel; href: string }>();
@@ -54,7 +56,7 @@ function LocaleLayout() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <SiteHeader pathname={pathname} panel={panel} setPanel={setPanel} />
+      <SiteHeader panel={panel} setPanel={setPanel} />
       <main className="page-column py-7 md:py-12">
         <Outlet />
       </main>

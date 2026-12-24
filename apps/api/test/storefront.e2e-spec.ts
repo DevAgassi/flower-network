@@ -735,6 +735,73 @@ describe('Storefront catalog (e2e)', () => {
       expect(await slugsIn(base)).toEqual([both.slug, split.slug].sort());
     });
 
+    it('offers exactly the filter values that find a product', async () => {
+      const tree = await newTree();
+      const color = await newOptionType(['Red', 'White', 'Blue']);
+      const length = await newOptionType(['50 cm', '60 cm']);
+      const [red, white, blue] = color.values;
+      const [cm50, cm60] = length.values;
+      const name = `Tulip ${unique()}`;
+      const a = await newProduct({ name });
+      const b = await newProduct();
+      for (const p of [a, b]) {
+        await admin
+          .put(`/products/${p.id}/option-types`, {
+            optionTypeIds: [color.id, length.id],
+          })
+          .expect(200);
+        await link(p.id, [tree.child]);
+      }
+      const redShort = await addVariant(a.id, [red, cm50], '100');
+      const whiteLong = await addVariant(b.id, [white, cm60], '100');
+      await addVariant(b.id, [blue, cm60]); // no price: not in the storefront
+      await setStock(redShort, SHOP_A, 2);
+      await setStock(whiteLong, SHOP_B, 2);
+      await setStock(whiteLong, WAREHOUSE, 2);
+
+      const mine = [red, white, blue, cm50, cm60, SHOP_A, SHOP_B, WAREHOUSE];
+      const usable = async (query = '') => {
+        const { body } = await get(
+          `/storefront/filters?taxonId=${tree.parent}${query}`,
+        ).expect(200);
+        // The groups stay whatever is chosen.
+        expect([...body.optionTypeIds].sort()).toEqual(
+          [color.id, length.id].sort(),
+        );
+        const ids = [...body.optionValueIds, ...body.locationIds] as string[];
+        // Nothing of another category is offered.
+        expect(ids.filter((id) => !mine.includes(id))).toEqual([]);
+        return ids.sort();
+      };
+
+      expect(await usable()).toEqual(
+        [red, white, cm50, cm60, SHOP_A, SHOP_B].sort(),
+      );
+      expect(await usable(`&optionValueIds=${red}`)).toEqual(
+        [red, white, cm50, SHOP_A].sort(),
+      );
+      expect(await usable(`&locationId=${SHOP_B.toUpperCase()}`)).toEqual(
+        [white, cm60, SHOP_A, SHOP_B].sort(),
+      );
+      expect(await usable(`&q=${encodeURIComponent(name)}`)).toEqual(
+        [red, cm50, SHOP_A].sort(),
+      );
+      // Every offered value finds something, every other one nothing.
+      const offered = await usable(`&optionValueIds=${red}`);
+      for (const length of [cm50, cm60]) {
+        const found = await slugsIn(
+          `taxonId=${tree.parent}&optionValueIds=${red},${length}`,
+        );
+        expect(found.length > 0).toBe(offered.includes(length));
+      }
+      // Only unknown ids: no store has a product until they are gone.
+      expect(await usable(`&optionValueIds=${randomUUID()}`)).toEqual(
+        [red, white, cm50, cm60].sort(),
+      );
+      await get(`/storefront/filters?locationId=${WAREHOUSE}`).expect(400);
+      await get(`/storefront/filters?taxonId=${randomUUID()}`).expect(400);
+    });
+
     it('gives an empty page for a store with nothing', async () => {
       const tree = await newTree();
       await listed(tree.child);

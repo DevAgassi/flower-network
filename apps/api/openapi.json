@@ -4213,6 +4213,121 @@
         }
       }
     },
+    "/storefront/filters": {
+      "get": {
+        "description": "Public. Takes the filters of `GET /storefront/products` and says which option values and stores are worth offering next to them; every other one would add nothing or give an empty list.",
+        "operationId": "Storefront_filters",
+        "parameters": [
+          {
+            "name": "locale",
+            "required": false,
+            "in": "query",
+            "description": "Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content",
+            "schema": {
+              "description": "Language of the content; missing or unsupported returns the default content",
+              "type": "string",
+              "maxLength": 35
+            }
+          },
+          {
+            "name": "taxonId",
+            "required": false,
+            "in": "query",
+            "description": "Only products in this taxon or any of its descendants; 400 when unknown",
+            "schema": {
+              "description": "Only products in this taxon or any of its descendants",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "optionValueIds",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma-separated option value uuids, 1–20: the product has one variant with, for every option type named, one of its given values (OR inside a type, AND across types). Unknown or deleted ids are ignored; when all are, nothing matches"
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Search in product names in the requested locale, 2–100 characters",
+            "schema": {
+              "description": "Search in product names in the requested locale",
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "locationId",
+            "required": false,
+            "in": "query",
+            "description": "Only products with a storefront variant available (> 0) in this store; the same variant satisfies `optionValueIds`. 400 when it is not an active store",
+            "schema": {
+              "description": "Only products with a storefront variant available in this active store",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontFilters"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read, search); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Filter values that still find a product",
+        "tags": [
+          "storefront"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read",
+            "search"
+          ]
+        }
+      }
+    },
     "/storefront/products/{slug}": {
       "get": {
         "description": "Public. Only visible products: live, `active`, with at least one variant a customer can buy (live, sellable, priced). Any other slug is 404.",
@@ -18866,6 +18981,44 @@
           "width",
           "height",
           "alt"
+        ],
+        "additionalProperties": false
+      },
+      "StorefrontFilters": {
+        "type": "object",
+        "properties": {
+          "optionTypeIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "description": "Option types the products of the taxon and the search have at all; the chosen options and store do not narrow them"
+          },
+          "optionValueIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "description": "Option values that find a product together with the store and the chosen values of the other option types"
+          },
+          "locationIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "description": "Active stores with a product for the chosen option values; the chosen store does not narrow them"
+          }
+        },
+        "required": [
+          "optionTypeIds",
+          "optionValueIds",
+          "locationIds"
         ],
         "additionalProperties": false
       },

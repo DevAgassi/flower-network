@@ -103,7 +103,7 @@ docs/                     documentation (rules: docs/README.md)
 - **Stock:** every change of `location_stocks` runs in a transaction, locked against a concurrent sale (counter and site at once), with a `stock_movements` record (and `stock_batches` where it applies).
 - **Single writers:** order, payment, shipment (and return) states change only through their state-machine service, which writes `state_changes`; order totals only through `OrderUpdater`; amounts only through `PriceCalculator`. The cart is not an order: no `cart` state in `orders`, cart storage only through `CartRepository` ([ADR-9](docs/decisions/ADR-009-cart-module.md)).
 - **Integrations** (payments, fiscalization, notifications) sit behind an adapter interface so the provider can be replaced. Every webhook and every POST that creates money or a stock movement takes an idempotency key.
-- **Frontend:** URL search params are the only state of catalog filters, pagination and the chosen store.
+- **Frontend:** URL search params are the only state of catalog filters, pagination and the chosen store; the store remembered in the browser only fills in a missing `?store=`.
 - **Shared code:** in `packages/*`, imported only through the package's `exports`.
 - **Logs and metrics:** Nest's `Logger`, never `console.log` in app code; no tokens, passwords or personal data in logs. Metrics on the injected global `Registry`, label values from small fixed sets.
 - **Long-lived clients** (pg, Redis, BullMQ) need an `error` listener, or a dropped connection crashes the process.

@@ -22,6 +22,7 @@ export type ProductCard = ApiSchemas['StorefrontProductCard'] & {
   priceMinText: string;
 };
 export type StoreOption = ApiSchemas['StorefrontLocation'];
+export type UsableFilters = ApiSchemas['StorefrontFilters'];
 /** Pieces of one variant by store id (absent means none), and the network's clock. */
 export type VariantStock = { clock: NetworkClock; qty: Record<string, number> };
 export type ProductPage = { items: ProductCard[]; nextCursor: string | null };
@@ -55,15 +56,43 @@ export const getOptionTypes = createServerFn({ method: 'GET' })
     return body.items;
   });
 
+const filtersInput = localeInput.extend({
+  taxonId: z.uuid().optional(),
+  options: z.string().max(800).optional(),
+  q: z.string().max(100).optional(),
+  store: z.uuid().optional(),
+});
+
+/**
+ * Filter values that still find a product. Null when the API does not answer:
+ * the products matter more, so the panel then offers every value.
+ */
+export const getUsableFilters = createServerFn({ method: 'GET' })
+  .validator(filtersInput)
+  .handler(async ({ data }): Promise<UsableFilters | null> => {
+    try {
+      const { data: body } = await api().GET('/storefront/filters', {
+        params: {
+          query: {
+            locale: data.locale,
+            taxonId: data.taxonId,
+            optionValueIds: data.options,
+            q: data.q,
+            locationId: data.store,
+          },
+        },
+      });
+      return body ?? null;
+    } catch {
+      return null;
+    }
+  });
+
 export const listProducts = createServerFn({ method: 'GET' })
   .validator(
-    localeInput.extend({
+    filtersInput.extend({
       limit: z.number().int().min(1).max(200),
-      taxonId: z.uuid().optional(),
-      options: z.string().max(800).optional(),
-      q: z.string().max(100).optional(),
       cursor: z.uuid().optional(),
-      store: z.uuid().optional(),
     }),
   )
   .handler(async ({ data }): Promise<ProductPage> => {

@@ -86,4 +86,6 @@ The backend each block needs is listed in the [brief](../../product/storefront-d
 
 ## Not drawn yet
 
-The canvas has no listing with filters, cart, checkout, account or order page (STF-08). They use the tokens and the shared buttons and keep their former layout. Also ours, not from the canvas: the account link in the header, the language select in the footer, and the "Filters" button that folds the filter form on a phone.
+The canvas has no listing with filters, cart, checkout, account or order page (STF-08). They use the tokens and the shared buttons and keep their former layout. Also ours, not from the canvas: the account link in the header, and the language select in the footer.
+
+The filter panel of a listing (STF-09, [`listing-filters.tsx`](../../../apps/web/src/components/listing-filters.tsx)) is ours too: a white card with groups that fold, the number of chosen values on Sky deep, and a "Filters" button that opens the panel on a phone. Its fields are the utilities `check-box` and `radio-dot` in `styles.css`; the cart, checkout and sign-in can take them in STF-08.

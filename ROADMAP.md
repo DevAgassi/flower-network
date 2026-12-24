@@ -327,3 +327,4 @@ The `Issue` column is filled in once the issue is created.
 | STF-06 | E_STF_S5 | Home page by the design | STF-05 | done | [#251](https://github.com/DevAgassi/flower-network/issues/251) |
 | STF-07 | E_STF_S5 | Product page by the design | STF-05 | done | [#252](https://github.com/DevAgassi/flower-network/issues/252) |
 | STF-08 | E_STF_S5 | Listing, cart, checkout and account by the design | STF-05 | todo | [#253](https://github.com/DevAgassi/flower-network/issues/253) |
+| STF-09 | E_STF_S5 | Listing filters: apply at once, groups that fold, styled fields | STF-05 | done | [#257](https://github.com/DevAgassi/flower-network/issues/257) |

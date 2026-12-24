@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### The remembered store survived a quick Back
+
+- **When:** 2026-12-24 · STF-09 (#257)
+- **Symptom:** a store chosen in the header, then Back at once: the page showed all stores again, but the next category opened with that store.
+- **Cause:** the memory followed the route match on the screen, and a match changes only when its loader is done. A Back before the products came went from "all stores" to "all stores", so nothing noticed the choice in between.
+- **Fix:** [`use-chosen-store.ts`](../../../apps/web/src/catalog/use-chosen-store.ts) follows `useLocation()`, which changes with the address.
+- **Lesson:** state that mirrors the URL follows the location; the match is for what the page shows. Try Back before the loader has finished.
+
 ### Server functions had no CSRF check
 
 - **When:** 2026-12-24 · STF-05 (#250), from a warning in the dev log

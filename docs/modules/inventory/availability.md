@@ -29,6 +29,8 @@ Pure computation in [`availability.ts`](../../../apps/api/src/inventory/availabi
 - a `made_to_order` kit's own row is ignored; kits come only from the `kitIds` argument and are counted with `computeAvailability` (components cover at least one piece);
 - rows with an unknown variant or no recipe entry are skipped.
 
+`availableVariantIdsByLocation(locationIds, db?)` (STF-09) is the same for several locations with the same number of queries, for the filters of the storefront; `availableVariantIds` calls it.
+
 ## GET /availability
 
 Public (`@Public()`). Code: [`availability.controller.ts`](../../../apps/api/src/inventory/availability.controller.ts), [`availability.contract.ts`](../../../apps/api/src/inventory/availability.contract.ts).
