@@ -45,7 +45,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
   // is not translated.
   notFoundComponent: () => (
     <main className="p-8">
-      <h1 className="text-2xl font-bold">Page not found</h1>
+      <h1 className="section-title">Page not found</h1>
       <p className="mt-4">
         <a className="underline" href="/">
           Flower Network
@@ -84,7 +84,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         )}
         <TanStackDevtools
           config={{
-            position: 'bottom-right',
+            // At the bottom it would cover a tab of the phone's tab bar.
+            position: 'middle-right',
           }}
           plugins={[
             {

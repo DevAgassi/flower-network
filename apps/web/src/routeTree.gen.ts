@@ -19,6 +19,7 @@ import { Route as LocaleCartRouteImport } from './routes/$locale/cart'
 import { Route as LocaleCheckoutRouteImport } from './routes/$locale/checkout'
 import { Route as LocaleProductsRouteImport } from './routes/$locale/products'
 import { Route as LocaleSRouteImport } from './routes/$locale/s'
+import { Route as LocaleStoresRouteImport } from './routes/$locale/stores'
 import { Route as LocaleAccountIndexRouteImport } from './routes/$locale/account/index'
 import { Route as LocaleAccountSignInRouteImport } from './routes/$locale/account/sign-in'
 import { Route as LocaleCSplatRouteImport } from './routes/$locale/c/$'
@@ -77,6 +78,11 @@ const LocaleSRoute = LocaleSRouteImport.update({
   path: '/s',
   getParentRoute: () => LocaleRouteRoute,
 } as any)
+const LocaleStoresRoute = LocaleStoresRouteImport.update({
+  id: '/stores',
+  path: '/stores',
+  getParentRoute: () => LocaleRouteRoute,
+} as any)
 const LocaleAccountIndexRoute = LocaleAccountIndexRouteImport.update({
   id: '/account/',
   path: '/account/',
@@ -125,6 +131,7 @@ export interface FileRoutesByFullPath {
   '/$locale/checkout': typeof LocaleCheckoutRoute
   '/$locale/products': typeof LocaleProductsRoute
   '/$locale/s': typeof LocaleSRoute
+  '/$locale/stores': typeof LocaleStoresRoute
   '/$locale/': typeof LocaleIndexRoute
   '/$locale/account/sign-in': typeof LocaleAccountSignInRoute
   '/$locale/c/$': typeof LocaleCSplatRoute
@@ -143,6 +150,7 @@ export interface FileRoutesByTo {
   '/$locale/checkout': typeof LocaleCheckoutRoute
   '/$locale/products': typeof LocaleProductsRoute
   '/$locale/s': typeof LocaleSRoute
+  '/$locale/stores': typeof LocaleStoresRoute
   '/$locale': typeof LocaleIndexRoute
   '/$locale/account/sign-in': typeof LocaleAccountSignInRoute
   '/$locale/c/$': typeof LocaleCSplatRoute
@@ -163,6 +171,7 @@ export interface FileRoutesById {
   '/$locale/checkout': typeof LocaleCheckoutRoute
   '/$locale/products': typeof LocaleProductsRoute
   '/$locale/s': typeof LocaleSRoute
+  '/$locale/stores': typeof LocaleStoresRoute
   '/$locale/': typeof LocaleIndexRoute
   '/$locale/account/sign-in': typeof LocaleAccountSignInRoute
   '/$locale/c/$': typeof LocaleCSplatRoute
@@ -184,6 +193,7 @@ export interface FileRouteTypes {
     | '/$locale/checkout'
     | '/$locale/products'
     | '/$locale/s'
+    | '/$locale/stores'
     | '/$locale/'
     | '/$locale/account/sign-in'
     | '/$locale/c/$'
@@ -202,6 +212,7 @@ export interface FileRouteTypes {
     | '/$locale/checkout'
     | '/$locale/products'
     | '/$locale/s'
+    | '/$locale/stores'
     | '/$locale'
     | '/$locale/account/sign-in'
     | '/$locale/c/$'
@@ -221,6 +232,7 @@ export interface FileRouteTypes {
     | '/$locale/checkout'
     | '/$locale/products'
     | '/$locale/s'
+    | '/$locale/stores'
     | '/$locale/'
     | '/$locale/account/sign-in'
     | '/$locale/c/$'
@@ -310,6 +322,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LocaleSRouteImport
       parentRoute: typeof LocaleRouteRoute
     }
+    '/$locale/stores': {
+      id: '/$locale/stores'
+      path: '/stores'
+      fullPath: '/$locale/stores'
+      preLoaderRoute: typeof LocaleStoresRouteImport
+      parentRoute: typeof LocaleRouteRoute
+    }
     '/$locale/account/': {
       id: '/$locale/account/'
       path: '/account'
@@ -368,6 +387,7 @@ interface LocaleRouteRouteChildren {
   LocaleCheckoutRoute: typeof LocaleCheckoutRoute
   LocaleProductsRoute: typeof LocaleProductsRoute
   LocaleSRoute: typeof LocaleSRoute
+  LocaleStoresRoute: typeof LocaleStoresRoute
   LocaleIndexRoute: typeof LocaleIndexRoute
   LocaleAccountSignInRoute: typeof LocaleAccountSignInRoute
   LocaleCSplatRoute: typeof LocaleCSplatRoute
@@ -384,6 +404,7 @@ const LocaleRouteRouteChildren: LocaleRouteRouteChildren = {
   LocaleCheckoutRoute: LocaleCheckoutRoute,
   LocaleProductsRoute: LocaleProductsRoute,
   LocaleSRoute: LocaleSRoute,
+  LocaleStoresRoute: LocaleStoresRoute,
   LocaleIndexRoute: LocaleIndexRoute,
   LocaleAccountSignInRoute: LocaleAccountSignInRoute,
   LocaleCSplatRoute: LocaleCSplatRoute,

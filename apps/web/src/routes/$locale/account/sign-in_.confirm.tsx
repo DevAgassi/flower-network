@@ -78,7 +78,7 @@ function Confirm() {
   if (invalid) {
     return (
       <section>
-        <h1 className="text-3xl font-bold">{t('confirm.invalidTitle')}</h1>
+        <h1 className="section-title">{t('confirm.invalidTitle')}</h1>
         <p role="alert" className="mt-3">
           {t('confirm.invalidHint')}
         </p>
@@ -96,7 +96,7 @@ function Confirm() {
 
   return (
     <section>
-      <h1 className="text-3xl font-bold">{t('confirm.title')}</h1>
+      <h1 className="section-title">{t('confirm.title')}</h1>
       <p className="mt-3">{t('confirm.hint')}</p>
       {error && (
         <p role="alert" className="mt-3 text-red-700">

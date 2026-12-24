@@ -7,7 +7,7 @@ Architecture: [docs/architecture.md](docs/architecture.md); decisions: [docs/dec
 
 | Level | In this file | In GitHub |
 |---|---|---|
-| Stage | `S1`…`S4` | Milestone `Stage 1`…`Stage 4` |
+| Stage | `S1`…`S5` | Milestone `Stage 1`…`Stage 5` |
 | Module | `INV`, `ORD`, … | Label `module:inventory`, `module:orders`, … |
 | Epic | `E_INV_S2` (module × stage) | Parent issue with sub-issues |
 | Feature | `INV-01` | Sub-issue; title starts with the feature ID, e.g. `INV-01: Stock ledger core` |
@@ -138,7 +138,11 @@ flowchart TB
     E_AI_S4["AI · Assistant"]
   end
 
-  S1 --> S2 --> S3 --> S4
+  subgraph S5["Stage 5 · Storefront design"]
+    E_STF_S5["STF · Storefront design"]
+  end
+
+  S1 --> S2 --> S3 --> S4 --> S5
 
   classDef todo fill:#e5e7eb,stroke:#6b7280,color:#111827
   classDef wip fill:#fde68a,stroke:#b45309,color:#111827
@@ -146,7 +150,7 @@ flowchart TB
   classDef blocked fill:#fecaca,stroke:#b91c1c,color:#111827
 
   %% status:start
-  class E_PLT_S1,E_IAM_S1,E_LOC_S2,E_PLT_S2,E_CAT_S2,E_PRC_S2,E_INV_S2,E_ADM_S2,E_STF_S3,E_CRT_S3,E_ORD_S3,E_PAY_S3,E_FUL_S3,E_NTF_S3,E_IAM_S3,E_INV_S3,E_PRI_S3,E_PLT_S3,E_POS_S4,E_FSC_S4,E_ORD_S4,E_PAY_S4,E_ANL_S4,E_INV_S4,E_PLT_S4,E_ADM_S4,E_AI_S4,E_IAM_S4,E_NTF_S4,E_STF_S4 todo
+  class E_PLT_S1,E_IAM_S1,E_LOC_S2,E_PLT_S2,E_CAT_S2,E_PRC_S2,E_INV_S2,E_ADM_S2,E_STF_S3,E_CRT_S3,E_ORD_S3,E_PAY_S3,E_FUL_S3,E_NTF_S3,E_IAM_S3,E_INV_S3,E_PRI_S3,E_PLT_S3,E_POS_S4,E_FSC_S4,E_ORD_S4,E_PAY_S4,E_ANL_S4,E_INV_S4,E_PLT_S4,E_ADM_S4,E_AI_S4,E_IAM_S4,E_NTF_S4,E_STF_S4,E_STF_S5 todo
   %% status:end
 ```
 
@@ -185,6 +189,7 @@ flowchart TB
 | E_NTF_S4 | SMS, Viber, reminders | [#180](https://github.com/DevAgassi/flower-network/issues/180) |
 | E_STF_S4 | Storefront resilience | [#192](https://github.com/DevAgassi/flower-network/issues/192) |
 | E_AI_S4 | Assistant | [#111](https://github.com/DevAgassi/flower-network/issues/111) |
+| E_STF_S5 | Storefront design | [#249](https://github.com/DevAgassi/flower-network/issues/249) |
 <!-- epics:end -->
 
 ---
@@ -313,3 +318,12 @@ The `Issue` column is filled in once the issue is created.
 | IAM-08 | E_IAM_S4 | Customers screen in the admin: list, search, orders | IAM-03, ADM-01 | done | [#186](https://github.com/DevAgassi/flower-network/issues/186) |
 | IAM-09 | E_IAM_S4 | Second sign-in contact of an account (email and phone), joining two accounts of one person | IAM-05 | done | [#236](https://github.com/DevAgassi/flower-network/issues/236) |
 | STF-04 | E_STF_S4 | Storefront error page when the API is unreachable | STF-01 | done | [#193](https://github.com/DevAgassi/flower-network/issues/193) |
+
+### Stage 5 · Storefront design
+
+| ID | Epic | Feature | Depends on | Status | Issue |
+|---|---|---|---|---|---|
+| STF-05 | E_STF_S5 | Storefront design: tokens, navigation, product card, stores page | STF-04 | done | [#250](https://github.com/DevAgassi/flower-network/issues/250) |
+| STF-06 | E_STF_S5 | Home page by the design | STF-05 | todo | [#251](https://github.com/DevAgassi/flower-network/issues/251) |
+| STF-07 | E_STF_S5 | Product page by the design | STF-05 | todo | [#252](https://github.com/DevAgassi/flower-network/issues/252) |
+| STF-08 | E_STF_S5 | Listing, cart, checkout and account by the design | STF-05 | todo | [#253](https://github.com/DevAgassi/flower-network/issues/253) |

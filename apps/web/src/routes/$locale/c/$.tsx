@@ -101,7 +101,7 @@ function Category() {
           ))}
         </ol>
       </nav>
-      <h1 className="mt-2 mb-4 text-3xl font-bold">{taxon.name}</h1>
+      <h1 className="section-title mt-2 mb-4">{taxon.name}</h1>
       {children.length > 0 && (
         <ul className="mb-6 flex flex-wrap gap-2">
           {children.map((child) => (
@@ -113,7 +113,7 @@ function Category() {
                   _splat: categorySplat(taxonomy.slug, child.path),
                 }}
                 search={{ store: search.store }}
-                className="inline-block rounded-full border px-3 py-1 text-sm hover:bg-neutral-100"
+                className="flex min-h-11 items-center rounded-full bg-white px-3.5 text-[15px] shadow-sm"
               >
                 {child.name}
               </Link>

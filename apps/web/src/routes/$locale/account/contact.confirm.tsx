@@ -82,7 +82,7 @@ function ConfirmContact() {
     });
   }
 
-  const heading = <h1 className="text-3xl font-bold">{t('confirm.title')}</h1>;
+  const heading = <h1 className="section-title">{t('confirm.title')}</h1>;
 
   if (missing || error === 'link_invalid') {
     return (
@@ -127,7 +127,7 @@ function ConfirmContact() {
   if (error === 'other_account') {
     return (
       <section>
-        <h1 className="text-3xl font-bold">{t('confirm.joinTitle')}</h1>
+        <h1 className="section-title">{t('confirm.joinTitle')}</h1>
         <p className="mt-3">{t('confirm.joinHint', { login })}</p>
         <button
           type="button"

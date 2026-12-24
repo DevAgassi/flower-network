@@ -5,6 +5,7 @@ import { useTranslations } from 'use-intl';
 import { paymentReturnPath, safeRedirectUrl } from '#/checkout/checkout-logic';
 import { getGuestOrder, startPayment } from '#/checkout/checkout.functions';
 import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
+import { buttonClass } from '#/components/button-class';
 import { NotFoundPage } from '#/components/not-found-page';
 import { seoHead } from '#/seo/seo';
 
@@ -115,7 +116,7 @@ function OrderStatus() {
 
   return (
     <article>
-      <h1 className="text-3xl font-bold">{t('title')}</h1>
+      <h1 className="section-title">{t('title')}</h1>
       <p className="mt-2 text-xl">{t('number', { number: order.number })}</p>
       <dl className="mt-4 space-y-2">
         <div>
@@ -184,7 +185,7 @@ function OrderStatus() {
                 type="button"
                 onClick={() => void payNow(name)}
                 disabled={paying}
-                className="mr-2 mt-2 rounded bg-neutral-900 px-5 py-2 text-white disabled:opacity-40"
+                className={`${buttonClass.buy} mt-2 mr-2 h-12`}
               >
                 {paying
                   ? t('paying')
@@ -196,7 +197,7 @@ function OrderStatus() {
               type="button"
               onClick={() => void payNow()}
               disabled={paying}
-              className="mt-2 rounded bg-neutral-900 px-5 py-2 text-white disabled:opacity-40"
+              className={`${buttonClass.buy} mt-2 h-12`}
             >
               {paying ? t('paying') : t('payNow')}
             </button>

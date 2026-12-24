@@ -1,4 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router';
+import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import type {
   OptionType,
@@ -10,6 +11,7 @@ import {
   activeStoreId,
   normalizeOptions,
 } from '#/catalog/catalog-paths';
+import { buttonClass } from './button-class';
 import { ProductGrid } from './product-card';
 
 interface ProductListingProps {
@@ -34,15 +36,29 @@ export function ProductListing({
   const selected = new Set(search.options?.split(',') ?? []);
   const filtered = Boolean(search.q || search.options);
   const store = activeStoreId(search.store, stores);
+  // On a phone the filters are closed at first: open, they fill the screen.
+  const [open, setOpen] = useState(false);
+  const formId = useId();
 
   return (
-    <div className="grid gap-8 md:grid-cols-[14rem_1fr]">
+    <div className="grid gap-5 md:grid-cols-[14rem_1fr] md:gap-8">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={formId}
+        onClick={() => setOpen(!open)}
+        className={`${buttonClass.plain} h-11 justify-self-start md:hidden`}
+      >
+        {t('filters')}
+      </button>
       <form
+        id={formId}
         aria-label={t('filters')}
         // Remount when the URL changes, so the checkboxes follow back/forward.
         key={`${search.q ?? ''}|${search.options ?? ''}|${store ?? ''}`}
         onSubmit={(event) => {
           event.preventDefault();
+          setOpen(false);
           const form = new FormData(event.currentTarget);
           const q = String(form.get('q') ?? '').trim();
           const options = normalizeOptions(form.getAll('option').map(String));
@@ -56,9 +72,9 @@ export function ProductListing({
             },
           });
         }}
-        className="space-y-4 text-sm"
+        className={`space-y-4 text-sm md:block ${open ? '' : 'hidden'}`}
       >
-        <h2 className="font-semibold">{t('filters')}</h2>
+        <h2 className="hidden font-semibold md:block">{t('filters')}</h2>
         <input
           name="q"
           type="search"
@@ -67,14 +83,14 @@ export function ProductListing({
           maxLength={100}
           aria-label={t('search')}
           placeholder={t('search')}
-          className="w-full rounded border px-2 py-1"
+          className="h-11 w-full rounded border px-3"
         />
         <label className="block">
           <span className="font-medium">{t('store')}</span>
           <select
             name="store"
             defaultValue={store ?? ''}
-            className="mt-1 w-full rounded border px-2 py-1"
+            className="mt-1 h-11 w-full rounded border px-3"
           >
             <option value="">{t('allStores')}</option>
             {stores.map((s) => (
@@ -103,11 +119,15 @@ export function ProductListing({
             </fieldset>
           ))}
         <div className="flex gap-2">
-          <button type="submit" className="rounded border px-3 py-1">
+          <button type="submit" className={`${buttonClass.plain} h-11`}>
             {t('apply')}
           </button>
           {filtered && (
-            <Link to="." search={{ store }} className="px-3 py-1 underline">
+            <Link
+              to="."
+              search={{ store }}
+              className="flex h-11 items-center px-3 underline"
+            >
               {t('reset')}
             </Link>
           )}

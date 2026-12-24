@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### Server functions had no CSRF check
+
+- **When:** 2026-12-24 · STF-05 (#250), from a warning in the dev log
+- **Symptom:** TanStack Start warned that server functions run without CSRF protection. A POST with `Sec-Fetch-Site: cross-site` reached the handler of the storefront; the admin answered `403` to the same request.
+- **Cause:** the framework adds its CSRF middleware only to an app that has no `start.ts`. The storefront got that file in STF-04 for the outage middleware, and the default went away. The session cookies are `SameSite=Lax`, which kept them out of such requests.
+- **Fix:** [`start.ts`](../../../apps/web/src/start.ts) registers `createCsrfMiddleware` for server functions and compares `Origin` with `SITE_URL`. The comparison is a `createServerOnlyFn`: `start.ts` is also part of the browser bundle, and the build refuses an import of `env.server.ts` there.
+- **Lesson:** a file that configures a framework may replace its defaults, not add to them. Read what the default was before creating one.
+
 ### A page came back with the data of the last visit
 
 - **When:** 2026-12-22 · IAM-06 (#184)

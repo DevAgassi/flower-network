@@ -3,18 +3,22 @@ import {
   createFileRoute,
   notFound,
   rootRouteId,
+  useLocation,
 } from '@tanstack/react-router';
-import { getTaxonomies } from '#/catalog/catalog.functions';
+import { useState } from 'react';
+import { getActiveStores, getTaxonomies } from '#/catalog/catalog.functions';
 import type { LocaleData } from '#/catalog/locale-data';
 import { translatorOf } from '#/catalog/locale-data';
 import { NotFoundPage } from '#/components/not-found-page';
-import { SiteHeader } from '#/components/site-header';
+import { SiteFooter } from '#/components/site-footer';
+import { type HeaderPanel, SiteHeader } from '#/components/site-header';
+import { SiteTabBar } from '#/components/site-tab-bar';
 import { getI18n } from '#/i18n/i18n.functions';
 
 /**
  * Every storefront page lives under its locale (`/uk/…`, STF-01). The layout
- * loads the messages, network settings and category trees of the locale
- * once; a segment that is not one of LOCALES is 404.
+ * loads the messages, network settings, category trees and stores of the
+ * locale once; a segment that is not one of LOCALES is 404.
  */
 export const Route = createFileRoute('/$locale')({
   loader: async ({ params }): Promise<LocaleData> => {
@@ -22,11 +26,15 @@ export const Route = createFileRoute('/$locale')({
     // No catalog is loaded for an unknown locale: the root's untranslated
     // page renders it, not this route's.
     if (!i18n) throw notFound({ routeId: rootRouteId });
-    const taxonomies = await getTaxonomies({ data: { locale: i18n.locale } });
-    return { ...i18n, taxonomies };
+    const data = { locale: i18n.locale };
+    const [taxonomies, stores] = await Promise.all([
+      getTaxonomies({ data }),
+      getActiveStores({ data }),
+    ]);
+    return { ...i18n, taxonomies, stores };
   },
-  // Category trees change rarely; after 5 minutes a navigation reloads them
-  // so a renamed or new category reaches an open tab.
+  // Category trees and stores change rarely; after 5 minutes a navigation
+  // reloads them so a renamed or new one reaches an open tab.
   staleTime: 5 * 60_000,
   head: ({ loaderData }) =>
     loaderData
@@ -37,12 +45,25 @@ export const Route = createFileRoute('/$locale')({
 });
 
 function LocaleLayout() {
+  const { pathname, href } = useLocation();
+  // The panel belongs to the address it was opened on, so any navigation
+  // (a link, a search, Back) closes it.
+  const [opened, setOpened] = useState<{ panel: HeaderPanel; href: string }>();
+  const panel = opened?.href === href ? opened.panel : null;
+  const setPanel = (next: HeaderPanel) => setOpened({ panel: next, href });
+
   return (
-    <>
-      <SiteHeader />
-      <main className="mx-auto max-w-6xl px-4 py-6">
+    <div className="flex min-h-dvh flex-col">
+      <SiteHeader pathname={pathname} panel={panel} setPanel={setPanel} />
+      <main className="page-column py-7 md:py-12">
         <Outlet />
       </main>
-    </>
+      <SiteFooter />
+      <SiteTabBar
+        pathname={pathname}
+        searchOpen={panel === 'search'}
+        onSearch={() => setPanel(panel === 'search' ? null : 'search')}
+      />
+    </div>
   );
 }

@@ -152,6 +152,8 @@ The demand model is an estimate: it ignores stock-outs that move a buyer to anot
 
 ## Invariants (`pnpm db:verify`)
 
+Stop `pnpm dev` first, as for the seed: both commands run `nest build`, which empties `apps/api/dist` under the running API, and it stops answering until its next rebuild ([journal](journal.md)).
+
 At the end of a run the seed refreshes the [analytics views](../analytics/README.md#refresh) (an explicit refresh that waits for the lock), so they show the simulated history. Before that, after the history is backdated, it rebuilds the [real-time sales rollup](../analytics/README.md#real-time-rollup) from the documents (log line `Realtime sales rollup: N rows`); the stub discards `orders.sale-posted`. `db:verify` has five `analytics_*` checks; it refreshes the views inside a transaction it rolls back.
 
 `pnpm db:verify` runs 82 read-only checks of the data rules; the full list with the rule of each check is in [Seed invariants](seed-invariants.md). A new data rule gets its check in the same pull request (see [Extension rule](#extension-rule)).

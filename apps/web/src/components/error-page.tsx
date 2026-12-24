@@ -41,7 +41,7 @@ export function ErrorPage({ error }: { error: unknown }) {
   });
   return (
     <div className="py-6">
-      <h1 className="text-2xl font-bold">{t('title')}</h1>
+      <h1 className="section-title">{t('title')}</h1>
       <p className="mt-4">{t('body')}</p>
       <p className="mt-4">
         <button

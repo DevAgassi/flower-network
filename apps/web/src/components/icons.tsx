@@ -1,0 +1,105 @@
+import type { ReactNode } from 'react';
+
+// Line icons drawn in the storefront design (24 px, 1.7 px stroke). They are
+// decorative: the control around an icon carries the name.
+
+function Icon({ children }: { children: ReactNode }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {children}
+    </svg>
+  );
+}
+
+export function HomeIcon() {
+  return (
+    <Icon>
+      <path d="M4 11L12 4.5L20 11V18.5C20 19.3 19.3 20 18.5 20H5.5C4.7 20 4 19.3 4 18.5Z" />
+      <path d="M9.5 20V14.5H14.5V20" />
+    </Icon>
+  );
+}
+
+export function FlowerIcon() {
+  return (
+    <Icon>
+      {[0, 72, 144, 216, 288].map((angle) => (
+        <ellipse
+          key={angle}
+          cx="12"
+          cy="5.4"
+          rx="2.3"
+          ry="2.7"
+          transform={`rotate(${angle} 12 9)`}
+        />
+      ))}
+      <circle cx="12" cy="9" r="1.5" />
+      <path d="M12 14.6V21.5M12 19.5C14.2 19.5 16 18.4 16.6 16.4M12 20.5C9.8 20.5 8.2 19.6 7.4 17.8" />
+    </Icon>
+  );
+}
+
+export function SearchIcon() {
+  return (
+    <Icon>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16L20.5 20.5" />
+    </Icon>
+  );
+}
+
+export function PinIcon() {
+  return (
+    <Icon>
+      <path d="M12 21C12 21 5 14.6 5 10A7 7 0 0 1 19 10C19 14.6 12 21 12 21Z" />
+      <circle cx="12" cy="10" r="2.6" />
+    </Icon>
+  );
+}
+
+export function BagIcon() {
+  return (
+    <Icon>
+      <path d="M5.5 8.5H18.5L19.5 19C19.5 19.8 18.9 20.5 18 20.5H6C5.1 20.5 4.5 19.8 4.5 19Z" />
+      <path d="M8.5 11V7.5A3.5 3.5 0 0 1 15.5 7.5V11" />
+    </Icon>
+  );
+}
+
+export function PersonIcon() {
+  return (
+    <Icon>
+      <circle cx="12" cy="8.5" r="3.8" />
+      <path d="M4.8 20C5.4 16.6 8.3 14.8 12 14.8C15.7 14.8 18.6 16.6 19.2 20" />
+    </Icon>
+  );
+}
+
+export function CatalogIcon() {
+  return (
+    <Icon>
+      <rect x="4" y="4" width="6.5" height="6.5" rx="2" />
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="2" />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="2" />
+      <circle cx="16.75" cy="16.75" r="3.25" />
+    </Icon>
+  );
+}
+
+export function CloseIcon() {
+  return (
+    <Icon>
+      <path d="M6 6L18 18M18 6L6 18" />
+    </Icon>
+  );
+}

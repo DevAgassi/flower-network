@@ -14,11 +14,12 @@ TanStack Start 1 on Vite with Nitro 3 as the server: the storefront. The admin p
 ```
 src/
   routes/                 file-based routes; routeTree.gen.ts is generated — do not edit
-                          $locale/ (home, products, c/$, p/$slug, cart, checkout, orders/$token), sitemap[.]xml.ts, robots[.]txt.ts
+                          $locale/ (home, products, c/$, p/$slug, stores, cart, checkout, orders/$token), sitemap[.]xml.ts, robots[.]txt.ts
   integrations/           TanStack Query provider and devtools
   lib/                    helpers (cn() for class names); api.server.ts: the API client of the web server; visitor-api.server.ts: `visitorApi()`; forwarded-for.ts
-  components/             site-header, product-card, product-listing, not-found-page, language switcher
-  catalog/                server functions over the API (catalog.functions.ts), path and search helpers (catalog-paths.ts), locale-data.ts
+  components/             site-header, site-menu, site-tab-bar, site-footer, product-card, product-listing, store-hours, icons, button-class (the three buttons)
+  fonts/                  Golos Text and Literata, served from our own origin, with their licences
+  catalog/                server functions over the API (catalog.functions.ts), path and search helpers (catalog-paths.ts), locale-data.ts, navigation.ts (menu and tabs), store-hours.ts
   cart/                   cart cookie, which cart a visitor has (guest or account), cart server functions, pure cart logic, header badge hook
   checkout/               checkout server functions, pure form and slot logic, Leaflet delivery map
   seo/                    seoHead and buildSitemap
@@ -26,8 +27,8 @@ src/
   env.server.ts           server-only environment schema
   server-plugins/         Nitro plugins (validate-env.ts runs at server start)
   router.tsx              router setup
-  start.ts                global server-function middleware (503 when the API is unavailable, 429 when it rate-limited the visitor)
-  styles.css              Tailwind entry
+  start.ts                CSRF check of server functions; global server-function middleware (503 when the API is unavailable, 429 when it rate-limited the visitor)
+  styles.css              Tailwind entry with the design tokens (docs/modules/storefront/design.md)
 ```
 
 ## Talking to the API
@@ -38,6 +39,7 @@ Server functions (`createServerFn`) call the API through `apiClient()` from [`li
 
 - URL search params are the single source of truth for catalog filters, pagination and the selected shop ([CLAUDE.md](../../CLAUDE.md)).
 - `env.server.ts` is never imported from client code. Shared server-only helpers live in `*.server.ts` files, never as extra exports of a `*.functions.ts` file ([journal](../modules/storefront/journal.md)).
+- `start.ts` registers the CSRF middleware itself. TanStack Start adds one by default only to an app without a `start.ts`; with the file, a removed line means no check ([journal](../modules/storefront/journal.md)). `SITE_URL` must be the address visitors use, or a browser that sends only `Origin` is refused.
 - Leaflet touches `window`: the delivery map imports it dynamically inside `useEffect`, so it only loads on the client.
 - Imports inside the app use the `#/` alias for `src/`.
 

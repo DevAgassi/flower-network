@@ -1,8 +1,14 @@
-import { createMiddleware, createStart } from '@tanstack/react-start';
+import {
+  createCsrfMiddleware,
+  createMiddleware,
+  createServerOnlyFn,
+  createStart,
+} from '@tanstack/react-start';
 import {
   setResponseHeader,
   setResponseStatus,
 } from '@tanstack/react-start/server';
+import { getServerEnv } from '#/env.server';
 import {
   RETRY_AFTER_SECONDS,
   isApiRateLimited,
@@ -34,6 +40,22 @@ const apiUnavailableMiddleware = createMiddleware({ type: 'function' }).server(
   },
 );
 
+const isOwnOrigin = createServerOnlyFn(
+  (origin: string) => origin === new URL(getServerEnv().SITE_URL).origin,
+);
+
+/**
+ * Refuses server function calls from other sites with `403`. TanStack Start
+ * adds this check by itself only while an app has no `start.ts`. A browser
+ * that sends no `Sec-Fetch-Site` is checked by `Origin` against SITE_URL: behind
+ * the proxy the request URL of this process is not the public one.
+ */
+const csrfMiddleware = createCsrfMiddleware({
+  filter: (ctx) => ctx.handlerType === 'serverFn',
+  origin: isOwnOrigin,
+});
+
 export const startInstance = createStart(() => ({
+  requestMiddleware: [csrfMiddleware],
   functionMiddleware: [apiUnavailableMiddleware],
 }));

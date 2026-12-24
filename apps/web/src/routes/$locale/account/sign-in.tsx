@@ -41,7 +41,7 @@ function SignIn() {
   if (!first) {
     return (
       <section>
-        <h1 className="text-3xl font-bold">{t('title')}</h1>
+        <h1 className="section-title">{t('title')}</h1>
         <p className="mt-4">{t('off')}</p>
       </section>
     );
@@ -107,7 +107,7 @@ function SignInForm({
 
   return (
     <section>
-      <h1 className="text-3xl font-bold">{sent ? sentTitle : t('title')}</h1>
+      <h1 className="section-title">{sent ? sentTitle : t('title')}</h1>
       {error && (
         <p role="alert" className="mt-3 text-red-700">
           {errorText(error)}

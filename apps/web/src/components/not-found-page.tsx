@@ -7,7 +7,7 @@ export function NotFoundPage() {
   const { locale } = useParams({ strict: false });
   return (
     <div className="py-6">
-      <h1 className="text-2xl font-bold">{t('title')}</h1>
+      <h1 className="section-title">{t('title')}</h1>
       {locale && (
         <p className="mt-4">
           <Link className="underline" to="/$locale" params={{ locale }}>

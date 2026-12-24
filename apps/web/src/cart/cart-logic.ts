@@ -6,6 +6,11 @@ import type { ApiSchemas } from '@flower/api-client';
 /** Most pieces of one line (the API's limit). */
 export const MAX_LINE_QTY = 99;
 
+/** Text of the round cart counter: it has room for two digits. */
+export function cartCount(lines: number): string {
+  return lines > 99 ? '99+' : String(lines);
+}
+
 type ApiCart = ApiSchemas['Cart'];
 type ApiCartItem = ApiSchemas['CartItem'];
 

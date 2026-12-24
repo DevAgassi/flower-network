@@ -53,7 +53,7 @@ function AllProducts() {
   const search = Route.useSearch();
   return (
     <>
-      <h1 className="mb-6 text-3xl font-bold">
+      <h1 className="section-title mb-6">
         {search.q ? t('searchTitle', { q: search.q }) : t('title')}
       </h1>
       <ProductListing
