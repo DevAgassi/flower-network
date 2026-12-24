@@ -120,6 +120,30 @@ export const passwordResetResponseSchema = z
   })
   .meta({ id: 'PasswordResetResponse' });
 
+export const setupStateSchema = z
+  .object({
+    ownerExists: z.boolean().meta({
+      description:
+        'False only on a new installation: the first owner is created with `POST /setup/owner`',
+    }),
+  })
+  .meta({ id: 'SetupState' });
+
+export const createFirstOwnerRequestSchema = z
+  .object({
+    code: z.string().trim().toLowerCase().min(1).max(100).meta({
+      description: 'The one-time code printed by the `setup:code` command',
+    }),
+    email: z.email().max(254).meta({ example: 'owner@example.com' }),
+    name: nameSchema,
+    password: z.string().min(12).max(200),
+  })
+  .meta({ id: 'CreateFirstOwnerRequest' });
+
+export type SetupState = z.infer<typeof setupStateSchema>;
+export type CreateFirstOwnerRequest = z.infer<
+  typeof createFirstOwnerRequestSchema
+>;
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 export type UpdateMeRequest = z.infer<typeof updateMeRequestSchema>;
 export type StaffUser = z.infer<typeof staffUserSchema>;

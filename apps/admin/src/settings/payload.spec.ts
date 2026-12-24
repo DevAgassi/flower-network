@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NetworkSettings } from '#/server/settings.functions';
-import { fieldsOf, toChanges } from './payload';
+import { fieldsOf, toBody, toChanges } from './payload';
 
 const SETTINGS: NetworkSettings = {
   currency: 'UAH',
@@ -11,6 +11,18 @@ const SETTINGS: NetworkSettings = {
   configuredAt: null,
   currencyLocked: false,
 };
+
+describe('toBody', () => {
+  it('sends every field, untouched ones too', () => {
+    expect(toBody(fieldsOf(SETTINGS))).toEqual({
+      currency: 'UAH',
+      country: 'UA',
+      timeZone: 'Europe/Kyiv',
+      defaultLocale: null,
+      cashRoundingStep: null,
+    });
+  });
+});
 
 describe('toChanges', () => {
   it('is empty for untouched fields', () => {

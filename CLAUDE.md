@@ -27,7 +27,7 @@ Before working on a module, read its `docs/modules/<module>/` folder, including 
 pnpm install
 pnpm infra:up                          # Docker: PostgreSQL :5433, pgAdmin :5051, Redis, S3, Mailpit :8025 (SMTP :1025), Prometheus, Grafana :3030, Jaeger :16686
 pnpm db:migrate                        # Drizzle migrations + outbox schema
-pnpm db:seed --profile demo --reset      # fill the database with a simulated network (tiny|demo|volume; --database <name> for a separate one)
+pnpm db:seed --profile demo --reset      # stop `pnpm dev` first; fill the database with a simulated network (tiny|demo|volume; --database <name> for a separate one)
 pnpm db:verify                         # check the data invariants, exit 1 on a violation
 pnpm --filter @flower/api load <scenario>  # k6 load test on the flower_load database (last-item|baskets|peak|limits)
 pnpm dev                               # api :3001 (with outbox relay) + web :3000 + admin :3002
@@ -38,7 +38,8 @@ pnpm build
 pnpm --filter @flower/api db:generate  # migration from *.schema.ts changes
 pnpm --filter @flower/api db:check
 pnpm api:generate                      # after changing a controller/contract: openapi.json + client types (commit both)
-pnpm --filter @flower/api user:create --email <e> --name "<n>" --role owner  # first owner, prints its password once
+pnpm --filter @flower/api setup:code   # one-time code: the first owner is created on /setup of the admin
+pnpm --filter @flower/api user:create --email <e> --name "<n>" --role owner  # the same from a script, prints the password once
 gh roadmap sync --dry-run              # after editing ROADMAP.md; without --dry-run it writes to GitHub
                                        # a ROADMAP description becomes the issue title: keep it short, details go in the issue body
 bash infra/production/rehearsal/rehearse.sh  # production stack in local Docker: install, backup, recovery, releases (9 min, ports 80 and 443)
@@ -59,7 +60,7 @@ apps/api/src/
   database/               DatabaseModule (DATABASE token, Transaction type), schema.ts registry
   outbox/                 AppOutboxModule (@nestjs/outbox, schema nest_outbox), inbox retention
   redis/                  RedisModule: REDIS token (ioredis)
-  identity/               staff, sessions, roles/permissions, global AuthGuard
+  identity/               staff, sessions, roles/permissions, global AuthGuard, first owner by a setup code
   customers/              storefront accounts: sign-in by a link (email, phone), customer sessions (X-Customer-Token), profile, address book, second contact and joining accounts
   settings/               network settings (currency, country, time zone, language), money-source registry
   i18n/                   content translations: ContentLocales, translation read/write helpers, locale query

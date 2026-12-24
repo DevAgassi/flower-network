@@ -56,12 +56,14 @@ All commands run as the user `flower` in `/opt/flower/infra/production`. `./flow
    ```
 
 2. Fill in both files. Save a copy in the password manager, above all `BACKUP_PASSPHRASE`: **without it the backups cannot be read.**
-3. Release, then create the first owner; the password is shown once:
+3. Release, then make the setup code. It works once, for 24 hours; the same command makes a new one:
 
    ```bash
    ./deploy.sh
-   ./flower exec api node dist/identity/create-user.js --email owner@example.com --name "Name" --role owner
+   ./flower exec api node dist/identity/create-setup-code.js
    ```
+
+   Give the owner the address of the admin and the code. They create their account with their own password and confirm the network settings ([guide](guides/owner-first-setup.md)). **Whoever has the code can become the owner**, so send it privately.
 
 4. Make the first copy and prove that it can be restored:
 
@@ -71,7 +73,7 @@ All commands run as the user `flower` in `/opt/flower/infra/production`. `./flow
 
 5. As root, turn on the timetable: `install -m 644 /opt/flower/infra/production/flower.cron /etc/cron.d/flower`.
 6. Run `./watch.sh`. No output means that all is well and the watchdog was called.
-7. In the admin, fill in the [network settings](settings.md), then the stores and the catalog. Pay one real order of the smallest amount and refund it.
+7. When the owner has finished the setup, fill in the stores and the catalog in the admin. Pay one real order of the smallest amount and refund it.
 
 ## Release
 

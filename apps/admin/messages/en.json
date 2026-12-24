@@ -63,6 +63,40 @@
       "unavailable": "The service is unavailable. Try again in a moment."
     }
   },
+  "setup": {
+    "progress": "Setup, step {step} of {total}",
+    "owner": {
+      "title": "Create the owner",
+      "description": "The owner has access to everything and adds the other staff members.",
+      "code": "Setup code",
+      "codeHint": "You get it from the person who installed the shop. It works once and expires after 24 hours.",
+      "name": "Name",
+      "email": "Email",
+      "password": "Password",
+      "passwordHint": "At least {min} characters. Several random words work well.",
+      "repeat": "Repeat the password",
+      "submit": "Create and continue",
+      "submitting": "Creating...",
+      "errors": {
+        "codeInvalid": "The setup code is wrong or has expired. Ask for a new one.",
+        "alreadySetUp": "The owner has already been created. Reload the page to sign in.",
+        "emailTaken": "A staff member with this email already exists. Use another email.",
+        "invalid": "Check the form: some values are not accepted.",
+        "tooManyAttempts": "Too many attempts. Try again in 15 minutes.",
+        "unavailable": "The service is unavailable. Try again in a moment.",
+        "passwordsDiffer": "The passwords are not the same."
+      }
+    },
+    "settings": {
+      "title": "Check the network settings",
+      "description": "They apply to all stores. The currency cannot be changed after the first price or delivery of goods, the rest can be changed at any time.",
+      "submit": "Confirm and open the admin"
+    },
+    "demo": {
+      "title": "Just looking around?",
+      "description": "Instead of confirming, stop the servers, run this command in the project folder, then start them again and reload the page. In a minute or two the command fills the empty database with an invented network: stores, products and two weeks of orders in hryvnias."
+    }
+  },
   "home": {
     "greeting": "Hello, {name}",
     "signedInAs": "You are signed in as {role}.",

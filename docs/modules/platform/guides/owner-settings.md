@@ -7,7 +7,7 @@ audience: [owner]
 
 # Set the network settings
 
-The network settings are the currency, the country, the time zone and the default language of your whole network. Only the owner can change them. Set them once after installation, before you enter prices or receive goods.
+The network settings are the currency, the country, the time zone and the default language of your whole network. Only the owner can change them. You confirm them once during the [first setup](owner-first-setup.md); later you find them here.
 
 ## Change the settings
 

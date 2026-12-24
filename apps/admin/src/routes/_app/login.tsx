@@ -27,6 +27,7 @@ export const Route = createFileRoute('/_app/login')({
       staleTime: 0,
     });
     if (session.me) throw redirect({ to: '/' });
+    if (session.setup) throw redirect({ to: '/setup' });
   },
   component: LoginPage,
 });

@@ -21,6 +21,7 @@ const ENV_READ = ['process', 'env'].join('.');
 const CONSOLE_ALLOWED = new Set([
   'apps/api/src/bootstrap.ts',
   'apps/api/src/migrate.ts',
+  'apps/api/src/identity/create-setup-code.ts',
   'apps/api/src/identity/create-user.ts',
   'apps/api/src/observability/tracing.ts',
   'apps/api/src/openapi/generate.ts',

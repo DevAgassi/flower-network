@@ -37,6 +37,17 @@ describe('assertCanSeed', () => {
     ).not.toThrow();
   });
 
+  it('refuses while scheduled jobs run on the database, even with --reset', () => {
+    expect(() =>
+      assertCanSeed({
+        nodeEnv: 'development',
+        filledTables: [],
+        reset: true,
+        jobsRunning: true,
+      }),
+    ).toThrow(/Stop it/);
+  });
+
   it('allows an empty database', () => {
     expect(() =>
       assertCanSeed({ nodeEnv: undefined, filledTables: [], reset: false }),

@@ -44,9 +44,11 @@ Every app is built and deployed independently. Shared code lives in `packages/*`
 pnpm install
 pnpm infra:up     # start local infrastructure and wait until it is healthy
 pnpm db:migrate   # apply database migrations
-pnpm --filter @flower/api user:create --email you@example.com --name "Your Name" --role owner   # first owner
+pnpm --filter @flower/api setup:code   # one-time code to create the first owner in the admin
 pnpm dev
 ```
+
+Open the admin at http://localhost:3002 and type the code. To look around with invented data, run `pnpm db:seed --profile tiny` before `pnpm dev` ([Seed data](docs/modules/platform/seed-data.md)).
 
 - Web: http://localhost:3000 — the home page shows the API and database status
 - API: http://localhost:3001/health — `200` when all checks are up, `503` otherwise; API docs at http://localhost:3001/docs

@@ -7,7 +7,7 @@ audience: [developer]
 
 # Network settings
 
-The business facts of one installation: the currency, the country, the time zone and the default language. They live in the database, not in the environment, because the owner chooses them after installation and every app must agree on them. Code: [`apps/api/src/settings/`](../../../apps/api/src/settings/). Roadmap: PLT-17 ([#143](https://github.com/DevAgassi/flower-network/issues/143)); the first-run wizard that sets them is PLT-18 ([#144](https://github.com/DevAgassi/flower-network/issues/144)). Owner guide: [Set the network settings](guides/owner-settings.md).
+The business facts of one installation: the currency, the country, the time zone and the default language. They live in the database, not in the environment, because the owner chooses them after installation and every app must agree on them. Code: [`apps/api/src/settings/`](../../../apps/api/src/settings/). Roadmap: PLT-17 ([#143](https://github.com/DevAgassi/flower-network/issues/143)); the first-run setup is PLT-18 ([#144](https://github.com/DevAgassi/flower-network/issues/144)). Owner guides: [Set up the shop for the first time](guides/owner-first-setup.md), [Set the network settings](guides/owner-settings.md).
 
 ## Data
 
@@ -72,6 +72,12 @@ Both caches behave the same: 60 s TTL; if the API fails after a first success th
 
 A change made through another process can take up to a minute to show in one that did not make it.
 
+## First-run setup
+
+`configured_at` is empty until the first save. Until then the admin sends everybody with `settings:manage` from every page to `/setup`, where they confirm the settings; confirming the defaults unchanged counts. Other roles are not affected. The step before it, creating the first owner with a setup code, belongs to identity ([The first owner](../identity/sessions.md#the-first-owner)). The pages: [Admin](../../apps/admin.md#first-run-setup).
+
+**Demo data is not part of the setup in production.** The seed creates customers with phone numbers and open pickup orders. The worker would process them and could write to strangers, and the only way to remove them is to empty the database. Outside production the page shows the command of the [seed](seed-data.md) instead of a button.
+
 ## What stays in the environment
 
 Facts about the deployment, not the business: `API_URL`, database and Redis addresses, secrets, `LOCALES` (which catalogs are shipped) and `DEFAULT_LOCALE` (the fallback when the setting is empty). The old `TIME_ZONE` variable is gone: set the time zone in the settings. See [Configuration](configuration.md).
@@ -88,7 +94,6 @@ The currency lock check runs inside the `PATCH` transaction with `FOR UPDATE` on
 
 ## Not done yet
 
-- The first-run wizard (PLT-18).
 - Changing the currency after money exists: PLT-19 ([#147](https://github.com/DevAgassi/flower-network/issues/147)) plans it as a maintenance window. Sales and payments are blocked, the live amounts (prices, delivery costs, promotions, stock costs) are converted at the current rate, and orders, payments and goods receipts keep their original currency as an archive.
 - Several currencies at once, or a currency per location: the design is one currency per network.
 - Events on a settings change: frontends pick it up through the 60 s cache.

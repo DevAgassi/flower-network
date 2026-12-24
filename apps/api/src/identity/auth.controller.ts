@@ -17,7 +17,7 @@ import {
 import type { Request } from 'express';
 import { apiErrorSchema } from '../openapi/errors.contract.js';
 import { CurrentUser, Public } from './auth.decorators.js';
-import { AuthService } from './auth.service.js';
+import { AuthService, type LoginResult } from './auth.service.js';
 import type { AuthenticatedUser } from './authenticated-user.js';
 import {
   type LoginRequest,
@@ -60,16 +60,9 @@ export class AuthController {
     @Body({ schema: loginRequestSchema }) body: LoginRequest,
     @Req() request: Request,
   ): Promise<LoginResponse> {
-    const result = await this.auth.login(
-      body.email,
-      body.password,
-      request.ip ?? 'unknown',
+    return toLoginResponse(
+      await this.auth.login(body.email, body.password, request.ip ?? 'unknown'),
     );
-    return {
-      token: result.token,
-      expiresAt: result.expiresAt.toISOString(),
-      user: toStaffUser(result.user),
-    };
   }
 
   @Post('logout')
@@ -122,6 +115,15 @@ export class AuthController {
   ): Promise<StaffUser> {
     return toStaffUser(await this.auth.updateLocale(user, body.locale));
   }
+}
+
+/** The answer of every route that starts a staff session. */
+export function toLoginResponse(result: LoginResult): LoginResponse {
+  return {
+    token: result.token,
+    expiresAt: result.expiresAt.toISOString(),
+    user: toStaffUser(result.user),
+  };
 }
 
 function toStaffUser(user: AuthenticatedUser): StaffUser {

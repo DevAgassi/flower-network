@@ -13,6 +13,7 @@ import {
 import { z } from 'zod';
 import { getServerEnv } from '#/env.server';
 import { loadMessages } from '#/i18n/catalogs';
+import { type SetupStep, setupStep } from '#/setup/step';
 import type { StaffUser } from '#/staff/permissions';
 import {
   clearSessionToken,
@@ -22,6 +23,7 @@ import {
   saveSessionToken,
 } from './api';
 import { getNetworkSettings } from './network-settings';
+import { ownerExists } from './setup-state';
 
 export const LOCALE_COOKIE = 'locale';
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
@@ -41,6 +43,10 @@ export interface I18nState {
 export interface SessionState {
   /** The signed-in user; null without a valid session. */
   me: StaffUser | null;
+  /** The step of the first-run setup this visitor has to do; null = none. */
+  setup: SetupStep | null;
+  /** The seed never runs in production, so the setup does not offer it there. */
+  demoData: boolean;
   i18n: I18nState;
 }
 
@@ -77,6 +83,12 @@ export const getSession = createServerFn({ method: 'GET' }).handler(
     );
     return {
       me,
+      setup: setupStep({
+        me,
+        ownerExists: me !== null || (await ownerExists()),
+        configuredAt: settings.configuredAt,
+      }),
+      demoData: env.NODE_ENV !== 'production',
       i18n: {
         locale,
         locales: env.LOCALES,

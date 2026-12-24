@@ -9,6 +9,7 @@ import {
   type AuthenticatedUser,
   toAuthenticatedUser,
 } from './authenticated-user.js';
+import type { User } from './identity.schema.js';
 import { LoginLimiter } from './login-limiter.js';
 import { verifyAgainstDummy, verifyPassword } from './password.js';
 import { SessionStore } from './session.store.js';
@@ -52,6 +53,11 @@ export class AuthService {
     }
 
     await this.limiter.reset(normalized);
+    return this.startSession(user);
+  }
+
+  /** Signs in a user whose identity the caller has already proven. */
+  async startSession(user: User): Promise<LoginResult> {
     const session = await this.sessions.create(user.id);
     await this.users.recordLogin(user.id);
     const member = await this.users.findMember(user.id);
