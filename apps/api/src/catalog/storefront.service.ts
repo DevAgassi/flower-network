@@ -43,6 +43,7 @@ import {
   taxonomyTranslations,
   taxons,
   taxonTranslations,
+  variantComponents,
   variantOptionValues,
 } from './catalog.schema.js';
 import { inTaxonSubtree, sellableVariants } from './catalog.service.js';
@@ -105,6 +106,14 @@ export interface StorefrontVariant {
   price: bigint;
 }
 
+/** A line of a bouquet's composition as the customer sees it. */
+export interface StorefrontComponent {
+  name: string;
+  /** Names of its option values, in the order of its option types. */
+  options: string[];
+  qty: number;
+}
+
 /** A taxon a product is in, enough for breadcrumbs and links. */
 export interface StorefrontProductTaxon {
   id: string;
@@ -121,7 +130,7 @@ export interface StorefrontProduct {
   description: string | null;
   media: StorefrontMedia[];
   optionTypes: StorefrontOptionType[];
-  variants: StorefrontVariant[];
+  variants: (StorefrontVariant & { components: StorefrontComponent[] })[];
   taxons: StorefrontProductTaxon[];
   updatedAt: Date;
 }
@@ -363,6 +372,7 @@ export class StorefrontCatalogService {
     const typeOrder = types.map((t) => t.id);
 
     const variantIds = new Set(variants.map((v) => v.id));
+    const components = await this.components([...variantIds], locale);
     return {
       ...row,
       // Photos of a hidden master or an unpriced variant are not shown.
@@ -388,6 +398,7 @@ export class StorefrontCatalogService {
         sku: v.sku,
         kitType: v.kitType,
         price: v.price,
+        components: components.get(v.id) ?? [],
         optionValueIds: links
           .filter((l) => l.variantId === v.id)
           .sort(
@@ -679,6 +690,92 @@ export class StorefrontCatalogService {
           : [],
       );
       if (variants.length) result.set(productId, variants);
+    }
+    return result;
+  }
+
+  /**
+   * What the kits among the variants are made of, by variant id and in recipe
+   * order; plain variants are absent. Only what a customer may see: no ids,
+   * SKUs or prices of the components.
+   */
+  private async components(
+    variantIds: readonly string[],
+    locale: string | null,
+  ): Promise<Map<string, StorefrontComponent[]>> {
+    const rows = await this.db
+      .select({
+        kitVariantId: variantComponents.kitVariantId,
+        componentVariantId: variantComponents.componentVariantId,
+        qty: variantComponents.qty,
+        name: localizedColumn<string>(productTranslations.name, products.name),
+      })
+      .from(variantComponents)
+      .innerJoin(
+        productVariants,
+        eq(productVariants.id, variantComponents.componentVariantId),
+      )
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .leftJoin(
+        productTranslations,
+        translationJoin(PRODUCT_TRANSLATIONS, products.id, locale),
+      )
+      .where(inArray(variantComponents.kitVariantId, [...variantIds]))
+      .orderBy(
+        asc(variantComponents.position),
+        asc(variantComponents.componentVariantId),
+      );
+    const result = new Map<string, StorefrontComponent[]>();
+    if (!rows.length) return result;
+
+    const values = await this.db
+      .select({
+        variantId: variantOptionValues.variantId,
+        name: localizedColumn<string>(
+          optionValueTranslations.name,
+          optionValues.name,
+        ),
+      })
+      .from(variantOptionValues)
+      .innerJoin(
+        productVariants,
+        eq(productVariants.id, variantOptionValues.variantId),
+      )
+      .innerJoin(
+        optionValues,
+        eq(optionValues.id, variantOptionValues.optionValueId),
+      )
+      .innerJoin(
+        productOptionTypes,
+        and(
+          eq(productOptionTypes.productId, productVariants.productId),
+          eq(productOptionTypes.optionTypeId, optionValues.optionTypeId),
+        ),
+      )
+      .leftJoin(
+        optionValueTranslations,
+        translationJoin(OPTION_VALUE_TRANSLATIONS, optionValues.id, locale),
+      )
+      .where(
+        and(
+          inArray(variantOptionValues.variantId, [
+            ...new Set(rows.map((r) => r.componentVariantId)),
+          ]),
+          isNull(optionValues.deletedAt),
+        ),
+      )
+      .orderBy(asc(productOptionTypes.position));
+
+    for (const row of rows) {
+      const list = result.get(row.kitVariantId) ?? [];
+      list.push({
+        name: row.name,
+        options: values
+          .filter((v) => v.variantId === row.componentVariantId)
+          .map((v) => v.name),
+        qty: row.qty,
+      });
+      result.set(row.kitVariantId, list);
     }
     return result;
   }

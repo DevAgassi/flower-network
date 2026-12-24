@@ -7,7 +7,7 @@ import { categorySplat, childTaxons } from './catalog-paths';
 export interface MenuLink {
   id: string;
   name: string;
-  /** Splat of the category URL (`/$locale/c/$`). */
+  /** Splat of the category URL (`/$locale/$`). */
   splat: string;
 }
 
@@ -63,23 +63,36 @@ export function menuGroups(taxonomies: readonly Taxonomy[]): MenuGroup[] {
 
 export type SiteTab = 'home' | 'catalog' | 'stores' | 'cart';
 
+/**
+ * The storefront's own pages by their first segment after the locale, with
+ * the tab each belongs to. Any other segment is a category tree, so the API
+ * refuses these words as the slug of a tree (`STOREFRONT_PAGES` in
+ * catalog.contract.ts); a test keeps the three lists together.
+ */
+export const PAGE_TABS: ReadonlyMap<string, SiteTab | undefined> = new Map([
+  ['products', 'catalog'],
+  ['p', 'catalog'],
+  ['stores', 'stores'],
+  ['cart', 'cart'],
+  ['checkout', 'cart'],
+  ['account', undefined],
+  ['orders', undefined],
+  ['a', undefined],
+  ['s', undefined],
+]);
+
+/** `/uk/categories/flowers` → `categories` */
+const sectionOf = (pathname: string) => pathname.split('/')[2] ?? '';
+
 /** The tab a page belongs to; undefined for the account and order pages. */
 export function tabOf(pathname: string): SiteTab | undefined {
-  // `/uk/c/category/flowers` → `c`
-  const section = pathname.split('/')[2] ?? '';
-  switch (section) {
-    case '':
-      return 'home';
-    case 'products':
-    case 'c':
-    case 'p':
-      return 'catalog';
-    case 'stores':
-      return 'stores';
-    case 'cart':
-    case 'checkout':
-      return 'cart';
-    default:
-      return undefined;
-  }
+  const section = sectionOf(pathname);
+  if (!section) return 'home';
+  return PAGE_TABS.has(section) ? PAGE_TABS.get(section) : 'catalog';
+}
+
+/** A page with a list of products: all of them or those of a category. */
+export function isListing(pathname: string): boolean {
+  const section = sectionOf(pathname);
+  return section === 'products' || (!!section && !PAGE_TABS.has(section));
 }

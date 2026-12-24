@@ -24,7 +24,7 @@ async function sitemapPages(): Promise<SitemapPage[]> {
   ];
   for (const taxonomy of trees.items) {
     for (const taxon of taxonomy.taxons) {
-      pages.push({ path: `/c/${categorySplat(taxonomy.slug, taxon.path)}` });
+      pages.push({ path: `/${categorySplat(taxonomy.slug, taxon.path)}` });
     }
   }
   let cursor: string | undefined;

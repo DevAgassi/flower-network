@@ -6,7 +6,7 @@ import { cartCount } from '#/cart/cart-logic';
 import { useCartQuery } from '#/cart/use-cart';
 import { activeStoreId, parseListingSearch } from '#/catalog/catalog-paths';
 import { localeRoute } from '#/catalog/locale-data';
-import { topLinks } from '#/catalog/navigation';
+import { isListing, topLinks } from '#/catalog/navigation';
 import { buttonClass } from './button-class';
 import { CatalogIcon, CloseIcon, PersonIcon } from './icons';
 import { SiteMenu, SiteMenuPhone } from './site-menu';
@@ -71,7 +71,7 @@ export function SiteHeader({ pathname, panel, setPanel }: SiteHeaderProps) {
             topLinks(taxonomy).map((link) => (
               <Link
                 key={link.id}
-                to="/$locale/c/$"
+                to="/$locale/$"
                 params={{ locale, _splat: link.splat }}
               >
                 {link.name}
@@ -206,8 +206,7 @@ function StorePicker({ pathname }: { pathname: string }) {
         value={activeStoreId(search.store, stores) ?? ''}
         onChange={(event) => {
           const store = event.target.value || undefined;
-          const section = pathname.split('/')[2];
-          if (section === 'products' || section === 'c') {
+          if (isListing(pathname)) {
             // The cursor belongs to the list of the previous store.
             void navigate({
               to: '.',

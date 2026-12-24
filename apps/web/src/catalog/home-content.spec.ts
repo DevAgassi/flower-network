@@ -44,13 +44,13 @@ describe('taxonCards', () => {
     expect(cards).toEqual([
       {
         label: 'LOVE',
-        path: '/uk/c/occasions/love',
+        path: '/uk/occasions/love',
         text: 'Roses',
         photo: { url: 'love.webp', width: 10, height: 20 },
       },
       {
         label: 'WEDDING',
-        path: '/uk/c/occasions/wedding',
+        path: '/uk/occasions/wedding',
         text: null,
         photo: null,
       },

@@ -59,6 +59,7 @@ interface StorefrontProduct extends Named {
     sku: string;
     optionValueIds: string[];
     price: string;
+    components: { name: string; options: string[]; qty: number }[];
   }[];
   taxons: (Named & { taxonomySlug: string; path: string })[];
 }
@@ -528,6 +529,65 @@ describe('Storefront catalog (e2e)', () => {
       ).body as StorefrontProduct;
       expect(base.name).toBe(`Rose ${product.slug}`);
       expect(base.media[0].alt).toBe('Base alt');
+    });
+
+    it('returns the composition of a bouquet in recipe order, without ids or prices', async () => {
+      const colour = await newOptionType(['Red']);
+      const length = await newOptionType(['60 cm']);
+      const rose = await newProduct();
+      await admin
+        .put(`/products/${rose.id}/option-types`, {
+          optionTypeIds: [length.id, colour.id],
+        })
+        .expect(200);
+      const stem = await addVariant(
+        rose.id,
+        [colour.values[0], length.values[0]],
+        '4200',
+      );
+      await admin
+        .patch(`/products/${rose.id}`, {
+          translations: { [locale]: { name: 'Translated rose' } },
+        })
+        .expect(200);
+      await admin
+        .patch(`/option-values/${colour.values[0]}`, {
+          translations: { [locale]: { name: 'Translated red' } },
+        })
+        .expect(200);
+      // A component is never sold on its own here: no price, a draft.
+      const wrap = await newProduct({ active: false, name: 'Paper' });
+      const kit = await newProduct({ price: '90000' });
+      await admin
+        .put(`/products/${kit.id}/variants/${kit.masterId}/composition`, {
+          kitType: 'made_to_order',
+          components: [
+            { variantId: wrap.masterId, qty: 1 },
+            { variantId: stem, qty: 11 },
+          ],
+        })
+        .expect(200);
+
+      const read = async (slug: string, query = '') =>
+        (await get(`/storefront/products/${slug}${query}`).expect(200))
+          .body as StorefrontProduct;
+
+      expect(
+        (await read(kit.slug, `?locale=${locale}`)).variants[0].components,
+      ).toEqual([
+        { name: 'Paper', options: [], qty: 1 },
+        {
+          name: 'Translated rose',
+          options: ['60 cm', 'Translated red'],
+          qty: 11,
+        },
+      ]);
+      expect((await read(kit.slug)).variants[0].components[1]).toEqual({
+        name: `Rose ${rose.slug}`,
+        options: ['60 cm', 'Red'],
+        qty: 11,
+      });
+      expect((await read(rose.slug)).variants[0].components).toEqual([]);
     });
 
     it('returns taxonomies depth-first and option types with translated names', async () => {

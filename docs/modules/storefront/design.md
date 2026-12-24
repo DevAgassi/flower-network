@@ -43,21 +43,24 @@ Golos Text for the interface, Literata for headings. The files are in [`fonts/`]
 | Product card               | [`product-card.tsx`](../../../apps/web/src/components/product-card.tsx)                                                                        | STF-05 |
 | Stores                     | [`stores.tsx`](../../../apps/web/src/routes/$locale/stores.tsx)                                                                                | STF-05 |
 | Home page                  | [`sections/`](../../../apps/web/src/sections/), put together in [`index.tsx`](../../../apps/web/src/routes/$locale/index.tsx)                  | STF-06 |
-| Product page               | has the tokens, not the layout                                                                                                                 | STF-07 |
+| Product page               | [`product/`](../../../apps/web/src/product/) and sections, put together in [`$slug.tsx`](../../../apps/web/src/routes/$locale/p/$slug.tsx)     | STF-07 |
 
 ## Sections
 
-Blocks of full width in [`apps/web/src/sections/`](../../../apps/web/src/sections/), made for any page: the home page today, promo pages later.
+Blocks of full width in [`apps/web/src/sections/`](../../../apps/web/src/sections/), made for any page: the home and product pages today, promo pages later.
 
-| Section      | In the design | What it takes                                                               |
-| ------------ | ------------- | --------------------------------------------------------------------------- |
-| `Hero`       | 10            | heading, text, up to 3 photos, a button, optionally options to choose from  |
-| `PhotoTiles` | 11            | small tiles: photo and name                                                 |
-| `ProductRow` | 08            | product cards, 5 or 4 by the width                                          |
-| `PhotoCards` | 12            | large cards: photo, name, text, tone                                        |
-| `Banner`     | 03            | text over a tone, a light photo or a dark one (`onDark`), optionally a link |
-| `ShopCards`  | 13            | stores with a line about their hours and a button                           |
-| `Questions`  | 15            | questions and answers, one open at a time                                   |
+| Section       | In the design | What it takes                                                                                 |
+| ------------- | ------------- | --------------------------------------------------------------------------------------------- |
+| `Hero`        | 10            | heading, text, up to 3 photos, a button, optionally options to choose from                    |
+| `PhotoTiles`  | 11            | small tiles: photo and name                                                                   |
+| `ProductRow`  | 08            | product cards, 5 or 4 by the width                                                            |
+| `PhotoCards`  | 12            | large cards: photo, name, text, tone                                                          |
+| `Banner`      | 03            | text over a tone, a light photo or a dark one (`onDark`), optionally a link                   |
+| `ShopCards`   | 13            | stores with a line about their hours and a button                                             |
+| `Questions`   | 15            | questions and answers, one open at a time                                                     |
+| `BouquetLife` | 05            | steps with one of five drawings (`fresh`, `water`, `bloom`, `trim`, `dry`), title, text, tone |
+| `Facts`       | 07            | one or two short tables: name, note, value; a table may have an anchor                        |
+| `TextBlock`   | ours          | a heading with plain text next to it                                                          |
 
 Rules of a section:
 
@@ -74,6 +77,7 @@ A block the API cannot fill is not shown, and there is no link to a page that do
 
 - delivery time on a card, old price and discount, the sold-out state with "Notify me";
 - on the home page: the budget choice, delivery "today", "can be picked up today" (the shops show opening hours instead), the photo before dispatch;
+- on the product page: "Notify me", delivery "today", the card and add-ons (02), sizes in centimetres (04), the photo before dispatch (06), the picture and the tone changing with the occasion;
 - the promo picture of the menu, the promo line of the phone header;
 - the links "Today", "Up to 1000 ₴" and "Sale";
 - the information pages of the footer (delivery and payment, returns, contacts).

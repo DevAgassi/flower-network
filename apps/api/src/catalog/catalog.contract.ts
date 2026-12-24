@@ -291,6 +291,38 @@ const taxonSlug = z
   .max(100)
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Lowercase a-z, 0-9 and single hyphens')
   .meta({ example: 'roses' });
+
+/**
+ * Pages of the storefront. A category is `/{locale}/{tree}/{path…}`, so a tree
+ * with one of these names could never be opened. A test of the storefront
+ * compares the list with its routes.
+ */
+const STOREFRONT_PAGES = [
+  'a',
+  'account',
+  'cart',
+  'checkout',
+  'orders',
+  'p',
+  'products',
+  's',
+  'stores',
+];
+const treeSlug = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .regex(
+    new RegExp(
+      `^(?!(?:${STOREFRONT_PAGES.join('|')})$)[a-z0-9]+(-[a-z0-9]+)*$`,
+    ),
+    'Lowercase a-z, 0-9 and single hyphens; not the name of a storefront page',
+  )
+  .meta({
+    example: 'categories',
+    description: `First part of the category address on the storefront. Not a name of its pages: ${STOREFRONT_PAGES.join(', ')}`,
+  });
 const position = z.number().int().min(0).max(10_000);
 
 export const taxonomySchema = z
@@ -351,7 +383,7 @@ export const taxonIdSchema = z.uuid();
 export const createTaxonomyRequestSchema = z
   .object({
     name: z.string().trim().min(1).max(100),
-    slug: taxonSlug,
+    slug: treeSlug,
     position: position.default(0),
   })
   .meta({ id: 'CreateTaxonomyRequest' });
@@ -359,7 +391,7 @@ export const createTaxonomyRequestSchema = z
 export const updateTaxonomyRequestSchema = z
   .object({
     name: z.string().trim().min(1).max(100),
-    slug: taxonSlug,
+    slug: treeSlug,
     position,
     translations: nameTranslationsPatch,
   })

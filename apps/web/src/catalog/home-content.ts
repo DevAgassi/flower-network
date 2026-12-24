@@ -32,7 +32,7 @@ export function taxonCards(
     .slice(0, limit)
     .map((taxon) => ({
       label: taxon.name,
-      path: `/${locale}/c/${categorySplat(slug, taxon.path)}`,
+      path: `/${locale}/${categorySplat(slug, taxon.path)}`,
       text: taxon.description,
       photo: taxon.photo,
     }));

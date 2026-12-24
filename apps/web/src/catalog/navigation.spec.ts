@@ -1,6 +1,14 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Taxonomy } from './catalog.functions';
-import { menuGroups, tabOf, topLinks } from './navigation';
+import {
+  PAGE_TABS,
+  isListing,
+  menuGroups,
+  tabOf,
+  topLinks,
+} from './navigation';
 
 const taxon = (id: string, path: string, parentId: string | null = null) => ({
   id,
@@ -68,7 +76,7 @@ describe('tabOf', () => {
     ['/uk', 'home'],
     ['/uk/', 'home'],
     ['/uk/products', 'catalog'],
-    ['/uk/c/categories/flowers', 'catalog'],
+    ['/uk/categories/flowers', 'catalog'],
     ['/uk/p/romance', 'catalog'],
     ['/uk/stores', 'stores'],
     ['/uk/cart', 'cart'],
@@ -77,5 +85,47 @@ describe('tabOf', () => {
     ['/uk/orders/abc', undefined],
   ])('%s → %s', (path, tab) => {
     expect(tabOf(path)).toBe(tab);
+  });
+});
+
+describe('isListing', () => {
+  it.each([
+    ['/uk', false],
+    ['/uk/products', true],
+    ['/uk/categories/flowers', true],
+    ['/uk/p/romance', false],
+    ['/uk/cart', false],
+  ])('%s → %s', (path, listing) => {
+    expect(isListing(path)).toBe(listing);
+  });
+});
+
+// A category lives at `/{locale}/{tree}/…`, next to the pages: a tree named
+// like a page could never be opened.
+describe('names of the pages', () => {
+  const routes = resolve(import.meta.dirname, '../routes/$locale');
+  const pages = readdirSync(routes)
+    .map((name) => name.replace(/\.tsx$/, ''))
+    .filter((name) => !['$', 'index', 'route'].includes(name))
+    .sort();
+
+  it('are all known to the navigation', () => {
+    expect([...PAGE_TABS.keys()].sort()).toEqual(pages);
+  });
+
+  it('are refused by the API as the slug of a tree', () => {
+    const { components } = JSON.parse(
+      readFileSync(
+        resolve(import.meta.dirname, '../../../api/openapi.json'),
+        'utf8',
+      ),
+    );
+    for (const request of ['CreateTaxonomyRequest', 'UpdateTaxonomyRequest']) {
+      const slug = new RegExp(
+        components.schemas[request].properties.slug.pattern,
+      );
+      expect(slug.test('categories')).toBe(true);
+      expect(pages.filter((page) => slug.test(page))).toEqual([]);
+    }
   });
 });
