@@ -63,7 +63,9 @@ export const getOptionTypes = createServerFn({ method: 'GET' })
   });
 
 const filtersInput = localeInput.extend({
+  /** The category of the page; `categories` are the ticks of the panel. */
   taxonId: z.uuid().optional(),
+  categories: z.string().max(800).optional(),
   options: z.string().max(800).optional(),
   q: z.string().max(100).optional(),
   store: z.uuid().optional(),
@@ -83,6 +85,7 @@ async function filterQuery(data: z.output<typeof filtersInput>) {
   return {
     locale: data.locale,
     taxonId: data.taxonId,
+    taxonIds: data.categories,
     optionValueIds: data.options,
     q: data.q,
     locationId: data.store,

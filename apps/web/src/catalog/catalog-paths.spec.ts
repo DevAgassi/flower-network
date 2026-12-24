@@ -5,11 +5,13 @@ import {
   activeStoreId,
   categorySplat,
   childTaxons,
+  filterTrees,
   findCategory,
   isListingView,
-  normalizeOptions,
+  normalizeIds,
   parseListingSearch,
   pickVariant,
+  shownCategories,
   taxonTrail,
   validateListingSearch,
 } from './catalog-paths';
@@ -50,9 +52,15 @@ const taxonomy: Taxonomy = {
 describe('parseListingSearch', () => {
   it('keeps valid params', () => {
     expect(
-      parseListingSearch({ q: ' rose ', options: `${B},${A}`, cursor: A }),
+      parseListingSearch({
+        q: ' rose ',
+        categories: `${B.toUpperCase()},nope,${A}`,
+        options: `${B},${A}`,
+        cursor: A,
+      }),
     ).toEqual({
       q: 'rose',
+      categories: `${A},${B}`,
       options: `${A},${B}`,
       cursor: A,
     });
@@ -115,6 +123,7 @@ describe('validateListingSearch', () => {
   it('covers every bad value when the router lays it over the raw search', () => {
     const raw = {
       q: 'a',
+      categories: 'nope',
       options: 'nope',
       cursor: 'x',
       store: 'nope',
@@ -147,14 +156,40 @@ describe('activeStoreId', () => {
   });
 });
 
-describe('normalizeOptions', () => {
+describe('filterTrees and shownCategories', () => {
+  const occasions: Taxonomy = {
+    id: 'o',
+    slug: 'occasions',
+    name: 'Occasion',
+    taxons: [taxon('love', 'love', 'Love')],
+  };
+  const empty: Taxonomy = { ...occasions, id: 'empty', taxons: [] };
+
+  it('offers every tree but an empty one and the one of the page', () => {
+    const ids = (own?: string) =>
+      filterTrees([taxonomy, occasions, empty], own).map((tree) => tree.id);
+    expect(ids()).toEqual(['t', 'o']);
+    expect(ids('t')).toEqual(['o']);
+  });
+
+  it('drops a category that is gone or of another tree', () => {
+    expect(shownCategories('love,r,gone', [taxonomy, occasions])).toBe(
+      'love,r',
+    );
+    expect(shownCategories('love,r', [occasions])).toBe('love');
+    expect(shownCategories('gone', [occasions])).toBeUndefined();
+    expect(shownCategories(undefined, [occasions])).toBeUndefined();
+  });
+});
+
+describe('normalizeIds', () => {
   it('lowercases, dedupes, sorts and caps the ids', () => {
-    expect(normalizeOptions([B.toUpperCase(), A, B, 'bad'])).toEqual([A, B]);
+    expect(normalizeIds([B.toUpperCase(), A, B, 'bad'])).toEqual([A, B]);
     const many = Array.from(
       { length: 30 },
       (_, i) => `0190a1b2-0000-7000-8000-${String(i).padStart(12, '0')}`,
     );
-    expect(normalizeOptions(many)).toHaveLength(20);
+    expect(normalizeIds(many)).toHaveLength(20);
   });
 });
 

@@ -4,6 +4,7 @@ import type {
   OptionType,
   ProductPage,
   StoreOption,
+  Taxonomy,
   UsableFilters,
 } from '#/catalog/catalog.functions';
 import type { ListingSearch } from '#/catalog/catalog-paths';
@@ -14,6 +15,8 @@ import { ProductGrid } from './product-card';
 
 interface ProductListingProps {
   page: ProductPage;
+  /** Category trees to filter by (`filterTrees`). */
+  trees: Taxonomy[];
   optionTypes: OptionType[];
   stores: StoreOption[];
   /** Values worth offering; null when unknown. */
@@ -27,18 +30,20 @@ interface ProductListingProps {
  */
 export function ProductListing({
   page,
+  trees,
   optionTypes,
   stores,
   usable,
   search,
 }: ProductListingProps) {
   const t = useTranslations('listing');
-  const state = useListingFilters(search, stores);
+  const state = useListingFilters(search, { stores, trees });
 
   return (
     <div className="grid items-start gap-5 md:grid-cols-[15.5rem_minmax(0,1fr)] md:gap-8">
       <ListingFilters
         state={state}
+        trees={trees}
         optionTypes={optionTypes}
         stores={stores}
         usable={usable}

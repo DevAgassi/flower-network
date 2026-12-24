@@ -381,6 +381,90 @@ describe('Storefront catalog (e2e)', () => {
       await get(`/storefront/products?taxonId=${randomUUID()}`).expect(400);
     });
 
+    it('matches taxons: OR inside a taxonomy, AND across taxonomies', async () => {
+      const flowers = await newTree();
+      const { body: sibling } = await admin
+        .post(`/taxonomies/${flowers.id}/taxons`, {
+          name: 'Bouquets',
+          slug: unique(),
+        })
+        .expect(201);
+      const bouquets = sibling.id as string;
+      const { parent: birthday, child: anniversary } = await newTree();
+      const products = await Promise.all(
+        [
+          [flowers.child, anniversary],
+          [flowers.child],
+          [bouquets, birthday],
+          [birthday],
+        ].map(async (taxonIds) => {
+          const product = await newProduct({ price: '100' });
+          await link(product.id, taxonIds);
+          return product.slug;
+        }),
+      );
+      const [roseBirthday, rose, bouquetBirthday, giftBirthday] = products;
+      const found = (...taxonIds: string[]) =>
+        slugsIn(`taxonIds=${taxonIds.join(',')}`);
+
+      expect(await found(birthday)).toEqual(
+        [roseBirthday, bouquetBirthday, giftBirthday].sort(),
+      );
+      // A parent holds what is below it.
+      expect(await found(flowers.parent, birthday)).toEqual([roseBirthday]);
+      expect(await found(flowers.parent, bouquets, birthday)).toEqual(
+        [roseBirthday, bouquetBirthday].sort(),
+      );
+      expect(await found(bouquets, anniversary)).toEqual([]);
+      // The category of the page is a filter of its own.
+      expect(
+        await slugsIn(
+          `taxonId=${flowers.parent}&taxonIds=${bouquets.toUpperCase()}`,
+        ),
+      ).toEqual([]);
+      expect(
+        await slugsIn(`taxonId=${birthday}&taxonIds=${flowers.child}`),
+      ).toEqual([roseBirthday]);
+
+      const usable = async (query: string) => {
+        const { body } = await get(`/storefront/filters?${query}`).expect(200);
+        return {
+          trees: [...body.taxonomyIds].sort(),
+          taxons: [...body.taxonIds].sort(),
+        };
+      };
+      expect(await usable(`taxonId=${flowers.child}`)).toMatchObject({
+        taxons: [flowers.parent, flowers.child, birthday, anniversary].sort(),
+      });
+      // Of the other tree what goes with bouquets, of their own every one.
+      const withBouquets = await usable(
+        `taxonId=${birthday}&taxonIds=${bouquets}`,
+      );
+      expect(withBouquets.taxons).toEqual(
+        [flowers.parent, flowers.child, bouquets, birthday].sort(),
+      );
+      expect(withBouquets.trees).toHaveLength(2);
+
+      // Unknown and deleted ids are ignored next to a known one; alone they
+      // find nothing.
+      expect(await found(randomUUID(), flowers.child)).toEqual(
+        [rose, roseBirthday].sort(),
+      );
+      await admin.delete(`/taxons/${anniversary}`).expect(204);
+      expect(await found(anniversary)).toEqual([]);
+      const { body: lost } = await get(
+        `/storefront/filters?taxonId=${flowers.child}&taxonIds=${randomUUID()}`,
+      ).expect(200);
+      expect(lost).toMatchObject({
+        taxonIds: expect.arrayContaining([flowers.child]) as string[],
+        optionValueIds: [],
+        locationIds: [],
+        priceMin: null,
+        priceMax: null,
+      });
+      await get('/storefront/products?taxonIds=nope').expect(400);
+    });
+
     it('matches option values on one variant: OR inside a type, AND across types', async () => {
       const tree = await newTree();
       const color = await newOptionType(['Red', 'White']);

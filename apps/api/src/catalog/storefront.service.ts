@@ -49,7 +49,11 @@ import {
   variantComponents,
   variantOptionValues,
 } from './catalog.schema.js';
-import { inTaxonSubtree, sellableVariants } from './catalog.service.js';
+import {
+  inTaxonSubtree,
+  sellableVariants,
+  underTaxons,
+} from './catalog.service.js';
 import {
   MEDIA_TRANSLATIONS,
   OPTION_TYPE_TRANSLATIONS,
@@ -69,11 +73,7 @@ import {
   type TaxonPhotoView,
 } from './taxon-photo.service.js';
 import { depthFirst } from './taxonomy.service.js';
-import {
-  type TypedOptionValue,
-  type UsableFilters,
-  usableFilters,
-} from './usable-filters.js';
+import { type FilterValue, usableFilters } from './usable-filters.js';
 
 export interface StorefrontImage {
   url: string;
@@ -173,7 +173,10 @@ export interface StorefrontProductsQuery {
   locale?: string;
   limit: number;
   cursor?: string;
+  /** The category of the page: always applies, next to `taxonIds`. */
   taxonId?: string;
+  /** OR inside a taxonomy, AND across taxonomies. */
+  taxonIds?: string[];
   optionValueIds?: string[];
   q?: string;
   /** Both ends included, minor units. */
@@ -181,6 +184,17 @@ export interface StorefrontProductsQuery {
   priceTo?: bigint;
   /** By price means by the lowest price; `cursor` must be of the same order. */
   sort?: ProductSort;
+}
+
+/** What is worth offering next to the filters of a query (`usableFilters`). */
+export interface StorefrontFilters {
+  optionTypeIds: string[];
+  optionValueIds: string[];
+  taxonomyIds: string[];
+  taxonIds: string[];
+  locationIds: string[];
+  priceMin: bigint | null;
+  priceMax: bigint | null;
 }
 
 export interface SitemapEntry {
@@ -269,6 +283,13 @@ export class StorefrontCatalogService {
     if (query.optionValueIds?.length && !groups.length) {
       return { items: [], nextCursor: null };
     }
+    const trees = new Map<string, string[]>();
+    for (const { taxonomyId, path } of await this.liveTaxons(query.taxonIds)) {
+      trees.set(taxonomyId, [...(trees.get(taxonomyId) ?? []), path]);
+    }
+    if (query.taxonIds?.length && !trees.size) {
+      return { items: [], nextCursor: null };
+    }
     const inTaxon = query.taxonId
       ? await inTaxonSubtree(this.db, query.taxonId)
       : undefined;
@@ -296,6 +317,9 @@ export class StorefrontCatalogService {
           }),
           cursor ? after(cursor, query.sort, lowestPrice) : undefined,
           inTaxon,
+          ...[...trees].map(([taxonomyId, paths]) =>
+            underTaxons(this.db, taxonomyId, paths),
+          ),
           query.q ? ilike(name, likePattern(query.q)) : undefined,
         ),
       )
@@ -337,27 +361,29 @@ export class StorefrontCatalogService {
   }
 
   /**
-   * Which option values and stores still find a product of `listProducts`
-   * for the same query. `available` holds the variants every active store can
-   * sell, the chosen one included. Reads the variants of all matching
-   * products at once: a few thousand rows at most in a flower catalog.
+   * Which option values, taxons and stores still find a product of
+   * `listProducts` for the same query. `available` holds the variants every
+   * active store can sell, the chosen one included. Reads the variants of all
+   * matching products at once: a few thousand rows at most in a flower catalog.
    */
   async usableFilters(
     query: Omit<StorefrontProductsQuery, 'limit' | 'cursor' | 'sort'> & {
       locationId?: string;
     },
     available: ReadonlyMap<string, readonly string[]>,
-  ): Promise<UsableFilters> {
+  ): Promise<StorefrontFilters> {
     const locale = this.contentLocales.resolve(query.locale);
-    const chosen = query.optionValueIds?.length
+    const options = query.optionValueIds?.length
       ? await this.liveOptionValues(query.optionValueIds)
       : [];
+    const chosenTaxons = await this.liveTaxons(query.taxonIds);
     const inTaxon = query.taxonId
       ? await inTaxonSubtree(this.db, query.taxonId)
       : undefined;
     const rows = await this.db
       .select({
         variantId: productVariants.id,
+        productId: productVariants.productId,
         price: prices.amount,
         valueId: optionValues.id,
         optionTypeId: optionTypes.id,
@@ -404,36 +430,60 @@ export class StorefrontCatalogService {
             : undefined,
         ),
       );
+    const taxonsOf = await this.taxonsWithAncestors([
+      ...new Set(rows.map((row) => row.productId)),
+    ]);
     const candidates = new Map<
       string,
-      { id: string; price: bigint; values: TypedOptionValue[] }
+      { id: string; price: bigint; values: FilterValue[] }
     >();
-    for (const { variantId, price, valueId, optionTypeId } of rows) {
-      const candidate = candidates.get(variantId) ?? {
-        id: variantId,
-        price,
-        values: [],
+    for (const row of rows) {
+      const candidate = candidates.get(row.variantId) ?? {
+        id: row.variantId,
+        price: row.price,
+        values: [...(taxonsOf.get(row.productId) ?? [])],
       };
-      if (valueId && optionTypeId) {
-        candidate.values.push({ id: valueId, optionTypeId });
+      if (row.valueId && row.optionTypeId) {
+        candidate.values.push({ id: row.valueId, groupId: row.optionTypeId });
       }
-      candidates.set(variantId, candidate);
+      candidates.set(row.variantId, candidate);
     }
-    const usable = usableFilters(
+    const { groupIds, valueIds, ...rest } = usableFilters(
       [...candidates.values()],
       {
-        options: chosen,
+        values: [
+          ...options.map((v) => ({ id: v.id, groupId: v.optionTypeId })),
+          ...chosenTaxons.map((t) => ({ id: t.id, groupId: t.taxonomyId })),
+        ],
         locationId: query.locationId,
         priceFrom: query.priceFrom,
         priceTo: query.priceTo,
       },
       available,
     );
-    // Only unknown ids: the list is empty for every store and price until
-    // they are gone.
-    return query.optionValueIds?.length && !chosen.length
-      ? { ...usable, locationIds: [], priceMin: null, priceMax: null }
-      : usable;
+    const inTrees = [...taxonsOf.values()].flat();
+    const trees = new Set(inTrees.map((taxon) => taxon.groupId));
+    const taxonSet = new Set(inTrees.map((taxon) => taxon.id));
+    const usable: StorefrontFilters = {
+      optionTypeIds: groupIds.filter((id) => !trees.has(id)),
+      optionValueIds: valueIds.filter((id) => !taxonSet.has(id)),
+      taxonomyIds: groupIds.filter((id) => trees.has(id)),
+      taxonIds: valueIds.filter((id) => taxonSet.has(id)),
+      ...rest,
+    };
+    // Only unknown ids of a kind: the list is empty until one of them is
+    // replaced by a known value of the same kind.
+    const noOptions = !!query.optionValueIds?.length && !options.length;
+    const noTaxons = !!query.taxonIds?.length && !chosenTaxons.length;
+    if (!noOptions && !noTaxons) return usable;
+    return {
+      ...usable,
+      optionValueIds: noTaxons ? [] : usable.optionValueIds,
+      taxonIds: noOptions ? [] : usable.taxonIds,
+      locationIds: [],
+      priceMin: null,
+      priceMax: null,
+    };
   }
 
   /** One visible product by slug; `404` for an unknown, draft, deleted or unpriced one. */
@@ -829,7 +879,7 @@ export class StorefrontCatalogService {
    */
   private async liveOptionValues(
     ids: readonly string[],
-  ): Promise<TypedOptionValue[]> {
+  ): Promise<{ id: string; optionTypeId: string }[]> {
     const rows = await this.db
       .select({ id: optionValues.id, optionTypeId: optionValues.optionTypeId })
       .from(optionValues)
@@ -843,6 +893,59 @@ export class StorefrontCatalogService {
       );
     const order = new Map(ids.map((id, i) => [id, i]));
     return rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+  }
+
+  /** The filter's taxons; unknown and deleted ids are dropped, as above. */
+  private async liveTaxons(
+    ids: readonly string[] = [],
+  ): Promise<{ id: string; taxonomyId: string; path: string }[]> {
+    if (!ids.length) return [];
+    return this.db
+      .select({
+        id: taxons.id,
+        taxonomyId: taxons.taxonomyId,
+        path: taxons.path,
+      })
+      .from(taxons)
+      .where(and(inArray(taxons.id, [...ids]), isNull(taxons.deletedAt)));
+  }
+
+  /**
+   * The live taxons of each product with everything above them, grouped by
+   * taxonomy: a product is found in all of these. Products in none are absent.
+   */
+  private async taxonsWithAncestors(
+    productIds: readonly string[],
+  ): Promise<Map<string, FilterValue[]>> {
+    const result = new Map<string, FilterValue[]>();
+    if (!productIds.length) return result;
+    const linked = alias(taxons, 'linked_taxons');
+    const rows = await this.db
+      .selectDistinct({
+        productId: productTaxons.productId,
+        id: taxons.id,
+        groupId: taxons.taxonomyId,
+      })
+      .from(productTaxons)
+      .innerJoin(linked, eq(linked.id, productTaxons.taxonId))
+      .innerJoin(
+        taxons,
+        and(
+          eq(taxons.taxonomyId, linked.taxonomyId),
+          sql`${linked.path} <@ ${taxons.path}`,
+        ),
+      )
+      .where(
+        and(
+          inArray(productTaxons.productId, [...productIds]),
+          isNull(linked.deletedAt),
+          isNull(taxons.deletedAt),
+        ),
+      );
+    for (const { productId, ...value } of rows) {
+      result.set(productId, [...(result.get(productId) ?? []), value]);
+    }
+    return result;
   }
 
   /**

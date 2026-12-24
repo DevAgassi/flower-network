@@ -10,8 +10,10 @@ import {
   activeStoreId,
   categorySplat,
   childTaxons,
+  filterTrees,
   findCategory,
   isListingView,
+  shownCategories,
   taxonTrail,
   validateListingSearch,
 } from '#/catalog/catalog-paths';
@@ -41,14 +43,17 @@ export const Route = createFileRoute('/$locale/$')({
       layout && findCategory(layout.taxonomies, params._splat ?? '');
     if (!category) throw notFound();
     const stores = await getActiveStores({ data: { locale: params.locale } });
-    // A store that is gone (an old link) shows the unfiltered page.
-    const { store: chosen, cursor, ...rest } = deps;
-    const store = activeStoreId(chosen, stores);
+    // A store or a category that is gone (an old link) does not filter.
+    const { store: chosen, categories: ticked, cursor, ...rest } = deps;
     const filters = {
       locale: params.locale,
       taxonId: category.taxon.id,
       ...rest,
-      store,
+      categories: shownCategories(
+        ticked,
+        filterTrees(layout.taxonomies, category.taxonomy.id),
+      ),
+      store: activeStoreId(chosen, stores),
     };
     const [page, optionTypes, usable] = await Promise.all([
       listProducts({ data: { ...filters, limit: PAGE_SIZE, cursor } }),
@@ -76,7 +81,7 @@ function Category() {
   const { taxonomy, taxon, page, optionTypes, stores, usable } =
     Route.useLoaderData();
   const search = Route.useSearch();
-  const { locale } = localeRoute.useLoaderData();
+  const { locale, taxonomies } = localeRoute.useLoaderData();
   const trail = taxonTrail(taxonomy, taxon.path);
   const children = childTaxons(taxonomy, taxon.id);
 
@@ -125,6 +130,7 @@ function Category() {
       )}
       <ProductListing
         page={page}
+        trees={filterTrees(taxonomies, taxonomy.id)}
         optionTypes={optionTypes}
         stores={stores}
         usable={usable}

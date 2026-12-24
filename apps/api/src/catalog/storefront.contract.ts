@@ -7,22 +7,29 @@ import { PRODUCT_CURSOR } from './product-cursor.js';
 
 /** Most option values one product filter may name. */
 export const MAX_FILTER_OPTION_VALUES = 20;
+/** Most taxons one product filter may name, besides the one of the page. */
+export const MAX_FILTER_TAXONS = 20;
 /** Largest page of `GET /storefront/sitemap`. */
 export const MAX_SITEMAP_PAGE = 1000;
+
+/** Comma-separated ids, 1 to `max`. */
+const idList = (max: number) =>
+  z
+    .string()
+    // Ids are stored lowercase; compare and dedupe them that way.
+    .transform((s) => [
+      ...new Set(s.split(',').map((id) => id.trim().toLowerCase())),
+    ])
+    .pipe(z.array(z.uuid()).min(1).max(max))
+    .optional();
 
 const productFilters = {
   ...localeQuery,
   taxonId: z.uuid().optional().meta({
     description: 'Only products in this taxon or any of its descendants',
   }),
-  optionValueIds: z
-    .string()
-    // Ids are stored lowercase; compare and dedupe them that way.
-    .transform((s) => [
-      ...new Set(s.split(',').map((id) => id.trim().toLowerCase())),
-    ])
-    .pipe(z.array(z.uuid()).min(1).max(MAX_FILTER_OPTION_VALUES))
-    .optional(),
+  taxonIds: idList(MAX_FILTER_TAXONS),
+  optionValueIds: idList(MAX_FILTER_OPTION_VALUES),
   q: z.string().trim().min(2).max(100).optional().meta({
     description: 'Search in product names in the requested locale',
   }),
@@ -72,15 +79,23 @@ export const storefrontFiltersSchema = z
   .object({
     optionTypeIds: z.array(z.uuid()).meta({
       description:
-        'Option types the products of the taxon and the search have at all; the chosen options and store do not narrow them',
+        'Option types the products of `taxonId` and the search have at all; the other filters do not narrow them',
     }),
     optionValueIds: z.array(z.uuid()).meta({
       description:
-        'Option values that find a product together with the store, the price and the chosen values of the other option types',
+        'Option values that find a product together with the store, the price, the chosen taxons and the chosen values of the other option types',
+    }),
+    taxonomyIds: z.array(z.uuid()).meta({
+      description:
+        'Taxonomies the products of `taxonId` and the search belong to at all, like `optionTypeIds`',
+    }),
+    taxonIds: z.array(z.uuid()).meta({
+      description:
+        'Taxons that find a product, in them or below, together with the store, the price, the chosen option values and the chosen taxons of the other taxonomies',
     }),
     locationIds: z.array(z.uuid()).meta({
       description:
-        'Active stores with a product for the chosen option values and price; the chosen store does not narrow them',
+        'Active stores with a product for the chosen option values, taxons and price; the chosen store does not narrow them',
     }),
     priceMin: moneyAmount.nullable().meta({
       description:

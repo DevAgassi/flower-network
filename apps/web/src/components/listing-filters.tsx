@@ -3,21 +3,38 @@ import { useTranslations } from 'use-intl';
 import type {
   OptionType,
   StoreOption,
+  Taxonomy,
   UsableFilters,
 } from '#/catalog/catalog.functions';
-import { MAX_FILTER_OPTIONS } from '#/catalog/catalog-paths';
+import { MAX_FILTER_IDS } from '#/catalog/catalog-paths';
 import {
   NO_FILTERS,
   priceDigits,
-  toggleOption,
+  toggleCategory,
+  toggleId,
 } from '#/catalog/listing-filters';
 import type { useListingFilters } from '#/catalog/use-listing-filters';
 import { buttonClass } from './button-class';
 import { ChevronIcon, SearchIcon } from './icons';
 
-/** Keys of the groups of our own; the others are ids of option types. */
+/** Keys of the groups of our own; the others are ids of trees and option types. */
 const STORE_GROUP = 'store';
 const PRICE_GROUP = 'price';
+
+/** A group of checkboxes: a category tree (STF-11) or an option type. */
+interface TickGroup {
+  id: string;
+  name: string;
+  /** The filter it belongs to, also the name of its checkboxes. */
+  field: 'categories' | 'options';
+  /** `depth` is 1 for all but a subcategory. */
+  values: { id: string; name: string; depth: number }[];
+  chosen: number;
+  toggle: (id: string, chosen: boolean) => void;
+}
+
+/** Indent of a subcategory by its depth; deeper ones stay at the last step. */
+const INDENTS = ['', 'pl-7', 'pl-14'];
 
 /**
  * The side panel of a listing (STF-09). Nothing to confirm: a choice applies
@@ -26,11 +43,13 @@ const PRICE_GROUP = 'price';
  */
 export function ListingFilters({
   state,
+  trees,
   optionTypes,
   stores,
   usable,
 }: {
   state: ReturnType<typeof useListingFilters>;
+  trees: Taxonomy[];
   optionTypes: OptionType[];
   stores: StoreOption[];
   /** Null when unknown: every value is offered. */
@@ -45,21 +64,52 @@ export function ListingFilters({
   const openedBefore = useRef(false);
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
 
-  const groups = optionTypes
-    .filter((group) => group.values.length)
-    .map((group) => ({
-      ...group,
-      chosen: group.values.filter((v) => filters.options.includes(v.id)).length,
+  const chosenIn = (field: TickGroup['field'], values: { id: string }[]) =>
+    values.filter((value) => filters[field].includes(value.id)).length;
+  // A group no product here has is left out; a chosen value keeps it.
+  const treeGroups = trees
+    .map((tree): TickGroup => ({
+      id: tree.id,
+      name: tree.name,
+      field: 'categories',
+      values: tree.taxons,
+      chosen: chosenIn('categories', tree.taxons),
+      toggle: (id, chosen) =>
+        choose({
+          categories: toggleCategory(filters.categories, tree, id, chosen),
+        }),
     }))
-    // A group no product here has is left out; a chosen value keeps it.
+    .filter(
+      (group) =>
+        group.chosen > 0 || usable?.taxonomyIds.includes(group.id) !== false,
+    );
+  const optionGroups = optionTypes
+    .filter((type) => type.values.length)
+    .map((type): TickGroup => ({
+      id: type.id,
+      name: type.name,
+      field: 'options',
+      values: type.values.map((value) => ({ ...value, depth: 1 })),
+      chosen: chosenIn('options', type.values),
+      toggle: (id, chosen) =>
+        choose({ options: toggleId(filters.options, id, chosen) }),
+    }))
     .filter(
       (group) =>
         group.chosen > 0 || usable?.optionTypeIds.includes(group.id) !== false,
     );
-  const full = filters.options.length >= MAX_FILTER_OPTIONS;
+  const groups = [...treeGroups, ...optionGroups];
+  const usableIds = {
+    categories: usable && new Set(usable.taxonIds),
+    options: usable && new Set(usable.optionValueIds),
+  };
+  const full = {
+    categories: filters.categories.length >= MAX_FILTER_IDS,
+    options: filters.options.length >= MAX_FILTER_IDS,
+  };
   const priced = Boolean(filters.from || filters.to);
-  const chosenCount =
-    filters.options.length + (filters.store ? 1 : 0) + (priced ? 1 : 0);
+  const ticked = filters.categories.length + filters.options.length;
+  const chosenCount = ticked + (filters.store ? 1 : 0) + (priced ? 1 : 0);
   const rangeId = `${formId}-range`;
   const range =
     usable?.priceMinText && usable.priceMaxText
@@ -71,23 +121,30 @@ export function ListingFilters({
     if (!form.current) return;
     const data = new FormData(form.current);
     const q = String(data.get('q') ?? '');
-    const options = data.getAll('option').map(String);
+    const categories = data.getAll('categories').map(String);
+    const options = data.getAll('options').map(String);
     const store = String(data.get('store') ?? '') || undefined;
     const from = priceDigits(String(data.get('from') ?? ''));
     const to = priceDigits(String(data.get('to') ?? ''));
     const shown = new Set(groups.flatMap((g) => g.values.map((v) => v.id)));
-    const known = filters.options.filter((id) => shown.has(id));
+    const touched = (now: string[], chosen: string[]) => {
+      const known = chosen.filter((id) => shown.has(id));
+      return (
+        now.length !== known.length || now.some((id) => !known.includes(id))
+      );
+    };
     if (
       q !== filters.q ||
       store !== filters.store ||
       from !== filters.from ||
       to !== filters.to ||
-      options.length !== known.length ||
-      options.some((id) => !known.includes(id))
+      touched(categories, filters.categories) ||
+      touched(options, filters.options)
     ) {
       // The store only when it was touched: it is remembered as a choice.
       choose({
         q,
+        categories,
         options,
         from,
         to,
@@ -125,6 +182,37 @@ export function ListingFilters({
       }),
   });
 
+  const tickGroup = ({
+    id,
+    name,
+    field,
+    values,
+    chosen,
+    toggle,
+  }: TickGroup) => (
+    <FilterGroup key={id} title={name} chosen={chosen} {...foldProps(id)}>
+      {values.map((value) => {
+        const checked = filters[field].includes(value.id);
+        const empty = usableIds[field]?.has(value.id) === false;
+        const indent = INDENTS[Math.min(value.depth, INDENTS.length) - 1];
+        return (
+          <label key={value.id} className={`${rowClass} ${indent}`}>
+            <input
+              type="checkbox"
+              name={field}
+              value={value.id}
+              checked={checked}
+              disabled={(full[field] || empty) && !checked}
+              onChange={(event) => toggle(value.id, event.target.checked)}
+              className="check-box"
+            />
+            <span className="min-w-0 break-words">{value.name}</span>
+          </label>
+        );
+      })}
+    </FilterGroup>
+  );
+
   return (
     <div className="min-w-0">
       <button
@@ -155,7 +243,7 @@ export function ListingFilters({
         <button type="submit" hidden tabIndex={-1} />
         <div className="flex min-h-7 items-center justify-between gap-3">
           <h2 className="text-[17px] font-semibold">{t('filters')}</h2>
-          {(filters.q || filters.options.length > 0 || priced) && (
+          {(filters.q || ticked > 0 || priced) && (
             <button
               type="button"
               onClick={() => {
@@ -185,6 +273,7 @@ export function ListingFilters({
             className="h-11 w-full min-w-0 rounded-control border bg-white pr-3 pl-11 text-base text-ink placeholder:text-stone md:text-[15px]"
           />
         </div>
+        {treeGroups.map(tickGroup)}
         {stores.length > 0 && (
           <FilterGroup
             title={t('store')}
@@ -246,43 +335,11 @@ export function ListingFilters({
             )}
           </FilterGroup>
         )}
-        {groups.map((group) => (
-          <FilterGroup
-            key={group.id}
-            title={group.name}
-            chosen={group.chosen}
-            {...foldProps(group.id)}
-          >
-            {group.values.map((value) => {
-              const checked = filters.options.includes(value.id);
-              const empty = usable?.optionValueIds.includes(value.id) === false;
-              return (
-                <label key={value.id} className={rowClass}>
-                  <input
-                    type="checkbox"
-                    name="option"
-                    value={value.id}
-                    checked={checked}
-                    disabled={(full || empty) && !checked}
-                    onChange={(event) =>
-                      choose({
-                        options: toggleOption(
-                          filters.options,
-                          value.id,
-                          event.target.checked,
-                        ),
-                      })
-                    }
-                    className="check-box"
-                  />
-                  <span className="min-w-0 break-words">{value.name}</span>
-                </label>
-              );
-            })}
-          </FilterGroup>
-        ))}
+        {optionGroups.map(tickGroup)}
         <p role="status" className="mt-3 text-sm text-stone empty:hidden">
-          {full ? t('limit', { max: MAX_FILTER_OPTIONS }) : null}
+          {full.categories || full.options
+            ? t('limit', { max: MAX_FILTER_IDS })
+            : null}
         </p>
       </form>
     </div>

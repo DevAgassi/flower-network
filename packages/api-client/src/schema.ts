@@ -714,7 +714,7 @@ export interface paths {
         };
         /**
          * Filter values that still find a product
-         * @description Public. Takes the filters of `GET /storefront/products` and says which option values and stores are worth offering next to them, and between which prices the products are; every other value would add nothing or give an empty list.
+         * @description Public. Takes the filters of `GET /storefront/products` and says which option values, taxons and stores are worth offering next to them, and between which prices the products are; every other value would add nothing or give an empty list.
          */
         get: operations["Storefront_filters"];
         put?: never;
@@ -3498,11 +3498,15 @@ export interface components {
             alt: string | null;
         };
         StorefrontFilters: {
-            /** @description Option types the products of the taxon and the search have at all; the chosen options and store do not narrow them */
+            /** @description Option types the products of `taxonId` and the search have at all; the other filters do not narrow them */
             optionTypeIds: string[];
-            /** @description Option values that find a product together with the store, the price and the chosen values of the other option types */
+            /** @description Option values that find a product together with the store, the price, the chosen taxons and the chosen values of the other option types */
             optionValueIds: string[];
-            /** @description Active stores with a product for the chosen option values and price; the chosen store does not narrow them */
+            /** @description Taxonomies the products of `taxonId` and the search belong to at all, like `optionTypeIds` */
+            taxonomyIds: string[];
+            /** @description Taxons that find a product, in them or below, together with the store, the price, the chosen option values and the chosen taxons of the other taxonomies */
+            taxonIds: string[];
+            /** @description Active stores with a product for the chosen option values, taxons and price; the chosen store does not narrow them */
             locationIds: string[];
             /** @description Lowest price of a variant for the other filters, minor units; the chosen price does not narrow it. Null when they find nothing */
             priceMin: components["schemas"]["MoneyAmount"] | null;
@@ -9188,6 +9192,8 @@ export interface operations {
                 locale?: string;
                 /** @description Only products in this taxon or any of its descendants; 400 when unknown */
                 taxonId?: string;
+                /** @description Comma-separated taxon uuids, 1–20, on top of `taxonId`: for every taxonomy named, the product is in one of its given taxons or below it (OR inside a taxonomy, AND across taxonomies). Unknown or deleted ids are ignored; when all are, nothing matches */
+                taxonIds?: string;
                 /** @description Comma-separated option value uuids, 1–20: the product has one variant with, for every option type named, one of its given values (OR inside a type, AND across types). Unknown or deleted ids are ignored; when all are, nothing matches */
                 optionValueIds?: string;
                 /** @description Search in product names in the requested locale, 2–100 characters */
@@ -9243,6 +9249,8 @@ export interface operations {
                 locale?: string;
                 /** @description Only products in this taxon or any of its descendants; 400 when unknown */
                 taxonId?: string;
+                /** @description Comma-separated taxon uuids, 1–20, on top of `taxonId`: for every taxonomy named, the product is in one of its given taxons or below it (OR inside a taxonomy, AND across taxonomies). Unknown or deleted ids are ignored; when all are, nothing matches */
+                taxonIds?: string;
                 /** @description Comma-separated option value uuids, 1–20: the product has one variant with, for every option type named, one of its given values (OR inside a type, AND across types). Unknown or deleted ids are ignored; when all are, nothing matches */
                 optionValueIds?: string;
                 /** @description Search in product names in the requested locale, 2–100 characters */

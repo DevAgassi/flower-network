@@ -10,6 +10,11 @@ export type Variant = Product['variants'][number];
 export interface ListingSearch {
   /** Search in product names, 2–100 characters. */
   q?: string;
+  /**
+   * Ids of categories from the filter panel, written like `options`. The
+   * category of the page is in the path, not here (STF-11).
+   */
+  categories?: string;
   /** Option value ids, comma-separated, lowercase, sorted. */
   options?: string;
   /** `nextCursor` of the previous page; it fits `sort` only. */
@@ -30,7 +35,8 @@ export type ListingSort = (typeof LISTING_SORTS)[number];
 /** Digits of a price in the filter. */
 export const MAX_PRICE_DIGITS = 7;
 
-export const MAX_FILTER_OPTIONS = 20;
+/** Ticks of one kind, categories or option values, that the API takes. */
+export const MAX_FILTER_IDS = 20;
 /** Products per listing page. */
 export const PAGE_SIZE = 24;
 
@@ -68,12 +74,12 @@ function fitsSort(cursor: string, sort: ListingSort | undefined): boolean {
     : UUID.test(cursor);
 }
 
-/** Valid, deduplicated, sorted option value ids; at most MAX_FILTER_OPTIONS. */
-export function normalizeOptions(ids: readonly string[]): string[] {
+/** Valid, deduplicated, sorted ids of a filter; at most MAX_FILTER_IDS. */
+export function normalizeIds(ids: readonly string[]): string[] {
   const valid = ids
     .map((id) => id.trim().toLowerCase())
     .filter((id) => UUID.test(id));
-  return [...new Set(valid)].sort().slice(0, MAX_FILTER_OPTIONS);
+  return [...new Set(valid)].sort().slice(0, MAX_FILTER_IDS);
 }
 
 /**
@@ -90,9 +96,10 @@ export function parseListingSearch(
       ? String(raw.q).trim()
       : '';
   if (q.length >= 2 && q.length <= 100) search.q = q;
-  if (typeof raw.options === 'string') {
-    const options = normalizeOptions(raw.options.split(','));
-    if (options.length) search.options = options.join(',');
+  for (const key of ['categories', 'options'] as const) {
+    const value = raw[key];
+    const ids = typeof value === 'string' ? normalizeIds(value.split(',')) : [];
+    if (ids.length) search[key] = ids.join(',');
   }
   const sort = listingSort(raw.sort);
   if (
@@ -111,6 +118,7 @@ export function parseListingSearch(
 
 const NO_SEARCH: { [Key in keyof Required<ListingSearch>]: undefined } = {
   q: undefined,
+  categories: undefined,
   options: undefined,
   cursor: undefined,
   store: undefined,
@@ -140,6 +148,34 @@ export function activeStoreId(
   stores: readonly { id: string }[],
 ): string | undefined {
   return stores.some((s) => s.id === store) ? store : undefined;
+}
+
+/**
+ * The trees the filter panel offers: all but the one of the page, whose
+ * subcategories the page links to anyway (STF-11).
+ */
+export function filterTrees(
+  taxonomies: readonly Taxonomy[],
+  ownId?: string,
+): Taxonomy[] {
+  return taxonomies.filter((tree) => tree.id !== ownId && tree.taxons.length);
+}
+
+/**
+ * The chosen categories the panel can show; undefined for none. Any other id
+ * (deleted, or of the tree of the page) would be a filter nobody sees.
+ */
+export function shownCategories(
+  categories: string | undefined,
+  trees: readonly Taxonomy[],
+): string | undefined {
+  const shown = new Set(trees.flatMap((tree) => tree.taxons.map((t) => t.id)));
+  return (
+    categories
+      ?.split(',')
+      .filter((id) => shown.has(id))
+      .join(',') || undefined
+  );
 }
 
 /** The splat of a category URL: `category/flowers/roses` for taxon path `flowers.roses`. */
