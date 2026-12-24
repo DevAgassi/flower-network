@@ -9,6 +9,8 @@ export function assertCanSeed(input: {
   reset: boolean;
   /** The first of `PAYMENT_PROVIDERS`: the seed pays its online orders there. */
   defaultPaymentProvider?: string;
+  /** A process with scheduled jobs uses the database (`areJobsRunning`). */
+  jobsRunning?: boolean;
 }): void {
   if (input.nodeEnv === 'production') {
     throw new Error('The seed never runs with NODE_ENV=production');
@@ -16,6 +18,11 @@ export function assertCanSeed(input: {
   if (input.defaultPaymentProvider === 'monobank') {
     throw new Error(
       'The seed would open a real monobank invoice for every online order: run it with PAYMENT_PROVIDERS=fake',
+    );
+  }
+  if (input.jobsRunning) {
+    throw new Error(
+      'The API or the worker is running on this database: its scheduled jobs would expire the orders of the past while the seed writes them. Stop it (`pnpm dev`), run the seed, then start it again.',
     );
   }
   if (input.filledTables.length && !input.reset) {

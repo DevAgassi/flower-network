@@ -22,7 +22,10 @@ async function load(): Promise<NetworkSettings> {
     const { data, response } = await requestApi().GET('/settings');
     if (!data) throw new Error(`API responded ${response.status}`);
     if (started === generation) {
-      cached = { value: data, expiresAt: Date.now() + TTL_MS };
+      // Settings nobody has confirmed yet are asked for every time: an old
+      // "not confirmed" would send the owner back into the setup (PLT-18).
+      const ttl = data.configuredAt === null ? 0 : TTL_MS;
+      cached = { value: data, expiresAt: Date.now() + ttl };
     }
     return data;
   } catch (error) {

@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### The seed failed beside a running API
+
+- **When:** 2026-12-24 · PLT-18 (#144), found by following the hint of the setup page
+- **Symptom:** `pnpm db:seed` stopped half-way with `The order is pickup_expired`.
+- **Cause:** the API was running on the same database. In development it runs the scheduled jobs too, and `PickupExpiry` compares the hold of an order with the real clock. The seed plays two weeks of the past, so a pickup order it had just prepared looked long overdue.
+- **Fix:** a process with `OUTBOX_RELAY=on` names its connections, and the seed refuses to start when it sees one ([`guards.ts`](../../../apps/api/src/seed/guards.ts)), before it empties anything. The setup page says to stop the servers first.
+- **Lesson:** try an instruction in the state its reader is in. Someone who reads a hint in the admin has the servers running.
+
 ### The rehearsal failed on GitHub and passed at home
 
 - **When:** 2026-12-24 · PLT-10 (#81), first runs of `images.yml`

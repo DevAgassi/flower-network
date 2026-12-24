@@ -45,6 +45,7 @@ sequenceDiagram
 
 ## Guides
 
+- [Set up the shop for the first time](../platform/guides/owner-first-setup.md): owner.
 - [Sign in and out](guides/sign-in.md): all staff roles.
 - [Read the documentation](guides/docs.md): all staff roles.
 - [Correct a document](guides/edit-docs.md): owner and admin.

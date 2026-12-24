@@ -32,22 +32,34 @@ export function fieldsOf(settings: NetworkSettings): SettingsFields {
   };
 }
 
+/** Every field, changed or not: the first-run setup confirms them all. */
+export function toBody(fields: SettingsFields): Required<SettingsChanges> {
+  return {
+    currency: fields.currency,
+    country: fields.country,
+    timeZone: fields.timeZone,
+    defaultLocale: fields.defaultLocale === '' ? null : fields.defaultLocale,
+    cashRoundingStep:
+      fields.cashRoundingStep === '' ? null : Number(fields.cashRoundingStep),
+  };
+}
+
 /** What differs from the saved settings; empty when there is nothing to save. */
 export function toChanges(
   fields: SettingsFields,
   settings: NetworkSettings,
 ): SettingsChanges {
   const saved = fieldsOf(settings);
+  const body = toBody(fields);
   return {
-    ...(fields.currency !== saved.currency && { currency: fields.currency }),
-    ...(fields.country !== saved.country && { country: fields.country }),
-    ...(fields.timeZone !== saved.timeZone && { timeZone: fields.timeZone }),
+    ...(fields.currency !== saved.currency && { currency: body.currency }),
+    ...(fields.country !== saved.country && { country: body.country }),
+    ...(fields.timeZone !== saved.timeZone && { timeZone: body.timeZone }),
     ...(fields.defaultLocale !== saved.defaultLocale && {
-      defaultLocale: fields.defaultLocale === '' ? null : fields.defaultLocale,
+      defaultLocale: body.defaultLocale,
     }),
     ...(fields.cashRoundingStep !== saved.cashRoundingStep && {
-      cashRoundingStep:
-        fields.cashRoundingStep === '' ? null : Number(fields.cashRoundingStep),
+      cashRoundingStep: body.cashRoundingStep,
     }),
   };
 }

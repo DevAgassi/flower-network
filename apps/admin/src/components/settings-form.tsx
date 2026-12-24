@@ -11,7 +11,12 @@ import {
   languageOptions,
   timeZoneOptions,
 } from '#/settings/options';
-import { type SettingsChanges, fieldsOf, toChanges } from '#/settings/payload';
+import {
+  type SettingsChanges,
+  fieldsOf,
+  toBody,
+  toChanges,
+} from '#/settings/payload';
 import type { SettingsFields } from '#/settings/payload';
 import type { ApiError } from '#/server/failure';
 import type { NetworkSettings } from '#/server/settings.functions';
@@ -24,6 +29,11 @@ interface SettingsFormProps {
   currencyLocked: boolean;
   error: ApiError | null;
   pending: boolean;
+  /**
+   * Text of the button in the first-run setup. With it the form can be sent
+   * untouched, and it sends every field: the owner confirms what is shown.
+   */
+  confirmLabel?: string;
   onSubmit: (changes: SettingsChanges) => void;
 }
 
@@ -34,6 +44,7 @@ export function SettingsForm({
   currencyLocked,
   error,
   pending,
+  confirmLabel,
   onSubmit,
 }: SettingsFormProps) {
   const t = useTranslations('settings');
@@ -67,7 +78,7 @@ export function SettingsForm({
     [fields.currency, formatMoney, t],
   );
 
-  const changes = toChanges(fields, settings);
+  const changes = confirmLabel ? toBody(fields) : toChanges(fields, settings);
   const pristine = Object.keys(changes).length === 0;
   const set = (key: keyof SettingsFields) => (value: string) =>
     setFields((current) => ({ ...current, [key]: value }));
@@ -134,7 +145,7 @@ export function SettingsForm({
       />
       <div>
         <Button type="submit" disabled={pending || pristine}>
-          {common('save')}
+          {confirmLabel ?? common('save')}
         </Button>
       </div>
     </form>

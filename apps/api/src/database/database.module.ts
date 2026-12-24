@@ -24,8 +24,24 @@ export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 const logger = new Logger('Database');
 
-export function createPool(connectionString: string, max: number): pg.Pool {
-  const pool = new pg.Pool({ connectionString, max });
+/**
+ * `application_name` of a process that runs the relay and the scheduled jobs
+ * (`OUTBOX_RELAY=on`): the worker, and the API in development. The seed looks
+ * for it in `pg_stat_activity`, because these jobs would change its orders.
+ * The relay polls every second, so such a process always has a connection.
+ */
+export const JOBS_CONNECTION_NAME = 'flower-jobs';
+
+export function createPool(
+  connectionString: string,
+  max: number,
+  applicationName?: string,
+): pg.Pool {
+  const pool = new pg.Pool({
+    connectionString,
+    max,
+    application_name: applicationName,
+  });
   // Idle clients receive an error when PostgreSQL restarts or drops the
   // connection. Without a listener pg re-emits it as an unhandled 'error'
   // event and the whole process crashes; the pool replaces the client itself.
@@ -51,6 +67,9 @@ export function createPool(connectionString: string, max: number): pg.Pool {
         createPool(
           config.get('DATABASE_URL', { infer: true }),
           config.get('DATABASE_POOL_MAX', { infer: true }),
+          config.get('OUTBOX_RELAY', { infer: true }) === 'on'
+            ? JOBS_CONNECTION_NAME
+            : undefined,
         ),
     },
     {

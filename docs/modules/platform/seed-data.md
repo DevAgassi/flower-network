@@ -122,6 +122,7 @@ Receipts and transfers refill each location to a target level. The targets come 
 
 - `NODE_ENV=production` is refused.
 - `monobank` as the first of `PAYMENT_PROVIDERS` is refused: every online order would open a real invoice. Run the seed with `PAYMENT_PROVIDERS=fake`.
+- A database that a process with scheduled jobs uses right now (`pnpm dev`, the worker) is refused: its `PickupExpiry` would expire the orders of the past while the seed still plays them ([journal](journal.md)). Such a process names its connections `flower-jobs`, and the seed looks for the name in `pg_stat_activity`. An API with `OUTBOX_RELAY=off` runs no jobs and may stay.
 - A database that holds business data is refused unless `--reset` is given. The message names the filled tables.
 - `--reset` truncates every table of the `public` schema **except `users`** (the list comes from the catalog, so new modules are included automatically), restarts identities (document numbers start from 1 again) and deletes staff whose email ends in `@seed.flower.test`. The owner and all other staff are kept. The `drizzle` and `nest_outbox` schemas are not touched. Sessions of deleted staff stay in Redis and fail authentication.
 

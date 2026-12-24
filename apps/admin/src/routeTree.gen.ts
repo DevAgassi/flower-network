@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as AppAuthedRouteImport } from './routes/_app/_authed'
 import { Route as AppLoginRouteImport } from './routes/_app/login'
+import { Route as AppSetupRouteImport } from './routes/_app/setup'
 import { Route as AppAuthedIndexRouteImport } from './routes/_app/_authed/index'
 import { Route as AppAuthedSplatRouteImport } from './routes/_app/_authed/$'
 import { Route as AppAuthedAnalyticsRouteImport } from './routes/_app/_authed/analytics'
@@ -101,6 +102,11 @@ const AppAuthedRoute = AppAuthedRouteImport.update({
 const AppLoginRoute = AppLoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSetupRoute = AppSetupRouteImport.update({
+  id: '/setup',
+  path: '/setup',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAuthedIndexRoute = AppAuthedIndexRouteImport.update({
@@ -502,6 +508,7 @@ const AppAuthedPosShiftsIdRoute = AppAuthedPosShiftsIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof AppAuthedIndexRoute
   '/login': typeof AppLoginRoute
+  '/setup': typeof AppSetupRoute
   '/$': typeof AppAuthedSplatRoute
   '/analytics': typeof AppAuthedAnalyticsRoute
   '/assemblies': typeof AppAuthedAssembliesRouteWithChildren
@@ -582,6 +589,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof AppAuthedIndexRoute
   '/login': typeof AppLoginRoute
+  '/setup': typeof AppSetupRoute
   '/$': typeof AppAuthedSplatRoute
   '/analytics': typeof AppAuthedAnalyticsRoute
   '/option-types': typeof AppAuthedOptionTypesRoute
@@ -644,6 +652,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/_app/_authed': typeof AppAuthedRouteWithChildren
   '/_app/login': typeof AppLoginRoute
+  '/_app/setup': typeof AppSetupRoute
   '/_app/_authed/$': typeof AppAuthedSplatRoute
   '/_app/_authed/analytics': typeof AppAuthedAnalyticsRoute
   '/_app/_authed/assemblies': typeof AppAuthedAssembliesRouteWithChildren
@@ -727,6 +736,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login'
+    | '/setup'
     | '/$'
     | '/analytics'
     | '/assemblies'
@@ -807,6 +817,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/login'
+    | '/setup'
     | '/$'
     | '/analytics'
     | '/option-types'
@@ -868,6 +879,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/_app/_authed'
     | '/_app/login'
+    | '/_app/setup'
     | '/_app/_authed/$'
     | '/_app/_authed/analytics'
     | '/_app/_authed/assemblies'
@@ -973,6 +985,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof AppLoginRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/setup': {
+      id: '/_app/setup'
+      path: '/setup'
+      fullPath: '/setup'
+      preLoaderRoute: typeof AppSetupRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/_authed/': {
@@ -1874,11 +1893,13 @@ const AppAuthedRouteWithChildren = AppAuthedRoute._addFileChildren(
 interface AppRouteChildren {
   AppAuthedRoute: typeof AppAuthedRouteWithChildren
   AppLoginRoute: typeof AppLoginRoute
+  AppSetupRoute: typeof AppSetupRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppAuthedRoute: AppAuthedRouteWithChildren,
   AppLoginRoute: AppLoginRoute,
+  AppSetupRoute: AppSetupRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

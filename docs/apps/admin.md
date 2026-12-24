@@ -23,6 +23,7 @@ src/
     __root.tsx              document shell only: no loader (see the journal)
     _app.tsx                pathless layout: loads the session and i18n, wraps the i18n provider
     _app/login.tsx          sign-in page
+    _app/setup.tsx          first-run setup: first owner, then network settings
     _app/_authed.tsx        pathless layout: needs a session; sidebar, account menu, sign-out
     _app/_authed/index.tsx  home: sections the user may open
     _app/_authed/staff.tsx, staff/index.tsx, staff/new.tsx, staff/$id.tsx   staff screens
@@ -43,6 +44,8 @@ src/
     api.ts                  requestApi, session cookie read/save/clear, onUnauthorized
     auth-middleware.ts      authMiddleware: no cookie -> redirect to /login; else context.api
     auth.functions.ts       getSession, login, logout, setLocale
+    setup.functions.ts      createOwner (first-run setup)
+    setup-state.ts          ownerExists: asks the API until the first "yes"
     staff.functions.ts      list, get, create, update, reset password, location options
     products.functions.ts   products, variants, product categories, product option types
     option-types.functions.ts option types and values
@@ -59,6 +62,7 @@ src/
   docs/                     library.ts (frontmatter parser, canRead, search, grouping; pure), links.ts (link in a document ->
                             admin page, GitHub or anchor), folder.ts (node: read docs/ for the build check and tests),
                             query.ts (docsIndexQuery), labels.ts (module and kind labels)
+  setup/step.ts             setupStep: what the visitor still has to do in the first-run setup
   lib/require-permission.ts route guard
   staff/permissions.ts      client mirror of the staff rules (hides what the API would refuse)
   lib/slugify.ts            name to slug, Ukrainian transliteration (KMU 2010)
@@ -90,6 +94,18 @@ messages/<locale>.json      UI catalogs
 - **Cached session.** `_app` loads `GET /auth/me` plus the catalog through `sessionQuery` with `fetchQuery` and a 5-minute `staleTime`, so navigation costs no API round trip. After sign-in and after a language change the query is invalidated; sign-out removes it.
 - **`/login` always re-checks**: it fetches the session with `staleTime: 0`, so a stale cache cannot bounce the user between `/` and `/login`.
 - **API down.** `getSession` throws when the API is unreachable; the route shows a retry screen instead of treating it as signed out.
+
+## First-run setup
+
+`/setup` has two steps, and [`setupStep`](../../apps/admin/src/setup/step.ts) decides which one a visitor sees:
+
+1. **Nobody is signed in and there is no owner:** create the owner with a [setup code](../modules/identity/sessions.md#the-first-owner).
+2. **A user with `settings:manage` is signed in and `configuredAt` is empty:** confirm the [network settings](../modules/platform/settings.md#first-run-setup).
+
+- `getSession` returns the step. `/login` and `_authed` redirect to `/setup` while there is one.
+- The admin server asks `GET /setup` until the first "yes" and then remembers it. No answer from the API also counts as "yes": the sign-in page is the safe one to show in doubt.
+- While `configuredAt` is empty, the admin server does not cache the settings, so the redirect ends with the save.
+- The seed command on step 2 is not shown in production.
 
 ## Navigation and permissions
 

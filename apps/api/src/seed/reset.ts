@@ -1,5 +1,8 @@
 import { sql } from 'drizzle-orm';
-import type { Database } from '../database/database.module.js';
+import {
+  JOBS_CONNECTION_NAME,
+  type Database,
+} from '../database/database.module.js';
 
 /** Staff created by the seed use this email domain; reset deletes only them. */
 export const SEED_STAFF_DOMAIN = 'seed.flower.test';
@@ -38,6 +41,17 @@ export async function nonEmptyTables(db: Database): Promise<string[]> {
   );
   if (staff.rows.length) found.push(`users (@${SEED_STAFF_DOMAIN})`);
   return found;
+}
+
+/** Whether a process with scheduled jobs is connected to this database now. */
+export async function areJobsRunning(db: Database): Promise<boolean> {
+  const result = await db.execute(sql`
+    select 1 from pg_stat_activity
+    where datname = current_database()
+      and application_name = ${JOBS_CONNECTION_NAME}
+    limit 1
+  `);
+  return result.rows.length > 0;
 }
 
 /**

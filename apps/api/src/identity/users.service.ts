@@ -1,5 +1,5 @@
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import {
   DATABASE,
   type Database,
@@ -133,6 +133,46 @@ export class UsersService {
       ...user,
       locationIds: isLocationScoped(user.role) ? locationIds : [],
     };
+  }
+
+  /** Whether the network has an owner; once true, it stays true (`update`). */
+  async ownerExists(tx?: Transaction): Promise<boolean> {
+    const [owner] = await (tx ?? this.db)
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.role, 'owner'))
+      .limit(1);
+    return owner !== undefined;
+  }
+
+  /**
+   * Creates the owner of a network that has none (PLT-18). There is no row to
+   * lock yet, so an advisory lock queues simultaneous calls: the second one
+   * sees the owner of the first.
+   */
+  async createFirstOwner(input: {
+    email: string;
+    name: string;
+    password: string;
+  }): Promise<User | 'owner_exists' | 'email_taken'> {
+    const passwordHash = await hashPassword(input.password);
+    return this.db.transaction(async (tx) => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext('identity:first_owner'))`,
+      );
+      if (await this.ownerExists(tx)) return 'owner_exists';
+      const [created] = await tx
+        .insert(users)
+        .values({
+          email: normalizeEmail(input.email),
+          name: input.name.trim(),
+          role: 'owner',
+          passwordHash,
+        })
+        .onConflictDoNothing({ target: users.email })
+        .returning();
+      return created ?? 'email_taken';
+    });
   }
 
   /**

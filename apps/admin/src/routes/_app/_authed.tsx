@@ -27,8 +27,10 @@ import { logout } from '#/server/auth.functions';
 
 export const Route = createFileRoute('/_app/_authed')({
   beforeLoad: ({ context }) => {
-    const { me } = context.session;
+    const { me, setup } = context.session;
     if (!me) throw redirect({ to: '/login' });
+    // Before the owner enters a price: it locks the currency.
+    if (setup) throw redirect({ to: '/setup' });
     return { me };
   },
   errorComponent: RouteError,

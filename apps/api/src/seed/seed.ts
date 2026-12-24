@@ -9,6 +9,7 @@ import { ObjectStorage } from '../storage/object-storage.js';
 import { assertCanSeed } from './guards.js';
 import { isProfileName, PROFILES } from './profiles.js';
 import {
+  areJobsRunning,
   mediaStorageKeys,
   nonEmptyTables,
   resetBusinessData,
@@ -131,6 +132,7 @@ await runOrExit(async () => {
       defaultPaymentProvider: app
         .get(AppConfigService, { strict: false })
         .get('PAYMENT_PROVIDERS', { infer: true })[0],
+      jobsRunning: await areJobsRunning(db),
     });
     if (filled.length) {
       const keys = await mediaStorageKeys(db);
