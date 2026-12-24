@@ -43,6 +43,8 @@ describe('parseEnv', () => {
       LIQPAY_SANDBOX: false,
       MONOBANK_SANDBOX: false,
       MONOBANK_API_URL: 'https://api.monobank.ua',
+      WAYFORPAY_API_URL: 'https://api.wayforpay.com/api',
+      WAYFORPAY_PAY_URL: 'https://secure.wayforpay.com/pay',
       CHECKBOX_API_URL: 'https://api.checkbox.ua',
       CHECKBOX_REGISTERS: {},
       CHECKBOX_TAX_CODES: [],
@@ -119,6 +121,8 @@ describe('parseEnv', () => {
       LIQPAY_SANDBOX: false,
       MONOBANK_SANDBOX: false,
       MONOBANK_API_URL: 'https://api.monobank.ua',
+      WAYFORPAY_API_URL: 'https://api.wayforpay.com/api',
+      WAYFORPAY_PAY_URL: 'https://secure.wayforpay.com/pay',
       CHECKBOX_API_URL: 'https://api.checkbox.ua',
       CHECKBOX_REGISTERS: {},
       CHECKBOX_TAX_CODES: [],
@@ -626,6 +630,41 @@ describe('parseEnv', () => {
       expect(() => parseEnv({ MONOBANK_SANDBOX: 'yes' })).toThrow(
         /MONOBANK_SANDBOX/,
       );
+    });
+
+    it('requires the merchant and its key for wayforpay, and refuses the test merchant and http in production', () => {
+      expect(() => parseEnv({ PAYMENT_PROVIDERS: 'wayforpay' })).toThrow(
+        /WAYFORPAY_MERCHANT_ACCOUNT: is required[\s\S]*WAYFORPAY_SECRET_KEY: is required when PAYMENT_PROVIDERS has wayforpay/,
+      );
+      const wayforpay = {
+        PAYMENT_PROVIDERS: 'wayforpay',
+        WAYFORPAY_MERCHANT_ACCOUNT: 'test_merch_n1',
+        WAYFORPAY_SECRET_KEY: 'key',
+      };
+      expect(
+        parseEnv({
+          ...wayforpay,
+          WAYFORPAY_API_URL: 'http://127.0.0.1:3191/api/',
+        }),
+      ).toMatchObject({
+        PAYMENT_PROVIDERS: ['wayforpay'],
+        WAYFORPAY_MERCHANT_ACCOUNT: 'test_merch_n1',
+        WAYFORPAY_API_URL: 'http://127.0.0.1:3191/api',
+      });
+      const live = {
+        ...production,
+        ...wayforpay,
+        API_PUBLIC_URL: 'https://api.example.com',
+        STOREFRONT_URL: 'https://shop.example.com',
+      };
+      expect(() => parseEnv(live)).toThrow(
+        /WAYFORPAY_MERCHANT_ACCOUNT: is a public test merchant/,
+      );
+      const own = { ...live, WAYFORPAY_MERCHANT_ACCOUNT: 'shop_example_com' };
+      expect(() => parseEnv(own)).not.toThrow();
+      expect(() =>
+        parseEnv({ ...own, WAYFORPAY_PAY_URL: 'http://pay.example' }),
+      ).toThrow(/WAYFORPAY_PAY_URL: must use https in production/);
     });
 
     it('reads LIQPAY_SANDBOX and rejects other values', () => {

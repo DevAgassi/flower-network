@@ -6,6 +6,7 @@ import {
   defaultPaymentMethod,
   deliveryTotals,
   paymentOptions,
+  paymentReturnPath,
   safeRedirectUrl,
   groupSlots,
   pickupByText,
@@ -60,6 +61,15 @@ describe('payment methods', () => {
     expect(safeRedirectUrl('javascript:alert(1)')).toBeNull();
     expect(safeRedirectUrl('not a url')).toBeNull();
     expect(safeRedirectUrl(null)).toBeNull();
+  });
+
+  it('sends a returned customer to the order page and never to another host', () => {
+    expect(paymentReturnPath({ locale: 'uk', token: 'a_b-1' })).toBe(
+      '/uk/orders/a_b-1?payment=return',
+    );
+    expect(paymentReturnPath({ locale: '/evil.example', token: 'x?y#z' })).toBe(
+      '/%2Fevil.example/orders/x%3Fy%23z?payment=return',
+    );
   });
 
   it('maps the online-payment-off refusal', () => {

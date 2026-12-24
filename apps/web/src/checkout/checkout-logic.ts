@@ -103,6 +103,15 @@ export function safeRedirectUrl(url: string | null): string | null {
   }
 }
 
+/** The order page as a customer sees it after the provider's page. */
+export function paymentReturnPath(params: {
+  locale: string;
+  token: string;
+}): string {
+  const [locale, token] = [params.locale, params.token].map(encodeURIComponent);
+  return `/${locale}/orders/${token}?payment=return`;
+}
+
 // ---------------------------------------------------------------- validation
 
 /** The API's phone rule: digits, spaces, (), - and a leading +. */

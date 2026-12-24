@@ -145,7 +145,7 @@ export class PaymentsController {
   @ApiOperation({
     summary: 'Payment provider webhook',
     description:
-      'Public, called by the payment provider (LiqPay posts `application/x-www-form-urlencoded` with `data` and `signature`; monobank posts JSON signed in the `x-sign` header). The provider verifies the request itself. `200` when processed or already processed; `400` bad signature or payload (nothing stored); `404` unknown or disabled provider; a server error when it could not be checked or stored, so the provider repeats it. Not for the storefront.',
+      'Public, called by the payment provider (LiqPay posts `application/x-www-form-urlencoded` with `data` and `signature`; monobank posts JSON signed in the `x-sign` header; WayForPay posts JSON labelled as a form, with `merchantSignature`). The provider verifies the request itself. `200` when processed or already processed, with the answer the provider expects (WayForPay: a signed `accept`); `400` bad signature or payload (nothing stored); `404` unknown or disabled provider; a server error when it could not be checked or stored, so the provider repeats it. Not for the storefront.',
   })
   @ApiResponse({ status: HttpStatus.OK, standardSchema: webhookAckSchema })
   @ApiResponse(error(HttpStatus.BAD_REQUEST, 'Bad signature or payload'))
@@ -156,8 +156,9 @@ export class PaymentsController {
     @Body() body: unknown,
     @Req() { rawBody }: RawBodyRequest<Request>,
   ): Promise<WebhookAckDto> {
-    await this.payments.handleWebhook(provider, { headers, body, rawBody });
-    return { received: true };
+    const request = { headers, body, rawBody };
+    const reply = await this.payments.handleWebhook(provider, request);
+    return reply ?? { received: true };
   }
 
   @Get('orders/:number/payments')

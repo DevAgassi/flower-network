@@ -4,8 +4,9 @@ import { and, asc, eq, gt, inArray, lte } from 'drizzle-orm';
 import { AppConfigService } from '../config/app-config.module.js';
 import { DATABASE, type Database } from '../database/database.module.js';
 import { SettingsService } from '../settings/settings.service.js';
+import type { PaymentReference } from './payment-provider.js';
 import { PaymentProviders } from './payment-providers.js';
-import { payments, refunds } from './payments.schema.js';
+import { payments, type RefundRow, refunds } from './payments.schema.js';
 import { RefundsService } from './refunds.service.js';
 
 /** A younger refund may still be waiting for the provider's first answer. */
@@ -24,12 +25,13 @@ export interface RefundReconcileResult {
 
 /**
  * Settles `pending` refunds whose outcome the provider can tell later
- * (PAY-04): every five minutes asks `fetchRefundStatus`. Only a final answer
- * settles; a refund the provider does not know yet stays `pending`, because
- * the request may still be on its way, and a person may resolve it. Nothing
- * is ever sent again. Providers without `fetchRefundStatus` (LiqPay does not
- * report refunds) are left to a person. Runs where the outbox relay runs,
- * like `PaymentReconciliation`.
+ * (PAY-04): every five minutes asks `fetchRefundStatus`, or
+ * `fetchRefundedTotal` of a provider that knows only the sum of a payment's
+ * refunds (PAY-05). Only a final answer settles; a refund the provider does
+ * not know yet stays `pending`, because the request may still be on its way,
+ * and a person may resolve it. Nothing is ever sent again. Providers with
+ * neither (LiqPay does not report refunds) are left to a person. Runs where
+ * the outbox relay runs, like `PaymentReconciliation`.
  */
 @Injectable()
 export class RefundReconciliation {
@@ -54,12 +56,14 @@ export class RefundReconciliation {
     const result: RefundReconcileResult = { checked: 0, settled: 0 };
     const names = this.providers
       .enabled()
-      .filter((p) => typeof p.fetchRefundStatus === 'function')
+      .filter((p) => p.fetchRefundStatus ?? p.fetchRefundedTotal)
       .map((p) => p.name);
     if (names.length === 0) return result;
     const olderThan = new Date(
       now.getTime() - REFUND_RECONCILE_AFTER_MINUTES * 60_000,
     );
+    /** Payments whose sum was asked for: one answer covers all their refunds. */
+    const summed = new Set<string>();
     try {
       const { currency } = await this.settings.get();
       let after: string | undefined;
@@ -82,17 +86,25 @@ export class RefundReconciliation {
         for (const { refund, providerRef } of rows) {
           result.checked += 1;
           try {
-            const status = await this.providers.get(refund.provider)!
-              .fetchRefundStatus!({
-              refundId: refund.id,
-              paymentId: refund.paymentId,
-              providerRef,
-              amount: refund.amount,
-              currency,
-            });
-            if (status.status === 'unknown') continue;
-            await this.refunds.settle(refund.id, status, null);
-            result.settled += 1;
+            const provider = this.providers.get(refund.provider)!;
+            if (provider.fetchRefundStatus) {
+              const status = await provider.fetchRefundStatus({
+                refundId: refund.id,
+                paymentId: refund.paymentId,
+                providerRef,
+                amount: refund.amount,
+                currency,
+              });
+              if (status.status === 'unknown') continue;
+              await this.refunds.settle(refund.id, status, null);
+              result.settled += 1;
+            } else if (!summed.has(refund.paymentId)) {
+              summed.add(refund.paymentId);
+              result.settled += await this.settleBySum(
+                { paymentId: refund.paymentId, providerRef },
+                (payment) => provider.fetchRefundedTotal!(payment),
+              );
+            }
           } catch (err) {
             this.logger.warn(
               `Refund ${refund.id} was not reconciled: ${err instanceof Error ? err.message : String(err)}`,
@@ -112,4 +124,39 @@ export class RefundReconciliation {
     }
     return result;
   }
+
+  /**
+   * Completes every pending refund of a payment when the provider returned
+   * exactly what we have completed plus all that is pending. With any other
+   * sum it cannot be told which refund went, so nothing is settled.
+   *
+   * The refunds are read after the provider answered: one that starts or ends
+   * in between only makes the sums differ, and the next run looks again.
+   */
+  private async settleBySum(
+    payment: PaymentReference,
+    fetchTotal: (payment: PaymentReference) => Promise<bigint | null>,
+  ): Promise<number> {
+    const returned = await fetchTotal(payment);
+    if (returned === null) return 0;
+    const rows = await this.db
+      .select()
+      .from(refunds)
+      .where(eq(refunds.paymentId, payment.paymentId));
+    const pending = rows.filter((r) => r.state === 'pending');
+    const completed = rows.filter((r) => r.state === 'completed');
+    if (returned !== sum(completed) + sum(pending)) return 0;
+    for (const { id } of pending) {
+      await this.refunds.settle(
+        id,
+        { status: 'completed', providerRef: null },
+        null,
+      );
+    }
+    return pending.length;
+  }
+}
+
+function sum(rows: RefundRow[]): bigint {
+  return rows.reduce((total, row) => total + row.amount, 0n);
 }

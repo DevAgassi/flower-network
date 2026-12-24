@@ -39,7 +39,12 @@ const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
 
 /** Payment providers the API can run (ADR-4). */
-export const PAYMENT_PROVIDER_NAMES = ['fake', 'liqpay', 'monobank'] as const;
+export const PAYMENT_PROVIDER_NAMES = [
+  'fake',
+  'liqpay',
+  'monobank',
+  'wayforpay',
+] as const;
 export type PaymentProviderName = (typeof PAYMENT_PROVIDER_NAMES)[number];
 
 /** Fiscal providers the API can run (FSC-01); `none` records nothing. */
@@ -54,6 +59,12 @@ export const CAPTCHA_PROVIDER_NAMES = ['none', 'turnstile'] as const;
  * is fixed, whatever the token.
  */
 const TURNSTILE_TEST_KEY = /^[123]x0{20}/;
+
+/**
+ * WayForPay's shared test merchants (`test_merch_n1` …). Their secret key is
+ * in its public documentation, so anyone could sign a paid order with it.
+ */
+const WAYFORPAY_TEST_MERCHANT = /^test_merch/i;
 
 /**
  * Credentials of one Checkbox register (FSC-03): its licence key and its
@@ -344,6 +355,13 @@ export const envSchema = z
     MONOBANK_SANDBOX: optional(z.enum(['true', 'false'])),
     // Changed only to use a local fake monobank (`pnpm --filter @flower/api monobank:fake`).
     MONOBANK_API_URL: optional(z.url({ protocol: /^https?$/ })),
+    // Merchant login and secret key of WayForPay (PAY-05). The public test
+    // merchant is refused in production.
+    WAYFORPAY_MERCHANT_ACCOUNT: optional(z.string().min(1)),
+    WAYFORPAY_SECRET_KEY: optional(z.string().min(1)),
+    // Changed only to use a local fake (`pnpm --filter @flower/api wayforpay:fake`).
+    WAYFORPAY_API_URL: optional(z.url({ protocol: /^https?$/ })),
+    WAYFORPAY_PAY_URL: optional(z.url({ protocol: /^https?$/ })),
     // Fiscal provider of the counter's cash register (FSC-01). Default 'stub'
     // outside production and 'none' (nothing recorded) in production; 'stub'
     // is refused in production.
@@ -434,9 +452,10 @@ export const envSchema = z
     const credentials = {
       liqpay: ['LIQPAY_PUBLIC_KEY', 'LIQPAY_PRIVATE_KEY'],
       monobank: ['MONOBANK_TOKEN'],
+      wayforpay: ['WAYFORPAY_MERCHANT_ACCOUNT', 'WAYFORPAY_SECRET_KEY'],
     } as const;
-    const redirecting = (['liqpay', 'monobank'] as const).filter((name) =>
-      env.PAYMENT_PROVIDERS?.includes(name),
+    const redirecting = (['liqpay', 'monobank', 'wayforpay'] as const).filter(
+      (name) => env.PAYMENT_PROVIDERS?.includes(name),
     );
     for (const name of redirecting) {
       for (const key of credentials[name]) {
@@ -518,8 +537,13 @@ export const envSchema = z
         }
       }
     }
-    // The licence key and tokens travel with every request.
-    for (const key of ['CHECKBOX_API_URL', 'MONOBANK_API_URL'] as const) {
+    // Keys and tokens travel with the requests, and customers pay on the page.
+    for (const key of [
+      'CHECKBOX_API_URL',
+      'MONOBANK_API_URL',
+      'WAYFORPAY_API_URL',
+      'WAYFORPAY_PAY_URL',
+    ] as const) {
       if (env.NODE_ENV === 'production' && env[key]?.startsWith('http:')) {
         ctx.addIssue({
           code: 'custom',
@@ -576,6 +600,13 @@ export const envSchema = z
         code: 'custom',
         path: ['PAYMENT_PROVIDERS'],
         message: '"fake" is not allowed in production',
+      });
+    }
+    if (WAYFORPAY_TEST_MERCHANT.test(env.WAYFORPAY_MERCHANT_ACCOUNT ?? '')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['WAYFORPAY_MERCHANT_ACCOUNT'],
+        message: 'is a public test merchant, not allowed in production',
       });
     }
     if (env.RATE_LIMITS === 'off') {
@@ -651,6 +682,12 @@ export const envSchema = z
       MONOBANK_SANDBOX: env.MONOBANK_SANDBOX === 'true',
       MONOBANK_API_URL: (
         env.MONOBANK_API_URL ?? 'https://api.monobank.ua'
+      ).replace(/\/+$/, ''),
+      WAYFORPAY_API_URL: (
+        env.WAYFORPAY_API_URL ?? 'https://api.wayforpay.com/api'
+      ).replace(/\/+$/, ''),
+      WAYFORPAY_PAY_URL: (
+        env.WAYFORPAY_PAY_URL ?? 'https://secure.wayforpay.com/pay'
       ).replace(/\/+$/, ''),
       CHECKBOX_API_URL: (
         env.CHECKBOX_API_URL ?? 'https://api.checkbox.ua'

@@ -7,6 +7,7 @@ import {
   PAYMENT_PROVIDER_LIST,
   type PaymentProvider,
 } from './payment-provider.js';
+import { WayForPayProvider } from './wayforpay-payment.provider.js';
 
 /**
  * Builds the providers named by `PAYMENT_PROVIDERS`, in config order. The
@@ -31,6 +32,18 @@ export function createPaymentProviders(
           token: config.get('MONOBANK_TOKEN', { infer: true })!,
           apiUrl: config.get('MONOBANK_API_URL', { infer: true }),
           sandbox: config.get('MONOBANK_SANDBOX', { infer: true }),
+          apiPublicUrl: config.get('API_PUBLIC_URL', { infer: true }),
+        });
+      case 'wayforpay':
+        return new WayForPayProvider({
+          merchantAccount: config.get('WAYFORPAY_MERCHANT_ACCOUNT', {
+            infer: true,
+          })!,
+          secretKey: config.get('WAYFORPAY_SECRET_KEY', { infer: true })!,
+          merchantDomain: new URL(config.get('STOREFRONT_URL', { infer: true }))
+            .hostname,
+          apiUrl: config.get('WAYFORPAY_API_URL', { infer: true }),
+          payUrl: config.get('WAYFORPAY_PAY_URL', { infer: true }),
           apiPublicUrl: config.get('API_PUBLIC_URL', { infer: true }),
         });
     }

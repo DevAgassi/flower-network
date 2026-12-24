@@ -47,6 +47,13 @@ export interface PaymentProvider {
    * cannot be reached or answers with an error.
    */
   fetchRefundStatus?(input: RefundInput): Promise<ProviderRefundStatus>;
+  /**
+   * What went back for a payment so far, in minor units (PAY-05): for a
+   * provider that names no single refund but reports their sum. Null when the
+   * sum is not final or the provider does not know the payment. Throws when
+   * the provider cannot be reached or answers with an error.
+   */
+  fetchRefundedTotal?(payment: PaymentReference): Promise<bigint | null>;
 }
 
 /** An attempt as a status request names it. */
@@ -110,7 +117,7 @@ export type PaymentOutcome =
 /** A webhook request as the provider sent it. */
 export interface WebhookRequest {
   headers: Record<string, string | string[] | undefined>;
-  /** Parsed body: an object for form or JSON bodies. */
+  /** Body parsed by its `Content-Type`: an object for form or JSON bodies. */
   body: unknown;
   /**
    * The body as it was received, for signatures over the raw bytes. Absent
@@ -136,6 +143,11 @@ export interface ParsedWebhook {
   reason?: string;
   /** What is stored in `payment_events.payload`. */
   payload: Record<string, unknown>;
+  /**
+   * The answer the provider expects once the webhook is stored (WayForPay: a
+   * signed `accept`). Absent = any `200` will do.
+   */
+  reply?: Record<string, unknown>;
 }
 
 /** The provider's view of an attempt, for reconciliation. */

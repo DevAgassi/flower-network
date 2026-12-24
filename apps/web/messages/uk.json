@@ -238,6 +238,7 @@
     "paymentProviders": {
       "liqpay": "LiqPay",
       "monobank": "Plata by mono",
+      "wayforpay": "WayForPay",
       "fake": "Тестова оплата"
     },
     "paymentMethods": {
