@@ -3,12 +3,14 @@ import { createTranslator } from 'use-intl/core';
 import type { I18nState } from '#/i18n/i18n.functions';
 import type { EnglishMessages } from '#/i18n/messages';
 import type { SiteContext } from '#/seo/seo';
-import type { Taxonomy } from './catalog.functions';
+import type { StoreOption, Taxonomy } from './catalog.functions';
 
 /** Loader data of the `/$locale` layout: what every page of a locale shares. */
 export interface LocaleData extends I18nState {
   /** Category trees in the page locale, for navigation and category URLs. */
   taxonomies: Taxonomy[];
+  /** Active stores: the store picker of the header and the stores page. */
+  stores: StoreOption[];
 }
 
 export const localeRoute = getRouteApi('/$locale');

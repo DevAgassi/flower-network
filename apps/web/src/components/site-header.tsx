@@ -1,113 +1,275 @@
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { useEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
-import { categorySplat, childTaxons } from '#/catalog/catalog-paths';
-import { localeRoute } from '#/catalog/locale-data';
 import { useCustomerQuery } from '#/account/use-customer';
+import { cartCount } from '#/cart/cart-logic';
 import { useCartQuery } from '#/cart/use-cart';
-import { LanguageSwitcher } from './language-switcher';
+import { activeStoreId, parseListingSearch } from '#/catalog/catalog-paths';
+import { localeRoute } from '#/catalog/locale-data';
+import { topLinks } from '#/catalog/navigation';
+import { buttonClass } from './button-class';
+import { CatalogIcon, CloseIcon, PersonIcon } from './icons';
+import { SiteMenu, SiteMenuPhone } from './site-menu';
 
-/** Logo, top-level categories of every taxonomy, search and language. */
-export function SiteHeader() {
+/** What is open under the header; the search panel exists on a phone only. */
+export type HeaderPanel = 'menu' | 'search' | null;
+
+const PANEL_ID = 'site-panel';
+
+interface SiteHeaderProps {
+  pathname: string;
+  panel: HeaderPanel;
+  setPanel: (panel: HeaderPanel) => void;
+}
+
+/**
+ * Header of every page. A computer gets two rows (logo, catalog, search,
+ * store, cart, account; then the categories), a phone gets the catalog
+ * button, the logo and the account: the rest is in the tab bar.
+ */
+export function SiteHeader({ pathname, panel, setPanel }: SiteHeaderProps) {
   const t = useTranslations('nav');
   const { locale, taxonomies } = localeRoute.useLoaderData();
-  const navigate = useNavigate();
-  const { data: cart } = useCartQuery(locale);
-  const { data: customer } = useCustomerQuery();
-  const lines = cart?.items.length ?? 0;
+  const menuOpen = panel === 'menu';
+  const toggleMenu = () => setPanel(menuOpen ? null : 'menu');
 
   return (
-    <header className="border-b">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-4 py-3">
-        <Link to="/$locale" params={{ locale }} className="text-xl font-bold">
-          {t('brand')}
-        </Link>
-        <form
-          role="search"
-          className="flex flex-1 gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const q = String(
-              new FormData(event.currentTarget).get('q') ?? '',
-            ).trim();
+    <header
+      className="sticky top-0 z-20 bg-white shadow-sm md:relative md:border-b md:border-line"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && panel) setPanel(null);
+      }}
+    >
+      <div className="hidden md:block">
+        <div className="page-column flex flex-wrap items-center gap-x-4 gap-y-2.5 py-3.5">
+          <Logo className="text-[21px]" />
+          <button
+            type="button"
+            aria-expanded={menuOpen}
+            aria-controls={PANEL_ID}
+            onClick={toggleMenu}
+            className={`${buttonClass.soft} h-11 text-base`}
+          >
+            {menuOpen ? t('closeCatalog') : t('catalog')}
+          </button>
+          <SearchForm
+            onDone={() => setPanel(null)}
+            className="min-w-0 flex-[1_1_240px]"
+          />
+          <StorePicker pathname={pathname} />
+          <CartLink />
+          <AccountLink />
+        </div>
+        <nav
+          aria-label={t('categories')}
+          className="page-column swipe-row gap-[26px] pb-3.5 text-[15px] whitespace-nowrap"
+        >
+          <Link to="/$locale/products" params={{ locale }}>
+            {t('allProducts')}
+          </Link>
+          {taxonomies.flatMap((taxonomy) =>
+            topLinks(taxonomy).map((link) => (
+              <Link
+                key={link.id}
+                to="/$locale/c/$"
+                params={{ locale, _splat: link.splat }}
+              >
+                {link.name}
+              </Link>
+            )),
+          )}
+        </nav>
+      </div>
+
+      <div className="grid h-15 grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-3 px-4 md:hidden">
+        <button
+          type="button"
+          aria-expanded={menuOpen}
+          aria-controls={PANEL_ID}
+          aria-label={menuOpen ? t('closeCatalog') : t('openCatalog')}
+          onClick={toggleMenu}
+          className="flex size-11 items-center justify-center rounded-xl bg-sky-deep shadow-sm"
+        >
+          {menuOpen ? <CloseIcon /> : <CatalogIcon />}
+        </button>
+        <Logo className="justify-self-center text-[22px]" />
+        <AccountLink icon />
+      </div>
+
+      <div
+        id={PANEL_ID}
+        hidden={!panel}
+        className="absolute inset-x-0 top-full max-h-[calc(100dvh-124px)] overflow-y-auto shadow-xl md:max-h-none md:overflow-visible md:shadow-none"
+      >
+        {panel === 'menu' && (
+          // A click on a link of the page that is already open changes no
+          // address, so the menu closes here too.
+          <div onClick={() => setPanel(null)}>
+            <div className="hidden md:block">
+              <SiteMenu />
+            </div>
+            <div className="md:hidden">
+              <SiteMenuPhone />
+            </div>
+          </div>
+        )}
+        {panel === 'search' && (
+          <div className="bg-milk p-4 md:hidden">
+            <SearchForm autoFocus onDone={() => setPanel(null)} />
+          </div>
+        )}
+      </div>
+    </header>
+  );
+}
+
+function Logo({ className }: { className: string }) {
+  const t = useTranslations('nav');
+  const { locale } = localeRoute.useLoaderData();
+  return (
+    <Link
+      to="/$locale"
+      params={{ locale }}
+      className={`font-serif leading-none font-medium tracking-[-0.02em] whitespace-nowrap ${className}`}
+    >
+      {t('brand')}
+    </Link>
+  );
+}
+
+/** Search by name; the result is the product list with `?q=`. */
+function SearchForm({
+  autoFocus = false,
+  className = '',
+  onDone,
+}: {
+  autoFocus?: boolean;
+  className?: string;
+  onDone: () => void;
+}) {
+  const t = useTranslations('nav');
+  const { locale } = localeRoute.useLoaderData();
+  const navigate = useNavigate();
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (autoFocus) input.current?.focus();
+  }, [autoFocus]);
+
+  return (
+    <form
+      role="search"
+      className={className}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const q = String(
+          new FormData(event.currentTarget).get('q') ?? '',
+        ).trim();
+        onDone();
+        void navigate({
+          to: '/$locale/products',
+          params: { locale },
+          search: q.length >= 2 ? { q } : {},
+        });
+      }}
+    >
+      <input
+        ref={input}
+        name="q"
+        type="search"
+        enterKeyHint="search"
+        minLength={2}
+        maxLength={100}
+        placeholder={t('searchPlaceholder')}
+        aria-label={t('search')}
+        className="h-11 w-full min-w-0 rounded-control border border-line bg-milk px-4 text-base"
+      />
+    </form>
+  );
+}
+
+/**
+ * The store whose products are listed. The choice lives in the URL only
+ * (`?store=`): on a listing page it keeps the other filters, elsewhere it
+ * opens the products of that store.
+ */
+function StorePicker({ pathname }: { pathname: string }) {
+  const t = useTranslations('nav');
+  const { locale, stores } = localeRoute.useLoaderData();
+  const navigate = useNavigate();
+  const search = parseListingSearch(useSearch({ strict: false }));
+  if (!stores.length) return null;
+
+  return (
+    <label className="flex h-11 items-center gap-1 text-[15px]">
+      {t('store')}
+      <select
+        value={activeStoreId(search.store, stores) ?? ''}
+        onChange={(event) => {
+          const store = event.target.value || undefined;
+          const section = pathname.split('/')[2];
+          if (section === 'products' || section === 'c') {
+            // The cursor belongs to the list of the previous store.
+            void navigate({
+              to: '.',
+              search: { ...search, cursor: undefined, store },
+            });
+          } else {
             void navigate({
               to: '/$locale/products',
               params: { locale },
-              search: q.length >= 2 ? { q } : {},
+              search: { store },
             });
-          }}
-        >
-          <input
-            name="q"
-            type="search"
-            minLength={2}
-            maxLength={100}
-            placeholder={t('searchPlaceholder')}
-            aria-label={t('search')}
-            className="min-w-0 flex-1 rounded border px-3 py-1"
-          />
-          <button type="submit" className="rounded border px-3 py-1">
-            {t('search')}
-          </button>
-        </form>
-        <Link
-          to="/$locale/cart"
-          params={{ locale }}
-          className="rounded border px-3 py-1"
-          aria-label={t('cartLabel', { count: lines })}
-        >
-          {t('cart')}
-          {lines > 0 && (
-            <span className="ml-1 rounded-full bg-neutral-900 px-2 text-xs text-white">
-              {lines}
-            </span>
-          )}
-        </Link>
-        {customer ? (
-          <Link
-            to="/$locale/account"
-            params={{ locale }}
-            className="rounded border px-3 py-1"
-          >
-            {t('account')}
-          </Link>
-        ) : (
-          <Link
-            to="/$locale/account/sign-in"
-            params={{ locale }}
-            className="rounded border px-3 py-1"
-          >
-            {t('signIn')}
-          </Link>
-        )}
-        <LanguageSwitcher />
-      </div>
-      <nav
-        aria-label={t('categories')}
-        className="mx-auto flex max-w-6xl flex-wrap gap-x-4 gap-y-1 px-4 pb-3 text-sm"
+          }
+        }}
+        className="h-11 max-w-[180px] truncate bg-transparent"
       >
-        <Link
-          to="/$locale/products"
-          params={{ locale }}
-          className="font-semibold hover:underline"
-        >
-          {t('allProducts')}
-        </Link>
-        {taxonomies.flatMap((taxonomy) =>
-          childTaxons(taxonomy, null).map((taxon) => (
-            <Link
-              key={taxon.id}
-              to="/$locale/c/$"
-              params={{
-                locale,
-                _splat: categorySplat(taxonomy.slug, taxon.path),
-              }}
-              className="hover:underline"
-            >
-              {taxon.name}
-            </Link>
-          )),
-        )}
-      </nav>
-    </header>
+        <option value="">{t('allStores')}</option>
+        {stores.map((store) => (
+          <option key={store.id} value={store.id}>
+            {store.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function CartLink() {
+  const t = useTranslations('nav');
+  const { locale } = localeRoute.useLoaderData();
+  const { data: cart } = useCartQuery(locale);
+  const lines = cart?.items.length ?? 0;
+  return (
+    <Link
+      to="/$locale/cart"
+      params={{ locale }}
+      aria-label={t('cartLabel', { count: lines })}
+      className="flex h-11 items-center gap-1.5 px-1 text-[15px] whitespace-nowrap"
+    >
+      {t('cart')}
+      <span className="h-[22px] min-w-[22px] rounded-full bg-rose px-1.5 text-center text-[13px] leading-[22px] text-white">
+        {cartCount(lines)}
+      </span>
+    </Link>
+  );
+}
+
+function AccountLink({ icon = false }: { icon?: boolean }) {
+  const t = useTranslations('nav');
+  const { locale } = localeRoute.useLoaderData();
+  const { data: customer } = useCustomerQuery();
+  const label = customer ? t('account') : t('signIn');
+  const className = icon
+    ? 'flex size-11 items-center justify-center'
+    : 'flex h-11 items-center px-1 text-[15px] whitespace-nowrap';
+  return (
+    <Link
+      to={customer ? '/$locale/account' : '/$locale/account/sign-in'}
+      params={{ locale }}
+      aria-label={icon ? label : undefined}
+      className={className}
+    >
+      {icon ? <PersonIcon /> : label}
+    </Link>
   );
 }

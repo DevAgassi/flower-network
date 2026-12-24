@@ -1,12 +1,9 @@
 import { Link } from '@tanstack/react-router';
-import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { addToCart } from '#/cart/cart.functions';
 import { MAX_LINE_QTY } from '#/cart/cart-logic';
-import { useInvalidateCart } from '#/cart/use-cart';
-
-type Status = 'idle' | 'busy' | 'added' | 'failed';
+import { useAddToCart } from '#/cart/use-add-to-cart';
+import { buttonClass } from './button-class';
 
 /** Quantity (1–99) and the "Add to cart" button of the chosen variant. */
 export function AddToCart({
@@ -17,39 +14,17 @@ export function AddToCart({
   variantId: string | undefined;
 }) {
   const t = useTranslations('product');
-  const tc = useTranslations('cart');
-  const add = useServerFn(addToCart);
-  const invalidate = useInvalidateCart();
+  const { status, error, submit } = useAddToCart(locale);
   const [qty, setQty] = useState(1);
-  const [status, setStatus] = useState<Status>('idle');
-  const [error, setError] = useState<string | null>(null);
 
   const clamp = (value: number) =>
     Math.min(MAX_LINE_QTY, Math.max(1, Math.trunc(value) || 1));
-
-  async function submit() {
-    if (!variantId) return;
-    setStatus('busy');
-    try {
-      const result = await add({ data: { locale, variantId, qty } });
-      if (result.ok) {
-        setStatus('added');
-        await invalidate();
-      } else {
-        setError(tc(`errors.${result.error}`));
-        setStatus('failed');
-      }
-    } catch {
-      setError(tc('errors.generic'));
-      setStatus('failed');
-    }
-  }
 
   return (
     <div className="mt-6">
       <div className="flex flex-wrap items-center gap-3">
         <div
-          className="flex items-center"
+          className="flex h-[54px] items-stretch overflow-hidden rounded-control border border-line bg-white shadow-sm"
           role="group"
           aria-label={t('quantity')}
         >
@@ -58,7 +33,7 @@ export function AddToCart({
             aria-label={t('decrease')}
             disabled={qty <= 1}
             onClick={() => setQty(clamp(qty - 1))}
-            className="rounded-l border px-3 py-1 disabled:opacity-40"
+            className="w-11 disabled:opacity-40"
           >
             −
           </button>
@@ -70,14 +45,14 @@ export function AddToCart({
             value={qty}
             aria-label={t('quantity')}
             onChange={(event) => setQty(clamp(Number(event.target.value)))}
-            className="w-16 border-y px-2 py-1 text-center"
+            className="w-14 text-center"
           />
           <button
             type="button"
             aria-label={t('increase')}
             disabled={qty >= MAX_LINE_QTY}
             onClick={() => setQty(clamp(qty + 1))}
-            className="rounded-r border px-3 py-1 disabled:opacity-40"
+            className="w-11 disabled:opacity-40"
           >
             +
           </button>
@@ -85,8 +60,8 @@ export function AddToCart({
         <button
           type="button"
           disabled={!variantId || status === 'busy'}
-          onClick={() => void submit()}
-          className="rounded bg-neutral-900 px-4 py-2 text-white disabled:opacity-40"
+          onClick={() => void submit(() => variantId ?? null, qty)}
+          className={`${buttonClass.buy} h-[54px] min-w-[200px] grow md:max-w-[320px]`}
         >
           {t('addToCart')}
         </button>
@@ -98,13 +73,13 @@ export function AddToCart({
             <Link
               to="/$locale/cart"
               params={{ locale }}
-              className="font-medium underline"
+              className="font-medium text-blue underline"
             >
               {t('goToCart')}
             </Link>
           </p>
         )}
-        {status === 'failed' && <p className="text-red-700">{error}</p>}
+        {status === 'failed' && <p className="text-berry">{error}</p>}
       </div>
     </div>
   );

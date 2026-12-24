@@ -138,7 +138,8 @@ export function DeliveryMap({
       ref={container}
       role="application"
       aria-label={label}
-      className="h-80 w-full rounded border"
+      // `isolate`: Leaflet gives its controls a z-index above the site header.
+      className="isolate h-80 w-full rounded-card border"
     />
   );
 }

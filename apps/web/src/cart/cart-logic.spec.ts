@@ -2,10 +2,19 @@ import type { ApiSchemas } from '@flower/api-client';
 import { describe, expect, it } from 'vitest';
 import {
   cappedQty,
+  cartCount,
   cartWriteError,
   couponRefusal,
   toCartView,
 } from './cart-logic';
+
+describe('cartCount', () => {
+  it('shows at most two digits', () => {
+    expect(cartCount(0)).toBe('0');
+    expect(cartCount(99)).toBe('99');
+    expect(cartCount(100)).toBe('99+');
+  });
+});
 
 describe('cappedQty', () => {
   it('adds and caps at 99', () => {

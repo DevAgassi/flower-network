@@ -37,7 +37,7 @@ function Home() {
 
   return (
     <>
-      <h1 className="text-3xl font-bold">{t('title')}</h1>
+      <h1 className="section-title">{t('title')}</h1>
       {taxonomies.map((taxonomy) => (
         <section key={taxonomy.id} className="mt-6">
           <h2 className="text-lg font-semibold">{taxonomy.name}</h2>
@@ -50,7 +50,7 @@ function Home() {
                     locale,
                     _splat: categorySplat(taxonomy.slug, taxon.path),
                   }}
-                  className="inline-block rounded-full border px-3 py-1 text-sm hover:bg-neutral-100"
+                  className="flex min-h-11 items-center rounded-full bg-white px-3.5 text-[15px] shadow-sm"
                 >
                   {taxon.name}
                 </Link>
@@ -60,7 +60,7 @@ function Home() {
         </section>
       ))}
       <section className="mt-10">
-        <h2 className="mb-4 text-2xl font-semibold">{t('newest')}</h2>
+        <h2 className="section-title mb-4">{t('newest')}</h2>
         <ProductGrid products={page.items} />
         <p className="mt-6">
           <Link

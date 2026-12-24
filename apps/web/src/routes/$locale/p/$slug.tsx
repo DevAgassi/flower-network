@@ -156,7 +156,7 @@ function ProductView() {
       )}
       <div className="grid gap-8 md:grid-cols-2">
         <div>
-          <div className="aspect-square overflow-hidden rounded bg-neutral-100">
+          <div className="aspect-square overflow-hidden rounded-card bg-sky">
             {main ? (
               <img
                 src={main.url}
@@ -196,7 +196,7 @@ function ProductView() {
           )}
         </div>
         <div>
-          <h1 className="text-3xl font-bold">{product.name}</h1>
+          <h1 className="section-title">{product.name}</h1>
           <p className="mt-2 text-2xl">{variant.priceText}</p>
           {product.optionTypes.map((type) => (
             <fieldset key={type.id} className="mt-4">
@@ -223,7 +223,7 @@ function ProductView() {
                           resetScroll: false,
                         });
                       }}
-                      className="rounded border px-3 py-1 aria-pressed:bg-neutral-900 aria-pressed:text-white"
+                      className="min-h-11 rounded border bg-white px-4 aria-pressed:border-blue aria-pressed:bg-sky aria-pressed:ring-1 aria-pressed:ring-blue"
                     >
                       {value.name}
                     </button>

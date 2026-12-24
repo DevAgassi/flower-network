@@ -12,6 +12,14 @@
     "categories": "Categories",
     "search": "Search",
     "searchPlaceholder": "Search flowers and bouquets",
+    "catalog": "Catalog",
+    "openCatalog": "Open the catalog",
+    "closeCatalog": "Close the catalog",
+    "store": "Store:",
+    "allStores": "all stores",
+    "stores": "Stores",
+    "home": "Home",
+    "quickNav": "Main sections",
     "cart": "Cart",
     "cartLabel": "Cart, {count, plural, one {# item} other {# items}}",
     "account": "Account",
@@ -38,7 +46,7 @@
   },
   "product": {
     "from": "from {price}",
-    "noPhoto": "No photo",
+    "noPhoto": "No photo yet",
     "madeToOrder": "Assembled to order",
     "sku": "SKU {sku}",
     "quantity": "Quantity",
@@ -53,7 +61,22 @@
       "failed": "Could not check the stores",
       "left": "{count} left"
     },
-    "goToCart": "Go to cart"
+    "goToCart": "Go to cart",
+    "card": {
+      "add": "Add to cart",
+      "addLabel": "Add to cart: {name}",
+      "added": "Added",
+      "addedLabel": "Added to the cart: {name}",
+      "choose": "Choose",
+      "chooseLabel": "Choose an option: {name}"
+    }
+  },
+  "stores": {
+    "title": "Our stores",
+    "lead": "Addresses, phone numbers and opening hours. Choose a store to see what it sells.",
+    "empty": "There are no open stores now.",
+    "choose": "Choose",
+    "chooseLabel": "Show the products of the store {name}"
   },
   "errorPage": {
     "title": "The shop is temporarily unavailable",

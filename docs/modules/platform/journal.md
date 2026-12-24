@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### `db:verify` stopped the running API
+
+- **When:** 2026-12-24 · STF-05 (#250)
+- **Symptom:** after `pnpm db:verify` the storefront answered `503`; nothing listened on :3001, while `pnpm dev` was still running.
+- **Cause:** the script runs `nest build` first, with `deleteOutDir`. That removed `dist` under `nest start --watch`, whose process died and was not started again, because no source file had changed.
+- **Fix:** saving any source file of the API brings it back. [Seed data](seed-data.md#invariants-pnpm-dbverify) and `CLAUDE.md` now say to stop `pnpm dev` first.
+- **Lesson:** a command that only reads the database can still break the running servers through its build step.
+
 ### The seed failed beside a running API
 
 - **When:** 2026-12-24 · PLT-18 (#144), found by following the hint of the setup page

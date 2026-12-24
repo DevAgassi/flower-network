@@ -9,7 +9,7 @@ import { buildSitemap, type SitemapPage } from '#/seo/seo';
 
 /**
  * Every page search engines should index, in every locale: home, all
- * products, each category and each visible product (STF-01). Slugs and
+ * products, stores, each category and each visible product (STF-01). Slugs and
  * paths are the same in every locale, so the base content is read.
  */
 async function sitemapPages(): Promise<SitemapPage[]> {
@@ -17,7 +17,11 @@ async function sitemapPages(): Promise<SitemapPage[]> {
   const { data: trees, response } = await api.GET('/storefront/taxonomies');
   if (!trees)
     throw new Error(`API /storefront/taxonomies responded ${response.status}`);
-  const pages: SitemapPage[] = [{ path: '' }, { path: '/products' }];
+  const pages: SitemapPage[] = [
+    { path: '' },
+    { path: '/products' },
+    { path: '/stores' },
+  ];
   for (const taxonomy of trees.items) {
     for (const taxon of taxonomy.taxons) {
       pages.push({ path: `/c/${categorySplat(taxonomy.slug, taxon.path)}` });

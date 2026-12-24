@@ -16,6 +16,7 @@ import { MAX_LINE_QTY } from '#/cart/cart-logic';
 import type { CartWriteResult, CouponWriteResult } from '#/cart/cart-logic';
 import { useInvalidateCart } from '#/cart/use-cart';
 import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
+import { buttonClass } from '#/components/button-class';
 import { seoHead } from '#/seo/seo';
 
 /** The cart: `/{locale}/cart`, private to the visitor, never indexed. */
@@ -101,7 +102,7 @@ function CartView() {
   if (!cart || cart.items.length === 0) {
     return (
       <section>
-        <h1 className="text-3xl font-bold">{t('title')}</h1>
+        <h1 className="section-title">{t('title')}</h1>
         <p className="mt-4">{t('empty')}</p>
         <Link
           to="/$locale/products"
@@ -129,7 +130,7 @@ function CartView() {
 
   return (
     <section>
-      <h1 className="text-3xl font-bold">{t('title')}</h1>
+      <h1 className="section-title">{t('title')}</h1>
       {error && (
         <p
           role="alert"
@@ -354,14 +355,14 @@ function CartView() {
         <Link
           to="/$locale/checkout"
           params={{ locale }}
-          className="mt-6 inline-block rounded bg-neutral-900 px-5 py-2 text-white"
+          className={`${buttonClass.buy} mt-6 h-12`}
         >
           {t('checkout')}
         </Link>
       ) : (
         <span
           aria-disabled="true"
-          className="mt-6 inline-block rounded bg-neutral-900 px-5 py-2 text-white opacity-40"
+          className={`${buttonClass.buy} mt-6 h-12 opacity-50`}
         >
           {t('checkout')}
         </span>

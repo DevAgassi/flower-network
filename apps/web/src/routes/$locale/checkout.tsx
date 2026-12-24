@@ -48,6 +48,8 @@ import {
   startPayment,
 } from '#/checkout/checkout.functions';
 import { DeliveryMap, type MapPoint } from '#/checkout/delivery-map';
+import { buttonClass } from '#/components/button-class';
+import { StoreHours } from '#/components/store-hours';
 import { seoHead } from '#/seo/seo';
 
 /** Checkout: `/{locale}/checkout`; back to the cart when it cannot be ordered. */
@@ -431,8 +433,12 @@ function Checkout() {
   };
 
   return (
-    <form onSubmit={(event) => void submit(event)} noValidate>
-      <h1 className="text-3xl font-bold">{t('title')}</h1>
+    <form
+      onSubmit={(event) => void submit(event)}
+      noValidate
+      className="max-w-3xl"
+    >
+      <h1 className="section-title">{t('title')}</h1>
       {failure && (
         <div
           role="alert"
@@ -505,7 +511,10 @@ function Checkout() {
             <span className="block text-sm text-neutral-600">
               {store.name}, {store.address}
             </span>
-            <PickupHours hours={store.hours} />
+            <StoreHours
+              hours={store.hours}
+              className="mt-1 block text-xs text-neutral-600"
+            />
           </span>
         </label>
         <label className="flex items-start gap-2">
@@ -767,7 +776,7 @@ function Checkout() {
         disabled={
           submitting || onlineMissing || (method === 'courier' && noFreeSlots)
         }
-        className="mt-6 rounded bg-neutral-900 px-5 py-2 text-white disabled:opacity-40"
+        className={`${buttonClass.buy} mt-6 h-12`}
       >
         {submitting ? t('placing') : t('place')}
       </button>
@@ -781,25 +790,5 @@ function Checkout() {
         {t('backToCart')}
       </button>
     </form>
-  );
-}
-
-function PickupHours({
-  hours,
-}: {
-  hours: { weekday: number; opensAt: string; closesAt: string }[];
-}) {
-  const t = useTranslations('checkout');
-  const tw = useTranslations('weekday');
-  if (hours.length === 0) return null;
-  return (
-    <span className="mt-1 block text-xs text-neutral-600">
-      {t('hours')}:{' '}
-      {hours
-        .map(
-          (h) => `${tw(String(h.weekday) as '1')} ${h.opensAt}–${h.closesAt}`,
-        )
-        .join(', ')}
-    </span>
   );
 }

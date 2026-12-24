@@ -25,10 +25,10 @@ export function LanguageSwitcher() {
   const save = useServerFn(setLocale);
 
   return (
-    <label className="text-sm">
-      {t('language')}{' '}
+    <label className="flex items-center gap-2">
+      {t('language')}
       <select
-        className="rounded border px-2 py-1"
+        className="h-11 rounded-control border border-stone bg-ink px-3 text-white"
         value={locale}
         onChange={async (event) => {
           const tag = event.target.value;
