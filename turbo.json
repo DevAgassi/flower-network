@@ -82,7 +82,9 @@
         "JAEGER_URL",
         "MAILPIT_URL",
         "PGADMIN_URL",
-        "S3_CONSOLE_URL"
+        "S3_CONSOLE_URL",
+        "GRAFANA_ADMIN_USER",
+        "GRAFANA_ADMIN_PASSWORD"
       ]
     },
     "start": {
@@ -154,7 +156,9 @@
         "JAEGER_URL",
         "MAILPIT_URL",
         "PGADMIN_URL",
-        "S3_CONSOLE_URL"
+        "S3_CONSOLE_URL",
+        "GRAFANA_ADMIN_USER",
+        "GRAFANA_ADMIN_PASSWORD"
       ]
     }
   }

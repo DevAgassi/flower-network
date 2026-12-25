@@ -129,11 +129,49 @@ export function gridValues(body: unknown, grid: TimeGrid): (number | null)[] {
   return values;
 }
 
+/** When each target was last up, last down and first measured, in a week. */
+export const TARGET_HISTORY_QUERIES = {
+  lastUp: 'max_over_time(timestamp(up == 1)[7d:1m])',
+  lastDown: 'max_over_time(timestamp(up == 0)[7d:1m])',
+  first: 'min_over_time(timestamp(up)[7d:1m])',
+} as const;
+
+/** Answers to `TARGET_HISTORY_QUERIES`. */
+export type TargetHistory = Record<
+  keyof typeof TARGET_HISTORY_QUERIES,
+  unknown
+>;
+
+const vectorSchema = z.object({
+  data: z.object({
+    result: z.array(
+      z.object({
+        metric: z.object({ job: z.string(), instance: z.string() }),
+        value: z.tuple([z.number(), z.string()]),
+      }),
+    ),
+  }),
+});
+
+const targetKey = (target: { job: string; instance: string }) =>
+  JSON.stringify([target.job, target.instance]);
+
+function secondsByTarget(body: unknown): Map<string, number> {
+  return new Map(
+    vectorSchema
+      .parse(body)
+      .data.result.map(({ metric, value }) => [
+        targetKey(metric),
+        Number(value[1]),
+      ]),
+  );
+}
+
 const targetsSchema = z.object({
   data: z.object({
     activeTargets: z.array(
       z.object({
-        labels: z.object({ job: z.string() }),
+        labels: z.object({ job: z.string(), instance: z.string() }),
         health: z.enum(['up', 'down', 'unknown']),
         lastScrape: z.string(),
       }),
@@ -141,14 +179,34 @@ const targetsSchema = z.object({
   }),
 });
 
-export function parseTargets(body: unknown): MonitoringMetricsDto['targets'] {
+/** Targets by name, each with the moment its current status began. */
+export function parseTargets(
+  body: unknown,
+  history: TargetHistory,
+): MonitoringMetricsDto['targets'] {
+  const lastUp = secondsByTarget(history.lastUp);
+  const lastDown = secondsByTarget(history.lastDown);
+  const first = secondsByTarget(history.first);
   return targetsSchema
     .parse(body)
-    .data.activeTargets.map(({ labels, health, lastScrape }) => ({
-      job: labels.job,
-      status: health,
-      lastScrapeAt: toIso(lastScrape),
-    }))
+    .data.activeTargets.map(({ labels, health, lastScrape }) => {
+      const key = targetKey(labels);
+      // The status began when the opposite one was seen for the last time.
+      const changed =
+        health === 'unknown'
+          ? undefined
+          : (health === 'up' ? lastDown : lastUp).get(key);
+      const since =
+        health === 'unknown' ? undefined : (changed ?? first.get(key));
+      return {
+        job: labels.job,
+        status: health,
+        lastScrapeAt: toIso(lastScrape),
+        since:
+          since === undefined ? null : new Date(since * 1000).toISOString(),
+        sinceExact: changed !== undefined,
+      };
+    })
     .sort((a, b) => a.job.localeCompare(b.job));
 }
 

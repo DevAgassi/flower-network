@@ -3407,6 +3407,11 @@ export interface components {
             responseMs: number | null;
             /** @description Its web page. Null when it has none, and always in production, where the services open only through an SSH tunnel */
             url: string | null;
+            /** @description Sign-in of the web page of a service that runs on this computer. Null when it asks for none, and always in production */
+            login: {
+                user: string;
+                password: string;
+            } | null;
         };
         ApiError: {
             /** @example 401 */
@@ -3491,6 +3496,13 @@ export interface components {
                 status: "up" | "down" | "unknown";
                 /** Format: date-time */
                 lastScrapeAt: string | null;
+                /**
+                 * Format: date-time
+                 * @description Start of the current status, to a minute; null = unknown
+                 */
+                since: string | null;
+                /** @description False: no other status in the last 7 days, so `since` is only the oldest measurement */
+                sinceExact: boolean;
             }[];
             /** @description Every loaded alert rule, firing ones first; empty = no rule is loaded */
             alerts: {

@@ -13,6 +13,20 @@ export function needsDate(range: MetricsRange): boolean {
   return range === '24h' || range === '7d';
 }
 
+/** Whole days, hours and minutes from a moment until `now`. */
+export function elapsed(
+  since: string,
+  now: number,
+): { days: number; hours: number; minutes: number } {
+  // The clocks of the browser and of the server may differ a little.
+  const total = Math.max(0, Math.floor((now - Date.parse(since)) / 60_000));
+  return {
+    days: Math.floor(total / 1440),
+    hours: Math.floor(total / 60) % 24,
+    minutes: total % 60,
+  };
+}
+
 /** Seconds are shown as milliseconds and bytes as megabytes. */
 export function displayValue(unit: MetricUnit, value: number): number {
   if (unit === 'seconds') return value * 1_000;

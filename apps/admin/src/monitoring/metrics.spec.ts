@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   displayValue,
+  elapsed,
   hasMeasurements,
   metricRows,
   needsDate,
@@ -70,6 +71,26 @@ describe('hasMeasurements', () => {
       hasMeasurements({ series: [{ id: 'total', values: [null, null] }] }),
     ).toBe(false);
     expect(hasMeasurements({ series: [] })).toBe(false);
+  });
+});
+
+describe('elapsed', () => {
+  const now = Date.parse('2026-12-25T12:30:40Z');
+
+  it('splits the time into days, hours and minutes', () => {
+    expect(elapsed('2026-12-23T10:15:00Z', now)).toEqual({
+      days: 2,
+      hours: 2,
+      minutes: 15,
+    });
+  });
+
+  it('is never negative when the clocks differ', () => {
+    expect(elapsed('2026-12-25T12:31:00Z', now)).toEqual({
+      days: 0,
+      hours: 0,
+      minutes: 0,
+    });
   });
 });
 

@@ -20169,13 +20169,32 @@
             "nullable": true,
             "description": "Its web page. Null when it has none, and always in production, where the services open only through an SSH tunnel",
             "type": "string"
+          },
+          "login": {
+            "nullable": true,
+            "description": "Sign-in of the web page of a service that runs on this computer. Null when it asks for none, and always in production",
+            "type": "object",
+            "properties": {
+              "user": {
+                "type": "string"
+              },
+              "password": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "user",
+              "password"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
           "id",
           "status",
           "responseMs",
-          "url"
+          "url",
+          "login"
         ],
         "additionalProperties": false
       },
@@ -20403,12 +20422,25 @@
                   "type": "string",
                   "format": "date-time",
                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "since": {
+                  "nullable": true,
+                  "description": "Start of the current status, to a minute; null = unknown",
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "sinceExact": {
+                  "type": "boolean",
+                  "description": "False: no other status in the last 7 days, so `since` is only the oldest measurement"
                 }
               },
               "required": [
                 "job",
                 "status",
-                "lastScrapeAt"
+                "lastScrapeAt",
+                "since",
+                "sinceExact"
               ],
               "additionalProperties": false
             },

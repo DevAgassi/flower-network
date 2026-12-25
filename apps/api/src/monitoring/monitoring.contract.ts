@@ -39,6 +39,13 @@ export const monitoringServicesSchema = z
             description:
               'Its web page. Null when it has none, and always in production, where the services open only through an SSH tunnel',
           }),
+          login: z
+            .object({ user: z.string(), password: z.string() })
+            .nullable()
+            .meta({
+              description:
+                'Sign-in of the web page of a service that runs on this computer. Null when it asks for none, and always in production',
+            }),
         })
         .meta({ id: 'MonitoredService' }),
     ),
@@ -96,6 +103,14 @@ export const monitoringMetricsSchema = z
           job: z.string(),
           status: z.enum(['up', 'down', 'unknown']),
           lastScrapeAt: z.iso.datetime().nullable(),
+          since: z.iso.datetime().nullable().meta({
+            description:
+              'Start of the current status, to a minute; null = unknown',
+          }),
+          sinceExact: z.boolean().meta({
+            description:
+              'False: no other status in the last 7 days, so `since` is only the oldest measurement',
+          }),
         }),
       )
       .meta({ description: 'Processes whose metrics Prometheus collects' }),

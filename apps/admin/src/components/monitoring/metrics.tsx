@@ -17,6 +17,7 @@ import {
   TableRow,
 } from '#/components/ui/table';
 import {
+  elapsed,
   hasMeasurements,
   METRICS_RANGES,
   type MetricsRange,
@@ -34,7 +35,7 @@ import { MONITORING_KEY, Section, Unavailable } from './section';
 export function Metrics({ range }: { range: MetricsRange }) {
   const t = useTranslations('monitoring');
   const load = useServerFn(getMonitoringMetrics);
-  const { data, isError, isPlaceholderData } = useQuery({
+  const { data, isError, isPlaceholderData, dataUpdatedAt } = useQuery({
     queryKey: [MONITORING_KEY, 'metrics', range],
     // The answer keeps its period: during a change the old one stays shown.
     queryFn: async () => ({
@@ -80,7 +81,7 @@ export function Metrics({ range }: { range: MetricsRange }) {
   }
   return (
     <>
-      <Alerts alerts={data.metrics.alerts} />
+      <Alerts alerts={data.metrics.alerts} now={dataUpdatedAt} />
       <Section title={t('metrics.title')} actions={ranges}>
         <div
           aria-busy={isPlaceholderData}
@@ -89,7 +90,7 @@ export function Metrics({ range }: { range: MetricsRange }) {
           <Charts metrics={data.metrics} range={data.range} />
         </div>
       </Section>
-      <Targets targets={data.metrics.targets} />
+      <Targets targets={data.metrics.targets} now={dataUpdatedAt} />
     </>
   );
 }
@@ -170,7 +171,13 @@ function Charts({
   );
 }
 
-function Targets({ targets }: { targets: MonitoringMetrics['targets'] }) {
+function Targets({
+  targets,
+  now,
+}: {
+  targets: MonitoringMetrics['targets'];
+  now: number;
+}) {
   const t = useTranslations('monitoring');
   const format = useFormatter();
   return (
@@ -186,37 +193,43 @@ function Targets({ targets }: { targets: MonitoringMetrics['targets'] }) {
             <TableRow>
               <TableHead>{t('targets.columns.job')}</TableHead>
               <TableHead>{t('targets.columns.status')}</TableHead>
+              <TableHead>{t('targets.columns.since')}</TableHead>
               <TableHead>{t('targets.columns.lastScrape')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {targets.map(({ job, status, lastScrapeAt }, index) => (
-              // A job may have several targets; the list has no other key.
-              <TableRow key={`${job}-${index}`}>
-                <TableCell className="font-medium">{job}</TableCell>
-                <TableCell>
-                  <Badge
-                    variant={
-                      status === 'up'
-                        ? 'secondary'
-                        : status === 'down'
-                          ? 'destructive'
-                          : 'outline'
-                    }
-                  >
-                    {t(`targets.status.${status}`)}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  {lastScrapeAt === null
-                    ? '—'
-                    : format.dateTime(new Date(lastScrapeAt), {
-                        dateStyle: 'medium',
-                        timeStyle: 'medium',
-                      })}
-                </TableCell>
-              </TableRow>
-            ))}
+            {targets.map((target, index) => {
+              const { job, status, lastScrapeAt, since, sinceExact } = target;
+              return (
+                // A job may have several targets; the list has no other key.
+                <TableRow key={`${job}-${index}`}>
+                  <TableCell className="font-medium">{job}</TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={
+                        status === 'up'
+                          ? 'secondary'
+                          : status === 'down'
+                            ? 'destructive'
+                            : 'outline'
+                      }
+                    >
+                      {t(`targets.status.${status}`)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Since at={since} now={now} exact={sinceExact} />
+                  </TableCell>
+                  <TableCell>
+                    {lastScrapeAt === null
+                      ? '—'
+                      : format.dateTime(new Date(lastScrapeAt), {
+                          timeStyle: 'medium',
+                        })}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       )}
@@ -224,9 +237,50 @@ function Targets({ targets }: { targets: MonitoringMetrics['targets'] }) {
   );
 }
 
-function Alerts({ alerts }: { alerts: MonitoringMetrics['alerts'] }) {
+/** When a state began and how long it has lasted. */
+function Since({
+  at,
+  now,
+  exact = true,
+}: {
+  at: string | null;
+  now: number;
+  exact?: boolean;
+}) {
   const t = useTranslations('monitoring');
   const format = useFormatter();
+  if (at === null) return '—';
+  const { days, hours, minutes } = elapsed(at, now);
+  const time = format.dateTime(new Date(at), {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const duration =
+    days > 0
+      ? t('since.days', { days, hours })
+      : hours > 0
+        ? t('since.hours', { hours, minutes })
+        : t('since.minutes', { minutes });
+  return (
+    <>
+      <span className="font-medium">
+        {exact ? duration : t('since.atLeast', { duration })}
+      </span>{' '}
+      <span className="text-muted-foreground">{t('since.from', { time })}</span>
+    </>
+  );
+}
+
+function Alerts({
+  alerts,
+  now,
+}: {
+  alerts: MonitoringMetrics['alerts'];
+  now: number;
+}) {
+  const t = useTranslations('monitoring');
   return (
     <Section title={t('alerts.title')}>
       {alerts.length === 0 ? (
@@ -263,12 +317,7 @@ function Alerts({ alerts }: { alerts: MonitoringMetrics['alerts'] }) {
                   </Badge>
                 </TableCell>
                 <TableCell>
-                  {activeAt === null
-                    ? '—'
-                    : format.dateTime(new Date(activeAt), {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      })}
+                  <Since at={activeAt} now={now} />
                 </TableCell>
                 <TableCell className="whitespace-normal">
                   {summary ?? '—'}

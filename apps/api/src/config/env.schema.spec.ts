@@ -84,6 +84,8 @@ describe('parseEnv', () => {
       MAILPIT_URL: undefined,
       PGADMIN_URL: undefined,
       S3_CONSOLE_URL: undefined,
+      GRAFANA_ADMIN_USER: undefined,
+      GRAFANA_ADMIN_PASSWORD: undefined,
     });
     expect(
       parseEnv({ ...production, PROMETHEUS_URL: 'http://prometheus:9090/' }),

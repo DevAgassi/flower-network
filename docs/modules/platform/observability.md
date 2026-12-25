@@ -147,6 +147,7 @@ The owner sees the state of the server at `/monitoring` of the admin ([guide](gu
 | `GET /monitoring/mail`                          | The latest ten messages of Mailpit: subject, recipients, time, link                                                                                                                                             |
 
 - **The API asks the services, never the browser**, so they stay closed and the permission is checked in one place. They are not framed either: Grafana and pgAdmin forbid it, and in production a browser cannot reach them.
+- **The sign-in of Grafana and of the storage console** is returned only outside production and only when the service runs on the same computer (`localhost`), so the keys of a real S3 configured during development never leave the API.
 - **The queries are fixed** in [`prometheus.ts`](../../../apps/api/src/monitoring/prometheus.ts); the client chooses only the period.
 - **A broken service is an answer, not an error:** `down` for a service, `unavailable` or `not_configured` for the metrics and the mail. A probe waits 3 seconds, a query 8.
 - **The text of a mail is never returned:** it holds sign-in links.

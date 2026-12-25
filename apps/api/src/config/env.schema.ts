@@ -32,6 +32,8 @@ export const DEVELOPMENT_MONITORING = {
   MAILPIT_URL: 'http://localhost:8025',
   PGADMIN_URL: 'http://localhost:5051',
   S3_CONSOLE_URL: 'http://localhost:9001/rustfs/console/',
+  GRAFANA_ADMIN_USER: 'admin',
+  GRAFANA_ADMIN_PASSWORD: 'admin',
 } as const;
 
 export const LOG_LEVELS = [
@@ -471,6 +473,9 @@ export const envSchema = z
     PGADMIN_URL: optional(z.url({ protocol: /^https?$/ })),
     // Web console of the object storage: a link only, never called.
     S3_CONSOLE_URL: optional(z.url({ protocol: /^https?$/ })),
+    // Sign-in of the local Grafana, shown on the monitoring page.
+    GRAFANA_ADMIN_USER: optional(z.string().min(1)),
+    GRAFANA_ADMIN_PASSWORD: optional(z.string().min(1)),
   })
   .superRefine((env, ctx) => {
     if (!exactLocale(env.DEFAULT_LOCALE, env.LOCALES)) {
@@ -772,6 +777,12 @@ export const envSchema = z
       S3_CONSOLE_URL:
         env.S3_CONSOLE_URL ??
         (dev ? DEVELOPMENT_MONITORING.S3_CONSOLE_URL : undefined),
+      GRAFANA_ADMIN_USER:
+        env.GRAFANA_ADMIN_USER ??
+        (dev ? DEVELOPMENT_MONITORING.GRAFANA_ADMIN_USER : undefined),
+      GRAFANA_ADMIN_PASSWORD:
+        env.GRAFANA_ADMIN_PASSWORD ??
+        (dev ? DEVELOPMENT_MONITORING.GRAFANA_ADMIN_PASSWORD : undefined),
     };
   });
 

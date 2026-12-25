@@ -58,12 +58,19 @@ describe('Monitoring (e2e)', () => {
         const end = Number(url.searchParams.get('end'));
         return { data: { result: [{ metric: {}, values: [[end, '2']] }] } };
       }
+      case '/api/v1/query': {
+        // The target was down until 09:00 and is up since.
+        const down = url.searchParams.get('query')?.includes('up == 0');
+        const metric = { job: 'api', instance: 'api:9465' };
+        const value = [0, String(Date.parse('2026-12-25T09:00:00Z') / 1000)];
+        return { data: { result: down ? [{ metric, value }] : [] } };
+      }
       case '/api/v1/targets':
         return {
           data: {
             activeTargets: [
               {
-                labels: { job: 'api' },
+                labels: { job: 'api', instance: 'api:9465' },
                 health: 'up',
                 lastScrape: '2026-12-25T10:00:00Z',
               },
@@ -103,6 +110,10 @@ describe('Monitoring (e2e)', () => {
     Object.assign(overrides, {
       PROMETHEUS_URL: base,
       GRAFANA_URL: base,
+      GRAFANA_ADMIN_USER: 'grafana-user',
+      GRAFANA_ADMIN_PASSWORD: 'grafana-password',
+      S3_ACCESS_KEY: 'storage-user',
+      S3_SECRET_KEY: 'storage-password',
       MAILPIT_URL: base,
       JAEGER_URL: nowhere,
       PGADMIN_URL: nowhere,
@@ -196,7 +207,14 @@ describe('Monitoring (e2e)', () => {
         expect(values.at(-1)).toBe(2);
       }
     }
-    expect(body.targets).toMatchObject([{ job: 'api', status: 'up' }]);
+    expect(body.targets).toMatchObject([
+      {
+        job: 'api',
+        status: 'up',
+        since: '2026-12-25T09:00:00.000Z',
+        sinceExact: true,
+      },
+    ]);
     expect(body.alerts).toEqual([]);
   });
 
@@ -240,6 +258,30 @@ describe('Monitoring (e2e)', () => {
     const services = await get('owner', 'services').expect(200);
     const mail = await get('owner', 'mail').expect(200);
     expect(`${services.text}${mail.text}`).not.toContain('http');
+  });
+
+  it('gives the sign-in of local services only', async () => {
+    const logins = async () => {
+      const { body } = await get('owner', 'services').expect(200);
+      return Object.fromEntries(
+        (body as MonitoringServicesDto).services
+          .filter((s) => s.login !== null)
+          .map((s) => [s.id, s.login]),
+      );
+    };
+    const grafana = { user: 'grafana-user', password: 'grafana-password' };
+    const storage = { user: 'storage-user', password: 'storage-password' };
+    overrides.S3_ENDPOINT = 'http://localhost:9000';
+    try {
+      expect(await logins()).toEqual({ grafana, storage });
+      overrides.S3_ENDPOINT = 'https://s3.example.com';
+      expect(await logins()).toEqual({ grafana });
+      overrides.NODE_ENV = 'production';
+      overrides.S3_ENDPOINT = 'http://localhost:9000';
+      expect(await logins()).toEqual({});
+    } finally {
+      delete overrides.S3_ENDPOINT;
+    }
   });
 
   it('leaves out a service without an address', async () => {

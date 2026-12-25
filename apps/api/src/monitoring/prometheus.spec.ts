@@ -10,6 +10,9 @@ import {
 
 const NOW = Date.parse('2026-12-25T12:00:17Z');
 
+const NOTHING = { data: { result: [] } };
+const NO_HISTORY = { lastUp: NOTHING, lastDown: NOTHING, first: NOTHING };
+
 const matrix = (values: [number, string][]) => ({
   status: 'success',
   data: { resultType: 'matrix', result: [{ metric: {}, values }] },
@@ -84,18 +87,73 @@ describe('parseTargets', () => {
       lastScrape,
     });
     expect(
-      parseTargets({
-        data: {
-          activeTargets: [
-            target('worker', 'unknown', '0001-01-01T00:00:00Z'),
-            target('api', 'up', '2026-12-25T15:15:55.08673928Z'),
-          ],
+      parseTargets(
+        {
+          data: {
+            activeTargets: [
+              target('worker', 'unknown', '0001-01-01T00:00:00Z'),
+              target('api', 'up', '2026-12-25T15:15:55.08673928Z'),
+            ],
+          },
         },
-      }),
-    ).toEqual([
+        NO_HISTORY,
+      ),
+    ).toMatchObject([
       { job: 'api', status: 'up', lastScrapeAt: '2026-12-25T15:15:55.086Z' },
-      { job: 'worker', status: 'unknown', lastScrapeAt: null },
+      { job: 'worker', status: 'unknown', lastScrapeAt: null, since: null },
     ]);
+  });
+
+  describe('start of the status', () => {
+    const at = (iso: string) => String(Date.parse(iso) / 1000);
+    const seen = (iso: string, instance = 'worker:9464') => ({
+      data: {
+        result: [{ metric: { job: 'worker', instance }, value: [0, at(iso)] }],
+      },
+    });
+    const worker = (health: string) => ({
+      data: {
+        activeTargets: [
+          {
+            labels: { job: 'worker', instance: 'worker:9464' },
+            health,
+            lastScrape: '2026-12-25T12:00:00Z',
+          },
+        ],
+      },
+    });
+    const history = {
+      lastUp: seen('2026-12-25T10:00:00Z'),
+      lastDown: seen('2026-12-25T11:59:00Z'),
+      first: seen('2026-12-20T00:00:00Z'),
+    };
+
+    it('is the last moment of the opposite status', () => {
+      expect(parseTargets(worker('down'), history)[0]).toMatchObject({
+        since: '2026-12-25T10:00:00.000Z',
+        sinceExact: true,
+      });
+      expect(parseTargets(worker('up'), history)[0]).toMatchObject({
+        since: '2026-12-25T11:59:00.000Z',
+        sinceExact: true,
+      });
+    });
+
+    it('is the oldest measurement, not exact, without another status', () => {
+      const never = { ...history, lastUp: NO_HISTORY.lastUp };
+      expect(parseTargets(worker('down'), never)[0]).toMatchObject({
+        since: '2026-12-20T00:00:00.000Z',
+        sinceExact: false,
+      });
+    });
+
+    it('does not mix up two addresses of one job', () => {
+      const other = {
+        ...history,
+        lastUp: seen('2026-12-25T10:00:00Z', 'worker-old:9464'),
+      };
+      expect(parseTargets(worker('down'), other)[0]?.sinceExact).toBe(false);
+    });
   });
 });
 

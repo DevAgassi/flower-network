@@ -2224,6 +2224,7 @@
     "refresh": "Refresh",
     "customBouquets": "Custom bouquets",
     "topVariantsNote": "Line totals are before order-level discounts.",
+    "topStoresNote": "The {shown} best stores of {total}. The table below has all of them.",
     "filters": {
       "store": "Store",
       "allStores": "All stores",
@@ -2909,7 +2910,6 @@
     "description": "The state of the server and its services. The page updates itself.",
     "refresh": "Refresh",
     "loading": "Loading...",
-    "open": "Open",
     "apiUnavailable": "The API does not answer. The page keeps trying.",
     "ranges": {
       "1h": "1 hour",
@@ -2927,8 +2927,7 @@
         "up": "Works",
         "down": "Down"
       },
-      "noAnswer": "No answer",
-      "responseTime": "Answered in {ms} ms",
+      "responseTime": "{ms} ms",
       "noLinks": "On the production server these services are closed from the internet, so there are no links here. They open through an SSH tunnel.",
       "names": {
         "database": "PostgreSQL",
@@ -2951,6 +2950,13 @@
         "jaeger": "The path of a single request, step by step.",
         "mailpit": "Catches the mail the system sends locally.",
         "pgadmin": "Tables and queries of the database."
+      },
+      "open": "Open {name}",
+      "login": {
+        "show": "Sign-in of {name}",
+        "title": "{name}: press to copy",
+        "user": "Login",
+        "password": "Password"
       }
     },
     "metrics": {
@@ -2984,7 +2990,8 @@
       "columns": {
         "job": "Process",
         "status": "State",
-        "lastScrape": "Last collected"
+        "since": "How long",
+        "lastScrape": "Last checked"
       },
       "status": {
         "up": "Works",
@@ -2999,7 +3006,7 @@
       "columns": {
         "name": "Rule",
         "state": "State",
-        "since": "Since",
+        "since": "How long",
         "summary": "What it means"
       },
       "state": {
@@ -3019,6 +3026,13 @@
         "to": "To",
         "subject": "Subject"
       }
+    },
+    "since": {
+      "days": "{days} d {hours} h",
+      "hours": "{hours} h {minutes} min",
+      "minutes": "{minutes} min",
+      "atLeast": "at least {duration}",
+      "from": "(since {time})"
     }
   }
 }

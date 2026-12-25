@@ -19,6 +19,7 @@ import {
   gridValues,
   parseAlerts,
   parseTargets,
+  TARGET_HISTORY_QUERIES,
   timeGrid,
 } from './prometheus.js';
 
@@ -99,31 +100,42 @@ export class Monitoring {
         QUERY_TIMEOUT_MS,
       );
     try {
-      const [charts, targets, alerts] = await Promise.all([
-        Promise.all(
-          chartQueries(grid.step).map(async ({ id, unit, series }) => ({
-            id,
-            unit,
-            series: await Promise.all(
-              series.map(async ({ id: seriesId, query }) => ({
-                id: seriesId,
-                values: gridValues(
-                  await get('query_range', {
-                    query,
-                    start: String(grid.start),
-                    end: String(grid.end),
-                    step: String(grid.step),
-                  }),
-                  grid,
-                ),
-              })),
-            ),
-          })),
-        ),
-        get('targets', { state: 'active' }).then(parseTargets),
-        get('rules', { type: 'alert' }).then(parseAlerts),
-      ]);
-      return { status: 'ok', times: grid.times, charts, targets, alerts };
+      const history = (query: string) => get('query', { query });
+      const [charts, targets, lastUp, lastDown, first, alerts] =
+        await Promise.all([
+          Promise.all(
+            chartQueries(grid.step).map(async ({ id, unit, series }) => ({
+              id,
+              unit,
+              series: await Promise.all(
+                series.map(async ({ id: seriesId, query }) => ({
+                  id: seriesId,
+                  values: gridValues(
+                    await get('query_range', {
+                      query,
+                      start: String(grid.start),
+                      end: String(grid.end),
+                      step: String(grid.step),
+                    }),
+                    grid,
+                  ),
+                })),
+              ),
+            })),
+          ),
+          get('targets', { state: 'active' }),
+          history(TARGET_HISTORY_QUERIES.lastUp),
+          history(TARGET_HISTORY_QUERIES.lastDown),
+          history(TARGET_HISTORY_QUERIES.first),
+          get('rules', { type: 'alert' }).then(parseAlerts),
+        ]);
+      return {
+        status: 'ok',
+        times: grid.times,
+        charts,
+        targets: parseTargets(targets, { lastUp, lastDown, first }),
+        alerts,
+      };
     } catch {
       return { status: 'unavailable', ...nothing };
     }
@@ -156,6 +168,33 @@ export class Monitoring {
   }
 
   /**
+   * The sign-in to show beside a link, for the containers of `compose.yaml`
+   * only: never in production, never of a service on another computer (a real
+   * S3 may be configured during development).
+   */
+  private login(id: MonitoredServiceDto['id']): MonitoredServiceDto['login'] {
+    if (this.config.get('NODE_ENV', { infer: true }) === 'production') {
+      return null;
+    }
+    const [address, user, password] =
+      id === 'grafana'
+        ? [
+            this.config.get('GRAFANA_URL', { infer: true }),
+            this.config.get('GRAFANA_ADMIN_USER', { infer: true }),
+            this.config.get('GRAFANA_ADMIN_PASSWORD', { infer: true }),
+          ]
+        : id === 'storage'
+          ? [
+              this.config.get('S3_ENDPOINT', { infer: true }),
+              this.config.get('S3_ACCESS_KEY', { infer: true }),
+              this.config.get('S3_SECRET_KEY', { infer: true }),
+            ]
+          : [];
+    if (!address || !user || !password || !isThisComputer(address)) return null;
+    return { user, password };
+  }
+
+  /**
    * The address for the browser. In production the API reaches the services
    * by names inside the Docker network, which mean nothing to a browser.
    */
@@ -171,6 +210,7 @@ export class Monitoring {
     url: string | null,
     probe: (signal: AbortSignal) => Promise<unknown>,
   ): Promise<MonitoredServiceDto> {
+    const login = this.login(id);
     const started = performance.now();
     const signal = AbortSignal.timeout(PROBE_TIMEOUT_MS);
     try {
@@ -182,11 +222,15 @@ export class Monitoring {
         }),
       ]);
       const responseMs = Math.round(performance.now() - started);
-      return { id, status: 'up', responseMs, url };
+      return { id, status: 'up', responseMs, url, login };
     } catch {
-      return { id, status: 'down', responseMs: null, url };
+      return { id, status: 'down', responseMs: null, url, login };
     }
   }
+}
+
+function isThisComputer(url: string): boolean {
+  return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname);
 }
 
 async function getJson(url: string, timeoutMs: number): Promise<unknown> {

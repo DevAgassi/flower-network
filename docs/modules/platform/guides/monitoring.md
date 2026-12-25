@@ -13,11 +13,13 @@ The page updates itself: services and mail every 15 seconds, charts and alerts e
 
 ## Services
 
-Each card is one service. **Works** means that it answered just now, and the time shows how fast. **Down** means that it did not answer within three seconds.
+Each box is one service. A green dot means that it answered just now, and the time shows how fast. A red dot and **Down** mean that it did not answer within three seconds. Point at a box to read what the service is for.
 
-Press **Open** to open the service in a new tab. The database, Redis and the event queue have no page of their own; for the database, open **pgAdmin**.
+Press the arrow in the box to open the service in a new tab. The database, Redis and the event queue have no page of their own; for the database, open **pgAdmin**.
 
-On the production server there are no **Open** buttons: the services are closed from the internet on purpose. The person who looks after the server opens them [through SSH](../runbook.md#logs-and-charts).
+Grafana and the file storage ask for a login. Press the key beside the arrow to see it, and press a line to copy it. The other services open without one. If the password of Grafana was changed in Grafana itself, the page still shows the one from the settings.
+
+On the production server there are no arrows and no keys: the services are closed from the internet on purpose. The person who looks after the server opens them [through SSH](../runbook.md#logs-and-charts).
 
 ## Alerts
 
@@ -44,7 +46,7 @@ Choose the period: **1 hour**, **6 hours**, **24 hours** or **7 days**. Point at
 | **Memory**                 | Memory of the API and of the worker, the process that does the work in the background | It grows for days without falling             |
 | **Event loop lag**         | How long a process is too busy to take the next task                                  | It stays above 100 ms                         |
 
-**Metrics sources** lists the processes the figures come from. On your own computer **worker** is usually **Down**: there the API does its work.
+**Metrics sources** lists the processes the figures come from: their state right now and how long it has lasted, for example **Down**, 1 h 40 min. **At least** means that the state did not change during the last seven days, or since the measurements began. On your own computer **worker** is usually **Down**: there the API does its work.
 
 ## Local mail
 
