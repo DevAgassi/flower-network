@@ -26,6 +26,7 @@
     "setup:code": "nest build && node dist/identity/create-setup-code.js",
     "user:create": "nest build && node dist/identity/create-user.js",
     "db:seed": "nest build && node dist/seed/seed.js",
+    "db:seed:content": "node -e \"require('fs').rmSync('.seed-build',{recursive:true,force:true})\" && tsc -p tsconfig.build.json --outDir .seed-build --incremental false && node .seed-build/seed/content.js",
     "db:verify": "nest build && node dist/seed/verify.js",
     "load": "nest build && node load/run.mjs",
     "load:carts": "nest build && node load/cart-storage.mjs",

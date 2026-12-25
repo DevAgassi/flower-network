@@ -15,6 +15,7 @@ Why: screens, reports and imports need realistic data, and the invariants catch 
 
 ```bash
 pnpm db:seed --profile tiny|demo|volume [--seed N] [--days N] [--reset] [--database <name>]
+pnpm db:seed:content [--database <name>]   # only the demo pages, articles and news
 pnpm db:verify [--database <name>]
 ```
 
@@ -25,6 +26,20 @@ pnpm db:verify [--database <name>]
 | `--days`     | Days of history ending yesterday; overrides the profile                                    |
 | `--reset`    | Empties the business tables first (see [Guards](#guards))                                  |
 | `--database` | Seeds a separate database on the same server (see [Separate database](#separate-database)) |
+
+### Demo content in a database in use
+
+`pnpm db:seed:content` ([`demo-content.ts`](../../../apps/api/src/seed/demo-content.ts)) adds the demo pages, articles, news, rubrics and tags to a database that already has the seeded catalog, for example one filled before these features existed.
+
+- It adds what is missing, by address, and changes or deletes nothing: a page that staff edited stays as it is, a second run adds nothing, a deleted demo page comes back.
+- The API may keep running: the command builds into `.seed-build`, not `dist`, and writes no orders or stock.
+- The author is the first active owner of the network (else an administrator), not a seeded or test account.
+- The base texts are in the main language of the network (Ukrainian or English), the other one is the translation.
+- Covers are copies of real product photos of the network; a placeholder only when there are none.
+- The holiday calendar is not touched. Production is refused.
+- A run stopped halfway can leave one unfinished draft, which the next run skips: delete the draft and run the command again.
+
+The demo content is part of the development database: a cleanup of test data leaves it alone. `db:seed --reset` empties the content tables and writes it again; pages staff wrote themselves are lost then.
 
 ## Profiles
 

@@ -5,6 +5,7 @@ node_modules/
 dist/
 dist-ssr/
 .openapi-build/
+.seed-build/
 .output/
 .nitro/
 .tanstack/

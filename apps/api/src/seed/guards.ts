@@ -1,3 +1,10 @@
+/** Every seed command is a development tool. */
+export function assertNotProduction(nodeEnv: string | undefined): void {
+  if (nodeEnv === 'production') {
+    throw new Error('The seed never runs with NODE_ENV=production');
+  }
+}
+
 /**
  * The refusals of `pnpm db:seed`, kept apart from the CLI so they can be
  * tested. Throws when seeding must not go ahead.
@@ -12,9 +19,7 @@ export function assertCanSeed(input: {
   /** A process with scheduled jobs uses the database (`areJobsRunning`). */
   jobsRunning?: boolean;
 }): void {
-  if (input.nodeEnv === 'production') {
-    throw new Error('The seed never runs with NODE_ENV=production');
-  }
+  assertNotProduction(input.nodeEnv);
   const provider = input.defaultPaymentProvider;
   if (provider === 'monobank' || provider === 'wayforpay') {
     throw new Error(

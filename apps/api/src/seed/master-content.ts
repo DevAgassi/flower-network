@@ -1,35 +1,36 @@
 import { randomUUID } from 'node:crypto';
-import {
-  createContentPageRequestSchema,
-  publishRequestSchema,
-  saveDraftRequestSchema,
-  updateContentPageRequestSchema,
-} from '../content/content.contract.js';
+import { updateContentPageRequestSchema } from '../content/content.contract.js';
 import type { PageContent } from '../content/content-blocks.js';
 import {
   type BlockDraft,
   draftFrom,
   PAGE_TEMPLATES,
 } from '../content/page-templates.js';
-import type { AuthenticatedUser } from '../identity/authenticated-user.js';
-import { placeholderPhoto } from './placeholder-photo.js';
+import {
+  contentSlugs,
+  type ContentSeedContext,
+  createPage,
+  idOf,
+  publishPage,
+  saveVersions,
+  type SeedTexts,
+  versionsOf,
+} from './content-writer.js';
 import type { SeedServices } from './services.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-interface VersionSeed {
+interface PageText {
   title: string;
   seoDescription?: string;
   /** `photo` is the id of the photo of the page, when it has one. */
   blocks: (photo: string) => BlockDraft[];
 }
 
-interface PageSeed {
+interface PageSeed extends SeedTexts<PageText> {
   slug: string;
   /** The page has a photo for its blocks. */
   photo?: true;
-  base: VersionSeed;
-  en?: VersionSeed;
   /** `null` leaves the page a draft; a number of days schedules it. */
   publishInDays: number | null;
 }
@@ -42,7 +43,7 @@ function pageSeeds(taxon: string): PageSeed[] {
       slug: 'flower-guide',
       photo: true,
       publishInDays: 0,
-      base: {
+      uk: {
         title: 'Як обрати букет',
         seoDescription:
           'Які квіти подарувати, скільки вони стоять і як за ними доглядати.',
@@ -151,23 +152,105 @@ function pageSeeds(taxon: string): PageSeed[] {
           {
             type: 'text',
             title: null,
-            body: 'Choose a bouquet **by the occasion**, *by the season* and by the place it will stand in.\n\n- a birthday: bright mixed bouquets;\n- a date: [roses](/products?q=rose);\n- a thank you: something small.',
+            body: 'Choose a bouquet **by the occasion**, *by the season* and by the place it will stand in.\n\n- a birthday: bright mixed bouquets;\n- a date: [roses](/products?q=rose);\n- a thank you: something small.\n\n> Not sure what to choose? The florist of the store will help.',
           },
           {
             type: 'photo',
             mediaId: photo,
             alt: 'A bouquet on the florist’s table',
-            caption: null,
+            caption: 'The store makes a bouquet on the day it is handed over',
           },
           { type: 'products', title: 'Roses', taxonId: taxon },
+          {
+            type: 'cards',
+            title: 'Where to get it',
+            items: [
+              {
+                label: 'In a store',
+                text: 'Choose the nearest one',
+                href: '/stores',
+                tone: 'sky',
+                mediaId: photo,
+              },
+              {
+                label: 'With delivery',
+                text: 'A courier brings it at the time you choose',
+                href: '/products',
+                tone: 'love',
+                mediaId: null,
+              },
+            ],
+          },
+          {
+            type: 'steps',
+            title: 'The first week of a bouquet',
+            tone: 'birthday',
+            items: [
+              {
+                drawing: 'fresh',
+                title: 'Day one',
+                text: 'Cut the stems at an angle and use a clean vase.',
+              },
+              {
+                drawing: 'water',
+                title: 'Every day',
+                text: 'Change the water and keep the vase out of the sun.',
+              },
+              {
+                drawing: 'trim',
+                title: 'In a few days',
+                text: 'Cut the stems again and take off the withered leaves.',
+              },
+            ],
+          },
+          {
+            type: 'facts',
+            tables: [
+              {
+                title: 'How long flowers last',
+                rows: [
+                  { name: 'Roses', note: null, value: '7–10 days' },
+                  {
+                    name: 'Chrysanthemums',
+                    note: 'spray',
+                    value: '14–20 days',
+                  },
+                  { name: 'Tulips', note: null, value: '5–7 days' },
+                ],
+              },
+            ],
+          },
+          {
+            type: 'questions',
+            title: 'Questions',
+            items: [
+              {
+                ask: 'Should I add sugar to the water?',
+                answer: 'Food for cut flowers from the store works better.',
+              },
+              {
+                ask: 'Why does a rose hang its head?',
+                answer: 'It lacks water: cut the stem under water.',
+              },
+            ],
+          },
+          {
+            type: 'banner',
+            title: 'Make your own bouquet',
+            text: 'Start with the flowers we have today',
+            link: { label: 'To the catalog', href: '/products' },
+            tone: 'love',
+            mediaId: null,
+            place: 'light',
+          },
         ],
       },
     },
     {
-      // Only the default language: English shows it with a note.
       slug: 'wrapping',
       publishInDays: 0,
-      base: {
+      mainOnly: true,
+      uk: {
         title: 'Пакування',
         blocks: () => [
           {
@@ -177,11 +260,22 @@ function pageSeeds(taxon: string): PageSeed[] {
           },
         ],
       },
+      en: {
+        title: 'Wrapping',
+        blocks: () => [
+          {
+            type: 'text',
+            title: 'What there is',
+            body: 'Kraft paper, film or a hat box. The florist matches it to the bouquet.',
+          },
+        ],
+      },
     },
     {
       slug: 'winter-flowers',
       publishInDays: 30,
-      base: {
+      mainOnly: true,
+      uk: {
         title: 'Зимові квіти',
         blocks: () => [
           {
@@ -191,15 +285,33 @@ function pageSeeds(taxon: string): PageSeed[] {
           },
         ],
       },
+      en: {
+        title: 'Winter flowers',
+        blocks: () => [
+          {
+            type: 'text',
+            title: null,
+            body: 'Amaryllis, anemones and fir branches: what lasts longest in winter.',
+          },
+        ],
+      },
     },
     {
       // Unfinished on purpose: publishing it is refused.
       slug: 'wedding-flowers',
       publishInDays: null,
-      base: {
+      mainOnly: true,
+      uk: {
         title: 'Квіти на весілля',
         blocks: () => [
           { type: 'text', title: 'З чого почати', body: '' },
+          { type: 'photo', mediaId: null, alt: null, caption: null },
+        ],
+      },
+      en: {
+        title: 'Flowers for a wedding',
+        blocks: () => [
+          { type: 'text', title: 'Where to start', body: '' },
           { type: 'photo', mediaId: null, alt: null, caption: null },
         ],
       },
@@ -208,7 +320,7 @@ function pageSeeds(taxon: string): PageSeed[] {
 }
 
 const contentOf = (
-  { title, seoDescription, blocks }: VersionSeed,
+  { title, seoDescription, blocks }: PageText,
   photo: string,
 ) => ({
   title,
@@ -220,63 +332,46 @@ const contentOf = (
 /**
  * Content pages (CNT-01) in every state: two published, one that waits for
  * its time and one unfinished draft; and the information pages of the
- * footer. Returns how many there are.
+ * footer. Existing pages stay as they are.
  */
 export async function createContentPages(
   services: SeedServices,
-  admin: AuthenticatedUser,
-  /** Taxon path (`flowers.roses`) -> taxon id, from the catalog. */
-  taxons: ReadonlyMap<string, string>,
-  /** Locale of the English versions (as in LOCALES), or null for none. */
-  en: string | null,
-): Promise<number> {
-  const taxon = taxons.get('flowers.roses');
-  if (!taxon) throw new Error('The seed catalog has no flowers.roses taxon');
-  const { contentPages, contentMedia } = services;
-  const seeds = pageSeeds(taxon);
-  for (const {
-    slug,
-    photo: hasPhoto,
-    base,
-    en: english,
-    publishInDays,
-  } of seeds) {
-    let { page } = await contentPages.create(
-      admin,
-      createContentPageRequestSchema.parse({ slug, title: base.title }),
-    );
-    const photo = hasPhoto
-      ? (await contentMedia.upload(page.id, await placeholderPhoto(slug))).id
+  context: ContentSeedContext,
+): Promise<void> {
+  const existing = await contentSlugs(services, 'page');
+  for (const seed of pageSeeds(idOf(context.taxons, 'flowers.roses'))) {
+    const { slug, publishInDays } = seed;
+    if (existing.has(slug)) continue;
+    const versions = versionsOf(seed, context.languages);
+    const page = await createPage(services, context, {
+      slug,
+      title: versions[0][1].title,
+    });
+    const photo = seed.photo
+      ? (
+          await services.contentMedia.upload(
+            page.id,
+            await context.photo(slug, 'bouquets'),
+          )
+        ).id
       : '';
-    const save = async (locale: string | null, version: VersionSeed) => {
-      ({ page } = await contentPages.saveDraft(
-        admin,
-        page.id,
-        locale,
-        saveDraftRequestSchema.parse({
-          version: page.draftVersion,
-          content: contentOf(version, photo),
-        }),
-      ));
-    };
-    await save(null, base);
-    if (en && english) await save(en, english);
+    const saved = await saveVersions(
+      services,
+      context,
+      page,
+      versions.map(([locale, text]) => [locale, contentOf(text, photo)]),
+    );
     if (publishInDays === null) continue;
-    await contentPages.publish(
-      admin,
-      page.id,
-      publishRequestSchema.parse({
-        version: page.draftVersion,
-        ...(publishInDays > 0 && {
-          publishAt: new Date(
-            Date.now() + publishInDays * DAY_MS,
-          ).toISOString(),
-        }),
-      }),
+    await publishPage(
+      services,
+      context,
+      saved,
+      publishInDays > 0
+        ? new Date(Date.now() + publishInDays * DAY_MS)
+        : undefined,
     );
   }
-  await createInformationPages(services, admin);
-  return seeds.length + PAGE_TEMPLATES.length;
+  await createInformationPages(services, context, existing);
 }
 
 /** The examples of a template taken as they are, which a person would check one by one. */
@@ -287,38 +382,27 @@ const withExamples = (content: PageContent) =>
 
 /** Delivery, returns, contacts (CNT-03): live pages from the templates, linked in the footer. */
 async function createInformationPages(
-  { contentPages }: SeedServices,
-  admin: AuthenticatedUser,
+  services: SeedServices,
+  context: ContentSeedContext,
+  existing: ReadonlyMap<string, string>,
 ): Promise<void> {
   for (const [index, template] of PAGE_TEMPLATES.entries()) {
-    const { title } = draftFrom(template, { main: 'uk', others: [] }).base;
-    let { page } = await contentPages.create(
-      admin,
-      createContentPageRequestSchema.parse({ slug: template, title, template }),
-    );
+    if (existing.has(template)) continue;
+    const page = await createPage(services, context, {
+      slug: template,
+      title: draftFrom(template, context.languages).base.title,
+      template,
+    });
     const { base, translations } = page.draft;
-    const versions: [string | null, PageContent][] = [
-      [null, base],
-      ...Object.entries(translations),
-    ];
-    for (const [locale, content] of versions) {
-      ({ page } = await contentPages.saveDraft(
-        admin,
-        page.id,
-        locale,
-        saveDraftRequestSchema.parse({
-          version: page.draftVersion,
-          content: withExamples(content),
-        }),
-      ));
-    }
-    await contentPages.publish(
-      admin,
-      page.id,
-      publishRequestSchema.parse({ version: page.draftVersion }),
-    );
-    await contentPages.update(
-      admin,
+    const saved = await saveVersions(services, context, page, [
+      [null, withExamples(base)],
+      ...Object.entries(translations).map(
+        ([locale, content]) => [locale, withExamples(content)] as const,
+      ),
+    ]);
+    await publishPage(services, context, saved);
+    await services.contentPages.update(
+      context.author,
       page.id,
       updateContentPageRequestSchema.parse({ footerPosition: index + 1 }),
     );

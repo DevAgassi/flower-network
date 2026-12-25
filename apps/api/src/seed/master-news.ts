@@ -1,32 +1,26 @@
-import { randomUUID } from 'node:crypto';
 import {
-  createContentPageRequestSchema,
-  publishRequestSchema,
-  saveDraftRequestSchema,
-} from '../content/content.contract.js';
-import type { AuthenticatedUser } from '../identity/authenticated-user.js';
-import { placeholderPhoto } from './placeholder-photo.js';
+  type ArticleText,
+  articleContent,
+  contentSlugs,
+  type ContentSeedContext,
+  createPage,
+  publishPage,
+  saveVersions,
+  type SeedTexts,
+  versionsOf,
+} from './content-writer.js';
 import type { SeedServices } from './services.js';
 
-interface VersionSeed {
-  title: string;
-  summary: string;
-  /** Markdown. */
-  body: string;
-}
-
-interface NewsSeed {
+interface NewsSeed extends SeedTexts<ArticleText> {
   slug: string;
   cover?: true;
   draft?: true;
-  base: VersionSeed;
-  en?: VersionSeed;
 }
 
 const NEWS: NewsSeed[] = [
   {
     slug: 'holiday-hours',
-    base: {
+    uk: {
       title: 'Як ми працюємо на свята',
       summary: '31 грудня магазини зачиняються о 18:00, 1 січня — вихідний.',
       body: 'Замовлення з доставкою на 31 грудня приймаємо до 15:00.\n\nВід 2 січня магазини працюють за звичайним розкладом.',
@@ -41,7 +35,7 @@ const NEWS: NewsSeed[] = [
   {
     slug: 'courier-on-sundays',
     cover: true,
-    base: {
+    uk: {
       title: 'Курʼєр працює й у неділю',
       summary: 'Відтепер букет можна отримати будь-якого дня тижня.',
       body: 'Оберіть недільний час доставки під час оформлення замовлення. Вартість така сама, як у будні.',
@@ -55,58 +49,52 @@ const NEWS: NewsSeed[] = [
   {
     slug: 'first-peonies',
     draft: true,
-    base: {
+    mainOnly: true,
+    uk: {
       title: 'Перші півонії',
       summary: 'Чекаємо в травні.',
       body: 'Чернетка: уточнити дату поставки.',
     },
+    en: {
+      title: 'The first peonies',
+      summary: 'Expected in May.',
+      body: 'Draft: check the delivery date.',
+    },
   },
 ];
 
-/** News of the network (CNT-06): with a cover, without one, and a draft. */
+/**
+ * News of the network (CNT-06): with a cover, without one, and a draft.
+ * Existing ones stay as they are.
+ */
 export async function createNews(
-  { contentPages, contentMedia }: SeedServices,
-  admin: AuthenticatedUser,
-  /** Locale of the English versions (as in LOCALES), or null for none. */
-  en: string | null,
+  services: SeedServices,
+  context: ContentSeedContext,
 ): Promise<void> {
-  for (const { slug, cover, draft, base, en: english } of NEWS) {
-    let { page } = await contentPages.create(
-      admin,
-      createContentPageRequestSchema.parse({
-        kind: 'news',
-        slug,
-        title: base.title,
-      }),
-    );
+  const existing = await contentSlugs(services, 'news');
+  for (const seed of NEWS) {
+    const { slug, cover, draft } = seed;
+    if (existing.has(slug)) continue;
+    const versions = versionsOf(seed, context.languages);
+    const page = await createPage(services, context, {
+      kind: 'news',
+      slug,
+      title: versions[0][1].title,
+    });
     const coverId = cover
-      ? (await contentMedia.upload(page.id, await placeholderPhoto(slug))).id
+      ? (
+          await services.contentMedia.upload(
+            page.id,
+            await context.photo(slug, 'bouquets'),
+          )
+        ).id
       : null;
-    const versions: [string | null, VersionSeed][] = [[null, base]];
-    if (en && english) versions.push([en, english]);
-    for (const [locale, { title, summary, body }] of versions) {
-      ({ page } = await contentPages.saveDraft(
-        admin,
-        page.id,
-        locale,
-        saveDraftRequestSchema.parse({
-          version: page.draftVersion,
-          content: {
-            title,
-            seoTitle: null,
-            seoDescription: null,
-            summary,
-            coverId,
-            blocks: [{ type: 'text', id: randomUUID(), title: null, body }],
-          },
-        }),
-      ));
-    }
-    if (draft) continue;
-    await contentPages.publish(
-      admin,
-      page.id,
-      publishRequestSchema.parse({ version: page.draftVersion }),
+    const saved = await saveVersions(
+      services,
+      context,
+      page,
+      versions.map(([locale, text]) => [locale, articleContent(text, coverId)]),
     );
+    if (!draft) await publishPage(services, context, saved);
   }
 }

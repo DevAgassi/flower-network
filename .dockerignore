@@ -18,6 +18,7 @@
 **/.tanstack
 **/.turbo
 **/.openapi-build
+**/.seed-build
 **/coverage
 **/*.tsbuildinfo
 **/.env
