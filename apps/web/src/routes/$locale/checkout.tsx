@@ -47,7 +47,7 @@ import {
   placeOrder,
   startPayment,
 } from '#/checkout/checkout.functions';
-import type { MapPoint } from '#/checkout/delivery-map';
+import type { MapPoint } from '#/checkout/map-area';
 import { KeepInAccount } from '#/checkout/keep-in-account';
 import { PointField } from '#/checkout/point-field';
 import { SlotPicker } from '#/checkout/slot-picker';
@@ -616,10 +616,9 @@ function Checkout() {
                   maxLength={MAX_ADDRESS}
                 />
                 <PointField
-                  center={{
-                    latitude: store.latitude,
-                    longitude: store.longitude,
-                  }}
+                  stores={[
+                    { latitude: store.latitude, longitude: store.longitude },
+                  ]}
                   storeName={store.name}
                   point={point}
                   onChange={(next) => {

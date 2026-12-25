@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { FieldError } from '#/components/form-field';
-import { DeliveryMap, type MapPoint } from './delivery-map';
+import { DeliveryMap } from './delivery-map';
+import type { MapPoint } from './map-area';
 
 /** The delivery point on the map, with the hint how to set it. */
 export function PointField({
-  center,
+  stores,
   storeName,
   point,
   onChange,
@@ -13,7 +14,7 @@ export function PointField({
   missing,
   children,
 }: {
-  center: MapPoint;
+  stores: readonly MapPoint[];
   storeName?: string;
   point: MapPoint | null;
   onChange: (point: MapPoint) => void;
@@ -31,7 +32,7 @@ export function PointField({
       className="scroll-my-24 outline-none"
     >
       <DeliveryMap
-        center={center}
+        stores={stores}
         storeName={storeName}
         point={point}
         onPointChange={onChange}
