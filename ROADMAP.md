@@ -303,6 +303,7 @@ The `Issue` column is filled in once the issue is created.
 | ANL-01 | E_ANL_S4 | Materialized views + concurrent refresh cron | ORD-02, INV-03 | done | [#76](https://github.com/DevAgassi/flower-network/issues/76) |
 | ANL-02 | E_ANL_S4 | Rollup table via outbox, idempotent increments | PLT-04, ORD-02 | done | [#77](https://github.com/DevAgassi/flower-network/issues/77) |
 | ANL-03 | E_ANL_S4 | Owner dashboard: sales, margin, waste in UAH | ANL-01, ANL-02 | done | [#78](https://github.com/DevAgassi/flower-network/issues/78) |
+| ANL-04 | E_ANL_S4 | Charts on the owner dashboard | ANL-03 | done | [#280](https://github.com/DevAgassi/flower-network/issues/280) |
 | INV-08 | E_INV_S4 | Nightly ledger reconciliation job | INV-01 | done | [#79](https://github.com/DevAgassi/flower-network/issues/79) |
 | PLT-09 | E_PLT_S4 | k6 load tests incl. concurrent POS + online sale of the last item; cart storage benchmark (PostgreSQL vs Redis) | POS-01, ORD-03 | done | [#80](https://github.com/DevAgassi/flower-network/issues/80) |
 | PLT-10 | E_PLT_S4 | ADR-7: deployment target, PostgreSQL backups | — | done | [#81](https://github.com/DevAgassi/flower-network/issues/81) |
@@ -313,6 +314,7 @@ The `Issue` column is filled in once the issue is created.
 | PLT-20 | E_PLT_S4 | Seed: stock targets from simulated demand | PLT-08, POS-01 | done | [#190](https://github.com/DevAgassi/flower-network/issues/190) |
 | PLT-21 | E_PLT_S4 | Seed: online orders through checkout | PLT-20, POS-05 | done | [#196](https://github.com/DevAgassi/flower-network/issues/196) |
 | PLT-22 | E_PLT_S4 | Rate limits on public API routes; private `/metrics` | PLT-05, IAM-03 | done | [#220](https://github.com/DevAgassi/flower-network/issues/220) |
+| PLT-23 | E_PLT_S4 | Monitoring page in the admin: services, metrics, alerts, local mail | PLT-05, ADM-01, ANL-04 | todo | [#281](https://github.com/DevAgassi/flower-network/issues/281) |
 | ADM-05 | E_ADM_S4 | Edit documentation in the admin: saving a page opens a GitHub pull request with the change | ADM-04 | done | [#114](https://github.com/DevAgassi/flower-network/issues/114) |
 | ADM-08 | E_ADM_S4 | Orders screen in the admin: list, detail, transitions | ORD-02, ADM-01 | done | [#225](https://github.com/DevAgassi/flower-network/issues/225) |
 | AI-01 | E_AI_S4 | AI foundation: provider settings, assistant tools, MCP server | STF-01, INV-07, CAT-04 | todo | [#115](https://github.com/DevAgassi/flower-network/issues/115) |
