@@ -275,16 +275,20 @@ export class StorefrontCatalogService {
   /**
    * `options.variantIds` is an allow-list: a product matches only through one
    * of its storefront variants in the list (the same variant that satisfies
-   * the option and price filters). Empty list: empty page.
+   * the option and price filters). `options.productIds` narrows to these
+   * products. Empty list: empty page.
    */
   async listProducts(
     query: StorefrontProductsQuery,
-    options: { variantIds?: readonly string[] } = {},
+    options: {
+      variantIds?: readonly string[];
+      productIds?: readonly string[];
+    } = {},
   ): Promise<{
     items: StorefrontProductCard[];
     nextCursor: string | null;
   }> {
-    if (options.variantIds && !options.variantIds.length) {
+    if (options.variantIds?.length === 0 || options.productIds?.length === 0) {
       return { items: [], nextCursor: null };
     }
     const locale = this.contentLocales.resolve(query.locale);
@@ -332,6 +336,9 @@ export class StorefrontCatalogService {
             priceFrom: query.priceFrom,
             priceTo: query.priceTo,
           }),
+          options.productIds
+            ? inArray(products.id, [...options.productIds])
+            : undefined,
           cursor ? after(cursor, query.sort, lowestPrice) : undefined,
           inTaxon,
           ...[...trees].map(([taxonomyId, paths]) =>

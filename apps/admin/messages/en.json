@@ -32,6 +32,10 @@
     "locations": "Locations",
     "options": "Options",
     "promotions": "Promotions",
+    "pages": "Pages",
+    "articles": "Articles",
+    "news": "News",
+    "holidays": "Holidays",
     "stock": "Stock",
     "stockTransfers": "Transfers",
     "stockCounts": "Stock counts",
@@ -110,6 +114,10 @@
       "staff": "Add and manage the people who work in the network.",
       "options": "Option types such as size or color, and their values.",
       "promotions": "Discounts and coupon codes: rules, rewards and codes for flyers and partners.",
+      "pages": "Pages of the site: write, preview, publish now or later.",
+      "articles": "Articles of the blog: write, sort into rubrics and tags, publish.",
+      "news": "News of the network: write, publish now or later.",
+      "holidays": "When flowers are given: dates, texts, categories and articles.",
       "stock": "What each location holds: balances, batches and movements.",
       "stockTransfers": "Move goods between locations and review shortfalls.",
       "stockCounts": "Count the shelf and bring the stock back in line.",
@@ -218,7 +226,17 @@
     "insufficientStock": "There is not enough stock for these lines:",
     "unsupportedImage": "This file is not a JPEG, PNG or WebP image. Other formats (HEIC, PDF, ...) are not accepted.",
     "imageTooLarge": "The file is larger than 15 MB.",
-    "mediaLimitReached": "A product can have at most 20 photos.",
+    "mediaLimitReached": "There are already as many photos here as there can be. Delete one first.",
+    "draftChanged": "Someone else saved this page meanwhile, so your changes were not saved over theirs.",
+    "slugLocked": "The page has been on the site, so its address cannot be changed.",
+    "pageNotReady": "The page is not finished. Fill in these places:",
+    "pageIsPublic": "The page is on the site or scheduled. Take it off the site first.",
+    "mediaInUse": "This photo is used on the page: in the draft, or in a version that is or was on the site.",
+    "storefrontUrlMissing": "The address of the site is not set on the server, so there is nowhere to show the page. Tell the administrator of the server.",
+    "invalidPublishAt": "Choose a time in the future, at most a year ahead.",
+    "slugReserved": "This address is taken by a part of the site itself. Choose another one.",
+    "linkGone": "Something this links to was deleted meanwhile: a rubric, a tag, a category, a product or a page. Reload the page.",
+    "rubricInUse": "There are articles in this rubric. Move them to another one first.",
     "slotPassed": "This delivery slot has already started.",
     "saleRejected": "The sale was refused: an item is not for sale, or this ticket was already used at another store. Refresh and check the ticket.",
     "shiftNotOpen": "The store has no open shift. Reload the page.",
@@ -2400,6 +2418,396 @@
         "order": "Order",
         "user": "By"
       }
+    }
+  },
+  "content": {
+    "statuses": {
+      "draft": "Draft",
+      "scheduled": "Scheduled",
+      "published": "Published"
+    },
+    "types": {
+      "text": "Text",
+      "photo": "Photo",
+      "banner": "Banner",
+      "cards": "Cards",
+      "questions": "Questions and answers",
+      "facts": "Tables of facts",
+      "steps": "Steps",
+      "products": "Products",
+      "stores": "Stores",
+      "delivery": "Delivery prices"
+    },
+    "typeHints": {
+      "text": "Paragraphs, headings, lists and links.",
+      "photo": "One large photo with a caption.",
+      "banner": "A colored strip with a heading, a photo and a button.",
+      "cards": "Tiles that lead to other pages.",
+      "questions": "Questions that open to show the answer.",
+      "facts": "One or two tables: a name and a value in every row.",
+      "steps": "Advice or an order of actions, with drawings.",
+      "products": "A row of products of a category that are on sale now.",
+      "stores": "Every active store: address, phone and hours, always up to date.",
+      "delivery": "What every store takes for delivery, always up to date."
+    },
+    "tones": {
+      "sky": "Blue",
+      "love": "Pink",
+      "birthday": "Peach"
+    },
+    "places": {
+      "light": "Behind the text, a light photo",
+      "dark": "Behind the text, a dark photo",
+      "right": "On the right half"
+    },
+    "drawings": {
+      "fresh": "Fresh flower",
+      "water": "Water",
+      "bloom": "Open bloom",
+      "trim": "Trimming a stem",
+      "dry": "Dry flower"
+    },
+    "photo": {
+      "chosen": "The chosen photo",
+      "upload": "Upload a photo",
+      "choose": "Choose from the page's photos",
+      "clear": "Without a photo",
+      "number": "Photo {number}"
+    },
+    "fields": {
+      "title": "Heading",
+      "titleOptional": "Heading (optional)",
+      "body": "Text",
+      "bodyHint": "An empty line starts a new paragraph. **bold**, *italic*, ## subheading, - list item, [link text](/address).",
+      "photo": "Photo",
+      "photoOptional": "Photo (optional)",
+      "alt": "Description of the photo",
+      "altHint": "What the photo shows, for people who cannot see it and for search engines. Leave empty if it is only decoration.",
+      "caption": "Caption (optional)",
+      "text": "Text",
+      "textOptional": "Text (optional)",
+      "withLink": "With a button",
+      "linkLabel": "Text of the button",
+      "href": "Link",
+      "hrefHint": "A page of the site starts with a slash: /delivery. A full https:// address, mailto: or tel: work too.",
+      "hrefWrong": "Not an address. Start with /, https://, mailto: or tel:, without spaces.",
+      "tone": "Color",
+      "place": "Where the photo is",
+      "card": "Card {number}",
+      "addCard": "Add a card",
+      "cardLabel": "Name",
+      "question": "Question {number}",
+      "addQuestion": "Add a question",
+      "ask": "Question",
+      "answer": "Answer",
+      "table": "Table {number}",
+      "addTable": "Add a table",
+      "row": "Row {number}",
+      "addRow": "Add a row",
+      "rowName": "Name",
+      "rowValue": "Value",
+      "rowNote": "Note under the name (optional)",
+      "step": "Step {number}",
+      "addStep": "Add a step",
+      "drawing": "Drawing",
+      "category": "Category",
+      "categoryHint": "The page shows products of this category that can be bought now.",
+      "storesHint": "The addresses, phones and hours come from Locations: change them there.",
+      "deliveryHint": "The prices come from the delivery zones of every store in Locations: change them there.",
+      "moveUp": "Move up: {name}",
+      "moveDown": "Move down: {name}",
+      "remove": "Remove: {name}"
+    },
+    "blocks": {
+      "name": "{number}. {type}",
+      "copy": "Duplicate",
+      "add": "Add a block",
+      "full": "The page has the most blocks it can hold"
+    },
+    "problems": {
+      "block": "block {number} {type}",
+      "item": "no. {number}",
+      "empty": "empty: {field}",
+      "unknownCategory": "the category no longer exists",
+      "placeholder": "check the example in [[ ]] and remove the brackets: {field}",
+      "fields": {
+        "title": "heading",
+        "summary": "summary",
+        "coverId": "cover",
+        "blocks": "the page has no blocks",
+        "body": "text",
+        "mediaId": "photo",
+        "label": "name",
+        "href": "link",
+        "items": "the list",
+        "ask": "question",
+        "answer": "answer",
+        "tables": "tables",
+        "rows": "rows",
+        "name": "name",
+        "value": "value",
+        "text": "text",
+        "taxonId": "category",
+        "seoTitle": "title for search engines",
+        "seoDescription": "description for search engines",
+        "alt": "description of the photo",
+        "caption": "caption",
+        "note": "note",
+        "other": "a field"
+      }
+    },
+    "publishing": {
+      "title": "Publishing",
+      "live": "On the site since {time}.",
+      "scheduled": "A new version will appear {time}.",
+      "changed": "Visitors do not see the latest changes yet.",
+      "now": "Publish now",
+      "at": "Publish later",
+      "atHint": "In the time zone of this device. The page appears as it is saved now; later changes need publishing again.",
+      "schedule": "Schedule",
+      "cancel": "Cancel the schedule",
+      "unpublish": "Take off the site",
+      "delete": "Delete the page"
+    },
+    "address": {
+      "title": "Address",
+      "save": "Change the address",
+      "locked": "The page has been on the site, so its address is permanent: links to it must keep working."
+    },
+    "footer": {
+      "title": "Link in the footer",
+      "position": "Place among the links",
+      "hint": "A number from 1 to {max}, the smallest comes first. Empty: no link. It works at once, without publishing; visitors see the link while the page is on the site.",
+      "save": "Save the place"
+    },
+    "list": {
+      "page": {
+        "title": "Pages",
+        "column": "Page",
+        "add": "New page",
+        "empty": "There are no pages yet."
+      },
+      "article": {
+        "title": "Articles",
+        "column": "Article",
+        "add": "New article",
+        "empty": "There are no articles yet.",
+        "rubric": "Rubric",
+        "topics": "Rubrics and tags"
+      },
+      "news": {
+        "title": "News",
+        "column": "News item",
+        "add": "New item",
+        "empty": "There are no news yet."
+      },
+      "loadFailed": "Could not load the list.",
+      "changed": "has unpublished changes",
+      "columns": {
+        "address": "Address",
+        "status": "Status",
+        "languages": "Other languages",
+        "updated": "Changed"
+      }
+    },
+    "create": {
+      "title": "New page",
+      "description": "It stays a draft that only staff see until you publish it.",
+      "submit": "Create",
+      "from": "Start from",
+      "templateHint": "The text is ready. What you have to check yourself, such as terms, is an example in [[ ]]: the page cannot be published until the brackets are removed.",
+      "templates": {
+        "empty": "An empty page",
+        "delivery": "Delivery and payment",
+        "returns": "Returns",
+        "contacts": "Contacts"
+      }
+    },
+    "editor": {
+      "save": "Save draft",
+      "preview": "Preview",
+      "working": "Working…",
+      "unsaved": "There are unsaved changes",
+      "reload": "Load the latest version",
+      "loadFailed": "Could not load the page.",
+      "languages": "Languages of the page",
+      "copyLanguage": "Add {language}: a copy to translate",
+      "emptyLanguage": "Add {language}: empty",
+      "deleteLanguage": "Delete the version: {language}",
+      "notices": {
+        "saved": "Saved.",
+        "published": "Published: visitors see this version.",
+        "scheduled": "Scheduled.",
+        "unpublished": "The page is off the site.",
+        "cancelled": "The schedule is cancelled."
+      },
+      "errors": {
+        "signedOut": "Your session has ended. Sign in in another tab, then come back here and try again: your text is still here.",
+        "unavailable": "The server did not answer. Your text is still here: try again.",
+        "badLink": "One of the links is not an address. It is marked in red below.",
+        "tooLong": "This version is too long to save. Split it into two pages."
+      },
+      "texts": {
+        "title": "Page",
+        "description": "The heading visitors see, and the texts for search engines.",
+        "heading": "Heading of the page",
+        "summary": "Summary",
+        "summaryHint": "One to three sentences: visitors see them in lists and above the text.",
+        "cover": "Cover: the photo in lists and above the text",
+        "coverOptional": "Cover: the photo in lists and above the text (optional)",
+        "seoTitle": "Title for search engines (optional)",
+        "seoTitleHint": "Shown in the browser tab and in search results. When empty, the heading is used.",
+        "seoDescription": "Description for search engines (optional)",
+        "seoDescriptionHint": "One or two sentences under the title in search results."
+      },
+      "photos": {
+        "title": "Photos of the page",
+        "hint": "Every photo uploaded to this page. A photo a block shows cannot be deleted.",
+        "number": "Photo {number}",
+        "delete": "Delete photo {number}",
+        "deleteShort": "Delete"
+      },
+      "confirm": {
+        "reload": {
+          "title": "Load the latest version?",
+          "description": "Your unsaved changes will be lost. Copy the text you want to keep first.",
+          "confirm": "Load"
+        },
+        "unpublish": {
+          "title": "Take the page off the site?",
+          "description": "Visitors will see “page not found” at its address, and a scheduled version is cancelled. The draft stays.",
+          "confirm": "Take off the site"
+        },
+        "deletePage": {
+          "title": "Delete the page?",
+          "description": "The page, all its languages and photos will be deleted. This cannot be undone.",
+          "confirm": "Delete"
+        },
+        "deleteVersion": {
+          "title": "Delete this language?",
+          "description": "The draft in this language will be deleted. After the next publishing visitors see the main version instead.",
+          "confirm": "Delete"
+        },
+        "deletePhoto": {
+          "title": "Delete the photo?",
+          "description": "Its file will be deleted. This cannot be undone.",
+          "confirm": "Delete"
+        },
+        "leave": {
+          "title": "Leave without saving?",
+          "description": "Your unsaved changes will be lost.",
+          "confirm": "Leave"
+        }
+      }
+    },
+    "createArticle": {
+      "title": "New article",
+      "description": "It stays a draft that only staff see until you publish it.",
+      "submit": "Create",
+      "rubric": "Rubric",
+      "noRubrics": "Every article is in a rubric, and there are none yet.",
+      "addRubric": "Add a rubric"
+    },
+    "createNews": {
+      "title": "New news item",
+      "description": "It stays a draft that only staff see until you publish it.",
+      "submit": "Create"
+    },
+    "links": {
+      "title": "Where the article is found",
+      "hint": "It works as soon as it is saved, without publishing.",
+      "rubric": "Rubric",
+      "tags": "Tags",
+      "noTags": "There are no tags yet.",
+      "manage": "Rubrics and tags",
+      "categories": "Categories whose pages show the article",
+      "products": "Products the article is about"
+    },
+    "topics": {
+      "title": "Rubrics and tags",
+      "loadFailed": "Could not load rubrics and tags.",
+      "address": "Address",
+      "languages": "Other languages",
+      "position": "Place in the list",
+      "actions": "Actions",
+      "editNamed": "Edit: {name}",
+      "deleteNamed": "Delete: {name}",
+      "nameIn": "Name: {language} (empty: the main name is shown)",
+      "createHint": "The address cannot be changed later. Names in other languages are added after creating.",
+      "rubric": {
+        "title": "Rubrics",
+        "hint": "Sections of the blog. Every article is in exactly one.",
+        "add": "New rubric",
+        "edit": "Edit the rubric",
+        "empty": "There are no rubrics yet.",
+        "delete": "Delete the rubric?",
+        "deleteHint": "“{name}” will be deleted with its page. Only a rubric without articles can be deleted."
+      },
+      "tag": {
+        "title": "Tags",
+        "hint": "Topics that cross the rubrics. An article can have several.",
+        "add": "New tag",
+        "edit": "Edit the tag",
+        "empty": "There are no tags yet.",
+        "delete": "Delete the tag?",
+        "deleteHint": "“{name}” will be deleted with its page and taken off every article."
+      }
+    },
+    "holidays": {
+      "title": "Holidays",
+      "hint": "Holidays of {country}, the nearest first. Visitors see them in the order of their dates.",
+      "loadFailed": "Could not load the holidays.",
+      "empty": "There are no holidays yet. Add the ready list of the country, if there is one, or your own days.",
+      "import": "Add the ready list ({count})",
+      "add": "New holiday",
+      "edit": "Edit the holiday",
+      "editNamed": "Edit: {name}",
+      "deleteNamed": "Delete: {name}",
+      "hideNamed": "Hide: {name}",
+      "showNamed": "Show: {name}",
+      "hide": "Hide",
+      "show": "Show",
+      "delete": "Delete the holiday?",
+      "deleteHint": "“{name}” will be deleted with its translations. A holiday of the ready list can be added again; hide it if you only want it off the site.",
+      "when": "When",
+      "next": "Next date",
+      "visible": "On the site",
+      "shown": "Shown",
+      "hidden": "Hidden",
+      "actions": "Actions",
+      "description": "What is given and to whom",
+      "descriptionHint": "One or two sentences under the name. Can be empty.",
+      "ruleType": "How the date is found",
+      "types": {
+        "fixed": "The same day every year",
+        "weekday": "A weekday of a month",
+        "easter": "So many days from Easter"
+      },
+      "month": "Month",
+      "day": "Day",
+      "dayHint": "From 1 to {max}.",
+      "weekday": "Weekday",
+      "nth": "Which one in the month",
+      "nthOption": "{nth, select, last {the last one} 1 {1st} 2 {2nd} 3 {3rd} other {4th}}",
+      "calendar": "Easter",
+      "calendars": {
+        "orthodox": "Orthodox Easter",
+        "western": "Western Easter"
+      },
+      "offset": "Days from Easter",
+      "offsetHint": "0 is Easter itself, -7 a week before it, 49 seven weeks after. At most {max} either way.",
+      "ruleWeekday": "{month}: {nth, select, last {last} 1 {1st} 2 {2nd} 3 {3rd} other {4th}} {weekday}",
+      "ruleEaster": "{calendar}{side, plural, =0 {} =1 {, {days, plural, one {# day} other {# days}} after} other {, {days, plural, one {# day} other {# days}} before}}",
+      "category": "Category with the flowers",
+      "noCategory": "None",
+      "article": "Article of the blog",
+      "noArticle": "None",
+      "notLive": "{title} (not on the site)",
+      "translation": "{language}",
+      "nameIn": "Name: {language} (empty: the main name is shown)",
+      "descriptionIn": "What is given: {language} (empty: the main text is shown)",
+      "createHint": "Texts in other languages are added after creating.",
+      "shownField": "Show on the site"
     }
   }
 }

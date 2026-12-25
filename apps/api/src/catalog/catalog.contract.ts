@@ -50,8 +50,8 @@ const productTranslationsPatch = translationsPatch(
   { name: 200, description: 10_000 },
   'ProductTranslationInput',
 );
-const nameTranslations = translationsView(['name'], 'NameTranslation');
-const nameTranslationsPatch = translationsPatch(
+export const nameTranslations = translationsView(['name'], 'NameTranslation');
+export const nameTranslationsPatch = translationsPatch(
   { name: 100 },
   'NameTranslationInput',
 );

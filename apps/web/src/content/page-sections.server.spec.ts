@@ -79,6 +79,15 @@ describe('sectionsOf', () => {
   });
 });
 
+it('shows delivery prices only when there are any', () => {
+  const blocks: Block[] = [{ type: 'delivery', id: 'd', title: 'Prices' }];
+  const stores = [{ id: 's', name: 'Shop', zones: [] }];
+  expect(sectionsOf(blocks, site, new Map())).toEqual([]);
+  expect(sectionsOf(blocks, site, new Map(), stores)).toEqual([
+    { type: 'delivery', id: 'd', title: 'Prices', stores },
+  ]);
+});
+
 it('names every category once', () => {
   expect(
     shownTaxons([

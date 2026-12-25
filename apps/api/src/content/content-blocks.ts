@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ContentKind } from './content.schema.js';
 
 // What a content page is made of (CNT-01). A block is one section of the
 // storefront (apps/web/src/sections). Revisions keep this shape forever, so
@@ -155,6 +156,12 @@ function blocksWith<P extends z.ZodRawShape>(photo: P, name: string) {
           description: 'The newest products of this category are shown',
         }),
       }),
+      z
+        .object({ type: z.literal('stores'), id, title: text(TITLE) })
+        .meta({ description: 'Active stores: address, phone, hours' }),
+      z
+        .object({ type: z.literal('delivery'), id, title: text(TITLE) })
+        .meta({ description: 'Delivery prices: the zones of every store' }),
     ])
     .meta({ id: name });
 }
@@ -196,6 +203,15 @@ export const pageContentSchema = z
       description: 'Title in search results; null for the heading',
     }),
     seoDescription: text(CONTENT_LIMITS.seoDescription).nullable(),
+    // Both came with articles (CNT-04): absent from the versions before them.
+    summary: text(CONTENT_LIMITS.line).nullish().meta({
+      description:
+        'What an article or news is about, shown in lists; not for a page',
+    }),
+    coverId: id.nullish().meta({
+      description:
+        'Photo of an article or news for lists and its top; one uploaded to it',
+    }),
     blocks: z.array(contentBlockSchema).max(CONTENT_LIMITS.blocks),
   })
   .meta({ id: 'PageContent' });
@@ -222,7 +238,7 @@ export function versionsOf(
 
 /** Ids of the photos a version shows. */
 export function mediaIdsOf(content: PageContent): string[] {
-  return content.blocks.flatMap((block) => {
+  const inBlocks = content.blocks.flatMap((block) => {
     const places =
       block.type === 'cards'
         ? block.items
@@ -231,6 +247,7 @@ export function mediaIdsOf(content: PageContent): string[] {
           : [];
     return places.flatMap(({ mediaId }) => mediaId ?? []);
   });
+  return content.coverId ? [content.coverId, ...inBlocks] : inBlocks;
 }
 
 /** Ids of the categories whose products a version shows. */
@@ -244,7 +261,7 @@ export interface PageProblem {
   /** Field of the content: `blocks.2.items.0.answer`. */
   path: string;
   blockId: string | null;
-  problem: 'empty' | 'unknown_category';
+  problem: 'empty' | 'unknown_category' | 'placeholder';
 }
 
 /** Fields a visitor would miss, by block type; a list is checked item by item. */
@@ -280,6 +297,8 @@ const REQUIRED: {
     ...eachOf('items', items, ['title', 'text']),
   }),
   products: ({ title, taxonId }) => ({ title, taxonId }),
+  stores: ({ title }) => ({ title }),
+  delivery: ({ title }) => ({ title }),
 };
 
 /** The list itself and the named fields of every item, by path. */
@@ -296,6 +315,19 @@ function eachOf<T extends object>(
   ]);
 }
 
+/** Starts a value a template leaves to check: `[[24 hours]]`. */
+const PLACEHOLDER = '[[';
+
+/** Paths of the texts under `value` that still have a placeholder. */
+function placeholdersIn(value: unknown, path = ''): string[] {
+  if (typeof value === 'string')
+    return value.includes(PLACEHOLDER) ? [path] : [];
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value).flatMap(([key, inner]) =>
+    placeholdersIn(inner, path ? `${path}.${key}` : key),
+  );
+}
+
 const isEmpty = (value: unknown) =>
   value === null || value === '' || (Array.isArray(value) && !value.length);
 
@@ -306,6 +338,7 @@ const isEmpty = (value: unknown) =>
 export function pageProblems(
   content: PageContent,
   taxons: ReadonlySet<string>,
+  kind: ContentKind = 'page',
 ): PageProblem[] {
   const problems: PageProblem[] = [];
   const need = (
@@ -319,8 +352,23 @@ export function pageProblems(
       }
     }
   };
-  need({ title: content.title, blocks: content.blocks });
-  for (const [i, block] of content.blocks.entries()) {
+  const check = (value: object, prefix = '', blockId: string | null = null) => {
+    for (const path of placeholdersIn(value)) {
+      problems.push({
+        path: `${prefix}${path}`,
+        blockId,
+        problem: 'placeholder',
+      });
+    }
+  };
+  const { blocks, ...texts } = content;
+  need({ title: content.title });
+  if (kind !== 'page') need({ summary: content.summary ?? null });
+  if (kind === 'article') need({ coverId: content.coverId ?? null });
+  need({ blocks });
+  check(texts);
+  for (const [i, block] of blocks.entries()) {
+    check(block, `blocks.${i}.`, block.id);
     const required = REQUIRED[block.type] as (
       block: ContentBlock,
     ) => Record<string, unknown>;
@@ -340,21 +388,26 @@ export function pageProblems(
   return problems;
 }
 
+/** A photo for a visitor by its id; null when there is none. */
+export function photoFor(
+  photos: ReadonlyMap<string, ContentPhoto>,
+  mediaId: string | null | undefined,
+): ContentPhoto | null {
+  const photo = mediaId ? photos.get(mediaId) : undefined;
+  if (!photo) return null;
+  const { url, width, height } = photo;
+  return { url, width, height };
+}
+
 /** The blocks for a visitor: ids of photos become the photos. */
 export function blocksForVisitor(
   blocks: readonly ContentBlock[],
   photos: ReadonlyMap<string, ContentPhoto>,
 ): StorefrontBlock[] {
-  const photoOf = (mediaId: string | null): ContentPhoto | null => {
-    const photo = mediaId === null ? undefined : photos.get(mediaId);
-    if (!photo) return null;
-    const { url, width, height } = photo;
-    return { url, width, height };
-  };
   const shown = <T extends { mediaId: string | null }>({
     mediaId,
     ...rest
-  }: T) => ({ ...rest, photo: photoOf(mediaId) });
+  }: T) => ({ ...rest, photo: photoFor(photos, mediaId) });
   return blocks.map((block): StorefrontBlock => {
     // Two cases, not one: a union would lose which photo belongs to which block.
     switch (block.type) {

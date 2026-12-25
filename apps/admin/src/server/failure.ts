@@ -44,7 +44,17 @@ export type ApiError =
   | 'refundUnavailable'
   | 'refundNotPending'
   | 'refundKeyReused'
-  | 'refundOutcomeUnknown';
+  | 'refundOutcomeUnknown'
+  | 'draftChanged'
+  | 'slugLocked'
+  | 'pageNotReady'
+  | 'pageIsPublic'
+  | 'mediaInUse'
+  | 'storefrontUrlMissing'
+  | 'invalidPublishAt'
+  | 'slugReserved'
+  | 'linkGone'
+  | 'rubricInUse';
 
 /** Errors a 409 can map to. */
 export type ConflictError = Exclude<
@@ -60,6 +70,9 @@ export type ConflictError = Exclude<
   | 'notRestockable'
   | 'noSaleRecord'
   | 'refundOutcomeUnknown'
+  | 'invalidPublishAt'
+  | 'slugReserved'
+  | 'linkGone'
 >;
 
 /**
@@ -87,6 +100,8 @@ export type Failure = {
   refundable?: string;
   /** Set with `refundOutcomeUnknown`: the refund left pending, to resolve once the provider is checked. */
   refundId?: string;
+  /** Set with `pageNotReady`: the places to fill. */
+  problems?: PageProblem[];
 };
 
 /**
@@ -172,6 +187,72 @@ export function mediaFailure(
       ? MEDIA_CODES[error.code]
       : undefined;
   if (mapped) return { ok: false, error: mapped };
+  return failure(response);
+}
+
+/** The 409 codes of the content calls and the error each one stands for. */
+const CONTENT_CONFLICTS: Record<string, ConflictError> = {
+  draft_changed: 'draftChanged',
+  slug_taken: 'slugTaken',
+  slug_locked: 'slugLocked',
+  page_not_ready: 'pageNotReady',
+  page_is_public: 'pageIsPublic',
+  media_in_use: 'mediaInUse',
+  storefront_url_missing: 'storefrontUrlMissing',
+  rubric_in_use: 'rubricInUse',
+};
+
+/** The same for the codes of a 400; any other one is `invalid`. */
+const CONTENT_REFUSALS: Record<string, ApiError> = {
+  invalid_publish_at: 'invalidPublishAt',
+  reserved_slug: 'slugReserved',
+  unknown_rubric: 'linkGone',
+  unknown_tag: 'linkGone',
+  unknown_category: 'linkGone',
+  unknown_product: 'linkGone',
+  unknown_article: 'linkGone',
+  unknown_link: 'linkGone',
+};
+
+/** A place of a page that has to be filled before publishing. */
+export type PageProblem = {
+  /** Language of the version; null for the default one. */
+  locale: string | null;
+  /** Field of the content: `blocks.2.items.0.answer`. */
+  path: string;
+  blockId: string | null;
+  /** `empty`, `unknown_category`, `placeholder`; the API may add others. */
+  problem: string;
+};
+
+/**
+ * Like `failure`, for the content calls: every 409 code above gets its own
+ * message, `page_not_ready` with the places to fill, and so does a 400 with a
+ * known code. A 409 with any other code throws.
+ */
+export function contentFailure(
+  response: Response,
+  error: { code?: string; problems?: PageProblem[] } | undefined,
+): Failure {
+  const code = error?.code;
+  if (
+    response.status === 400 &&
+    code !== undefined &&
+    Object.hasOwn(CONTENT_REFUSALS, code)
+  ) {
+    return { ok: false, error: CONTENT_REFUSALS[code] };
+  }
+  if (
+    response.status === 409 &&
+    code !== undefined &&
+    Object.hasOwn(CONTENT_CONFLICTS, code)
+  ) {
+    return {
+      ok: false,
+      error: CONTENT_CONFLICTS[code],
+      ...(error?.problems ? { problems: error.problems } : {}),
+    };
+  }
   return failure(response);
 }
 

@@ -28,7 +28,7 @@ export interface PageSeo {
    * default version, so search engines are sent there.
    */
   locales?: readonly string[];
-  type?: 'website' | 'product';
+  type?: 'website' | 'product' | 'article';
   /** Facts of the page for search engines (`structured-data.ts`). */
   structured?: readonly JsonLd[];
 }

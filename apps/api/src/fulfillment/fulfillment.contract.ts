@@ -61,6 +61,25 @@ export const deliveryZonesSchema = z
   .meta({ id: 'DeliveryZones' });
 export type DeliveryZonesDto = z.infer<typeof deliveryZonesSchema>;
 
+export const storefrontDeliveryZonesSchema = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          id: z.uuid(),
+          name: z.string().meta({ description: 'Name of the store' }),
+          zones: z
+            .array(deliveryZoneSchema.omit({ id: true }))
+            .meta({ description: 'Smallest radius first, at least one' }),
+        })
+        .meta({ id: 'StorefrontStoreDelivery' }),
+    ),
+  })
+  .meta({ id: 'StorefrontDeliveryZones' });
+export type StorefrontDeliveryZonesDto = z.infer<
+  typeof storefrontDeliveryZonesSchema
+>;
+
 const MAX_WINDOWS_PER_WEEKDAY = 12;
 
 const timeOfDaySchema = z

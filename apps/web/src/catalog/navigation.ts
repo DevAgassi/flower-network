@@ -78,6 +78,10 @@ export const PAGE_TABS: ReadonlyMap<string, SiteTab | undefined> = new Map([
   ['checkout', 'cart'],
   ['account', undefined],
   ['orders', undefined],
+  ['preview', undefined],
+  ['blog', undefined],
+  ['holidays', undefined],
+  ['news', undefined],
   ['a', undefined],
   ['s', undefined],
 ]);

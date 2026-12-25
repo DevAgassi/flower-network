@@ -51,16 +51,16 @@ Turborepo runs in strict environment mode: a task sees only variables listed in 
 
 All from the repository root.
 
-| Command                                      | What it does                                          |
-| -------------------------------------------- | ----------------------------------------------------- |
-| `pnpm dev`                                   | All apps in watch mode                                |
-| `pnpm build`                                 | Builds all packages and apps                          |
-| `pnpm start`                                 | Builds, then runs every app in production mode        |
-| `pnpm typecheck` / `pnpm lint` / `pnpm test` | Checks across all packages                            |
-| `pnpm format` / `pnpm format:check`          | Prettier at the root                                  |
-| `pnpm --filter @flower/api <script>`         | Runs one package's script, e.g. `test:e2e`            |
-| `pnpm turbo run build --filter=@flower/web`  | One task for one package and its dependencies         |
-| `pnpm turbo run build --affected`            | Only packages changed against the default branch (CI) |
+| Command                                      | What it does                                                                                                                |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                   | All apps in watch mode; web and admin wait up to 60 s for the API ([`wait-for-api.mjs`](../../../scripts/wait-for-api.mjs)) |
+| `pnpm build`                                 | Builds all packages and apps                                                                                                |
+| `pnpm start`                                 | Builds, then runs every app in production mode                                                                              |
+| `pnpm typecheck` / `pnpm lint` / `pnpm test` | Checks across all packages                                                                                                  |
+| `pnpm format` / `pnpm format:check`          | Prettier at the root                                                                                                        |
+| `pnpm --filter @flower/api <script>`         | Runs one package's script, e.g. `test:e2e`                                                                                  |
+| `pnpm turbo run build --filter=@flower/web`  | One task for one package and its dependencies                                                                               |
+| `pnpm turbo run build --affected`            | Only packages changed against the default branch (CI)                                                                       |
 
 ## pnpm settings
 

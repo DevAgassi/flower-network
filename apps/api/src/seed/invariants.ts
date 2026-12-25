@@ -339,6 +339,13 @@ export const INVARIANTS: readonly Invariant[] = [
       select 'location', location_id, locale from location_translations
       where num_nonnulls(name, address) = 0
         or btrim(name) = '' or btrim(address) = ''
+      union all
+      select 'content_topic', topic_id, locale from content_topic_translations
+      where name is null or btrim(name) = ''
+      union all
+      select 'holiday', holiday_id, locale from holiday_translations
+      where num_nonnulls(name, description) = 0
+        or btrim(name) = '' or btrim(description) = ''
     `,
   },
   {
@@ -1590,17 +1597,74 @@ export const INVARIANTS: readonly Invariant[] = [
     query: sql`
       select distinct used.page_id, used.place, used.media_id
       from (
-        select id as page_id, 'draft' as place,
-          jsonb_path_query(draft, '$.**.mediaId') #>> '{}' as media_id
-        from content_pages
-        union all
-        select page_id, 'revision ' || number,
-          jsonb_path_query(content, '$.**.mediaId') #>> '{}'
-        from content_revisions
+        select version.page_id, version.place,
+          jsonb_path_query(version.content, field.path) #>> '{}' as media_id
+        from (
+          select id as page_id, 'draft' as place, draft as content
+          from content_pages
+          union all
+          select page_id, 'revision ' || number, content
+          from content_revisions
+        ) version
+        cross join (
+          values ('$.**.mediaId'::jsonpath), ('$.**.coverId'::jsonpath)
+        ) field (path)
       ) used
       where used.media_id is not null and not exists (
         select 1 from content_media m
         where m.id::text = used.media_id and m.page_id = used.page_id)
+    `,
+  },
+  {
+    name: 'holiday_links_are_articles',
+    description: 'a holiday leads to an article, not to a page (CNT-05)',
+    query: sql`
+      select h.id as holiday_id, p.id as page_id, p.kind
+      from holidays h join content_pages p on p.id = h.article_id
+      where p.kind <> 'article'
+    `,
+  },
+  {
+    name: 'content_topics_match_kind',
+    description:
+      'the rubric of an article is a rubric, its tags are tags, and only articles have tags, categories and products (CNT-04)',
+    query: sql`
+      select p.id as page_id, 'rubric' as link, t.id as target_id
+      from content_pages p join content_topics t on t.id = p.rubric_id
+      where t.kind <> 'rubric'
+      union all
+      select l.page_id, 'tag', t.id
+      from content_page_tags l join content_topics t on t.id = l.topic_id
+      where t.kind <> 'tag'
+      union all
+      select l.page_id, l.link, l.target_id
+      from (
+        select page_id, 'tag' as link, topic_id as target_id
+        from content_page_tags
+        union all
+        select page_id, 'category', taxon_id from content_page_taxons
+        union all
+        select page_id, 'product', product_id from content_page_products
+      ) l
+      join content_pages p on p.id = l.page_id
+      where p.kind <> 'article'
+    `,
+  },
+  {
+    name: 'live_articles_are_complete',
+    description:
+      'every published version of an article has a summary and a cover (CNT-04), of news a summary (CNT-06)',
+    query: sql`
+      select r.page_id, r.number
+      from content_revisions r
+      join content_pages p on p.id = r.page_id and p.kind <> 'page'
+      cross join lateral (
+        select r.content->'base' as version
+        union all
+        select value from jsonb_each(r.content->'translations')
+      ) v
+      where coalesce(btrim(v.version->>'summary'), '') = ''
+        or (p.kind = 'article' and v.version->>'coverId' is null)
     `,
   },
 ];

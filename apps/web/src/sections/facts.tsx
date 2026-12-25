@@ -37,31 +37,36 @@ export function Facts({ tables }: { tables: FactsTable[] }) {
             {table.title}
           </h2>
           <div>
-            <table className="w-full border-t border-line">
-              <tbody>
-                {table.rows.map((row) => (
-                  <tr key={row.id} className="border-b border-line">
-                    <th
-                      scope="row"
-                      className="w-[55%] py-3 pr-3 text-left align-top font-normal break-words"
-                    >
-                      {row.name}
-                      {row.note && (
-                        <span className="text-stone">, {row.note}</span>
-                      )}
-                    </th>
-                    <td
-                      className={`py-3 text-right align-top ${row.strong ? '' : 'text-stone'}`}
-                    >
-                      {row.value}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <FactsRows rows={table.rows} />
           </div>
         </div>
       ))}
     </section>
+  );
+}
+
+/** The table itself, under a heading of its own. */
+export function FactsRows({ rows }: { rows: FactsRow[] }) {
+  return (
+    <table className="w-full border-t border-line">
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.id} className="border-b border-line">
+            <th
+              scope="row"
+              className="w-[55%] py-3 pr-3 text-left align-top font-normal break-words"
+            >
+              {row.name}
+              {row.note && <span className="text-stone">, {row.note}</span>}
+            </th>
+            <td
+              className={`py-3 text-right align-top ${row.strong ? '' : 'text-stone'}`}
+            >
+              {row.value}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('./api', () => ({ onUnauthorized: vi.fn() }));
 
 const {
+  contentFailure,
   failure,
   mediaFailure,
   refundFailure,
@@ -13,6 +14,48 @@ const {
 
 const variantId = '0198a0b0-0000-7000-8000-000000000001';
 const status = (code: number) => new Response(null, { status: code });
+
+describe('contentFailure', () => {
+  it('gives every conflict its own error and keeps the places to fill', () => {
+    const problems = [
+      { locale: null, path: 'title', blockId: null, problem: 'empty' },
+    ];
+    expect(
+      contentFailure(status(409), { code: 'page_not_ready', problems }),
+    ).toEqual({ ok: false, error: 'pageNotReady', problems });
+    expect(contentFailure(status(409), { code: 'draft_changed' })).toEqual({
+      ok: false,
+      error: 'draftChanged',
+    });
+    expect(() => contentFailure(status(409), { code: 'other' })).toThrow(
+      'API responded 409',
+    );
+  });
+
+  it.each([
+    ['invalid_publish_at', 'invalidPublishAt'],
+    ['reserved_slug', 'slugReserved'],
+    ['unknown_tag', 'linkGone'],
+    ['unknown_article', 'linkGone'],
+  ])('maps the 400 code %s to %s', (code, error) => {
+    expect(contentFailure(status(400), { code })).toEqual({ ok: false, error });
+  });
+
+  it('calls any other 400 bad input', () => {
+    expect(contentFailure(status(409), { code: 'rubric_in_use' })).toEqual({
+      ok: false,
+      error: 'rubricInUse',
+    });
+    expect(contentFailure(status(400), { code: 'toString' })).toEqual({
+      ok: false,
+      error: 'invalid',
+    });
+    expect(contentFailure(status(400), undefined)).toEqual({
+      ok: false,
+      error: 'invalid',
+    });
+  });
+});
 
 describe('stockFailure', () => {
   it('maps insufficient_stock to the short lines', () => {

@@ -42,6 +42,7 @@ import {
   orders,
 } from '../src/orders/orders.schema.js';
 import { REDIS } from '../src/redis/redis.module.js';
+import { SettingsService } from '../src/settings/settings.service.js';
 import { withPayment } from './payment-helpers.js';
 import { purgeStock, receiveStock } from './stock-helpers.js';
 
@@ -291,9 +292,13 @@ describe('Customer accounts (e2e)', () => {
         status: 'pending',
         orderId: null,
       });
+      // In the language of the network: a seeded database has one set.
+      const { defaultLocale } = await app.get(SettingsService).get();
       expect(row!.variables).toEqual({
         url: expect.stringMatching(
-          /\/en\/account\/sign-in\/confirm#[A-Za-z0-9_-]{43}$/,
+          new RegExp(
+            `/${defaultLocale ?? 'en'}/account/sign-in/confirm#[A-Za-z0-9_-]{43}$`,
+          ),
         ),
         minutes: 15,
       });

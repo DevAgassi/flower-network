@@ -6,6 +6,7 @@ import {
   galleryPhotos,
   occasionLinks,
   shopStock,
+  storeShortage,
   similarProducts,
   swipeStep,
   taxonLink,
@@ -140,5 +141,29 @@ describe('stock of the shops', () => {
       kind: 'openUntil',
       time: '20:00',
     });
+  });
+});
+
+describe("shortage in the visitor's store", () => {
+  const shops = [
+    { id: 'a', name: 'A', qty: 0 },
+    { id: 'b', name: 'B', qty: 2 },
+    { id: 'c', name: 'C', qty: 5 },
+  ];
+
+  it('names the stores that have the wanted quantity', () => {
+    expect(storeShortage(shops, 'a', 1)).toEqual({
+      name: 'A',
+      left: 0,
+      others: ['B', 'C'],
+    });
+    expect(storeShortage(shops, 'b', 3)?.others).toEqual(['C']);
+    expect(storeShortage(shops, 'b', 9)?.others).toEqual([]);
+  });
+
+  it('is silent when there is enough or no store is chosen', () => {
+    expect(storeShortage(shops, 'b', 2)).toBeNull();
+    expect(storeShortage(shops, null, 1)).toBeNull();
+    expect(storeShortage(shops, 'closed', 1)).toBeNull();
   });
 });

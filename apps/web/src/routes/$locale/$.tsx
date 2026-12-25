@@ -32,6 +32,8 @@ import { Breadcrumbs } from '#/components/breadcrumbs';
 import { buttonClass } from '#/components/button-class';
 import { NotFoundPage } from '#/components/not-found-page';
 import { ProductListing } from '#/components/product-listing';
+import { ArticlesAbout } from '#/content/article-cards';
+import { getArticlesAbout } from '#/content/articles.functions';
 import { SectionLink } from '#/sections/section-parts';
 import { seoHead } from '#/seo/seo';
 import { breadcrumbData } from '#/seo/structured-data';
@@ -63,12 +65,18 @@ export const Route = createFileRoute('/$locale/$')({
       ),
       store: activeStoreId(chosen, stores),
     };
-    const [page, optionTypes, usable] = await Promise.all([
+    const [page, optionTypes, usable, articles] = await Promise.all([
       listProducts({ data: { ...filters, limit: PAGE_SIZE, cursor } }),
       getOptionTypes({ data: { locale: params.locale } }),
       getUsableFilters({ data: filters }),
+      // Filters are for choosing, not for reading.
+      isListingView({ ...deps })
+        ? []
+        : getArticlesAbout({
+            data: { locale: params.locale, taxonId: category.taxon.id },
+          }),
     ]);
-    return { ...category, page, optionTypes, stores, usable };
+    return { ...category, page, optionTypes, stores, usable, articles };
   },
   head: ({ matches, match, loaderData }) => {
     const data = localeDataOf(matches);
@@ -115,7 +123,7 @@ function trailOf(
 function Category() {
   const t = useTranslations('listing');
   const tNav = useTranslations('nav');
-  const { taxonomy, taxon, page, optionTypes, stores, usable } =
+  const { taxonomy, taxon, page, optionTypes, stores, usable, articles } =
     Route.useLoaderData();
   const search = Route.useSearch();
   const { locale, taxonomies } = localeRoute.useLoaderData();
@@ -158,6 +166,11 @@ function Category() {
         usable={usable}
         search={search}
       />
+      {articles.length > 0 && (
+        <div className="mt-14 md:mt-24">
+          <ArticlesAbout articles={articles} />
+        </div>
+      )}
     </div>
   );
 }

@@ -11,23 +11,33 @@ import {
   pageContentSchema,
   storefrontBlockSchema,
 } from './content-blocks.js';
+import { contentKind } from './content.schema.js';
+import { PAGE_TEMPLATES } from './page-templates.js';
 
-/** Names no page can take: the storefront's own pages and the coming lists of articles and news. */
-const RESERVED = [...STOREFRONT_PAGES, 'blog', 'news'];
+const segment = z.string().trim().min(1).max(100);
 
-export const pageSlugSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(100)
+/** Address of a page: `/uk/<slug>`. */
+export const pageSlugSchema = segment.regex(
+  segmentPattern(STOREFRONT_PAGES),
+  'Lowercase a-z, 0-9 and single hyphens; not the name of a storefront page',
+);
+
+/** Address of a page of any kind; one of the kind `page` must also pass `pageSlugSchema`. */
+export const contentSlugSchema = segment
   .regex(
-    segmentPattern(RESERVED),
-    'Lowercase a-z, 0-9 and single hyphens; not the name of a storefront page',
+    /^[a-z0-9]+(-[a-z0-9]+)*$/,
+    'Lowercase a-z, 0-9 and single hyphens only',
   )
   .meta({
     example: 'delivery',
-    description: `Address of the page after the language. Not a name of a storefront page: ${RESERVED.join(', ')}`,
+    description: `Last part of the address, unique among its kind. For a page not a name of a storefront page: ${STOREFRONT_PAGES.join(', ')}`,
   });
+
+/** What staff can write; the storefront has a place for each (`content.schema.ts`). */
+export const contentKindSchema = z.enum(contentKind.enumValues).meta({
+  description:
+    '`page`: `/{slug}`; `article`: `/blog/{slug}`; `news`: `/news/{slug}`',
+});
 
 export const pageIdSchema = z.uuid().toLowerCase();
 export const pageLocaleSchema = z.string().trim().min(1).max(35);
@@ -48,7 +58,11 @@ export type RevisionDto = z.infer<typeof revisionSchema>;
 
 const summaryFields = {
   id: z.uuid(),
+  kind: contentKindSchema,
   slug: z.string(),
+  rubricId: z.uuid().nullable().meta({
+    description: 'Rubric of an article; null for any other kind',
+  }),
   status: z.enum(['draft', 'scheduled', 'published']).meta({
     description:
       '`published`: visitors see it now; `scheduled`: they will; a published page may have a newer revision in `scheduled` too',
@@ -62,6 +76,9 @@ const summaryFields = {
   draftVersion: z.number().int(),
   changed: z.boolean().meta({
     description: 'The draft differs from the newest revision, or there is none',
+  }),
+  footerPosition: z.number().int().nullable().meta({
+    description: 'Place among the links of the footer; null when not there',
   }),
   updatedAt: z.iso.datetime(),
 };
@@ -100,25 +117,76 @@ export const contentPageSchema = z
       }),
     }),
     media: z.array(contentMediaSchema),
+    links: z
+      .object({
+        tagIds: z.array(z.uuid()),
+        taxonIds: z.array(z.uuid()),
+        products: z
+          .array(z.object({ id: z.uuid(), name: z.string() }))
+          .meta({ description: 'In the order the storefront shows them' }),
+      })
+      .nullable()
+      .meta({
+        description:
+          'What an article is linked with, without the categories and products that are deleted; null for any other kind',
+      }),
   })
   .meta({ id: 'ContentPage' });
 export type ContentPageDto = z.infer<typeof contentPageSchema>;
 
-export const listContentPagesQuerySchema = z.object(paginationQuery);
+export const listContentPagesQuerySchema = z.object({
+  ...paginationQuery,
+  kind: contentKindSchema.default('page'),
+});
 export type ListContentPagesQuery = z.infer<typeof listContentPagesQuerySchema>;
 
 export const createContentPageRequestSchema = z
   .object({
-    slug: pageSlugSchema,
+    kind: contentKindSchema.optional(),
+    slug: contentSlugSchema,
+    rubricId: z.uuid().toLowerCase().optional().meta({
+      description: 'Rubric of an article: required for one, refused otherwise',
+    }),
     title: pageContentSchema.shape.title.min(1),
+    template: z.enum(PAGE_TEMPLATES).optional().meta({
+      description:
+        'Text to start from, in every language it has; omit for an empty draft. `title` replaces the title of the default version. A page with `[[examples]]` left cannot be published',
+    }),
   })
   .meta({ id: 'CreateContentPageRequest' });
 export type CreateContentPageRequest = z.infer<
   typeof createContentPageRequestSchema
 >;
 
+/** Most tags, categories or products of one article. */
+export const MAX_ARTICLE_LINKS = 12;
+
+const linkIds = z
+  .array(z.uuid().toLowerCase())
+  .max(MAX_ARTICLE_LINKS)
+  .refine((ids) => new Set(ids).size === ids.length, 'An id is given twice');
+
 export const updateContentPageRequestSchema = z
-  .object({ slug: pageSlugSchema })
+  .object({
+    slug: contentSlugSchema,
+    rubricId: z.uuid().toLowerCase().meta({
+      description: 'Another rubric of an article. Works at once, as the links',
+    }),
+    tagIds: linkIds.meta({ description: 'All tags of an article' }),
+    taxonIds: linkIds.meta({
+      description:
+        'All categories an article is about: they are linked from it, and it from their pages',
+    }),
+    productIds: linkIds.meta({
+      description: 'All products of an article, in the order to show them',
+    }),
+    footerPosition: z.number().int().min(1).max(99).nullable().meta({
+      description:
+        'Place among the links of the footer, the smallest first; null takes the link away. Works at once, for a live page',
+    }),
+  })
+  .partial()
+  .refine((body) => Object.keys(body).length > 0, 'Nothing to change')
   .meta({ id: 'UpdateContentPageRequest' });
 export type UpdateContentPageRequest = z.infer<
   typeof updateContentPageRequestSchema
@@ -156,15 +224,51 @@ export const publishRequestSchema = z
   .meta({ id: 'PublishContentPageRequest' });
 export type PublishRequest = z.infer<typeof publishRequestSchema>;
 
+export const createPreviewRequestSchema = z
+  .object({
+    locale: pageLocaleSchema.meta({
+      description: 'Language the link opens in',
+      example: 'uk',
+    }),
+  })
+  .meta({ id: 'CreateContentPreviewRequest' });
+export type CreatePreviewRequest = z.infer<typeof createPreviewRequestSchema>;
+
+export const contentPreviewSchema = z
+  .object({
+    url: z.url().meta({
+      description:
+        'Page of the storefront that shows the draft; whoever has it can read the draft',
+    }),
+    expiresAt: z.iso.datetime(),
+  })
+  .meta({ id: 'ContentPreview' });
+export type ContentPreviewDto = z.infer<typeof contentPreviewSchema>;
+
+/** The token travels in a header: addresses are logged. */
+export const PREVIEW_TOKEN_HEADER = 'x-preview-token';
+
+/** 256 random bits in base64url. */
+export const previewTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
 // ---- Public, for the storefront ----
 
-const ownLocales = z.array(z.string()).meta({
+export const ownLocales = z.array(z.string()).meta({
   description:
     'Languages with a version of their own; any other shows the default one',
+});
+export const shownLocale = z.string().nullable().meta({
+  description:
+    'Language of this content; null for the default version, shown when the requested language has none',
 });
 
 export const storefrontPageQuerySchema = z.object(localeQuery);
 export type StorefrontPageQuery = z.infer<typeof storefrontPageQuerySchema>;
+
+export const listStorefrontPagesQuerySchema = z.object(paginationQuery);
+export type ListStorefrontPagesQuery = z.infer<
+  typeof listStorefrontPagesQuerySchema
+>;
 
 export const storefrontContentPageSchema = z
   .object({
@@ -172,11 +276,14 @@ export const storefrontContentPageSchema = z
     title: z.string(),
     seoTitle: z.string().nullable(),
     seoDescription: z.string().nullable(),
-    blocks: z.array(storefrontBlockSchema),
-    locale: z.string().nullable().meta({
-      description:
-        'Language of this content; null for the default version, shown when the requested language has none',
+    summary: z.string().nullable().meta({
+      description: 'What an article is about; null for a page',
     }),
+    cover: contentPhotoSchema.nullable().meta({
+      description: 'Photo of an article; null for a page',
+    }),
+    blocks: z.array(storefrontBlockSchema),
+    locale: shownLocale,
     locales: ownLocales,
     updatedAt: z.iso.datetime(),
   })
@@ -184,6 +291,27 @@ export const storefrontContentPageSchema = z
 export type StorefrontContentPageDto = z.infer<
   typeof storefrontContentPageSchema
 >;
+
+export const storefrontFooterSchema = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          slug: z.string(),
+          title: z.string(),
+          locale: z.string().nullable().meta({
+            description:
+              'Language of the title; null for the default version of the page',
+          }),
+        })
+        .meta({ id: 'StorefrontFooterLink' }),
+    ),
+    sections: z.array(z.enum(['blog', 'news', 'holidays'])).meta({
+      description: 'Lists of the storefront that have something to show',
+    }),
+  })
+  .meta({ id: 'StorefrontFooter' });
+export type StorefrontFooterDto = z.infer<typeof storefrontFooterSchema>;
 
 export const storefrontContentPageListSchema = pageSchema(
   z

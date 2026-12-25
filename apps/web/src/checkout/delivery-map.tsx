@@ -1,15 +1,11 @@
 import type { Map as LeafletMap, Marker } from 'leaflet';
 import { useEffect, useRef } from 'react';
-
-export interface MapPoint {
-  latitude: number;
-  longitude: number;
-}
+import { areaOf, type MapPoint, reachOf } from './map-area';
 
 interface Props {
-  /** Where the map starts when there is no point yet. */
-  center: MapPoint;
-  /** Set when `center` is the store of the order: it gets a marker with this name. */
+  /** The map shows them when there is no point yet, and stays around them. */
+  stores: readonly MapPoint[];
+  /** Set for the one store of the order: it gets a marker with this name. */
   storeName?: string;
   point: MapPoint | null;
   onPointChange: (point: MapPoint) => void;
@@ -20,6 +16,7 @@ interface Props {
 }
 
 const START_ZOOM = 12;
+const PIN_ZOOM = 16;
 
 /** The pin; its point is at 20, 46. */
 const PIN =
@@ -32,7 +29,7 @@ const PIN =
  * rendering.
  */
 export function DeliveryMap({
-  center,
+  stores,
   storeName,
   point,
   onPointChange,
@@ -40,7 +37,8 @@ export function DeliveryMap({
   attribution,
   label,
 }: Props) {
-  const { latitude: centerLatitude, longitude: centerLongitude } = center;
+  // By value: a new array with the same stores must not re-create the map.
+  const storesKey = JSON.stringify(stores);
   const container = useRef<HTMLDivElement>(null);
   const pin = useRef<Marker | null>(null);
   /** Shows the pin at a point, or removes it; null until the map is ready. */
@@ -62,16 +60,31 @@ export function DeliveryMap({
         import('leaflet/dist/leaflet.css'),
       ]);
       if (cancelled || !container.current) return;
-      const store: [number, number] = [centerLatitude, centerLongitude];
-      const at = current.current;
-      const map = L.map(container.current).setView(
-        at ? [at.latitude, at.longitude] : store,
-        START_ZOOM,
-      );
+      const shops = JSON.parse(storesKey) as MapPoint[];
+      const start = current.current;
+      const map = L.map(container.current, {
+        // The wheel scrolls the page until the customer uses the map.
+        scrollWheelZoom: false,
+        maxBoundsViscosity: 1,
+      });
       instance = map;
+      const area = areaOf(shops);
+      if (start) map.setView([start.latitude, start.longitude], START_ZOOM);
+      else if (area) map.fitBounds(area, { maxZoom: START_ZOOM });
+      const limit = (at: MapPoint | null) => {
+        const reach = reachOf(shops, at);
+        if (!reach) return;
+        map.setMinZoom(0);
+        map.setMinZoom(Math.min(map.getBoundsZoom(reach), map.getZoom()));
+        map.setMaxBounds(reach);
+      };
+      limit(start);
+      map.on('focus', () => map.scrollWheelZoom.enable());
+      map.on('blur', () => map.scrollWheelZoom.disable());
       L.tileLayer(tileUrl, { attribution, maxZoom: 19 }).addTo(map);
-      if (storeName) {
-        L.circleMarker(store, {
+      const [store] = shops;
+      if (storeName && store) {
+        L.circleMarker([store.latitude, store.longitude], {
           radius: 9,
           // `--color-blue`: Leaflet writes an attribute, which takes no variable.
           color: '#ffffff',
@@ -114,7 +127,12 @@ export function DeliveryMap({
         // The customer's own click or drag: the pin is already there.
         if (shown?.lat === at.latitude && shown.lng === at.longitude) return;
         place(at);
-        map.panTo([at.latitude, at.longitude]);
+        limit(at);
+        // An address found by its text: close enough to check the house.
+        map.setView(
+          [at.latitude, at.longitude],
+          Math.max(map.getZoom(), PIN_ZOOM),
+        );
       };
       if (current.current) place(current.current);
       map.on('click', (event) => {
@@ -132,8 +150,8 @@ export function DeliveryMap({
       showPin.current = null;
       pin.current = null;
     };
-    // The map is created once per center and tile source.
-  }, [centerLatitude, centerLongitude, storeName, tileUrl, attribution]);
+    // The map is created once per stores and tile source.
+  }, [storesKey, storeName, tileUrl, attribution]);
 
   useEffect(() => {
     showPin.current?.(point);

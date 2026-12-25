@@ -6,6 +6,7 @@ import { setResponseHeader } from '@tanstack/react-start/server';
 import { z } from 'zod';
 import type { VariantCard } from '#/catalog/catalog.functions';
 import { variantCards } from '#/catalog/variant-cards.server';
+import type { CartStock } from './store-fit';
 import { moneyFormatter } from '#/i18n/money.server';
 import {
   type CartAccess,
@@ -93,6 +94,29 @@ export const getCartWithCards = createServerFn({ method: 'GET' })
         card: cards.get(item.variantId) ?? null,
       })),
     };
+  });
+
+/**
+ * What every store can sell of the variants (at most 50, like the lines of a
+ * cart); null when that cannot be read, because the cart works without it.
+ */
+export const getCartStock = createServerFn({ method: 'GET' })
+  .validator(z.object({ variantIds: z.array(z.uuid()).min(1).max(50) }))
+  .handler(async ({ data }): Promise<CartStock | null> => {
+    privateResponse();
+    const answer = await api()
+      .GET('/availability', {
+        params: { query: { variantIds: data.variantIds.join(',') } },
+      })
+      .catch(() => null);
+    if (!answer?.data) return null;
+    const stock: CartStock = {};
+    for (const { variantId, locations } of answer.data.items) {
+      for (const { locationId, availableQty } of locations) {
+        (stock[locationId] ??= {})[variantId] = availableQty;
+      }
+    }
+    return stock;
   });
 
 /**

@@ -64,12 +64,19 @@ export const Route = createFileRoute('/$locale/account/')({
         getSignInOptions(),
       ]);
       if (orders.status !== 'ok' || !book || !access) throw toSignIn();
-      // The map of a new address starts at a store of the network.
-      const [store] = stores;
-      const center = store
-        ? { latitude: store.latitude, longitude: store.longitude }
-        : null;
-      return { customer, orders, book, center, map, access, options };
+      return {
+        customer,
+        orders,
+        book,
+        // The map of a new address shows the stores of the network.
+        stores: stores.map(({ latitude, longitude }) => ({
+          latitude,
+          longitude,
+        })),
+        map,
+        access,
+        options,
+      };
     },
   },
   head: ({ matches }) => {
@@ -204,7 +211,7 @@ function Account() {
           </section>
           <AddressBook
             book={initial.book}
-            center={initial.center}
+            stores={initial.stores}
             map={initial.map}
             className="max-xl:order-1"
             onSignedOut={toSignIn}

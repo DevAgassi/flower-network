@@ -3,26 +3,25 @@ import {
   createContentPageRequestSchema,
   publishRequestSchema,
   saveDraftRequestSchema,
+  updateContentPageRequestSchema,
 } from '../content/content.contract.js';
-import type { ContentBlock } from '../content/content-blocks.js';
+import type { PageContent } from '../content/content-blocks.js';
+import {
+  type BlockDraft,
+  draftFrom,
+  PAGE_TEMPLATES,
+} from '../content/page-templates.js';
 import type { AuthenticatedUser } from '../identity/authenticated-user.js';
 import { placeholderPhoto } from './placeholder-photo.js';
 import type { SeedServices } from './services.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** A block without its id, which the seed gives. */
-type Draft = ContentBlock extends infer B
-  ? B extends ContentBlock
-    ? Omit<B, 'id'>
-    : never
-  : never;
-
 interface VersionSeed {
   title: string;
   seoDescription?: string;
   /** `photo` is the id of the photo of the page, when it has one. */
-  blocks: (photo: string) => Draft[];
+  blocks: (photo: string) => BlockDraft[];
 }
 
 interface PageSeed {
@@ -220,7 +219,8 @@ const contentOf = (
 
 /**
  * Content pages (CNT-01) in every state: two published, one that waits for
- * its time and one unfinished draft. Returns how many there are.
+ * its time and one unfinished draft; and the information pages of the
+ * footer. Returns how many there are.
  */
 export async function createContentPages(
   services: SeedServices,
@@ -275,5 +275,52 @@ export async function createContentPages(
       }),
     );
   }
-  return seeds.length;
+  await createInformationPages(services, admin);
+  return seeds.length + PAGE_TEMPLATES.length;
+}
+
+/** The examples of a template taken as they are, which a person would check one by one. */
+const withExamples = (content: PageContent) =>
+  JSON.parse(JSON.stringify(content), (_key, value: unknown) =>
+    typeof value === 'string' ? value.replace(/\[\[|\]\]/g, '') : value,
+  ) as PageContent;
+
+/** Delivery, returns, contacts (CNT-03): live pages from the templates, linked in the footer. */
+async function createInformationPages(
+  { contentPages }: SeedServices,
+  admin: AuthenticatedUser,
+): Promise<void> {
+  for (const [index, template] of PAGE_TEMPLATES.entries()) {
+    const { title } = draftFrom(template, { main: 'uk', others: [] }).base;
+    let { page } = await contentPages.create(
+      admin,
+      createContentPageRequestSchema.parse({ slug: template, title, template }),
+    );
+    const { base, translations } = page.draft;
+    const versions: [string | null, PageContent][] = [
+      [null, base],
+      ...Object.entries(translations),
+    ];
+    for (const [locale, content] of versions) {
+      ({ page } = await contentPages.saveDraft(
+        admin,
+        page.id,
+        locale,
+        saveDraftRequestSchema.parse({
+          version: page.draftVersion,
+          content: withExamples(content),
+        }),
+      ));
+    }
+    await contentPages.publish(
+      admin,
+      page.id,
+      publishRequestSchema.parse({ version: page.draftVersion }),
+    );
+    await contentPages.update(
+      admin,
+      page.id,
+      updateContentPageRequestSchema.parse({ footerPosition: index + 1 }),
+    );
+  }
 }

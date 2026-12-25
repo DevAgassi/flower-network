@@ -102,6 +102,30 @@ export interface ShopStock {
   today: boolean;
 }
 
+/** What to say when the visitor's own store cannot sell the wanted quantity. */
+export interface StoreShortage {
+  name: string;
+  /** Pieces it has, fewer than wanted. */
+  left: number;
+  /** Other stores that have enough. */
+  others: string[];
+}
+
+/** Null when the store has enough, or is not known. */
+export function storeShortage(
+  shops: readonly Pick<ShopStock, 'id' | 'name' | 'qty'>[],
+  storeId: string | null | undefined,
+  wanted: number,
+): StoreShortage | null {
+  const own = shops.find((shop) => shop.id === storeId);
+  if (!own || own.qty >= wanted) return null;
+  return {
+    name: own.name,
+    left: own.qty,
+    others: shops.filter((shop) => shop.qty >= wanted).map((shop) => shop.name),
+  };
+}
+
 export function shopStock(
   stores: readonly Store[],
   stock: VariantStock,

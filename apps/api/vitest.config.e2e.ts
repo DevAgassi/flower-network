@@ -36,6 +36,8 @@ export default defineConfig({
       // A developer's captcha keys must not reach the sign-in specs;
       // test/captcha.e2e-spec.ts replaces the provider.
       CAPTCHA_PROVIDER: 'none',
+      // Tests never call the address search service.
+      GEOCODING_PROVIDER: 'none',
     },
     projects: [
       {

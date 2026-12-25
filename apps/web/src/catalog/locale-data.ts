@@ -1,5 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { createTranslator } from 'use-intl/core';
+import type { FooterContent } from '#/content/content.functions';
 import type { I18nState } from '#/i18n/i18n.functions';
 import type { EnglishMessages } from '#/i18n/messages';
 import type { SiteContext } from '#/seo/seo';
@@ -11,6 +12,8 @@ export interface LocaleData extends I18nState {
   taxonomies: Taxonomy[];
   /** Active stores: the store picker of the header and the stores page. */
   stores: StoreOption[];
+  /** What the footer links besides the catalog. */
+  footer: FooterContent;
 }
 
 export const localeRoute = getRouteApi('/$locale');

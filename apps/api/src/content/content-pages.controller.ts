@@ -34,6 +34,7 @@ import {
   type RevisionView,
 } from './content-pages.service.js';
 import {
+  contentKindSchema,
   type ContentMediaDto,
   contentMediaSchema,
   type ContentPageDto,
@@ -41,8 +42,12 @@ import {
   contentPagePageSchema,
   contentPageSchema,
   type ContentPageSummaryDto,
+  type ContentPreviewDto,
+  contentPreviewSchema,
   type CreateContentPageRequest,
   createContentPageRequestSchema,
+  type CreatePreviewRequest,
+  createPreviewRequestSchema,
   type DraftVersionQuery,
   draftVersionQuerySchema,
   type ListContentPagesQuery,
@@ -57,6 +62,7 @@ import {
   type UpdateContentPageRequest,
   updateContentPageRequestSchema,
 } from './content.contract.js';
+import { PagePreviewsService } from './page-previews.service.js';
 
 const error = (status: HttpStatus, description?: string) =>
   ({ status, description, standardSchema: apiErrorSchema }) as const;
@@ -71,12 +77,15 @@ function summaryFields({ page, live, scheduled }: PageSummary) {
   const newest = scheduled ?? live;
   return {
     id: page.id,
+    kind: page.kind,
     slug: page.slug,
+    rubricId: page.rubricId,
     status: live ? 'published' : scheduled ? 'scheduled' : 'draft',
     live: toRevision(live),
     scheduled: toRevision(scheduled),
     draftVersion: page.draftVersion,
     changed: newest?.draftVersion !== page.draftVersion,
+    footerPosition: page.footerPosition,
     updatedAt: page.updatedAt.toISOString(),
   } as const;
 }
@@ -91,22 +100,35 @@ function toSummary(summary: PageSummary): ContentPageSummaryDto {
 }
 
 function toDto(view: PageView): ContentPageDto {
-  const { page, media, slugLocked } = view;
-  return { ...summaryFields(view), slugLocked, draft: page.draft, media };
+  const { page, media, slugLocked, links } = view;
+  return {
+    ...summaryFields(view),
+    slugLocked,
+    draft: page.draft,
+    media,
+    links,
+  };
 }
 
-/** Pages of the storefront that staff write (CNT-01): owner and admin. */
+/** Pages (CNT-01), articles (CNT-04) and news (CNT-06) that staff write: owner and admin. */
 @ApiTags('content')
 @Controller('content/pages')
 export class ContentPagesController {
   constructor(
     private readonly pages: ContentPagesService,
     private readonly media: ContentMediaService,
+    private readonly previews: PagePreviewsService,
   ) {}
 
   @Get()
   @RequirePermission('content:manage')
-  @ApiOperation({ summary: 'Content pages, newest first' })
+  @ApiOperation({ summary: 'Content pages of one kind, newest first' })
+  @ApiQuery({
+    name: 'kind',
+    required: false,
+    enum: contentKindSchema.options,
+    description: 'Pages (default), articles or news',
+  })
   @ApiQuery({
     name: 'limit',
     required: false,
@@ -133,11 +155,17 @@ export class ContentPagesController {
   @Post()
   @RequirePermission('content:manage')
   @ApiOperation({
-    summary: 'Create a page with an empty draft',
-    description: 'Visitors see nothing until the page is published.',
+    summary:
+      'Create a page or an article with an empty draft, a page also with the text of a template',
+    description: 'Visitors see nothing until it is published.',
   })
   @ApiResponse(page(HttpStatus.CREATED))
-  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(
+    error(
+      HttpStatus.BAD_REQUEST,
+      'Also `reserved_slug`, `rubric_required`, `unknown_rubric`, `wrong_kind`',
+    ),
+  )
   @ApiResponse(error(HttpStatus.CONFLICT, '`slug_taken`'))
   async create(
     @CurrentUser() user: AuthenticatedUser,
@@ -162,12 +190,18 @@ export class ContentPagesController {
   @Patch(':id')
   @RequirePermission('content:manage')
   @ApiOperation({
-    summary: 'Change the address of a page',
+    summary:
+      'Change the address of a page, its place in the footer, or the rubric and links of an article',
     description:
-      'Only until the page has been live, so links to it never break.',
+      'What is not a part of the draft: works at once. The address only until the page has been live, so links to it never break.',
   })
   @ApiResponse(page())
-  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(
+    error(
+      HttpStatus.BAD_REQUEST,
+      'Also `reserved_slug`, `wrong_kind`, `unknown_rubric`, `unknown_tag`, `unknown_category`, `unknown_product`, `unknown_link`',
+    ),
+  )
   @ApiResponse(error(HttpStatus.NOT_FOUND))
   @ApiResponse(error(HttpStatus.CONFLICT, '`slug_taken` or `slug_locked`'))
   async update(
@@ -176,7 +210,7 @@ export class ContentPagesController {
     @Body({ schema: updateContentPageRequestSchema })
     body: UpdateContentPageRequest,
   ): Promise<ContentPageDto> {
-    return toDto(await this.pages.changeSlug(user, id, body.slug));
+    return toDto(await this.pages.update(user, id, body));
   }
 
   @Delete(':id')
@@ -264,6 +298,33 @@ export class ContentPagesController {
     return toDto(
       await this.pages.removeTranslation(user, id, locale, query.version),
     );
+  }
+
+  @Post(':id/preview')
+  @RequirePermission('content:manage')
+  @ApiOperation({
+    summary: 'Make a link that shows the draft on the storefront',
+    description:
+      'Works for 24 hours without signing in, for this page only. It always shows the last saved draft.',
+  })
+  @ApiResponse({
+    status: HttpStatus.CREATED,
+    standardSchema: contentPreviewSchema,
+  })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST, 'Also `unsupported_locale`'))
+  @ApiResponse(error(HttpStatus.NOT_FOUND))
+  @ApiResponse(
+    error(
+      HttpStatus.CONFLICT,
+      '`storefront_url_missing`: the API does not know the address of the storefront',
+    ),
+  )
+  async preview(
+    @Param('id', { schema: pageIdSchema }) id: string,
+    @Body({ schema: createPreviewRequestSchema }) body: CreatePreviewRequest,
+  ): Promise<ContentPreviewDto> {
+    const { url, expiresAt } = await this.previews.create(id, body.locale);
+    return { url, expiresAt: expiresAt.toISOString() };
   }
 
   @Post(':id/publish')

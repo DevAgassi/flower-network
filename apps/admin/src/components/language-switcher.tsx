@@ -9,16 +9,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#/components/ui/select';
+import { nativeName } from '#/i18n/native-name';
 import { setLocale } from '#/server/auth.functions';
 
 const appRoute = getRouteApi('/_app');
-
-/** A language's own name, e.g. "English" or its native spelling. */
-function nativeName(tag: string): string {
-  const name =
-    new Intl.DisplayNames([tag], { type: 'language' }).of(tag) ?? tag;
-  return name.charAt(0).toLocaleUpperCase(tag) + name.slice(1);
-}
 
 export function LanguageSwitcher() {
   const t = useTranslations('common');

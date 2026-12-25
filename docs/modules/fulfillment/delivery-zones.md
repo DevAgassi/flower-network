@@ -71,7 +71,10 @@ When available, `cost` is the matched zone's cost and `distanceM` the distance. 
 
 `PUT`: radii must be unique and the list at most 20 (`400`); `404` unknown location; `409` warehouse. An empty list removes the delivery.
 
-The customer-facing preview is [`GET /cart/shipping-rates`](../cart/cart.md#shipping-rate-preview).
+For customers:
+
+- the preview for a cart is [`GET /cart/shipping-rates`](../cart/cart.md#shipping-rate-preview);
+- the price list is `GET /storefront/delivery-zones?locale=` (public, CNT-03, [`storefront-delivery.controller.ts`](../../../apps/api/src/fulfillment/storefront-delivery.controller.ts)): the active stores that have zones, each with its zones by radius. The `delivery` block of a [content page](../content/README.md#blocks) shows it.
 
 ## Frozen rates
 

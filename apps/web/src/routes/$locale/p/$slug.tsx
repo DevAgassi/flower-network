@@ -17,6 +17,8 @@ import {
 } from '#/catalog/locale-data';
 import { Breadcrumbs } from '#/components/breadcrumbs';
 import { NotFoundPage } from '#/components/not-found-page';
+import { ArticlesAbout } from '#/content/article-cards';
+import { getArticlesAbout } from '#/content/articles.functions';
 import { BuyBar } from '#/product/buy-bar';
 import { BuyCard, PICKUP_ID } from '#/product/buy-card';
 import {
@@ -25,10 +27,12 @@ import {
   galleryPhotos,
   occasionLinks,
   similarProducts,
+  storeShortage,
   taxonLink,
 } from '#/product/product-content';
 import { ProductStage } from '#/product/product-stage';
 import { useBuy } from '#/product/use-buy';
+import { useShoppingStore } from '#/product/use-shopping-store';
 import { useShopStock } from '#/product/use-shop-stock';
 import { BouquetLife } from '#/sections/bouquet-life';
 import { Facts } from '#/sections/facts';
@@ -56,7 +60,7 @@ export const Route = createFileRoute('/$locale/p/$slug')({
     const product = await getProduct({ data: { locale, slug } });
     if (!product) throw notFound();
     const category = product.taxons[0];
-    const [page, inStock] = await Promise.all([
+    const [page, inStock, articles] = await Promise.all([
       // One more than the row holds: the product itself may be among them.
       category
         ? listProducts({
@@ -67,10 +71,12 @@ export const Route = createFileRoute('/$locale/p/$slug')({
       getVariantsInStock({
         data: { variantIds: product.variants.map((v) => v.id) },
       }).catch(() => null),
+      getArticlesAbout({ data: { locale, productId: product.id } }),
     ]);
     return {
       product,
       inStock,
+      articles,
       similar: similarProducts(page?.items ?? [], product.id),
     };
   },
@@ -110,7 +116,7 @@ const LIFE_STEPS = ['fresh', 'bloom', 'dry'] as const;
 
 function ProductView() {
   const t = useTranslations('product');
-  const { product, similar } = Route.useLoaderData();
+  const { product, similar, articles } = Route.useLoaderData();
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const { locale, stores } = localeRoute.useLoaderData();
@@ -120,6 +126,7 @@ function ProductView() {
     product.variants[0];
   const stock = useShopStock(stores, variant.id);
   const buy = useBuy(locale, variant.id);
+  const shoppingStore = useShoppingStore(locale);
   const cardButton = useRef<HTMLButtonElement>(null);
   const care = careOf(product.taxons);
   const category = product.taxons[0];
@@ -148,6 +155,7 @@ function ProductView() {
               })
             }
             inShops={stock.inShops}
+            shortage={storeShortage(stock.shops, shoppingStore, buy.qty)}
             buy={buy}
             locale={locale}
             buttonRef={cardButton}
@@ -188,6 +196,7 @@ function ProductView() {
           }
           products={similar}
         />
+        <ArticlesAbout articles={articles} />
       </PageSections>
       <BuyBar
         buy={buy}

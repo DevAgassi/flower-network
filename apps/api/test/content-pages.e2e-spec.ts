@@ -4,6 +4,7 @@ import type { INestApplication } from '@nestjs/common';
 import { OutboxRelay } from '@nestjs/outbox';
 import { Test } from '@nestjs/testing';
 import { and, eq, inArray, like } from 'drizzle-orm';
+import type { Redis } from 'ioredis';
 import sharp from 'sharp';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -11,8 +12,10 @@ import { AppModule } from '../src/app.module.js';
 import { taxonomies, taxons } from '../src/catalog/catalog.schema.js';
 import type {
   ContentPageDto,
+  ContentPreviewDto,
   StorefrontContentPageDto,
   StorefrontContentPageListDto,
+  StorefrontFooterDto,
 } from '../src/content/content.contract.js';
 import type { ContentBlock } from '../src/content/content-blocks.js';
 import {
@@ -20,11 +23,16 @@ import {
   contentPages,
   contentRevisions,
 } from '../src/content/content.schema.js';
+import {
+  PREVIEW_TTL_SECONDS,
+  previewKey,
+} from '../src/content/page-previews.service.js';
 import { DATABASE, type Database } from '../src/database/database.module.js';
 import { ContentLocales } from '../src/i18n/content-locales.js';
 import { type StaffRole, users } from '../src/identity/identity.schema.js';
 import { SessionStore } from '../src/identity/session.store.js';
 import { UsersService } from '../src/identity/users.service.js';
+import { REDIS } from '../src/redis/redis.module.js';
 
 /** Every address made here starts with the run's tag: easy cleanup. */
 const TAG = `e2e${randomUUID().slice(0, 8)}`;
@@ -452,6 +460,91 @@ describe('Content pages (e2e)', () => {
     await admin().patch(url, { slug }).expect(200);
   });
 
+  it('starts a page from a template and publishes it once the examples are checked', async () => {
+    const { body } = await admin()
+      .post('/content/pages', {
+        slug: unique(),
+        title: 'Our delivery',
+        template: 'delivery',
+      })
+      .expect(201);
+    const page = body as ContentPageDto;
+    expect(page.draft.base.title).toBe('Our delivery');
+    const { problems } = (await publish(page).expect(409)).body as {
+      problems: { problem: string }[];
+    };
+    expect(problems[0]).toMatchObject({ problem: 'placeholder' });
+
+    // What a person does: every example is read and its brackets removed.
+    const checked = (version: object): object =>
+      JSON.parse(JSON.stringify(version), (_key, value: unknown) =>
+        typeof value === 'string' ? value.replace(/\[\[|\]\]/g, '') : value,
+      ) as object;
+    let current = page;
+    const { base, translations } = page.draft;
+    for (const [language, version] of [
+      [undefined, base] as const,
+      ...Object.entries(translations),
+    ]) {
+      current = (await save(current, checked(version), language).expect(200))
+        .body as ContentPageDto;
+    }
+    await publish(current).expect(200);
+    const seen = (await visit(page).expect(200))
+      .body as StorefrontContentPageDto;
+    expect(seen.blocks.map(({ type }) => type)).toContain('delivery');
+
+    await admin()
+      .post('/content/pages', { slug: unique(), title: 'X', template: 'about' })
+      .expect(400);
+  });
+
+  it('links live pages in the footer, in the order staff gave them', async () => {
+    const footer = async (language?: string) => {
+      const { body } = await server()
+        .get('/storefront/footer')
+        .query(language ? { locale: language } : {})
+        .expect(200);
+      return (body as StorefrontFooterDto).items.filter(({ slug }) =>
+        slug.startsWith(TAG),
+      );
+    };
+    const place = (page: ContentPageDto, footerPosition: number | null) =>
+      admin().patch(`/content/pages/${page.id}`, { footerPosition });
+
+    const second = await createLive('Second');
+    const translated = (
+      await save(second, content('Translated'), locale).expect(200)
+    ).body as ContentPageDto;
+    await publish(translated).expect(200);
+    const first = await createLive('First');
+    const draft = await create('Draft');
+    const placed = await place(second, 2).expect(200);
+    expect(placed.body).toMatchObject({ footerPosition: 2, changed: false });
+    await place(first, 1).expect(200);
+    await place(draft, 1).expect(200);
+
+    expect(await footer()).toEqual([
+      { slug: first.slug, title: 'First', locale: null },
+      { slug: second.slug, title: 'Second', locale: null },
+    ]);
+    expect((await footer(locale))[1]).toEqual({
+      slug: second.slug,
+      title: 'Translated',
+      locale,
+    });
+
+    // The name is that of the version visitors see, not of the draft.
+    await save(first, content('Changed')).expect(200);
+    await admin().post(`/content/pages/${second.id}/unpublish`).expect(200);
+    expect((await footer()).map(({ title }) => title)).toEqual(['First']);
+    await place(first, null).expect(200);
+    expect(await footer()).toEqual([]);
+
+    await place(first, 0).expect(400);
+    await admin().patch(`/content/pages/${first.id}`, {}).expect(400);
+  });
+
   it('shows only photos of the page and keeps the ones in use', async () => {
     const page = await create();
     const used = await upload(page);
@@ -533,6 +626,66 @@ describe('Content pages (e2e)', () => {
         ({ slug }) => items.find((item) => item.slug === slug)?.status,
       ),
     ).toEqual(['published', 'draft', 'scheduled']);
+  });
+
+  it('shows a draft to whoever has its preview link, and to nobody else', async () => {
+    const page = await create('Secret');
+    const link = async () => {
+      const { body } = await admin()
+        .post(`/content/pages/${page.id}/preview`, { locale })
+        .expect(201);
+      return body as ContentPreviewDto;
+    };
+    const { url, expiresAt } = await link();
+    const token = url.split('/').at(-1)!;
+    expect(new URL(url).pathname).toBe(`/${locale}/preview/${token}`);
+    expect(new Date(expiresAt).getTime()).toBeGreaterThan(
+      Date.now() + 23 * HOUR,
+    );
+    const open = (secret: string, language?: string) =>
+      server()
+        .get('/storefront/preview')
+        .set('X-Preview-Token', secret)
+        .query(language ? { locale: language } : {});
+
+    const first = await open(token).expect(200);
+    expect(first.body).toMatchObject({ title: 'Secret', blocks: [] });
+    expect(first.headers['cache-control']).toBe('no-store');
+    await visit(page).expect(404);
+
+    // The link follows the draft and has its languages.
+    const saved = (await save(page, content('Changed'))).body as ContentPageDto;
+    await save(saved, content('Translated'), locale).expect(200);
+    expect((await open(token)).body).toMatchObject({ title: 'Changed' });
+    expect((await open(token, locale)).body).toMatchObject({
+      title: 'Translated',
+      locale,
+    });
+
+    // Only the digest of the token is kept, with an end.
+    const redis = app.get<Redis>(REDIS);
+    expect(await redis.exists(`content-preview:${token}`)).toBe(0);
+    const ttl = await redis.ttl(previewKey(token));
+    expect(ttl).toBeGreaterThan(23 * 3600);
+    expect(ttl).toBeLessThanOrEqual(PREVIEW_TTL_SECONDS);
+
+    await open('x'.repeat(43)).expect(404);
+    await open('short').expect(400);
+    await server().get('/storefront/preview').expect(400);
+    await as('florist')
+      .post(`/content/pages/${page.id}/preview`, { locale })
+      .expect(403);
+    const refused = await admin()
+      .post(`/content/pages/${page.id}/preview`, { locale: 'xx' })
+      .expect(400);
+    expect(refused.body).toMatchObject({ code: 'unsupported_locale' });
+    await admin()
+      .post(`/content/pages/${randomUUID()}/preview`, { locale })
+      .expect(404);
+
+    await admin().delete(`/content/pages/${page.id}`).expect(204);
+    await open(token).expect(404);
+    await redis.del(previewKey(token));
   });
 
   it('takes a page as long as the limit says', async () => {

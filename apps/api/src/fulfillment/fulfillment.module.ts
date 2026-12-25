@@ -6,6 +6,7 @@ import { DeliveryZonesController } from './delivery-zones.controller.js';
 import { DeliveryZonesService } from './delivery-zones.service.js';
 import { StateChangesModule } from '../state-changes/state-changes.module.js';
 import { ShipmentsService } from './shipments.service.js';
+import { StorefrontDeliveryController } from './storefront-delivery.controller.js';
 
 /**
  * Fulfillment: how an order reaches the customer — shipments with their
@@ -16,7 +17,11 @@ import { ShipmentsService } from './shipments.service.js';
  */
 @Module({
   imports: [LocationsModule, StateChangesModule],
-  controllers: [DeliveryZonesController, DeliverySlotsController],
+  controllers: [
+    DeliveryZonesController,
+    DeliverySlotsController,
+    StorefrontDeliveryController,
+  ],
   providers: [ShipmentsService, DeliveryZonesService, DeliverySlotsService],
   exports: [ShipmentsService, DeliveryZonesService, DeliverySlotsService],
 })

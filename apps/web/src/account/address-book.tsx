@@ -1,15 +1,14 @@
 import { useServerFn } from '@tanstack/react-start';
 import { type ReactNode, useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
+import { AddressPicker } from '#/checkout/address-picker';
 import {
   type FieldError,
-  MAX_ADDRESS,
   MAX_NAME,
   validateAddress,
   validateRecipient,
 } from '#/checkout/checkout-logic';
-import type { MapPoint } from '#/checkout/delivery-map';
-import { PointField } from '#/checkout/point-field';
+import type { MapPoint } from '#/checkout/map-area';
 import { buttonClass } from '#/components/button-class';
 import { TextField } from '#/components/form-field';
 import {
@@ -73,14 +72,14 @@ function useBookChange(onSignedOut: () => Promise<void>) {
 /** The saved addresses and recipients on the account page (IAM-06): two cards. */
 export function AddressBook({
   book,
-  center,
+  stores,
   map,
   className,
   onSignedOut,
 }: {
   book: Book;
-  /** Where the map of a new address starts; null without an active store. */
-  center: MapPoint | null;
+  /** The active stores: the map of an address stays around them. */
+  stores: readonly MapPoint[];
   map: MapConfig;
   /** The place of the cards on the page. */
   className: string;
@@ -90,7 +89,7 @@ export function AddressBook({
     <>
       <Addresses
         initial={book.addresses}
-        center={center}
+        stores={stores}
         map={map}
         className={className}
         onSignedOut={onSignedOut}
@@ -214,13 +213,13 @@ function BookCard<T extends { id: string }>({
 
 function Addresses({
   initial,
-  center,
+  stores,
   map,
   className,
   onSignedOut,
 }: {
   initial: SavedAddress[];
-  center: MapPoint | null;
+  stores: readonly MapPoint[];
   map: MapConfig;
   className: string;
   onSignedOut: () => Promise<void>;
@@ -246,7 +245,7 @@ function Addresses({
     <BookCard
       title={t('addresses')}
       empty={t('noAddresses')}
-      add={center && t('addAddress')}
+      add={stores.length > 0 ? t('addAddress') : null}
       entries={entries}
       editing={editing}
       busy={change.busy}
@@ -257,30 +256,25 @@ function Addresses({
         note: entry.label ? entry.address : undefined,
         full: addressText(entry),
       })}
-      form={(entry) => {
-        const start = entry ?? center;
-        return (
-          start && (
-            <AddressForm
-              key={entry?.id ?? 'new'}
-              entry={entry}
-              center={start}
-              map={map}
-              busy={change.busy}
-              onCancel={() => open(null)}
-              onSave={async (values) => {
-                const saved = await change.run(
-                  () => save({ data: { ...values, id: entry?.id } }),
-                  () => entry && drop(entry.id),
-                );
-                if (!saved) return;
-                setEntries((list) => withEntry(list, saved.entry));
-                setEditing(null);
-              }}
-            />
-          )
-        );
-      }}
+      form={(entry) => (
+        <AddressForm
+          key={entry?.id ?? 'new'}
+          entry={entry}
+          stores={stores}
+          map={map}
+          busy={change.busy}
+          onCancel={() => open(null)}
+          onSave={async (values) => {
+            const saved = await change.run(
+              () => save({ data: { ...values, id: entry?.id } }),
+              () => entry && drop(entry.id),
+            );
+            if (!saved) return;
+            setEntries((list) => withEntry(list, saved.entry));
+            setEditing(null);
+          }}
+        />
+      )}
       onOpen={open}
       onDelete={async ({ id }) => {
         const done = await change.run(() => remove({ data: { id } }));
@@ -292,14 +286,14 @@ function Addresses({
 
 function AddressForm({
   entry,
-  center,
+  stores,
   map,
   busy,
   onSave,
   onCancel,
 }: {
   entry: SavedAddress | null;
-  center: MapPoint;
+  stores: readonly MapPoint[];
   map: MapConfig;
   busy: boolean;
   onSave: (values: {
@@ -311,7 +305,6 @@ function AddressForm({
   onCancel: () => void;
 }) {
   const t = useTranslations('account.book');
-  const tc = useTranslations('checkout');
   const fieldError = useFieldError();
   const [label, setLabel] = useState(entry?.label ?? '');
   const [address, setAddress] = useState(entry?.address ?? '');
@@ -340,18 +333,13 @@ function AddressForm({
         onChange={(event) => setLabel(event.target.value)}
         maxLength={100}
       />
-      <TextField
-        label={tc('address')}
+      <AddressPicker
+        address={address}
+        onAddressChange={setAddress}
         error={fieldError(errors.address)}
-        value={address}
-        onChange={(event) => setAddress(event.target.value)}
-        maxLength={MAX_ADDRESS}
-        autoComplete="street-address"
-      />
-      <PointField
-        center={center}
+        stores={stores}
         point={point}
-        onChange={setPoint}
+        onPointChange={setPoint}
         map={map}
         missing={errors.point !== undefined && !point}
       />

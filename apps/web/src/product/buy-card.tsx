@@ -5,6 +5,7 @@ import { MAX_LINE_QTY } from '#/cart/cart-logic';
 import type { Product } from '#/catalog/catalog.functions';
 import { type Variant, pickVariant } from '#/catalog/catalog-paths';
 import { buttonClass } from '#/components/button-class';
+import type { StoreShortage } from './product-content';
 import type { Buy } from './use-buy';
 
 /** Id of the table with the shops, where the card's link leads. */
@@ -19,6 +20,7 @@ export function BuyCard({
   variant,
   onChoose,
   inShops,
+  shortage,
   buy,
   locale,
   buttonRef,
@@ -27,6 +29,8 @@ export function BuyCard({
   variant: Variant;
   onChoose: (variantId: string) => void;
   inShops: InShops;
+  /** The visitor's store has fewer than wanted; other stores may have it. */
+  shortage: StoreShortage | null;
   buy: Buy;
   locale: string;
   buttonRef: Ref<HTMLButtonElement>;
@@ -69,6 +73,9 @@ export function BuyCard({
         </fieldset>
       ))}
       <StockBox inShops={inShops} />
+      <div role="status" className="text-[15px] not-empty:mt-3">
+        {shortage && !soldOut && <Shortage {...shortage} />}
+      </div>
       <div className="mt-4 flex gap-2.5">
         <QtyStepper qty={buy.qty} setQty={buy.setQty} />
         <button
@@ -108,6 +115,16 @@ export function BuyResult({ buy, locale }: { buy: Buy; locale: string }) {
       >
         {t('goToCart')}
       </Link>
+    </p>
+  );
+}
+
+function Shortage({ name, left, others }: StoreShortage) {
+  const t = useTranslations('product.shortage');
+  return (
+    <p>
+      <span className="text-berry">{t('own', { name, count: left })}</span>{' '}
+      {others.length > 0 && t('others', { names: others.join(', ') })}
     </p>
   );
 }

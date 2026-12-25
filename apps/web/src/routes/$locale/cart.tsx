@@ -4,11 +4,19 @@ import { useTranslations } from 'use-intl';
 import { useCustomerQuery } from '#/account/use-customer';
 import {
   type CartWithCards,
+  getCartStock,
   getCartWithCards,
   getStoreLocations,
 } from '#/cart/cart.functions';
 import { CartLine } from '#/cart/cart-line';
 import { CartPromo } from '#/cart/cart-promo';
+import {
+  type CartStock,
+  type StoreFit,
+  closestStore,
+  storeFits,
+  storesWith,
+} from '#/cart/store-fit';
 import { useCartChanges } from '#/cart/use-cart-changes';
 import { getNetworkClock, listProducts } from '#/catalog/catalog.functions';
 import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
@@ -39,7 +47,12 @@ export const Route = createFileRoute('/$locale/cart')({
         ? []
         : (await listProducts({ data: { ...data, limit: PRODUCT_ROW_SIZE } }))
             .items;
-      return { cart, stores, clock, newest };
+      const stock = cart?.items.length
+        ? await getCartStock({
+            data: { variantIds: cart.items.map((item) => item.variantId) },
+          })
+        : null;
+      return { cart, stores, clock, newest, stock };
     },
   },
   head: ({ matches }) => {
@@ -54,8 +67,12 @@ export const Route = createFileRoute('/$locale/cart')({
 });
 
 function CartPage() {
-  const { cart } = Route.useLoaderData();
-  return cart?.items.length ? <FullCart cart={cart} /> : <EmptyCart />;
+  const { cart, stock } = Route.useLoaderData();
+  return cart?.items.length ? (
+    <FullCart cart={cart} stock={stock} />
+  ) : (
+    <EmptyCart />
+  );
 }
 
 function EmptyCart() {
@@ -105,7 +122,14 @@ function EmptyCart() {
   );
 }
 
-function FullCart({ cart }: { cart: CartWithCards }) {
+function FullCart({
+  cart,
+  stock,
+}: {
+  cart: CartWithCards;
+  /** Null when it is not known what the stores have. */
+  stock: CartStock | null;
+}) {
   const t = useTranslations('cart');
   const { locale } = Route.useParams();
   const { stores, clock } = Route.useLoaderData();
@@ -116,6 +140,8 @@ function FullCart({ cart }: { cart: CartWithCards }) {
 
   const store = stores.find((s) => s.id === (changes.store ?? cart.locationId));
   const opening = store && nextOpening(store.hours, clock);
+  const fits = stock && storeFits(cart.items, stores, stock);
+  const fitOf = (storeId: string) => fits?.find((f) => f.id === storeId);
   const problems = cart.items.filter((item) => item.issues.length).length;
   const storeIssue = cart.issues.find(
     (issue) =>
@@ -126,6 +152,13 @@ function FullCart({ cart }: { cart: CartWithCards }) {
     : problems
       ? t('fixLines')
       : cart.issues[0] && t(`issues.${cart.issues[0]}`);
+  const storeLabel = (name: string, fit: StoreFit | undefined) => {
+    if (!fit) return name;
+    const { length } = fit.missing;
+    return length
+      ? t('fit.lacks', { name, count: length })
+      : t('fit.all', { name });
+  };
   const next = (className: string) =>
     cart.checkoutReady ? (
       <Link
@@ -167,6 +200,14 @@ function FullCart({ cart }: { cart: CartWithCards }) {
                   item={item}
                   locale={locale}
                   busy={changes.busy}
+                  elsewhere={
+                    fits && storesWith(fits, item.variantId, cart.locationId)
+                  }
+                  onStore={(storeId) => {
+                    void changes.chooseStore(storeId);
+                    // The button goes with the problem of the line.
+                    heading.current?.focus({ preventScroll: true });
+                  }}
                   onQty={(qty) => void changes.setQty(item.variantId, qty)}
                   onRemove={() => {
                     if (changes.busy) return;
@@ -213,7 +254,7 @@ function FullCart({ cart }: { cart: CartWithCards }) {
                 )}
                 {stores.map(({ id: storeId, name }) => (
                   <option key={storeId} value={storeId}>
-                    {name}
+                    {storeLabel(name, fitOf(storeId))}
                   </option>
                 ))}
               </SelectBox>
@@ -226,6 +267,7 @@ function FullCart({ cart }: { cart: CartWithCards }) {
                 </p>
               )}
             </div>
+            {fits && <WholeOrder cart={cart} fits={fits} />}
             {store && (
               <p className="text-sm text-stone">
                 {store.address}
@@ -279,5 +321,30 @@ function FullCart({ cart }: { cart: CartWithCards }) {
         {next('h-[54px] px-2 text-base')}
       </PhoneTotalBar>
     </div>
+  );
+}
+
+/** Where the whole order can be prepared, unless the chosen store can do it. */
+function WholeOrder({ cart, fits }: { cart: CartWithCards; fits: StoreFit[] }) {
+  const t = useTranslations('cart.fit');
+  const sold = cart.items.filter(
+    (item) => !item.issues.includes('not_available'),
+  ).length;
+  const whole = fits.filter((fit) => !fit.missing.length);
+  if (!sold || whole.some((fit) => fit.id === cart.locationId)) return null;
+  if (whole.length) {
+    return (
+      <p className="text-sm">
+        {t('whole', { names: whole.map((fit) => fit.name).join(', ') })}
+      </p>
+    );
+  }
+  const closest = closestStore(fits, sold);
+  return (
+    <p className="text-sm">
+      {t('nobody')}{' '}
+      {closest &&
+        t('closest', { name: closest.name, count: closest.missing.length })}
+    </p>
   );
 }

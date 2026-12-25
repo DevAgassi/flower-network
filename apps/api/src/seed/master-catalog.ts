@@ -194,6 +194,8 @@ export interface CatalogResult {
   kits: number;
   /** Taxon path (`flowers.roses`) -> taxon id. */
   taxons: Map<string, string>;
+  /** Taxon path -> ids of its active products. */
+  products: Map<string, string[]>;
 }
 
 /**
@@ -214,6 +216,7 @@ export async function createCatalog(
   const variantIds = new Map<string, string>();
   const productIds = new Map<string, string>();
   const stockable: StockableVariant[] = [];
+  const products = new Map<string, string[]>();
   for (const [index, draft] of drafts.entries()) {
     const productId = await createProduct(
       services,
@@ -223,6 +226,12 @@ export async function createCatalog(
       variantIds,
     );
     productIds.set(draft.sku, productId);
+    if (draft.status === 'active') {
+      products.set(draft.taxon, [
+        ...(products.get(draft.taxon) ?? []),
+        productId,
+      ]);
+    }
     // Every other product: the rest shows the fallback to the base name.
     const productEn = index % 2 === 0 ? englishName(en, draft.nameEn) : null;
     if (productEn) {
@@ -275,7 +284,7 @@ export async function createCatalog(
       kits++;
     }
   }
-  return { variants: stockable, kits, taxons };
+  return { variants: stockable, kits, taxons, products };
 }
 
 async function createProduct(

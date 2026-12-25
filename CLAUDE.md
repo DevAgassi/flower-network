@@ -69,12 +69,13 @@ apps/api/src/
   pos/                    counter sales: PosSales, POST /pos/sales, product search
   analytics/              materialized views of sales, returns, waste; AnalyticsRefresher; GET /analytics/dashboard
   fiscal/                 PRRO: FiscalProvider (stub, Checkbox), fiscal_documents, FiscalRegistrar (ordered per store)
-  content/                pages of blocks written by staff: drafts, revisions, schedule, a version per language (ADR-19)
+  content/                pages, articles and news of blocks written by staff: drafts, revisions, schedule, a version per language (ADR-19), rubrics and tags, the holiday calendar
   storefront/             public storefront read API: composition of catalog + inventory + locations + content
   observability/          OpenTelemetry tracing, pino logging, Prometheus metrics (GET /metrics)
   openapi/                OpenAPI builder, /docs (dev only), generator
   health/                 GET /health (database, outbox)
   captcha/                Captcha over CaptchaProvider (Turnstile): check of the customer sign-in form
+  geocoding/              address search of the delivery forms over Geocoder (Photon): suggestions, the address of a pin
   rate-limit/             public route limits: @RateLimit groups, Redis counters, global RateLimitGuard
   <module>/               business modules (locations, catalog, …): one folder each, docs in docs/modules/<module>/
 apps/api/test/            e2e tests

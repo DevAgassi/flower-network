@@ -13,6 +13,8 @@ export interface PhotoCard extends LabelledLink {
   text: string | null;
   photo: SectionPhoto | null;
   tone: Tone;
+  /** Language of the texts, when it is not that of the page. */
+  lang?: string;
 }
 
 /** Large cards with a photo, a name and a line of text: three in a row, on a phone one under another. */
@@ -21,17 +23,17 @@ export function PhotoCards({
   link,
   cards,
 }: {
-  title: string;
+  title?: string;
   link?: LabelledLink;
   cards: PhotoCard[];
 }) {
   if (!cards.length) return null;
   return (
     <section>
-      <SectionHeading title={title} link={link} />
+      {title && <SectionHeading title={title} link={link} />}
       <ul className="grid gap-3 md:grid-cols-3 md:gap-4">
         {cards.map((card, index) => (
-          <li key={index} className="grid min-w-0">
+          <li key={index} lang={card.lang} className="grid min-w-0">
             <SectionLink
               link={card}
               className="flex min-w-0 overflow-hidden rounded-panel bg-white shadow-md hover:text-ink md:flex-col"

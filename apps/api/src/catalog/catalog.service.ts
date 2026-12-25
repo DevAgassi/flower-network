@@ -455,6 +455,16 @@ export class CatalogService implements OnModuleInit {
     return new Set(rows.map((r) => r.id));
   }
 
+  /** Names of the live products among `ids`. */
+  async productNames(ids: readonly string[]): Promise<Map<string, string>> {
+    if (!ids.length) return new Map();
+    const rows = await this.db
+      .select({ id: products.id, name: products.name })
+      .from(products)
+      .where(and(inArray(products.id, [...ids]), live));
+    return new Map(rows.map(({ id, name }) => [id, name]));
+  }
+
   /** The ids among `ids` that are live taxons. */
   async existingTaxonIds(
     ids: readonly string[],

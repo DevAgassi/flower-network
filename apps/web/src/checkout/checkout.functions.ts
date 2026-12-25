@@ -3,7 +3,6 @@ import { apiFailure } from '#/lib/api.server';
 import { visitorApi } from '#/lib/visitor-api.server';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
-import { exactLocale } from '@flower/i18n';
 import { z } from 'zod';
 import {
   cartAccess,
@@ -16,6 +15,7 @@ import type { OrderLine } from '#/components/order-lines';
 import { getServerEnv } from '#/env.server';
 import { moneyFormatter } from '#/i18n/money.server';
 import { getNetworkSettings } from '#/i18n/network-settings';
+import { contentLocale, kilometersFormatter } from '#/i18n/units.server';
 import {
   type CheckoutErrorCode,
   type SlotGroup,
@@ -41,12 +41,6 @@ const api = () => visitorApi();
 const MAP_ATTRIBUTION = '© OpenStreetMap contributors';
 
 const localeInput = z.object({ locale: z.string().max(35) });
-
-/** A supported locale for Intl; the input is untrusted. */
-function contentLocale(locale: string): string {
-  const env = getServerEnv();
-  return exactLocale(locale, env.LOCALES) ?? env.DEFAULT_LOCALE;
-}
 
 function privateResponse(): void {
   setResponseHeader('Cache-Control', 'private, no-store');
@@ -120,11 +114,7 @@ export const getShippingOptions = createServerFn({ method: 'GET' })
     }
     if (!cart.data) throw apiFailure('/cart', cart.response.status);
     const format = await moneyFormatter(data.locale);
-    const km = new Intl.NumberFormat(contentLocale(data.locale), {
-      style: 'unit',
-      unit: 'kilometer',
-      maximumFractionDigits: 1,
-    });
+    const kilometers = kilometersFormatter(data.locale);
     return {
       status: 'ok',
       options: rates.data.options.map((option) => ({
@@ -133,7 +123,7 @@ export const getShippingOptions = createServerFn({ method: 'GET' })
         minOrderTotalText:
           option.minOrderTotal === null ? null : format(option.minOrderTotal),
         distanceText:
-          option.distanceM === null ? null : km.format(option.distanceM / 1000),
+          option.distanceM === null ? null : kilometers(option.distanceM),
         ...deliveryTexts(option.cost, cart.data, format),
       })),
     };

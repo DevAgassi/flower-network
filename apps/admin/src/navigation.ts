@@ -1,5 +1,7 @@
 import type { ApiSchemas } from '@flower/api-client';
 import {
+  CalendarHeart,
+  Megaphone,
   ArrowLeftRight,
   Banknote,
   BookOpen,
@@ -8,9 +10,11 @@ import {
   ClipboardCheck,
   ClipboardList,
   Contact,
+  FileText,
   Flower2,
   FolderTree,
   House,
+  Newspaper,
   SlidersHorizontal,
   Package,
   ReceiptText,
@@ -41,6 +45,10 @@ export interface NavItem {
     | '/taxonomies'
     | '/option-types'
     | '/promotions'
+    | '/pages'
+    | '/articles'
+    | '/news'
+    | '/holidays'
     | '/locations'
     | '/stock'
     | '/stock-transfers'
@@ -67,6 +75,10 @@ export interface NavItem {
     | 'categories'
     | 'options'
     | 'promotions'
+    | 'pages'
+    | 'articles'
+    | 'news'
+    | 'holidays'
     | 'locations'
     | 'stock'
     | 'stockTransfers'
@@ -92,6 +104,10 @@ export interface NavItem {
     | 'descriptions.categories'
     | 'descriptions.options'
     | 'descriptions.promotions'
+    | 'descriptions.pages'
+    | 'descriptions.articles'
+    | 'descriptions.news'
+    | 'descriptions.holidays'
     | 'descriptions.locations'
     | 'descriptions.stock'
     | 'descriptions.stockTransfers'
@@ -189,6 +205,38 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: TicketPercent,
     permission: 'promotions:manage',
     guide: 'modules/pricing/guides/promotions',
+  },
+  {
+    to: '/pages',
+    labelKey: 'pages',
+    descriptionKey: 'descriptions.pages',
+    icon: FileText,
+    permission: 'content:manage',
+    guide: 'modules/content/guides/pages',
+  },
+  {
+    to: '/articles',
+    labelKey: 'articles',
+    descriptionKey: 'descriptions.articles',
+    icon: Newspaper,
+    permission: 'content:manage',
+    guide: 'modules/content/guides/articles',
+  },
+  {
+    to: '/news',
+    labelKey: 'news',
+    descriptionKey: 'descriptions.news',
+    icon: Megaphone,
+    permission: 'content:manage',
+    guide: 'modules/content/guides/news',
+  },
+  {
+    to: '/holidays',
+    labelKey: 'holidays',
+    descriptionKey: 'descriptions.holidays',
+    icon: CalendarHeart,
+    permission: 'content:manage',
+    guide: 'modules/content/guides/holidays',
   },
   {
     to: '/locations',
