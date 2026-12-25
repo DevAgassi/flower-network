@@ -116,18 +116,18 @@ STF-06, [`index.tsx`](../../../apps/web/src/routes/$locale/index.tsx). The route
 
 STF-07, [`$slug.tsx`](../../../apps/web/src/routes/$locale/p/$slug.tsx). The first screen is in [`product/`](../../../apps/web/src/product/), the rest are [sections](design.md#sections).
 
-| Part             | Content                                                                                                                             |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Photo            | The photos of the product, those of the chosen variant first. They change by themselves only after the visitor presses Play         |
-| Full screen      | A native modal `<dialog>`: arrow keys, swipe, small photos; Escape closes it and the focus goes back                                |
-| Occasions        | Links to the taxons of the tree `occasions` the product is in                                                                       |
-| Card             | Name, price, options, stock, quantity and the buy button. Sold out in every store: the button is off                                |
-| Buy bar          | On a phone, above the tab bar, once the button of the card is out of sight. Quantity and result are shared with the card (`useBuy`) |
-| Description      | Only when the product has one                                                                                                       |
-| Composition      | The `components` of the chosen variant; none for a product that is not a bouquet                                                    |
-| Where to pick up | Every active store: pieces of the chosen variant and when the store is open next                                                    |
-| At home          | Care advice for days 1, 3 and 5; only for the top categories `bouquets` and `flowers` (`careOf`)                                    |
-| Similar          | Up to 5 other products of the first category of the product, newest first                                                           |
+| Part             | Content                                                                                                                                                                                                                                                                     |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Photo            | The photos of the product, those of the chosen variant first. They change by themselves only after the visitor presses Play                                                                                                                                                 |
+| Full screen      | A native modal `<dialog>`: arrow keys, swipe, small photos; Escape closes it and the focus goes back                                                                                                                                                                        |
+| Occasions        | Links to the taxons of the tree `occasions` the product is in                                                                                                                                                                                                               |
+| Card             | Name, price, options, stock, quantity and the buy button. Sold out in every store: the button is off. When the store of the cart (or, without one, the remembered store) has fewer than wanted, a line says so and names the stores that have enough; adding stays possible |
+| Buy bar          | On a phone, above the tab bar, once the button of the card is out of sight. Quantity and result are shared with the card (`useBuy`)                                                                                                                                         |
+| Description      | Only when the product has one                                                                                                                                                                                                                                               |
+| Composition      | The `components` of the chosen variant; none for a product that is not a bouquet                                                                                                                                                                                            |
+| Where to pick up | Every active store: pieces of the chosen variant and when the store is open next                                                                                                                                                                                            |
+| At home          | Care advice for days 1, 3 and 5; only for the top categories `bouquets` and `flowers` (`careOf`)                                                                                                                                                                            |
+| Similar          | Up to 5 other products of the first category of the product, newest first                                                                                                                                                                                                   |
 
 - The stock is read on the client after hydration (`useShopStock`: `getVariantStock` over `GET /availability`), like the cart badge, so the product HTML stays cacheable and the stock fresh. It follows `?variant=`. When it cannot be read, the card says so and the button stays on: the checkout checks the stock again.
 - With the stock the server sends its clock, for the same reason as on the [home page](#home-page).
@@ -150,6 +150,7 @@ STF-03. Code: [`cart/`](../../../apps/web/src/cart/), [`checkout/`](../../../app
 - All cart and checkout server functions answer `Cache-Control: private, no-store`.
 
 - **Page** (STF-08): lines with a photo and options (`GET /storefront/variants`, [`variant-cards.server.ts`](../../../apps/web/src/catalog/variant-cards.server.ts); without its answer a line shows its name only), the store, the promo code and the totals. On a phone the total and the button stay above the tab bar. A cart that cannot be ordered yet has its button off with the reason under it, and the lines to put right say what is wrong.
+- **Other stores** ([`store-fit.ts`](../../../apps/web/src/cart/store-fit.ts)): one store prepares the whole cart, so the page also reads what every store has of its lines (`getCartStock` over `GET /availability`). A short line names the stores with enough of it and offers the one that lacks the least of the rest, saying beforehand how many other lines would be short there. The store select says next to each store whether it has everything. When no store has the whole order, the page says so and names the closest one. Without that answer the page works as before; the API alone decides whether the cart can be ordered.
 
 ### Checkout
 

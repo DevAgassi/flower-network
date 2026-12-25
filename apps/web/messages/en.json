@@ -195,6 +195,10 @@
       "inShops": "In stock in {count, plural, one {# shop} other {# shops}}",
       "where": "Where to pick up"
     },
+    "shortage": {
+      "own": "{count, plural, =0 {Out of stock at {name}.} other {Only # in stock at {name}.}}",
+      "others": "In stock at: {names}."
+    },
     "composition": {
       "title": "What is inside",
       "qty": "{count, plural, one {# pc.} other {# pcs.}}"
@@ -283,6 +287,19 @@
       "not_available": "No longer available and not counted in the total.",
       "unpriced": "Has no price and is not counted in the total.",
       "insufficient_stock": "{available, plural, =0 {Out of stock at this store.} other {Only # in stock at this store.}}"
+    },
+    "elsewhere": {
+      "stores": "In stock at: {names}.",
+      "loses": "{count, plural, one {At {name} # other item will be short.} other {At {name} # other items will be short.}}",
+      "switch": "Change the store to {name}",
+      "nowhere": "No store has this quantity."
+    },
+    "fit": {
+      "all": "{name} · has everything",
+      "lacks": "{count, plural, one {{name} · # item short} other {{name} · # items short}}",
+      "whole": "The whole order is in stock at: {names}.",
+      "nobody": "No store has the whole order: remove or reduce what is short.",
+      "closest": "{count, plural, one {{name} has the most: # item is short.} other {{name} has the most: # items are short.}}"
     },
     "issues": {
       "empty": "The cart is empty.",

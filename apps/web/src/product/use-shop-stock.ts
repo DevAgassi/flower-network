@@ -16,7 +16,7 @@ const subscribeNothing = () => () => {};
 export function useShopStock(
   stores: StoreOption[],
   variantId: string,
-): { inShops: InShops; rows: FactsRow[] } {
+): { inShops: InShops; rows: FactsRow[]; shops: ShopStock[] } {
   const t = useTranslations('product.pickup');
   const tDay = useTranslations('weekday');
   const mounted = useSyncExternalStore(
@@ -43,6 +43,7 @@ export function useShopStock(
 
   if (!data) {
     return {
+      shops: [],
       inShops: isError ? 'failed' : null,
       rows: isError
         ? []
@@ -51,6 +52,7 @@ export function useShopStock(
   }
   const shops = shopStock(stores, data);
   return {
+    shops,
     inShops: shops.filter((shop) => shop.qty > 0).length,
     rows: shops.map((shop) => ({
       id: shop.id,

@@ -27,10 +27,12 @@ import {
   galleryPhotos,
   occasionLinks,
   similarProducts,
+  storeShortage,
   taxonLink,
 } from '#/product/product-content';
 import { ProductStage } from '#/product/product-stage';
 import { useBuy } from '#/product/use-buy';
+import { useShoppingStore } from '#/product/use-shopping-store';
 import { useShopStock } from '#/product/use-shop-stock';
 import { BouquetLife } from '#/sections/bouquet-life';
 import { Facts } from '#/sections/facts';
@@ -124,6 +126,7 @@ function ProductView() {
     product.variants[0];
   const stock = useShopStock(stores, variant.id);
   const buy = useBuy(locale, variant.id);
+  const shoppingStore = useShoppingStore(locale);
   const cardButton = useRef<HTMLButtonElement>(null);
   const care = careOf(product.taxons);
   const category = product.taxons[0];
@@ -152,6 +155,7 @@ function ProductView() {
               })
             }
             inShops={stock.inShops}
+            shortage={storeShortage(stock.shops, shoppingStore, buy.qty)}
             buy={buy}
             locale={locale}
             buttonRef={cardButton}

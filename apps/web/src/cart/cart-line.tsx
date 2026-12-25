@@ -3,12 +3,15 @@ import { useTranslations } from 'use-intl';
 import { ProductThumb } from '#/components/product-thumb';
 import type { CartCardLine } from './cart.functions';
 import { MAX_LINE_QTY } from './cart-logic';
+import type { StoreFit } from './store-fit';
 
 /** One line of the cart: photo, name, quantity, sum. */
 export function CartLine({
   item,
   locale,
   busy,
+  elsewhere,
+  onStore,
   onQty,
   onRemove,
 }: {
@@ -16,6 +19,9 @@ export function CartLine({
   locale: string;
   /** A change is being saved: the buttons do nothing. */
   busy: boolean;
+  /** Other stores with enough of it, the best first; null when unknown. */
+  elsewhere: StoreFit[] | null;
+  onStore: (storeId: string) => void;
   onQty: (qty: number) => void;
   onRemove: () => void;
 }) {
@@ -78,6 +84,9 @@ export function CartLine({
             {t('keep', { count: left })}
           </button>
         )}
+        {item.issues.includes('insufficient_stock') && elsewhere && (
+          <Elsewhere stores={elsewhere} busy={busy} onStore={onStore} />
+        )}
       </div>
       <div className="col-span-2 flex items-center justify-between gap-3 md:contents">
         {!gone && (
@@ -128,5 +137,40 @@ export function CartLine({
         )}
       </div>
     </li>
+  );
+}
+
+/** Where the line can be had, and what else a change of the store costs. */
+function Elsewhere({
+  stores,
+  busy,
+  onStore,
+}: {
+  stores: StoreFit[];
+  busy: boolean;
+  onStore: (storeId: string) => void;
+}) {
+  const t = useTranslations('cart.elsewhere');
+  const [best] = stores;
+  if (!best) return <p className="mt-1 text-sm">{t('nowhere')}</p>;
+  return (
+    <>
+      <p className="mt-1 text-sm">
+        {t('stores', { names: stores.map((s) => s.name).join(', ') })}
+        {best.missing.length > 0 && (
+          <> {t('loses', { name: best.name, count: best.missing.length })}</>
+        )}
+      </p>
+      <button
+        type="button"
+        aria-disabled={busy}
+        onClick={() => {
+          if (!busy) onStore(best.id);
+        }}
+        className="text-action min-h-11 font-medium"
+      >
+        {t('switch', { name: best.name })}
+      </button>
+    </>
   );
 }
