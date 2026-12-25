@@ -75,7 +75,7 @@ Server-rendered pages must not format money (or any CLDR-dependent text) on both
 
 ## Content translations
 
-Catalog and location texts can be translated (ADR-13, issue [#113](https://github.com/DevAgassi/flower-network/issues/113)). The application supports several languages; the translations themselves are added by the project that uses it.
+Catalog and location texts can be translated (ADR-13, issue [#113](https://github.com/DevAgassi/flower-network/issues/113)). The application supports several languages; the translations themselves are added by the project that uses it. Content pages are the exception: a language has a whole version of the page, not translated fields ([ADR-19](../../decisions/ADR-019-content-page-languages.md)).
 
 ### Storage
 

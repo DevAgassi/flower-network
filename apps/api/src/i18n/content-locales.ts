@@ -1,3 +1,4 @@
+import { exactLocale } from '@flower/i18n';
 import { Injectable, Module } from '@nestjs/common';
 import { AppConfigService } from '../config/app-config.module.js';
 import {
@@ -5,6 +6,7 @@ import {
   resolveContentLocale,
   type TranslationChanges,
   type TranslationsPatch,
+  UnsupportedLocaleException,
 } from './content-translations.js';
 
 /**
@@ -22,6 +24,13 @@ export class ContentLocales {
   /** The locale to read content in; null = base content (missing or unsupported tag). */
   resolve(tag: string | null | undefined): string | null {
     return resolveContentLocale(tag, this.locales);
+  }
+
+  /** The supported locale as spelled in LOCALES; `400 unsupported_locale` for any other. */
+  exact(tag: string): string {
+    const locale = exactLocale(tag, this.locales);
+    if (!locale) throw new UnsupportedLocaleException(tag, this.locales);
+    return locale;
   }
 
   /**

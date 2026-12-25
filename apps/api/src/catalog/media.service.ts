@@ -25,6 +25,12 @@ import {
   writeTranslations,
 } from '../i18n/content-translations.js';
 import type { AppOutbox } from '../outbox/outbox.module.js';
+import { storeThenSave } from '../storage/image-upload.js';
+import {
+  MEDIA_LIMITS,
+  MediaRejectedException,
+  processImage,
+} from '../storage/media-image.js';
 import { ObjectStorage } from '../storage/object-storage.js';
 import {
   type ProductMedia,
@@ -33,12 +39,6 @@ import {
   productVariants,
 } from './catalog.schema.js';
 import { MEDIA_TRANSLATIONS } from './catalog.translations.js';
-import { storeThenSave } from './image-upload.js';
-import {
-  MEDIA_LIMITS,
-  MediaRejectedException,
-  processImage,
-} from './media-image.js';
 
 /** Topic of the message that removes a deleted photo's object from S3. */
 export const MEDIA_DELETED_TOPIC = 'catalog.media.deleted';

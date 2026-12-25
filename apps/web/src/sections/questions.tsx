@@ -26,7 +26,7 @@ export function Questions({
       <div className="border-t border-line">
         {questions.map((question, index) => (
           <details
-            key={question.ask}
+            key={index}
             name={group}
             open={index === 0}
             className="group border-b border-line"
@@ -37,7 +37,7 @@ export function Questions({
               </h3>
               <ChevronIcon className="flex-none group-open:rotate-180" />
             </summary>
-            <p className="max-w-[640px] pr-9 pb-[18px] text-stone">
+            <p className="max-w-[640px] pr-9 pb-[18px] whitespace-pre-line text-stone">
               {question.answer}
             </p>
           </details>

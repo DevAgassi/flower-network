@@ -7,8 +7,10 @@ import type { ReactNode } from 'react';
 
 /** A page of the storefront: a path with the locale (`/uk/products`) and its search params. */
 export interface PageLink {
+  /** Or an address outside the storefront: `https:`, `mailto:`, `tel:`. */
   path: string;
   search?: Record<string, string>;
+  hash?: string;
 }
 
 export interface LabelledLink extends PageLink {
@@ -49,10 +51,18 @@ export function SectionLink({
   children: ReactNode;
   'aria-label'?: string;
 }) {
+  if (!link.path.startsWith('/')) {
+    return (
+      <a href={link.path} className={className} {...rest}>
+        {children}
+      </a>
+    );
+  }
   return (
     <Link
       to={link.path as string}
       search={link.search as never}
+      hash={link.hash}
       className={className}
       {...rest}
     >

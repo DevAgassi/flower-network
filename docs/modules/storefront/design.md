@@ -54,7 +54,7 @@ Shared pieces of these pages: [`form-field.tsx`](../../../apps/web/src/component
 
 ## Sections
 
-Blocks of full width in [`apps/web/src/sections/`](../../../apps/web/src/sections/), made for any page: the home and product pages today, promo pages later.
+Blocks of full width in [`apps/web/src/sections/`](../../../apps/web/src/sections/), made for any page: the home and product pages, and the [content pages](../content/README.md#blocks) staff write.
 
 | Section       | In the design | What it takes                                                                                                                    |
 | ------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -68,10 +68,12 @@ Blocks of full width in [`apps/web/src/sections/`](../../../apps/web/src/section
 | `BouquetLife` | 05            | steps with one of five drawings (`fresh`, `water`, `bloom`, `trim`, `dry`), title, text, tone                                    |
 | `Facts`       | 07            | one or two short tables: name, note, value; a table may have an anchor                                                           |
 | `TextBlock`   | ours          | a heading with plain text next to it                                                                                             |
+| `RichText`    | ours          | formatted text (paragraphs, headings, lists, quotes, links) as a tree, optionally a heading next to it                           |
+| `Photo`       | ours          | one photo in its own proportions with a caption                                                                                  |
 
 Rules of a section:
 
-- **Everything comes through props, and the props are plain data** (they can be written as JSON), so content can later come from the admin. A section loads nothing and does not read the route. A link is `{ path, search }` with the locale in the path (`SectionLink`), because an address from data cannot be checked against the routes. `ProductRow` is the exception in part: its `ProductCard` takes the locale from the layout.
+- **Everything comes through props, and the props are plain data** (they can be written as JSON), so content can come from the API. A section loads nothing and does not read the route. A link is `{ path, search, hash }` with the locale in the path, or a whole `https:`, `mailto:` or `tel:` address as the path (`SectionLink`), because an address from data cannot be checked against the routes. `ProductRow` is the exception in part: its `ProductCard` takes the locale from the layout.
 - `PageSections` sets the distance between sections (56 px on a phone, 96 px on a computer); a section has no outer margins.
 - A section with nothing to show renders nothing, not an empty heading.
 - A missing photo leaves the coloured surface. `tone` is one of `sky`, `love`, `birthday`; the home page deals the tones out in turn, because a category has no colour of its own.

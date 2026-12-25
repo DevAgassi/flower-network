@@ -22,6 +22,12 @@ export interface PageSeo {
   image?: string | null;
   /** Filtered, searched or later pages: followed but not indexed. */
   noindex?: boolean;
+  /**
+   * The languages the page is written in besides the default one; absent for
+   * a page that is in all of them. In any other language it repeats the
+   * default version, so search engines are sent there.
+   */
+  locales?: readonly string[];
   type?: 'website' | 'product';
   /** Facts of the page for search engines (`structured-data.ts`). */
   structured?: readonly JsonLd[];
@@ -39,6 +45,17 @@ type LinkTag = Record<string, string>;
 /** Absolute URL of a page in a locale. */
 export function pageUrl(siteUrl: string, locale: string, path: string): string {
   return `${siteUrl}/${locale}${path}`;
+}
+
+/** The languages a page is written in, in the order of the site. */
+function versionsOf(
+  site: Pick<SiteContext, 'locales' | 'defaultLocale'>,
+  written: readonly string[] | undefined,
+): readonly string[] {
+  if (!written) return site.locales;
+  return site.locales.filter(
+    (locale) => locale === site.defaultLocale || written.includes(locale),
+  );
 }
 
 /** A description of at most `max` characters, cut at a word boundary. */
@@ -62,14 +79,18 @@ export function seoHead(
   page: PageSeo,
 ): { meta: MetaTag[]; links: LinkTag[] } {
   const { path } = page;
+  const versions = versionsOf(site, page.locales);
+  const locale = versions.includes(site.locale)
+    ? site.locale
+    : site.defaultLocale;
   const url =
-    path === undefined ? undefined : pageUrl(site.siteUrl, site.locale, path);
+    path === undefined ? undefined : pageUrl(site.siteUrl, locale, path);
   const description = excerpt(page.description);
   const meta: MetaTag[] = [
     { title: page.title },
     { property: 'og:title', content: page.title },
     { property: 'og:type', content: page.type ?? 'website' },
-    { property: 'og:locale', content: site.locale.replace('-', '_') },
+    { property: 'og:locale', content: locale.replace('-', '_') },
   ];
   if (url) meta.push({ property: 'og:url', content: url });
   if (description) {
@@ -89,10 +110,10 @@ export function seoHead(
       ? []
       : [
           { rel: 'canonical', href: url },
-          ...site.locales.map((locale) => ({
+          ...versions.map((version) => ({
             rel: 'alternate',
-            hrefLang: locale,
-            href: pageUrl(site.siteUrl, locale, path),
+            hrefLang: version,
+            href: pageUrl(site.siteUrl, version, path),
           })),
           {
             rel: 'alternate',
@@ -108,6 +129,8 @@ export interface SitemapPage {
   path: string;
   /** ISO date-time of the last change, when known. */
   lastmod?: string;
+  /** As in `PageSeo`. */
+  locales?: readonly string[];
 }
 
 function xml(text: string): string {
@@ -120,16 +143,16 @@ function xml(text: string): string {
 }
 
 /**
- * `sitemap.xml`: one `<url>` per page per locale, each listing every
- * language version (and `x-default`) as `xhtml:link` alternates.
+ * `sitemap.xml`: one `<url>` per page per language it is written in, each
+ * listing every language version (and `x-default`) as `xhtml:link` alternates.
  */
 export function buildSitemap(
   pages: readonly SitemapPage[],
   site: Omit<SiteContext, 'locale'>,
 ): string {
-  const alternates = (path: string) =>
+  const alternates = (path: string, versions: readonly string[]) =>
     [
-      ...site.locales.map((locale) => [locale, locale] as const),
+      ...versions.map((locale) => [locale, locale] as const),
       ['x-default', site.defaultLocale] as const,
     ]
       .map(
@@ -137,14 +160,15 @@ export function buildSitemap(
           `<xhtml:link rel="alternate" hreflang="${hreflang}" href="${xml(pageUrl(site.siteUrl, locale, path))}"/>`,
       )
       .join('');
-  const urls = pages.flatMap((page) =>
-    site.locales.map(
+  const urls = pages.flatMap((page) => {
+    const versions = versionsOf(site, page.locales);
+    return versions.map(
       (locale) =>
         `<url><loc>${xml(pageUrl(site.siteUrl, locale, page.path))}</loc>${
           page.lastmod ? `<lastmod>${xml(page.lastmod)}</lastmod>` : ''
-        }${alternates(page.path)}</url>`,
-    ),
-  );
+        }${alternates(page.path, versions)}</url>`,
+    );
+  });
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',

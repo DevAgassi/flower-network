@@ -9,7 +9,7 @@ audience: [developer]
 
 Photos of products, stored in S3-compatible object storage (RustFS locally, ADR-11). Issue: [#38](https://github.com/DevAgassi/flower-network/issues/38). Staff steps: [Manage product photos](guides/photos.md).
 
-Code: [`media.service.ts`](../../../apps/api/src/catalog/media.service.ts), [`media-image.ts`](../../../apps/api/src/catalog/media-image.ts), [`product-media.controller.ts`](../../../apps/api/src/catalog/product-media.controller.ts), [`storage/`](../../../apps/api/src/storage/) · Tests: [`product-media.e2e-spec.ts`](../../../apps/api/test/product-media.e2e-spec.ts) (real PostgreSQL and RustFS), [`media-image.spec.ts`](../../../apps/api/src/catalog/media-image.spec.ts)
+Code: [`media.service.ts`](../../../apps/api/src/catalog/media.service.ts), [`media-image.ts`](../../../apps/api/src/storage/media-image.ts), [`product-media.controller.ts`](../../../apps/api/src/catalog/product-media.controller.ts), [`storage/`](../../../apps/api/src/storage/) · Tests: [`product-media.e2e-spec.ts`](../../../apps/api/test/product-media.e2e-spec.ts) (real PostgreSQL and RustFS), [`media-image.spec.ts`](../../../apps/api/src/storage/media-image.spec.ts)
 
 ## Storage model
 
@@ -53,7 +53,7 @@ HEIC is not accepted: the prebuilt `sharp` cannot decode it. iOS Safari converts
 
 ## Processing
 
-[`processImage`](../../../apps/api/src/catalog/media-image.ts) runs before anything is stored:
+[`processImage`](../../../apps/api/src/storage/media-image.ts) runs before anything is stored:
 
 1. An empty or oversized file is refused; the format and the pixel count are read from the header only, so a decompression bomb is caught before decoding.
 2. `sharp` applies the EXIF orientation (`autoOrient`), fits the image into 2048 × 2048 and encodes WebP. Only the first frame of an animated PNG or WebP is kept.
@@ -69,7 +69,7 @@ Refusals are `400` with a machine-readable `code` the admin translates:
 
 ## Write order
 
-The photo of a category ([Taxonomies](taxonomies.md#photo)) uses the same processing and the same order; the shared part is [`image-upload.ts`](../../../apps/api/src/catalog/image-upload.ts).
+The photo of a category ([Taxonomies](taxonomies.md#photo)) and of a [content page](../content/README.md) uses the same processing and the same order; the shared part is [`image-upload.ts`](../../../apps/api/src/storage/image-upload.ts).
 
 1. Cheap checks first (live product, variant of this product, fewer than 20 photos), then the CPU work.
 2. **The object is written first, then the row**, in a transaction that locks the product row (`FOR UPDATE`, the lock variant writes take too). The limit and the "variant of this product" rule are checked again under that lock, so two parallel uploads cannot exceed 20.

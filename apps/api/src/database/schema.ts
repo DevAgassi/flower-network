@@ -7,6 +7,7 @@
 export * from '../analytics/analytics.schema.js';
 export * from '../cart/cart.schema.js';
 export * from '../catalog/catalog.schema.js';
+export * from '../content/content.schema.js';
 export * from '../customers/customers.schema.js';
 export * from '../fiscal/fiscal.schema.js';
 export * from '../fulfillment/fulfillment.schema.js';

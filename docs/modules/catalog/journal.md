@@ -22,7 +22,7 @@ Problems we hit, why they happened and how we solved them. Newest first. Entries
 - **When:** 2026-11-29 · CAT-05 (#38)
 - **Symptom:** a fixture JPEG meant to carry EXIF orientation 6 did not have the tag.
 - **Cause:** `sharp` `withExif()` cannot set the `Orientation` tag.
-- **Fix:** fixtures in [`media-image.spec.ts`](../../../apps/api/src/catalog/media-image.spec.ts) and the e2e test set it with `withMetadata({ orientation: 6 })` (GPS and camera fields go through `withExif`) and assert `orientation` is 6 before the upload.
+- **Fix:** fixtures in [`media-image.spec.ts`](../../../apps/api/src/storage/media-image.spec.ts) and the e2e test set it with `withMetadata({ orientation: 6 })` (GPS and camera fields go through `withExif`) and assert `orientation` is 6 before the upload.
 - **Lesson:** assert the precondition of a fixture (the input really has orientation 6), not only the result.
 
 ### Moving a taxon failed with "invalid positions"

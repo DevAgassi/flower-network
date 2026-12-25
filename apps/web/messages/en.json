@@ -75,6 +75,10 @@
       }
     }
   },
+  "contentPage": {
+    "allProducts": "Show all",
+    "otherLanguage": "This page is not available in English yet."
+  },
   "listing": {
     "title": "All products",
     "searchTitle": "Search: {q}",

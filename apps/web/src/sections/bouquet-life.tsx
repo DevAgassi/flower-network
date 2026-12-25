@@ -22,10 +22,10 @@ export function BouquetLife({
     <section>
       <h2 className="section-title">{title}</h2>
       <ol className="mt-[34px] grid gap-6 lg:grid-cols-3 xl:gap-10">
-        {steps.map((step) => {
+        {steps.map((step, index) => {
           const Drawing = lifeDrawings[step.drawing];
           return (
-            <li key={step.title} className="flex items-center gap-5">
+            <li key={index} className="flex items-center gap-5">
               <div
                 className={`flex-none overflow-hidden rounded-card shadow-md ${toneClass[tone]}`}
               >
@@ -35,7 +35,9 @@ export function BouquetLife({
                 <h3 className="mb-1.5 font-serif text-xl leading-[1.3] font-medium tracking-[-0.015em]">
                   {step.title}
                 </h3>
-                <p className="max-w-[330px] text-stone">{step.text}</p>
+                <p className="max-w-[330px] whitespace-pre-line text-stone">
+                  {step.text}
+                </p>
               </div>
             </li>
           );

@@ -132,7 +132,13 @@ export type StorefrontFiltersDto = z.infer<typeof storefrontFiltersSchema>;
 export const storefrontLocaleQuerySchema = z.object(localeQuery);
 export type StorefrontLocaleQuery = z.infer<typeof storefrontLocaleQuerySchema>;
 
-export const storefrontSlugSchema = z.string().trim().min(1).max(200);
+/** Looser than the rule for new slugs: an address nobody has is a 404. PostgreSQL refuses a NUL. */
+export const storefrontSlugSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .regex(/^\P{Cc}*$/u, 'Control characters are not allowed');
 
 export const sitemapQuerySchema = z.object({
   limit: z.coerce

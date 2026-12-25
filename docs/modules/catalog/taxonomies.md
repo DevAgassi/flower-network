@@ -51,7 +51,7 @@ The `CASE` is needed: `subpath`/`subltree` with an empty remainder fails with `i
 
 The storefront shows top-level categories and occasions as tiles with a photo ([sections](../storefront/design.md#sections)). Code: [`taxon-photo.service.ts`](../../../apps/api/src/catalog/taxon-photo.service.ts), the only place that touches `taxon_photos`.
 
-- The checks, the re-encoding and the order "object first, row second" are those of [product photos](media.md#processing) (`processImage`, `storeThenSave` in [`image-upload.ts`](../../../apps/api/src/catalog/image-upload.ts)); the longest edge is 1200 px.
+- The checks, the re-encoding and the order "object first, row second" are those of [product photos](media.md#processing) (`processImage`, `storeThenSave` in [`image-upload.ts`](../../../apps/api/src/storage/image-upload.ts)); the longest edge is 1200 px.
 - Key: `media/taxons/<taxonId>/<uuid>.webp`, new for every upload, so a replaced photo is never served from a cache.
 - No alt text: the photo always stands next to the name of the taxon, so pages give it `alt=""`.
 - Every write locks the live taxon row, and so does a delete of the taxon. Two uploads at once: the later one removes the object of the earlier. An upload to a taxon deleted meanwhile answers `404` and deletes its own object.

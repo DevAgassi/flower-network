@@ -5,6 +5,10 @@ import {
   translationsView,
 } from '../i18n/translations.contract.js';
 import { pageSchema, paginationQuery } from '../openapi/pagination.contract.js';
+import {
+  segmentPattern,
+  STOREFRONT_PAGES,
+} from '../storefront/storefront-pages.js';
 import { kitType, productStatus } from './catalog.schema.js';
 
 export const productStatusSchema = z.enum(productStatus.enumValues).meta({
@@ -292,31 +296,14 @@ const taxonSlug = z
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Lowercase a-z, 0-9 and single hyphens')
   .meta({ example: 'roses' });
 
-/**
- * Pages of the storefront. A category is `/{locale}/{tree}/{path…}`, so a tree
- * with one of these names could never be opened. A test of the storefront
- * compares the list with its routes.
- */
-const STOREFRONT_PAGES = [
-  'a',
-  'account',
-  'cart',
-  'checkout',
-  'orders',
-  'p',
-  'products',
-  's',
-  'stores',
-];
+/** A category is `/{locale}/{tree}/{path…}`. */
 const treeSlug = z
   .string()
   .trim()
   .min(1)
   .max(100)
   .regex(
-    new RegExp(
-      `^(?!(?:${STOREFRONT_PAGES.join('|')})$)[a-z0-9]+(-[a-z0-9]+)*$`,
-    ),
+    segmentPattern(STOREFRONT_PAGES),
     'Lowercase a-z, 0-9 and single hyphens; not the name of a storefront page',
   )
   .meta({

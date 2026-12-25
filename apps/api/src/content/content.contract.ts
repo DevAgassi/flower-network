@@ -1,0 +1,200 @@
+import { z } from 'zod';
+import { localeQuery } from '../i18n/translations.contract.js';
+import { pageSchema, paginationQuery } from '../openapi/pagination.contract.js';
+import {
+  segmentPattern,
+  STOREFRONT_PAGES,
+} from '../storefront/storefront-pages.js';
+import {
+  CONTENT_LIMITS,
+  contentPhotoSchema,
+  pageContentSchema,
+  storefrontBlockSchema,
+} from './content-blocks.js';
+
+/** Names no page can take: the storefront's own pages and the coming lists of articles and news. */
+const RESERVED = [...STOREFRONT_PAGES, 'blog', 'news'];
+
+export const pageSlugSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .regex(
+    segmentPattern(RESERVED),
+    'Lowercase a-z, 0-9 and single hyphens; not the name of a storefront page',
+  )
+  .meta({
+    example: 'delivery',
+    description: `Address of the page after the language. Not a name of a storefront page: ${RESERVED.join(', ')}`,
+  });
+
+export const pageIdSchema = z.uuid().toLowerCase();
+export const pageLocaleSchema = z.string().trim().min(1).max(35);
+
+const draftVersion = z.number().int().min(1).meta({
+  description:
+    'Version of the draft the change was made from; `409 draft_changed` when it is not the current one',
+});
+
+const revisionSchema = z
+  .object({
+    number: z.number().int(),
+    publishAt: z.iso.datetime(),
+    draftVersion: z.number().int(),
+  })
+  .meta({ id: 'ContentRevision' });
+export type RevisionDto = z.infer<typeof revisionSchema>;
+
+const summaryFields = {
+  id: z.uuid(),
+  slug: z.string(),
+  status: z.enum(['draft', 'scheduled', 'published']).meta({
+    description:
+      '`published`: visitors see it now; `scheduled`: they will; a published page may have a newer revision in `scheduled` too',
+  }),
+  live: revisionSchema
+    .nullable()
+    .meta({ description: 'The revision visitors see' }),
+  scheduled: revisionSchema
+    .nullable()
+    .meta({ description: 'The revision that waits for its time' }),
+  draftVersion: z.number().int(),
+  changed: z.boolean().meta({
+    description: 'The draft differs from the newest revision, or there is none',
+  }),
+  updatedAt: z.iso.datetime(),
+};
+
+export const contentPageSummarySchema = z
+  .object({
+    ...summaryFields,
+    title: z.string().meta({ description: 'Heading of the default version' }),
+    locales: z
+      .array(z.string())
+      .meta({ description: 'Languages with a version of their own' }),
+  })
+  .meta({ id: 'ContentPageSummary' });
+export type ContentPageSummaryDto = z.infer<typeof contentPageSummarySchema>;
+export const contentPagePageSchema = pageSchema(
+  contentPageSummarySchema,
+  'ContentPagePage',
+);
+export type ContentPagePageDto = z.infer<typeof contentPagePageSchema>;
+
+export const contentMediaSchema = contentPhotoSchema
+  .extend({ id: z.uuid() })
+  .meta({ id: 'ContentMedia' });
+export type ContentMediaDto = z.infer<typeof contentMediaSchema>;
+
+export const contentPageSchema = z
+  .object({
+    ...summaryFields,
+    slugLocked: z.boolean().meta({
+      description: 'The page has been live: its address cannot change',
+    }),
+    draft: z.object({
+      base: pageContentSchema,
+      translations: z.record(z.string(), pageContentSchema).meta({
+        description: 'Whole versions of other languages, by locale',
+      }),
+    }),
+    media: z.array(contentMediaSchema),
+  })
+  .meta({ id: 'ContentPage' });
+export type ContentPageDto = z.infer<typeof contentPageSchema>;
+
+export const listContentPagesQuerySchema = z.object(paginationQuery);
+export type ListContentPagesQuery = z.infer<typeof listContentPagesQuerySchema>;
+
+export const createContentPageRequestSchema = z
+  .object({
+    slug: pageSlugSchema,
+    title: pageContentSchema.shape.title.min(1),
+  })
+  .meta({ id: 'CreateContentPageRequest' });
+export type CreateContentPageRequest = z.infer<
+  typeof createContentPageRequestSchema
+>;
+
+export const updateContentPageRequestSchema = z
+  .object({ slug: pageSlugSchema })
+  .meta({ id: 'UpdateContentPageRequest' });
+export type UpdateContentPageRequest = z.infer<
+  typeof updateContentPageRequestSchema
+>;
+
+export const saveDraftRequestSchema = z
+  .object({
+    version: draftVersion,
+    content: pageContentSchema
+      .refine(
+        ({ blocks }) => new Set(blocks.map((b) => b.id)).size === blocks.length,
+        { path: ['blocks'], message: 'Two blocks have one id' },
+      )
+      .refine(
+        (content) =>
+          Buffer.byteLength(JSON.stringify(content)) <= CONTENT_LIMITS.bytes,
+        `The page is longer than ${CONTENT_LIMITS.bytes} bytes`,
+      ),
+  })
+  .meta({ id: 'SaveDraftRequest' });
+export type SaveDraftRequest = z.infer<typeof saveDraftRequestSchema>;
+
+export const draftVersionQuerySchema = z.object({
+  version: z.coerce.number().int().min(1),
+});
+export type DraftVersionQuery = z.infer<typeof draftVersionQuerySchema>;
+
+export const publishRequestSchema = z
+  .object({
+    version: draftVersion,
+    publishAt: z.iso.datetime({ offset: true }).optional().meta({
+      description: 'When visitors see it, at most a year ahead; omit for now',
+    }),
+  })
+  .meta({ id: 'PublishContentPageRequest' });
+export type PublishRequest = z.infer<typeof publishRequestSchema>;
+
+// ---- Public, for the storefront ----
+
+const ownLocales = z.array(z.string()).meta({
+  description:
+    'Languages with a version of their own; any other shows the default one',
+});
+
+export const storefrontPageQuerySchema = z.object(localeQuery);
+export type StorefrontPageQuery = z.infer<typeof storefrontPageQuerySchema>;
+
+export const storefrontContentPageSchema = z
+  .object({
+    slug: z.string(),
+    title: z.string(),
+    seoTitle: z.string().nullable(),
+    seoDescription: z.string().nullable(),
+    blocks: z.array(storefrontBlockSchema),
+    locale: z.string().nullable().meta({
+      description:
+        'Language of this content; null for the default version, shown when the requested language has none',
+    }),
+    locales: ownLocales,
+    updatedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'StorefrontContentPage' });
+export type StorefrontContentPageDto = z.infer<
+  typeof storefrontContentPageSchema
+>;
+
+export const storefrontContentPageListSchema = pageSchema(
+  z
+    .object({
+      slug: z.string(),
+      locales: ownLocales,
+      updatedAt: z.iso.datetime(),
+    })
+    .meta({ id: 'StorefrontContentPageEntry' }),
+  'StorefrontContentPagePage',
+);
+export type StorefrontContentPageListDto = z.infer<
+  typeof storefrontContentPageListSchema
+>;

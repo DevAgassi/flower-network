@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import sharp from 'sharp';
 
-/** Limits of product photos (CAT-05). */
+/** Limits of uploaded photos: products (CAT-05), taxons, content pages. */
 export const MEDIA_LIMITS = {
   /** Size of an uploaded file; phone photos are 3–12 MB. */
   maxBytes: 15 * 1024 * 1024,
@@ -19,6 +19,8 @@ export const MEDIA_LIMITS = {
   taxonMaxEdge: 1200,
   /** Photos per product. */
   perProduct: 20,
+  /** Photos per content page (CNT-01), used in its blocks or not. */
+  perContentPage: 100,
   /** WebP quality of the stored image. */
   quality: 82,
 } as const;

@@ -79,6 +79,8 @@ describe('OpenAPI document', () => {
       'GET /storefront/products/{slug}',
       'GET /storefront/variants',
       'GET /storefront/sitemap',
+      'GET /storefront/pages',
+      'GET /storefront/pages/{slug}',
       'POST /auth/login',
       'GET /setup',
       'POST /setup/owner',

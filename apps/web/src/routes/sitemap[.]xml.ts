@@ -9,8 +9,9 @@ import { buildSitemap, type SitemapPage } from '#/seo/seo';
 
 /**
  * Every page search engines should index, in every locale: home, all
- * products, stores, each category and each visible product (STF-01). Slugs and
- * paths are the same in every locale, so the base content is read.
+ * products, stores, each category, each visible product (STF-01) and each
+ * content page (CNT-01), that one only in the languages it is written in.
+ * Slugs and paths are the same in every locale, so the base content is read.
  */
 async function sitemapPages(): Promise<SitemapPage[]> {
   const api = visitorApi();
@@ -39,6 +40,18 @@ async function sitemapPages(): Promise<SitemapPage[]> {
       );
     for (const product of page.items) {
       pages.push({ path: `/p/${product.slug}`, lastmod: product.updatedAt });
+    }
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  do {
+    const { data: page, response: pageResponse } = await api.GET(
+      '/storefront/pages',
+      { params: { query: { limit: 200, cursor } } },
+    );
+    if (!page)
+      throw new Error(`API /storefront/pages responded ${pageResponse.status}`);
+    for (const { slug, updatedAt, locales } of page.items) {
+      pages.push({ path: `/${slug}`, lastmod: updatedAt, locales });
     }
     cursor = page.nextCursor ?? undefined;
   } while (cursor);

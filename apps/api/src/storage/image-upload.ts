@@ -11,15 +11,15 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { catchError, type Observable, throwError } from 'rxjs';
-import type { ObjectStorage } from '../storage/object-storage.js';
 import {
   MEDIA_LIMITS,
   MediaRejectedException,
   type ProcessedImage,
 } from './media-image.js';
+import type { ObjectStorage } from './object-storage.js';
 
-// What every photo upload of the catalog shares: the multipart route and the
-// order "object first, row second". Products (CAT-05) and taxons (STF-06).
+// What every photo upload shares: the multipart route and the order "object
+// first, row second". Products (CAT-05), taxons (STF-06), pages (CNT-01).
 
 /** The part of a multer file the controllers use (memory storage). */
 export interface UploadedImage {

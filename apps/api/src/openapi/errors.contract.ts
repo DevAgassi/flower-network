@@ -59,5 +59,24 @@ export const apiErrorSchema = z
       description:
         'Order lines that cannot be restocked, set by the not_restockable error',
     }),
+    problems: z
+      .array(
+        z.object({
+          locale: z.string().nullable().meta({
+            description: 'Language of the version; null for the default one',
+          }),
+          path: z.string().meta({
+            description: 'Field of the content',
+            example: 'blocks.2.items.0.answer',
+          }),
+          blockId: z.uuid().nullable(),
+          problem: z.string().meta({ example: 'empty' }),
+        }),
+      )
+      .optional()
+      .meta({
+        description:
+          'What keeps a content page from being published, set by the page_not_ready conflict',
+      }),
   })
   .meta({ id: 'ApiError' });

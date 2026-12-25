@@ -1,5 +1,6 @@
 import { exactLocale } from '@flower/i18n';
 import { createCatalog } from './master-catalog.js';
+import { createContentPages } from './master-content.js';
 import { createPromotions } from './master-promotions.js';
 import { createNetwork } from './master-network.js';
 import type { SeedProfile } from './profiles.js';
@@ -8,8 +9,8 @@ import type { MasterData } from './seed-types.js';
 import type { SeedServices } from './services.js';
 
 /**
- * Locations, staff, suppliers, option types, taxonomies, products and
- * bouquet recipes, in this order, all through the services. Every input goes
+ * Locations, staff, suppliers, option types, taxonomies, products, bouquet
+ * recipes, promotions and content pages, in this order, all through the services. Every input goes
  * through the zod schema of its HTTP contract first: the seed bypasses HTTP,
  * which is where those rules (duplicates, bounds, formats) are enforced.
  */
@@ -38,5 +39,6 @@ export async function createMasterData(
     en,
   );
   await createPromotions(services, catalog.taxons);
+  await createContentPages(services, network.admin, catalog.taxons, en);
   return { ...network, variants: catalog.variants, kits: catalog.kits };
 }

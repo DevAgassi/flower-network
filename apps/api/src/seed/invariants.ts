@@ -1569,6 +1569,40 @@ export const INVARIANTS: readonly Invariant[] = [
             and r.amount = d.amount)
     `,
   },
+  {
+    name: 'content_waiting_revision_is_last',
+    description:
+      'a content page has at most one revision that waits for its time, and nothing published after it that it would replace (CNT-01)',
+    query: sql`
+      select r.page_id, r.number, r.publish_at
+      from content_revisions r
+      where r.withdrawn_at is null and r.publish_at > now()
+        and exists (
+          select 1 from content_revisions later
+          where later.page_id = r.page_id and later.number > r.number
+            and later.withdrawn_at is null)
+    `,
+  },
+  {
+    name: 'content_photos_exist',
+    description:
+      'every photo named in the draft or a revision of a content page belongs to that page (CNT-01)',
+    query: sql`
+      select distinct used.page_id, used.place, used.media_id
+      from (
+        select id as page_id, 'draft' as place,
+          jsonb_path_query(draft, '$.**.mediaId') #>> '{}' as media_id
+        from content_pages
+        union all
+        select page_id, 'revision ' || number,
+          jsonb_path_query(content, '$.**.mediaId') #>> '{}'
+        from content_revisions
+      ) used
+      where used.media_id is not null and not exists (
+        select 1 from content_media m
+        where m.id::text = used.media_id and m.page_id = used.page_id)
+    `,
+  },
 ];
 
 export type InvariantResult = DataCheckResult;

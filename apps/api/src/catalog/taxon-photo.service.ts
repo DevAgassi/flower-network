@@ -12,10 +12,10 @@ import {
   type Transaction,
 } from '../database/database.module.js';
 import type { AppOutbox } from '../outbox/outbox.module.js';
+import { storeThenSave } from '../storage/image-upload.js';
+import { MEDIA_LIMITS, processImage } from '../storage/media-image.js';
 import { ObjectStorage } from '../storage/object-storage.js';
 import { taxonPhotos, taxons } from './catalog.schema.js';
-import { storeThenSave } from './image-upload.js';
-import { MEDIA_LIMITS, processImage } from './media-image.js';
 
 /** Topic of the message that removes a replaced or deleted photo's object. */
 export const TAXON_PHOTO_DELETED_TOPIC = 'catalog.taxon-photo.deleted';
