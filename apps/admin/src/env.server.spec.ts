@@ -56,6 +56,21 @@ describe('envSchema', () => {
     );
   });
 
+  it('knows the storefront in production only when it is set', () => {
+    const production = {
+      NODE_ENV: 'production',
+      API_URL: 'http://api:3001',
+    };
+    expect(envSchema.parse({}).STOREFRONT_URL).toBe('http://localhost:3000');
+    expect(envSchema.parse(production).STOREFRONT_URL).toBeUndefined();
+    expect(
+      envSchema.parse({
+        ...production,
+        STOREFRONT_URL: 'https://shop.example.com/',
+      }).STOREFRONT_URL,
+    ).toBe('https://shop.example.com');
+  });
+
   it('requires API_URL in production', () => {
     expect(issuePaths({ NODE_ENV: 'production' })).toContain('API_URL');
   });

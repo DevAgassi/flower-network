@@ -1,5 +1,6 @@
 import type { ApiSchemas } from '@flower/api-client';
 import {
+  Activity,
   CalendarHeart,
   Megaphone,
   ArrowLeftRight,
@@ -62,6 +63,7 @@ export interface NavItem {
     | '/suppliers'
     | '/staff'
     | '/settings'
+    | '/monitoring'
     | '/docs';
   /** Key inside the `nav` namespace of the catalog. */
   labelKey:
@@ -92,6 +94,7 @@ export interface NavItem {
     | 'suppliers'
     | 'staff'
     | 'settings'
+    | 'monitoring'
     | 'docs';
   /** Key inside the `home` namespace: the card description of the section. Not set for Home itself. */
   descriptionKey?:
@@ -121,6 +124,7 @@ export interface NavItem {
     | 'descriptions.suppliers'
     | 'descriptions.staff'
     | 'descriptions.settings'
+    | 'descriptions.monitoring'
     | 'descriptions.docs';
   icon: LucideIcon;
   /** Items without a permission are shown to every signed-in user. */
@@ -341,6 +345,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: Settings,
     permission: 'settings:manage',
     guide: 'modules/platform/guides/owner-settings',
+  },
+  {
+    to: '/monitoring',
+    labelKey: 'monitoring',
+    descriptionKey: 'descriptions.monitoring',
+    icon: Activity,
+    permission: 'monitoring:read',
+    guide: 'modules/platform/guides/monitoring',
   },
   {
     to: '/docs',

@@ -15,6 +15,7 @@ import { ProductPhotos } from '#/components/product-photos';
 import { ProductOptionTypes } from '#/components/product-option-types';
 import { ProductTaxons } from '#/components/product-taxons';
 import { ProductVariants } from '#/components/product-variants';
+import { StorefrontLink } from '#/components/storefront-link';
 import { Alert, AlertDescription } from '#/components/ui/alert';
 import { Button } from '#/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '#/components/ui/card';
@@ -25,23 +26,25 @@ import {
   updateProduct,
 } from '#/server/products.functions';
 import { listOptionTypes } from '#/server/option-types.functions';
+import { getStorefrontUrl } from '#/server/storefront.functions';
 import { listCategoryTrees } from '#/server/taxonomies.functions';
 
 export const Route = createFileRoute('/_app/_authed/products/$id')({
   loader: async ({ params }) => {
-    const [product, trees, optionTypes] = await Promise.all([
+    const [product, trees, optionTypes, storefrontUrl] = await Promise.all([
       getProduct({ data: { id: params.id } }),
       listCategoryTrees(),
       listOptionTypes(),
+      getStorefrontUrl(),
     ]);
     if (!product) throw notFound();
-    return { product, trees, optionTypes };
+    return { product, trees, optionTypes, storefrontUrl };
   },
   component: ProductDetail,
 });
 
 function ProductDetail() {
-  const { product, trees, optionTypes } = Route.useLoaderData();
+  const { product, trees, optionTypes, storefrontUrl } = Route.useLoaderData();
   const t = useTranslations('products.detail');
   const common = useTranslations('common');
   const router = useRouter();
@@ -108,7 +111,10 @@ function ProductDetail() {
         <Button asChild variant="link" className="px-0">
           <Link to="/products">{common('back')}</Link>
         </Button>
-        <h1 className="text-2xl font-semibold">{product.name}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h1 className="text-2xl font-semibold">{product.name}</h1>
+          <StorefrontLink product={product} storefrontUrl={storefrontUrl} />
+        </div>
       </div>
       <Card>
         <CardHeader>

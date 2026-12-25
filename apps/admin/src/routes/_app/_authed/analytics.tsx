@@ -2,9 +2,9 @@ import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
 import { useFormatMoney } from '@flower/i18n/react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { z } from 'zod';
+import { FirstRows } from '#/components/first-rows';
 import { RouteNotFound } from '#/components/route-not-found';
 import { Button } from '#/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '#/components/ui/card';
 import { Input } from '#/components/ui/input';
 import { Label } from '#/components/ui/label';
 import {
@@ -175,9 +175,33 @@ function AnalyticsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold">{t('title')}</h1>
-        <p className="text-muted-foreground">{t('description')}</p>
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <div>
+          <h1 className="text-2xl font-semibold">{t('title')}</h1>
+          <p className="text-muted-foreground">{t('description')}</p>
+        </div>
+        {dashboard && (
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <p className="text-muted-foreground">
+              {dashboard.refreshedAt === null
+                ? t('freshness.never')
+                : t('freshness.asOf', {
+                    time: format.dateTime(new Date(dashboard.refreshedAt), {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                      timeZone: dashboard.timeZone,
+                    }),
+                  })}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void router.invalidate()}
+            >
+              {t('refresh')}
+            </Button>
+          </div>
+        )}
       </div>
       {filters}
       {!result.ok ? (
@@ -185,18 +209,7 @@ function AnalyticsPage() {
           {result.message}
         </p>
       ) : (
-        <Dashboard
-          dashboard={result.dashboard}
-          names={names}
-          onRefresh={() => void router.invalidate()}
-          formatTime={(iso, timeZone) =>
-            format.dateTime(new Date(iso), {
-              dateStyle: 'medium',
-              timeStyle: 'short',
-              timeZone,
-            })
-          }
-        />
+        <Dashboard dashboard={result.dashboard} names={names} />
       )}
     </div>
   );
@@ -205,13 +218,9 @@ function AnalyticsPage() {
 function Dashboard({
   dashboard,
   names,
-  onRefresh,
-  formatTime,
 }: {
   dashboard: AnalyticsDashboard;
   names: Map<string, string>;
-  onRefresh: () => void;
-  formatTime: (iso: string, timeZone: string) => string;
 }) {
   const t = useTranslations('analytics');
   const reasons = useTranslations('analytics.wasteReasons');
@@ -269,7 +278,7 @@ function Dashboard({
 
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
         <Kpi title={t('kpi.netRevenue')} value={money(totals.netRevenue)} />
         <Kpi
           title={t('kpi.margin')}
@@ -293,44 +302,39 @@ function Dashboard({
           note={t('kpi.wastePieces', { count: totals.wasteQty })}
         />
       </div>
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <p className="text-muted-foreground">
-          {dashboard.refreshedAt === null
-            ? t('freshness.never')
-            : t('freshness.asOf', {
-                time: formatTime(dashboard.refreshedAt, dashboard.timeZone),
-              })}
-        </p>
-        <Button variant="outline" size="sm" onClick={onRefresh}>
-          {t('refresh')}
-        </Button>
-      </div>
 
       <AnalyticsCharts dashboard={dashboard} names={names} />
 
       <Section title={t('sections.days')}>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('columns.day')}</TableHead>
-              {figureHead}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {days.map((row) => (
-              <TableRow key={row.businessDate}>
-                <TableCell className="font-medium">
-                  {/* A business date has no time: format it as a UTC date. */}
-                  {format.dateTime(new Date(`${row.businessDate}T00:00:00Z`), {
-                    dateStyle: 'medium',
-                    timeZone: 'UTC',
-                  })}
-                </TableCell>
-                {figureCells(row)}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <FirstRows key={`${dashboard.from} ${dashboard.to}`} rows={days}>
+          {(visible) => (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('columns.day')}</TableHead>
+                  {figureHead}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {visible.map((row) => (
+                  <TableRow key={row.businessDate}>
+                    <TableCell className="font-medium">
+                      {/* A business date has no time: format it as a UTC date. */}
+                      {format.dateTime(
+                        new Date(`${row.businessDate}T00:00:00Z`),
+                        {
+                          dateStyle: 'medium',
+                          timeZone: 'UTC',
+                        },
+                      )}
+                    </TableCell>
+                    {figureCells(row)}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </FirstRows>
       </Section>
 
       <Section title={t('sections.stores')}>
@@ -526,17 +530,13 @@ function Kpi({
   note?: string;
 }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-muted-foreground text-sm font-medium">
-          {title}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="text-2xl font-semibold">{value}</p>
-        {note && <p className="text-muted-foreground text-sm">{note}</p>}
-      </CardContent>
-    </Card>
+    <div className="rounded-md border px-3 py-2">
+      <p className="text-muted-foreground text-sm">{title}</p>
+      <p className="flex flex-wrap items-baseline gap-x-2">
+        <span className="text-lg font-semibold">{value}</span>
+        {note && <span className="text-muted-foreground text-xs">{note}</span>}
+      </p>
+    </div>
   );
 }
 

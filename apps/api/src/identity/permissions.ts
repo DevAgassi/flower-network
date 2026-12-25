@@ -36,6 +36,7 @@ export const PERMISSIONS = [
   'promotions:manage',
   'content:manage',
   'docs:edit',
+  'monitoring:read',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

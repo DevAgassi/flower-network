@@ -1,8 +1,10 @@
 import {
   DeleteObjectCommand,
   DeleteObjectsCommand,
+  HeadBucketCommand,
   PutObjectCommand,
   S3Client,
+  S3ServiceException,
 } from '@aws-sdk/client-s3';
 import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { AppConfigService } from '../config/app-config.module.js';
@@ -89,6 +91,26 @@ export class ObjectStorage implements OnApplicationShutdown {
           `Could not delete ${failed.length} object(s), first: ${failed[0]?.Key} (${failed[0]?.Code})`,
         );
       }
+    }
+  }
+
+  /**
+   * Throws when the storage does not answer or has no such bucket. A 403 is
+   * an answer: keys that may only write objects cannot look at the bucket.
+   */
+  async ping(signal?: AbortSignal): Promise<void> {
+    try {
+      await this.client.send(new HeadBucketCommand({ Bucket: this.bucket }), {
+        abortSignal: signal,
+      });
+    } catch (error) {
+      if (
+        error instanceof S3ServiceException &&
+        error.$metadata.httpStatusCode === 403
+      ) {
+        return;
+      }
+      throw error;
     }
   }
 

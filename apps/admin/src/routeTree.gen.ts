@@ -24,6 +24,7 @@ import { Route as AppAuthedFiscalRouteImport } from './routes/_app/_authed/fisca
 import { Route as AppAuthedGoodsReceiptsRouteImport } from './routes/_app/_authed/goods-receipts'
 import { Route as AppAuthedHolidaysRouteImport } from './routes/_app/_authed/holidays'
 import { Route as AppAuthedLocationsRouteImport } from './routes/_app/_authed/locations'
+import { Route as AppAuthedMonitoringRouteImport } from './routes/_app/_authed/monitoring'
 import { Route as AppAuthedNewsRouteImport } from './routes/_app/_authed/news'
 import { Route as AppAuthedOptionTypesRouteImport } from './routes/_app/_authed/option-types'
 import { Route as AppAuthedOrdersRouteImport } from './routes/_app/_authed/orders'
@@ -176,6 +177,11 @@ const AppAuthedHolidaysRoute = AppAuthedHolidaysRouteImport.update({
 const AppAuthedLocationsRoute = AppAuthedLocationsRouteImport.update({
   id: '/locations',
   path: '/locations',
+  getParentRoute: () => AppAuthedRoute,
+} as any)
+const AppAuthedMonitoringRoute = AppAuthedMonitoringRouteImport.update({
+  id: '/monitoring',
+  path: '/monitoring',
   getParentRoute: () => AppAuthedRoute,
 } as any)
 const AppAuthedNewsRoute = AppAuthedNewsRouteImport.update({
@@ -603,6 +609,7 @@ export interface FileRoutesByFullPath {
   '/goods-receipts': typeof AppAuthedGoodsReceiptsRouteWithChildren
   '/holidays': typeof AppAuthedHolidaysRoute
   '/locations': typeof AppAuthedLocationsRouteWithChildren
+  '/monitoring': typeof AppAuthedMonitoringRoute
   '/news': typeof AppAuthedNewsRouteWithChildren
   '/option-types': typeof AppAuthedOptionTypesRoute
   '/orders': typeof AppAuthedOrdersRouteWithChildren
@@ -691,6 +698,7 @@ export interface FileRoutesByTo {
   '/$': typeof AppAuthedSplatRoute
   '/analytics': typeof AppAuthedAnalyticsRoute
   '/holidays': typeof AppAuthedHolidaysRoute
+  '/monitoring': typeof AppAuthedMonitoringRoute
   '/option-types': typeof AppAuthedOptionTypesRoute
   '/settings': typeof AppAuthedSettingsRoute
   '/api/pos/feed': typeof ApiPosFeedRoute
@@ -772,6 +780,7 @@ export interface FileRoutesById {
   '/_app/_authed/goods-receipts': typeof AppAuthedGoodsReceiptsRouteWithChildren
   '/_app/_authed/holidays': typeof AppAuthedHolidaysRoute
   '/_app/_authed/locations': typeof AppAuthedLocationsRouteWithChildren
+  '/_app/_authed/monitoring': typeof AppAuthedMonitoringRoute
   '/_app/_authed/news': typeof AppAuthedNewsRouteWithChildren
   '/_app/_authed/option-types': typeof AppAuthedOptionTypesRoute
   '/_app/_authed/orders': typeof AppAuthedOrdersRouteWithChildren
@@ -870,6 +879,7 @@ export interface FileRouteTypes {
     | '/goods-receipts'
     | '/holidays'
     | '/locations'
+    | '/monitoring'
     | '/news'
     | '/option-types'
     | '/orders'
@@ -958,6 +968,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/analytics'
     | '/holidays'
+    | '/monitoring'
     | '/option-types'
     | '/settings'
     | '/api/pos/feed'
@@ -1038,6 +1049,7 @@ export interface FileRouteTypes {
     | '/_app/_authed/goods-receipts'
     | '/_app/_authed/holidays'
     | '/_app/_authed/locations'
+    | '/_app/_authed/monitoring'
     | '/_app/_authed/news'
     | '/_app/_authed/option-types'
     | '/_app/_authed/orders'
@@ -1231,6 +1243,13 @@ declare module '@tanstack/react-router' {
       path: '/locations'
       fullPath: '/locations'
       preLoaderRoute: typeof AppAuthedLocationsRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
+    '/_app/_authed/monitoring': {
+      id: '/_app/_authed/monitoring'
+      path: '/monitoring'
+      fullPath: '/monitoring'
+      preLoaderRoute: typeof AppAuthedMonitoringRouteImport
       parentRoute: typeof AppAuthedRoute
     }
     '/_app/_authed/news': {
@@ -2152,6 +2171,7 @@ interface AppAuthedRouteChildren {
   AppAuthedGoodsReceiptsRoute: typeof AppAuthedGoodsReceiptsRouteWithChildren
   AppAuthedHolidaysRoute: typeof AppAuthedHolidaysRoute
   AppAuthedLocationsRoute: typeof AppAuthedLocationsRouteWithChildren
+  AppAuthedMonitoringRoute: typeof AppAuthedMonitoringRoute
   AppAuthedNewsRoute: typeof AppAuthedNewsRouteWithChildren
   AppAuthedOptionTypesRoute: typeof AppAuthedOptionTypesRoute
   AppAuthedOrdersRoute: typeof AppAuthedOrdersRouteWithChildren
@@ -2183,6 +2203,7 @@ const AppAuthedRouteChildren: AppAuthedRouteChildren = {
   AppAuthedGoodsReceiptsRoute: AppAuthedGoodsReceiptsRouteWithChildren,
   AppAuthedHolidaysRoute: AppAuthedHolidaysRoute,
   AppAuthedLocationsRoute: AppAuthedLocationsRouteWithChildren,
+  AppAuthedMonitoringRoute: AppAuthedMonitoringRoute,
   AppAuthedNewsRoute: AppAuthedNewsRouteWithChildren,
   AppAuthedOptionTypesRoute: AppAuthedOptionTypesRoute,
   AppAuthedOrdersRoute: AppAuthedOrdersRouteWithChildren,

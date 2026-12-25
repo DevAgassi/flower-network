@@ -24,6 +24,7 @@ Reference doc: `docs/modules/platform/seed-data.md` (what is generated, how it w
 - **Deterministic.** All randomness from the seeded generator (`seed/random.ts`); a new stream of decisions gets its own fork so it shifts no other data.
 - **Reads of other modules' tables** are allowed only in the simulation state (read-only), never in modules.
 - **Demand and stock fit each other** (`simulation/demand.ts`, `targets.ts`): new demand must be added to the targets or the demo wilts or runs out (PLT-20 measured waste per bucket before tuning).
+- **Demo content survives cleanups.** Pages, articles and news of `content-writer.ts` are never removed with test data; every text has `uk` and `en`, and the writers skip an address that exists (`pnpm db:seed:content`).
 - Keep `--reset` correct: new tables are truncated automatically; object storage and staff need explicit cleanup.
 
 ## Verification plan (cheap first)

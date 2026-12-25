@@ -31,6 +31,8 @@ Open **Products** in the menu. The list shows each product with its name, SKU, s
 2. Change the name, slug, description or status.
 3. Press **Save changes**.
 
+To see the product as customers do, press **Open on the site** beside its name: the page opens in a new tab, in the language of the admin. When customers cannot see the product, the reason is there instead of the button: it is a draft, or none of the variants you sell has a price.
+
 ## Variants
 
 A variant is the concrete form you sell, with its own SKU, for example "Ecuador rose, 60 cm". Every product has a **Master** variant. While the master is the only variant, it is the one sold. Once you add other variants, only those are sold and the master stays as a placeholder. The master cannot be deleted.

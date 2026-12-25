@@ -10,6 +10,7 @@ import { loadEnv } from '../src/config/env-files.js';
 import { runDataChecks } from '../src/database/data-checks.js';
 import { DATABASE, type Database } from '../src/database/database.module.js';
 import { ContentLocales } from '../src/i18n/content-locales.js';
+import { addDemoContent } from '../src/seed/demo-content.js';
 import { checkInvariants } from '../src/seed/invariants.js';
 import {
   mediaStorageKeys,
@@ -22,6 +23,7 @@ import { dropDatabase, prepareDatabase } from '../src/seed/target-database.js';
 import { ObjectStorage } from '../src/storage/object-storage.js';
 
 const SEED = 7;
+const OWNER_ID = randomUUID();
 const DATABASE_NAME = `flower_seed_e2e_${randomUUID().slice(0, 8).replace(/-/g, '')}`;
 /** A fixed "today" keeps the run independent of the weekday; its 14 days include the 1st of June. */
 const TODAY = new Date('2026-06-10T09:00:00Z');
@@ -289,6 +291,82 @@ describe('Seed generator (e2e)', () => {
     }
   });
 
+  it('adds demo content that is missing and leaves the rest alone (db:seed:content)', async () => {
+    const pages = async () =>
+      (
+        await db.execute<{ slug: string; title: string; version: number }>(sql`
+          select slug, draft -> 'base' ->> 'title' as title,
+            draft_version as version
+          from content_pages order by kind, slug
+        `)
+      ).rows;
+    const nothing = { page: [], article: [], news: [] };
+    const seeded = await pages();
+    expect(await addDemoContent(app)).toEqual(nothing);
+    expect(await pages()).toEqual(seeded);
+
+    // A network of its own: English first, a real owner, a page staff changed.
+    await db.execute(sql`update settings set default_locale = 'en'`);
+    await db.execute(sql`
+      insert into users (id, email, name, password_hash, role)
+      values (${OWNER_ID}, 'owner@example.test', 'Owner', 'x', 'owner')
+    `);
+    await db.execute(
+      sql`update content_pages
+        set draft = jsonb_set(draft, '{base,title}', '"Changed"')
+        where slug = 'wrapping'`,
+    );
+    const cover = await db.execute<{ key: string }>(sql`
+      select m.storage_key as key from content_media m
+      join content_pages p on p.id = m.page_id
+      where p.slug = 'how-to-keep-roses'
+    `);
+    await app
+      .get(ObjectStorage, { strict: false })
+      .deleteMany(cover.rows.map(({ key }) => key));
+    await db.execute(sql`
+      delete from content_pages
+      where slug in ('delivery', 'how-to-keep-roses', 'holiday-hours')
+    `);
+    expect(await addDemoContent(app)).toEqual({
+      page: ['delivery'],
+      article: ['how-to-keep-roses'],
+      news: ['holiday-hours'],
+    });
+    const { rows } = await db.execute<Record<string, unknown>>(sql`
+      select p.slug, p.created_by as author, r.id is not null as live,
+        r.content -> 'base' ->> 'title' as base,
+        r.content -> 'translations' -> 'uk' ->> 'title' as uk
+      from content_pages p left join content_revisions r on r.page_id = p.id
+      where p.slug in ('delivery', 'how-to-keep-roses', 'wrapping')
+      order by p.slug
+    `);
+    expect(rows).toEqual([
+      {
+        slug: 'delivery',
+        author: OWNER_ID,
+        live: true,
+        base: 'Delivery and payment',
+        uk: 'Доставка та оплата',
+      },
+      {
+        slug: 'how-to-keep-roses',
+        author: OWNER_ID,
+        live: true,
+        base: 'How to keep roses longer',
+        uk: 'Як зберегти троянди довше',
+      },
+      expect.objectContaining({ slug: 'wrapping', base: 'Пакування' }),
+    ]);
+    expect((await pages()).find(({ slug }) => slug === 'wrapping')?.title).toBe(
+      'Changed',
+    );
+    const failed = (await checkInvariants(db)).filter((r) => r.violations > 0);
+    expect(failed).toEqual([]);
+    expect(await addDemoContent(app)).toEqual(nothing);
+  });
+
+  // Seeds again, which also undoes the changes of the test above.
   it('removes the objects of the old rows on a reset', async () => {
     const keys = await mediaStorageKeys(db);
     const storage = app.get(ObjectStorage, { strict: false });

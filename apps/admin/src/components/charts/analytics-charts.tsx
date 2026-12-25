@@ -14,6 +14,9 @@ import { ChartCard } from './chart-card';
 import { DonutChart } from './donut-chart';
 import { LineChart } from './line-chart';
 
+/** Stores on the chart: every bar adds height. The table has all of them. */
+const MAX_STORES = 8;
+
 /** The figures of the dashboard's tables, drawn. */
 export function AnalyticsCharts({
   dashboard,
@@ -135,7 +138,7 @@ export function AnalyticsCharts({
   const trend = [netRevenue, margin, wasteCost];
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid items-start gap-4 lg:grid-cols-2">
       <ChartCard
         title={t('sections.days')}
         empty={empty(days, trend)}
@@ -148,10 +151,15 @@ export function AnalyticsCharts({
         empty={empty(stores, [netRevenue, margin])}
       >
         <BarChart
-          rows={stores}
+          rows={stores.slice(0, MAX_STORES)}
           series={[netRevenue, margin]}
           formatAxis={axis}
         />
+        {stores.length > MAX_STORES && (
+          <p className="text-muted-foreground mt-2 text-sm">
+            {t('topStoresNote', { shown: MAX_STORES, total: stores.length })}
+          </p>
+        )}
       </ChartCard>
       <ChartCard
         title={t('sections.channels')}

@@ -69,6 +69,12 @@ describe('visibleNavItems', () => {
     );
   });
 
+  it('shows Monitoring with monitoring:read', () => {
+    expect(visibleNavItems(['monitoring:read']).map((item) => item.to)).toEqual(
+      ['/', '/monitoring', '/docs'],
+    );
+  });
+
   it('shows POS with pos:sell', () => {
     expect(visibleNavItems(['pos:sell']).map((item) => item.to)).toEqual([
       '/',

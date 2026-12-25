@@ -42,6 +42,8 @@ Everything the apps need locally runs in Docker, defined in [compose.yaml](../..
 - **Grafana** data source and dashboards are provisioned from [infra/grafana/](../../../infra/grafana/) and are read-only in the UI.
 - **Mailpit** accepts every mail and shows it in its web UI; nothing leaves the machine. Mail is kept in memory and is gone after a restart. Ports: `MAILPIT_SMTP_PORT`, `MAILPIT_UI_PORT`.
 - **Jaeger** keeps traces in memory; they are gone after a restart. It is not a Grafana data source: Grafana 13.2's Jaeger plugin still calls the `/api` endpoints that Jaeger 2.23 no longer serves (see the [journal](journal.md)).
+- **All of them on one page:** `/monitoring` of the admin shows which services answer, with links ([Monitoring page](observability.md#monitoring-page)).
+- **After a change of `compose.yaml`** run `pnpm infra:up` again: a container keeps the ports and folders it was created with ([journal](journal.md)).
 - Image versions are pinned; update them deliberately.
 
 ## Object storage

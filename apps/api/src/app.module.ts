@@ -14,6 +14,7 @@ import { HealthModule } from './health/health.module.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import { LocationsModule } from './locations/locations.module.js';
+import { MonitoringModule } from './monitoring/monitoring.module.js';
 import {
   NOTIFICATION_RETRY_BACKOFF,
   NOTIFICATIONS_REQUESTED_TOPIC,
@@ -46,6 +47,7 @@ import { StorefrontModule } from './storefront/storefront.module.js';
       },
     }),
     HealthModule,
+    MonitoringModule,
     RateLimitModule,
     IdentityModule,
     LocationsModule,

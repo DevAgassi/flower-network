@@ -19,6 +19,13 @@ describe('permission matrix', () => {
     }
   });
 
+  it('gives monitoring to the owner only', () => {
+    expect(permissionsOf('owner')).toContain('monitoring:read');
+    for (const role of ['admin', 'florist', 'courier'] as const) {
+      expect(permissionsOf(role)).not.toContain('monitoring:read');
+    }
+  });
+
   it('lets owner and admin read and manage staff, florist and courier not', () => {
     for (const permission of ['staff:read', 'staff:manage'] as const) {
       expect(permissionsOf('owner')).toContain(permission);

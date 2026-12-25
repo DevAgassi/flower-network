@@ -1,6 +1,7 @@
 import {
   DEVELOPMENT_DATABASE_URL,
   DEVELOPMENT_MAIL_FROM,
+  DEVELOPMENT_MONITORING,
   DEVELOPMENT_SMTP_URL,
   DEVELOPMENT_OTLP_ENDPOINT,
   DEVELOPMENT_REDIS_URL,
@@ -65,7 +66,30 @@ describe('parseEnv', () => {
       S3_SECRET_KEY: DEVELOPMENT_S3.secretKey,
       S3_FORCE_PATH_STYLE: true,
       S3_PUBLIC_URL: `${DEVELOPMENT_S3.endpoint}/${DEVELOPMENT_S3.bucket}`,
+      ...DEVELOPMENT_MONITORING,
     });
+  });
+
+  it('knows no monitoring service in production unless it is set', () => {
+    const production = {
+      NODE_ENV: 'production',
+      DATABASE_URL: DEVELOPMENT_DATABASE_URL,
+      REDIS_URL: DEVELOPMENT_REDIS_URL,
+      ...PRODUCTION_S3,
+    };
+    expect(parseEnv(production)).toMatchObject({
+      PROMETHEUS_URL: undefined,
+      GRAFANA_URL: undefined,
+      JAEGER_URL: undefined,
+      MAILPIT_URL: undefined,
+      PGADMIN_URL: undefined,
+      S3_CONSOLE_URL: undefined,
+      GRAFANA_ADMIN_USER: undefined,
+      GRAFANA_ADMIN_PASSWORD: undefined,
+    });
+    expect(
+      parseEnv({ ...production, PROMETHEUS_URL: 'http://prometheus:9090/' }),
+    ).toMatchObject({ PROMETHEUS_URL: 'http://prometheus:9090' });
   });
 
   it('turns tracing off and logs silently outside development by default', () => {

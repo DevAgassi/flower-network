@@ -130,11 +130,28 @@ Label values must come from a small fixed set (location codes, topics) — never
 
 ### Alert rules
 
-Prometheus alert rules live in [infra/prometheus/rules/](../../../infra/prometheus/rules/inventory.yml) (`*.yml`), loaded through `rule_files` in `prometheus.yml` and mounted into the container by `compose.yaml`, also in production, where Prometheus and Grafana are opened [through SSH](runbook.md#logs-and-charts). Now: `InventoryLedgerMismatch`, `InventoryLedgerReconciliationStale` and `InventoryLedgerReconciliationMissing` (an `absent()` rule: the staleness rule needs the series to exist) ([Reconciliation](../inventory/ledger.md#reconciliation)), `AnalyticsViewsStale` and `AnalyticsViewsMissing` ([Analytics](../analytics/README.md#metrics-and-alerts)). Alerts show in the Prometheus UI only: delivery to people (Alertmanager, chat, e-mail) is not set up yet, see PLT-10 ([#81](https://github.com/DevAgassi/flower-network/issues/81)).
+Prometheus alert rules live in [infra/prometheus/rules/](../../../infra/prometheus/rules/inventory.yml) (`*.yml`), loaded through `rule_files` in `prometheus.yml` and mounted into the container by `compose.yaml`, also in production, where Prometheus and Grafana are opened [through SSH](runbook.md#logs-and-charts). Now: `InventoryLedgerMismatch`, `InventoryLedgerReconciliationStale` and `InventoryLedgerReconciliationMissing` (an `absent()` rule: the staleness rule needs the series to exist) ([Reconciliation](../inventory/ledger.md#reconciliation)), `AnalyticsViewsStale` and `AnalyticsViewsMissing` ([Analytics](../analytics/README.md#metrics-and-alerts)). Alerts show in the Prometheus UI and on the [monitoring page](#monitoring-page) only: delivery to people (Alertmanager, chat, e-mail) is not set up yet, see PLT-10 ([#81](https://github.com/DevAgassi/flower-network/issues/81)).
 
 ### Grafana dashboard
 
 **API overview** ([infra/grafana/dashboards/api-overview.json](../../../infra/grafana/dashboards/api-overview.json)), provisioned read-only: API up, outbox pending / dead letters / lag, requests per second by route, 5xx share, latency p50/p95/p99 by route, outbox throughput, event-loop lag, memory. To change it: edit in Grafana, export the JSON, replace the file, then `docker compose restart grafana` — on Windows, Grafana does not notice changes in the mounted folder by itself.
+
+### Monitoring page
+
+The owner sees the state of the server at `/monitoring` of the admin ([guide](guides/monitoring.md)). Code: [`apps/api/src/monitoring/`](../../../apps/api/src/monitoring/); every route needs `monitoring:read` (owner only).
+
+| Route                                           | Answer                                                                                                                                                                                                          |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /monitoring/services`                      | `up` or `down`, response time and link of PostgreSQL, Redis, the outbox, the object storage, Prometheus, Grafana, Jaeger, Mailpit and pgAdmin. A web service without an [address](configuration.md) is left out |
+| `GET /monitoring/metrics?range=1h\|6h\|24h\|7d` | Six charts, scrape targets and alert rules from the HTTP API of Prometheus. `null` in a series = no data, never zero                                                                                            |
+| `GET /monitoring/mail`                          | The latest ten messages of Mailpit: subject, recipients, time, link                                                                                                                                             |
+
+- **The API asks the services, never the browser**, so they stay closed and the permission is checked in one place. They are not framed either: Grafana and pgAdmin forbid it, and in production a browser cannot reach them.
+- **The sign-in of Grafana and of the storage console** is returned only outside production and only when the service runs on the same computer (`localhost`), so the keys of a real S3 configured during development never leave the API.
+- **The queries are fixed** in [`prometheus.ts`](../../../apps/api/src/monitoring/prometheus.ts); the client chooses only the period.
+- **A broken service is an answer, not an error:** `down` for a service, `unavailable` or `not_configured` for the metrics and the mail. A probe waits 3 seconds, a query 8.
+- **The text of a mail is never returned:** it holds sign-in links.
+- **In production links are `null`**: the addresses are names inside the Docker network. Only Prometheus and Grafana are configured there.
 
 ## Rules
 

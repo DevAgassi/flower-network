@@ -25,6 +25,7 @@ const CONSOLE_ALLOWED = new Set([
   'apps/api/src/identity/create-user.ts',
   'apps/api/src/observability/tracing.ts',
   'apps/api/src/openapi/generate.ts',
+  'apps/api/src/seed/content.ts',
   'apps/api/src/seed/seed.ts',
   'apps/api/src/seed/verify.ts',
   'apps/admin/src/server-plugins/validate-env.ts',

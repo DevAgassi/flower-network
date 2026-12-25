@@ -28,6 +28,7 @@ pnpm install
 pnpm infra:up                          # Docker: PostgreSQL :5433, pgAdmin :5051, Redis, S3, Mailpit :8025 (SMTP :1025), Prometheus, Grafana :3030, Jaeger :16686
 pnpm db:migrate                        # Drizzle migrations + outbox schema
 pnpm db:seed --profile demo --reset      # stop `pnpm dev` first; fill the database with a simulated network (tiny|demo|volume; --database <name> for a separate one)
+pnpm db:seed:content                   # adds missing demo pages, articles and news to the current database; deletes nothing, `pnpm dev` may run
 pnpm db:verify                         # stop `pnpm dev` first; check the data invariants, exit 1 on a violation
 pnpm --filter @flower/api load <scenario>  # k6 load test on the flower_load database (last-item|baskets|peak|limits)
 pnpm dev                               # api :3001 (with outbox relay) + web :3000 + admin :3002
@@ -74,6 +75,7 @@ apps/api/src/
   observability/          OpenTelemetry tracing, pino logging, Prometheus metrics (GET /metrics)
   openapi/                OpenAPI builder, /docs (dev only), generator
   health/                 GET /health (database, outbox)
+  monitoring/             monitoring page of the owner: state of the services, charts and alerts of Prometheus, mail of Mailpit
   captcha/                Captcha over CaptchaProvider (Turnstile): check of the customer sign-in form
   geocoding/              address search of the delivery forms over Geocoder (Photon): suggestions, the address of a pin
   rate-limit/             public route limits: @RateLimit groups, Redis counters, global RateLimitGuard

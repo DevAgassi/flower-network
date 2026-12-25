@@ -1,17 +1,21 @@
-import { randomUUID } from 'node:crypto';
 import {
   createContentTopicRequestSchema,
   updateContentTopicRequestSchema,
 } from '../content/articles.contract.js';
+import { updateContentPageRequestSchema } from '../content/content.contract.js';
+import type { Languages } from '../content/ready-texts.js';
 import {
-  createContentPageRequestSchema,
-  publishRequestSchema,
-  saveDraftRequestSchema,
-  updateContentPageRequestSchema,
-} from '../content/content.contract.js';
-import type { AuthenticatedUser } from '../identity/authenticated-user.js';
-import type { CatalogResult } from './master-catalog.js';
-import { placeholderPhoto } from './placeholder-photo.js';
+  type ArticleText,
+  articleContent,
+  contentSlugs,
+  type ContentSeedContext,
+  createPage,
+  idOf,
+  publishPage,
+  saveVersions,
+  type SeedTexts,
+  versionsOf,
+} from './content-writer.js';
 import type { SeedServices } from './services.js';
 
 type TopicSeed = [slug: string, name: string, nameEn: string];
@@ -30,23 +34,14 @@ const TAGS: TopicSeed[] = [
   ['gifts', 'Подарунки', 'Gifts'],
 ];
 
-interface VersionSeed {
-  title: string;
-  summary: string;
-  /** Markdown. */
-  body: string;
-}
-
-interface ArticleSeed {
+interface ArticleSeed extends SeedTexts<ArticleText> {
   slug: string;
   rubric: string;
   tags: string[];
-  /** Taxon paths. */
+  /** Taxon paths; the cover comes from the first one. */
   taxons: string[];
   /** Taxon path whose first products the article shows. */
   products?: string;
-  base: VersionSeed;
-  en?: VersionSeed;
   draft?: true;
 }
 
@@ -57,7 +52,7 @@ const ARTICLES: ArticleSeed[] = [
     tags: ['bouquets', 'roses', 'home'],
     taxons: ['flowers.roses'],
     products: 'flowers.roses',
-    base: {
+    uk: {
       title: 'Як зберегти троянди довше',
       summary: 'П’ять звичок, з якими букет стоїть до десяти днів.',
       body: 'Троянда п’є багато, тому головне — **чиста вода**.\n\n1. Підріжте стебла навскіс.\n2. Приберіть листя, яке торкається води.\n3. Міняйте воду щодня.\n4. Тримайте вазу подалі від батареї та фруктів.\n5. Підрізайте стебла кожні два дні.',
@@ -73,10 +68,16 @@ const ARTICLES: ArticleSeed[] = [
     rubric: 'care',
     tags: ['bouquets', 'home'],
     taxons: ['flowers'],
-    base: {
+    mainOnly: true,
+    uk: {
       title: 'Перший день букета вдома',
       summary: 'Що зробити одразу, щоб квіти відпочили після дороги.',
       body: 'Дайте букету годину в прохолоді, потім поставте його у вазу з водою кімнатної температури.\n\nУпаковку зніміть: під плівкою збирається волога.',
+    },
+    en: {
+      title: 'The first day of a bouquet at home',
+      summary: 'What to do at once so that the flowers rest after the road.',
+      body: 'Give the bouquet an hour in a cool place, then put it in a vase with water at room temperature.\n\nTake the wrapping off: moisture gathers under the film.',
     },
   },
   {
@@ -84,7 +85,7 @@ const ARTICLES: ArticleSeed[] = [
     rubric: 'choosing',
     tags: ['bouquets', 'gifts'],
     taxons: ['occasion.birthday'],
-    base: {
+    uk: {
       title: 'Букет на день народження',
       summary: 'Як обрати квіти, коли не знаєте улюблених.',
       body: 'Змішаний букет — безпечний вибір. Зверніть увагу на **колір**, який людина носить, і на розмір: великий букет незручно везти додому.',
@@ -101,10 +102,15 @@ const ARTICLES: ArticleSeed[] = [
     tags: ['bouquets', 'gifts', 'roses'],
     taxons: ['flowers.roses', 'occasion.love'],
     products: 'flowers.roses',
-    base: {
+    uk: {
       title: 'Скільки квітів дарувати',
       summary: 'Парна чи непарна кількість і коли це має значення.',
       body: 'В Україні на свято дарують **непарну** кількість. У великому букеті, від двох десятків стебел, це вже не важливо.',
+    },
+    en: {
+      title: 'How many flowers to give',
+      summary: 'An odd or an even number, and when it matters.',
+      body: 'In Ukraine an **odd** number is given on a celebration. In a big bouquet, from two dozen stems, it no longer matters.',
     },
   },
   {
@@ -112,10 +118,15 @@ const ARTICLES: ArticleSeed[] = [
     rubric: 'meanings',
     tags: ['bouquets', 'roses'],
     taxons: ['flowers.roses'],
-    base: {
+    uk: {
       title: 'Що означає колір троянд',
       summary: 'Червоні, білі, рожеві: про що говорить кожен колір.',
       body: '- **червоні** — кохання;\n- **білі** — повага й початок;\n- **рожеві** — вдячність;\n- **жовті** — дружба.',
+    },
+    en: {
+      title: 'What the colours of roses mean',
+      summary: 'Red, white, pink: what each colour says.',
+      body: '- **red**: love;\n- **white**: respect and a beginning;\n- **pink**: gratitude;\n- **yellow**: friendship.',
     },
   },
   {
@@ -124,112 +135,96 @@ const ARTICLES: ArticleSeed[] = [
     tags: ['home'],
     taxons: ['flowers'],
     draft: true,
-    base: {
+    mainOnly: true,
+    uk: {
       title: 'Весняні цибулинні',
       summary: 'Тюльпани, нарциси та гіацинти.',
       body: 'Чернетка: доповнити навесні.',
+    },
+    en: {
+      title: 'Spring bulbs',
+      summary: 'Tulips, daffodils and hyacinths.',
+      body: 'Draft: to be finished in spring.',
     },
   },
 ];
 
 /**
  * The blog (CNT-04): rubrics, tags, five live articles and a draft, linked
- * with categories and products of the catalog. Returns the id of each by its slug.
+ * with categories and products of the catalog. Existing ones stay as they
+ * are. Returns the id of each article by its slug.
  */
 export async function createArticles(
   services: SeedServices,
-  admin: AuthenticatedUser,
-  catalog: Pick<CatalogResult, 'taxons' | 'products'>,
-  /** Locale of the English versions (as in LOCALES), or null for none. */
-  en: string | null,
+  context: ContentSeedContext,
 ): Promise<Map<string, string>> {
-  const ids = new Map<string, string>();
   const { contentPages, contentMedia } = services;
-  const rubrics = await createTopics(services, 'rubric', RUBRICS, en);
-  const tags = await createTopics(services, 'tag', TAGS, en);
+  const { languages, taxons, products } = context;
+  const rubrics = await createTopics(services, 'rubric', RUBRICS, languages);
+  const tags = await createTopics(services, 'tag', TAGS, languages);
+  const ids = await contentSlugs(services, 'article');
   for (const seed of ARTICLES) {
-    const { slug, base } = seed;
-    let { page } = await contentPages.create(
-      admin,
-      createContentPageRequestSchema.parse({
-        kind: 'article',
-        slug,
-        title: base.title,
-        rubricId: idOf(rubrics, seed.rubric),
-      }),
-    );
+    const { slug } = seed;
+    if (ids.has(slug)) continue;
+    const versions = versionsOf(seed, languages);
+    const page = await createPage(services, context, {
+      kind: 'article',
+      slug,
+      title: versions[0][1].title,
+      rubricId: idOf(rubrics, seed.rubric),
+    });
     ids.set(slug, page.id);
     const { id: coverId } = await contentMedia.upload(
       page.id,
-      await placeholderPhoto(slug),
+      await context.photo(slug, seed.taxons[0]),
     );
-    const versions: [string | null, VersionSeed][] = [[null, base]];
-    if (en && seed.en) versions.push([en, seed.en]);
-    for (const [locale, { title, summary, body }] of versions) {
-      ({ page } = await contentPages.saveDraft(
-        admin,
-        page.id,
-        locale,
-        saveDraftRequestSchema.parse({
-          version: page.draftVersion,
-          content: {
-            title,
-            seoTitle: null,
-            seoDescription: null,
-            summary,
-            coverId,
-            blocks: [{ type: 'text', id: randomUUID(), title: null, body }],
-          },
-        }),
-      ));
-    }
+    const saved = await saveVersions(
+      services,
+      context,
+      page,
+      versions.map(([locale, text]) => [locale, articleContent(text, coverId)]),
+    );
     await contentPages.update(
-      admin,
+      context.author,
       page.id,
       updateContentPageRequestSchema.parse({
         tagIds: seed.tags.map((tag) => idOf(tags, tag)),
-        taxonIds: seed.taxons.map((path) => idOf(catalog.taxons, path)),
+        taxonIds: seed.taxons.map((path) => idOf(taxons, path)),
         productIds: seed.products
-          ? (catalog.products.get(seed.products) ?? []).slice(0, 4)
+          ? (products.get(seed.products) ?? []).slice(0, 4)
           : [],
       }),
     );
-    if (seed.draft) continue;
-    await contentPages.publish(
-      admin,
-      page.id,
-      publishRequestSchema.parse({ version: page.draftVersion }),
-    );
+    if (!seed.draft) await publishPage(services, context, saved);
   }
   return ids;
 }
 
-/** Returns the id of each topic by its slug. */
+/** Creates the missing topics; returns the id of each by its slug. */
 async function createTopics(
   { contentTopics }: SeedServices,
   kind: 'rubric' | 'tag',
   seeds: readonly TopicSeed[],
-  en: string | null,
+  languages: Languages,
 ): Promise<Map<string, string>> {
-  const ids = new Map<string, string>();
-  for (const [position, [slug, name, nameEn]] of seeds.entries()) {
+  const existing = await contentTopics.list(kind);
+  const ids = new Map(existing.map(({ slug, id }) => [slug, id]));
+  for (const [position, [slug, uk, en]] of seeds.entries()) {
+    if (ids.has(slug)) continue;
+    const [[, name], ...others] = versionsOf({ uk, en }, languages);
     const { id } = await contentTopics.create(
       createContentTopicRequestSchema.parse({ kind, slug, name, position }),
     );
     ids.set(slug, id);
-    if (!en) continue;
+    if (!others.length) continue;
     await contentTopics.update(
       id,
       updateContentTopicRequestSchema.parse({
-        translations: { [en]: { name: nameEn } },
+        translations: Object.fromEntries(
+          others.map(([locale, text]) => [locale, { name: text }]),
+        ),
       }),
     );
   }
   return ids;
-}
-
-function idOf(ids: ReadonlyMap<string, string>, key: string): string {
-  const id = ids.get(key);
-  if (!id) throw new Error(`The seed has no ${key}`);
-  return id;
 }

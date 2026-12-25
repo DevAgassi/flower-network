@@ -36,6 +36,188 @@
         }
       }
     },
+    "/monitoring/services": {
+      "get": {
+        "description": "A service without a configured address is left out.",
+        "operationId": "Monitoring_services",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitoringServices"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `monitoring:read` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "State of the services the shop runs on",
+        "tags": [
+          "monitoring"
+        ],
+        "x-required-permission": "monitoring:read"
+      }
+    },
+    "/monitoring/metrics": {
+      "get": {
+        "description": "200 also when Prometheus does not answer: `status` says so and the lists are empty.",
+        "operationId": "Monitoring_metrics",
+        "parameters": [
+          {
+            "name": "range",
+            "required": false,
+            "in": "query",
+            "description": "Period ending now (default 1h)",
+            "schema": {
+              "enum": [
+                "1h",
+                "6h",
+                "24h",
+                "7d"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitoringMetrics"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `monitoring:read` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Charts, scrape targets and alert rules of Prometheus",
+        "tags": [
+          "monitoring"
+        ],
+        "x-required-permission": "monitoring:read"
+      }
+    },
+    "/monitoring/mail": {
+      "get": {
+        "description": "Only where Mailpit runs (development); never the text of a message.",
+        "operationId": "Monitoring_mail",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitoringMail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `monitoring:read` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Latest mail caught by Mailpit",
+        "tags": [
+          "monitoring"
+        ],
+        "x-required-permission": "monitoring:read"
+      }
+    },
     "/auth/login": {
       "post": {
         "operationId": "Auth_login",
@@ -19931,156 +20113,90 @@
         ],
         "additionalProperties": false
       },
-      "LoginRequest": {
+      "MonitoringServices": {
         "type": "object",
         "properties": {
-          "email": {
-            "type": "string",
-            "maxLength": 254,
-            "format": "email",
-            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
-            "example": "florist@example.com"
-          },
-          "password": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        "required": [
-          "email",
-          "password"
-        ]
-      },
-      "LoginResponse": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string",
-            "description": "Send as `Authorization: Bearer <token>`; keep it secret"
-          },
-          "expiresAt": {
+          "checkedAt": {
             "type": "string",
             "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
-            "description": "When the session ends without further requests; every request extends it"
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           },
-          "user": {
-            "$ref": "#/components/schemas/StaffUser"
+          "services": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonitoredService"
+            }
           }
         },
         "required": [
-          "token",
-          "expiresAt",
-          "user"
+          "checkedAt",
+          "services"
         ],
         "additionalProperties": false
       },
-      "StaffUser": {
+      "MonitoredService": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            "enum": [
+              "database",
+              "redis",
+              "outbox",
+              "storage",
+              "prometheus",
+              "grafana",
+              "jaeger",
+              "mailpit",
+              "pgadmin"
+            ]
           },
-          "email": {
+          "status": {
             "type": "string",
-            "format": "email",
-            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+            "enum": [
+              "up",
+              "down"
+            ]
           },
-          "name": {
-            "type": "string"
-          },
-          "role": {
-            "$ref": "#/components/schemas/StaffRole"
-          },
-          "permissions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Permission"
-            },
-            "description": "What the role allows; build navigation from it"
-          },
-          "locations": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "all"
-                ]
-              },
-              {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "format": "uuid",
-                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                }
-              }
-            ],
-            "description": "`all` for owner and admin; a florist's or courier's location ids"
-          },
-          "locale": {
+          "responseMs": {
             "nullable": true,
-            "description": "The UI language the user chose (one of the configured locales); null when not chosen",
+            "description": "Null when the service is down",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "url": {
+            "nullable": true,
+            "description": "Its web page. Null when it has none, and always in production, where the services open only through an SSH tunnel",
             "type": "string"
+          },
+          "login": {
+            "nullable": true,
+            "description": "Sign-in of the web page of a service that runs on this computer. Null when it asks for none, and always in production",
+            "type": "object",
+            "properties": {
+              "user": {
+                "type": "string"
+              },
+              "password": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "user",
+              "password"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
           "id",
-          "email",
-          "name",
-          "role",
-          "permissions",
-          "locations",
-          "locale"
+          "status",
+          "responseMs",
+          "url",
+          "login"
         ],
-        "additionalProperties": false,
-        "description": "The signed-in staff user"
-      },
-      "StaffRole": {
-        "type": "string",
-        "enum": [
-          "owner",
-          "admin",
-          "florist",
-          "courier"
-        ],
-        "description": "What a staff member does"
-      },
-      "Permission": {
-        "type": "string",
-        "enum": [
-          "staff:read",
-          "staff:manage",
-          "locations:manage",
-          "catalog:manage",
-          "inventory:read",
-          "inventory:costs",
-          "inventory:write_off",
-          "inventory:assemble",
-          "inventory:count",
-          "inventory:transfer",
-          "inventory:transfer_close",
-          "procurement:read",
-          "procurement:manage",
-          "orders:read",
-          "orders:fulfil",
-          "orders:cancel",
-          "orders:return",
-          "pos:sell",
-          "pos:discount_any",
-          "pos:shifts",
-          "fiscal:read",
-          "analytics:read",
-          "customers:read",
-          "payments:refund",
-          "settings:manage",
-          "promotions:manage",
-          "content:manage",
-          "docs:edit"
-        ]
+        "additionalProperties": false
       },
       "ApiError": {
         "type": "object",
@@ -20257,6 +20373,412 @@
           "message"
         ],
         "additionalProperties": false
+      },
+      "MonitoringMetrics": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unavailable",
+              "not_configured"
+            ],
+            "description": "`not_configured`: the service has no address; `unavailable`: it did not answer in time or answered with an error"
+          },
+          "times": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "description": "Moments of the values of every series"
+          },
+          "charts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonitoringChart"
+            }
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "job": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "up",
+                    "down",
+                    "unknown"
+                  ]
+                },
+                "lastScrapeAt": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "since": {
+                  "nullable": true,
+                  "description": "Start of the current status, to a minute; null = unknown",
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "sinceExact": {
+                  "type": "boolean",
+                  "description": "False: no other status in the last 7 days, so `since` is only the oldest measurement"
+                }
+              },
+              "required": [
+                "job",
+                "status",
+                "lastScrapeAt",
+                "since",
+                "sinceExact"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Processes whose metrics Prometheus collects"
+          },
+          "alerts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "inactive",
+                    "pending",
+                    "firing"
+                  ]
+                },
+                "severity": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "summary": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "activeAt": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                }
+              },
+              "required": [
+                "name",
+                "state",
+                "severity",
+                "summary",
+                "activeAt"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Every loaded alert rule, firing ones first; empty = no rule is loaded"
+          }
+        },
+        "required": [
+          "status",
+          "times",
+          "charts",
+          "targets",
+          "alerts"
+        ],
+        "additionalProperties": false
+      },
+      "MonitoringChart": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "requests",
+              "errors",
+              "latency",
+              "outbox",
+              "memory",
+              "event_loop"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "per_second",
+              "ratio",
+              "seconds",
+              "count",
+              "bytes"
+            ]
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "total",
+                    "p50",
+                    "p95",
+                    "pending",
+                    "dead_letters",
+                    "api",
+                    "worker"
+                  ]
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "nullable": true,
+                    "type": "number"
+                  },
+                  "description": "One per moment of `times`; null = no data, not zero"
+                }
+              },
+              "required": [
+                "id",
+                "values"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "unit",
+          "series"
+        ],
+        "additionalProperties": false
+      },
+      "MonitoringMail": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unavailable",
+              "not_configured"
+            ],
+            "description": "`not_configured`: the service has no address; `unavailable`: it did not answer in time or answered with an error"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Messages Mailpit holds"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "url": {
+                  "nullable": true,
+                  "description": "The message in Mailpit",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "subject",
+                "to",
+                "createdAt",
+                "url"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The latest ones. Without the text: it holds sign-in links"
+          }
+        },
+        "required": [
+          "status",
+          "total",
+          "messages"
+        ],
+        "additionalProperties": false
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "example": "florist@example.com"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Send as `Authorization: Bearer <token>`; keep it secret"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "When the session ends without further requests; every request extends it"
+          },
+          "user": {
+            "$ref": "#/components/schemas/StaffUser"
+          }
+        },
+        "required": [
+          "token",
+          "expiresAt",
+          "user"
+        ],
+        "additionalProperties": false
+      },
+      "StaffUser": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/StaffRole"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "description": "What the role allows; build navigation from it"
+          },
+          "locations": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "all"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                }
+              }
+            ],
+            "description": "`all` for owner and admin; a florist's or courier's location ids"
+          },
+          "locale": {
+            "nullable": true,
+            "description": "The UI language the user chose (one of the configured locales); null when not chosen",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "role",
+          "permissions",
+          "locations",
+          "locale"
+        ],
+        "additionalProperties": false,
+        "description": "The signed-in staff user"
+      },
+      "StaffRole": {
+        "type": "string",
+        "enum": [
+          "owner",
+          "admin",
+          "florist",
+          "courier"
+        ],
+        "description": "What a staff member does"
+      },
+      "Permission": {
+        "type": "string",
+        "enum": [
+          "staff:read",
+          "staff:manage",
+          "locations:manage",
+          "catalog:manage",
+          "inventory:read",
+          "inventory:costs",
+          "inventory:write_off",
+          "inventory:assemble",
+          "inventory:count",
+          "inventory:transfer",
+          "inventory:transfer_close",
+          "procurement:read",
+          "procurement:manage",
+          "orders:read",
+          "orders:fulfil",
+          "orders:cancel",
+          "orders:return",
+          "pos:sell",
+          "pos:discount_any",
+          "pos:shifts",
+          "fiscal:read",
+          "analytics:read",
+          "customers:read",
+          "payments:refund",
+          "settings:manage",
+          "promotions:manage",
+          "content:manage",
+          "docs:edit",
+          "monitoring:read"
+        ]
       },
       "UpdateMeRequest": {
         "type": "object",

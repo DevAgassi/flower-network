@@ -116,7 +116,7 @@ journalctl -t flower-watch --since '1 hour ago'
 ssh -L 3030:127.0.0.1:3030 flower@<server>     # on your computer, then http://localhost:3030 (user admin)
 ```
 
-The password of Grafana is `GRAFANA_ADMIN_PASSWORD` of the first start; later it is changed in Grafana.
+The password of Grafana is `GRAFANA_ADMIN_PASSWORD` of the first start; later it is changed in Grafana. Prometheus opens the same way on port 9090. The owner sees the main charts, the alerts and the state of the services without SSH, on the [monitoring page](guides/monitoring.md) of the admin.
 
 ## Recover the data
 
