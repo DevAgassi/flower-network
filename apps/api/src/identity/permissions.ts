@@ -33,6 +33,7 @@ export const PERMISSIONS = [
   'payments:refund',
   'settings:manage',
   'promotions:manage',
+  'content:manage',
   'docs:edit',
 ] as const;
 
@@ -66,6 +67,7 @@ const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'customers:read',
     'payments:refund',
     'promotions:manage',
+    'content:manage',
     'docs:edit',
   ],
   florist: [

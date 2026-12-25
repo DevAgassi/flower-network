@@ -645,6 +645,193 @@ export interface paths {
         patch: operations["OptionValues_update"];
         trace?: never;
     };
+    "/content/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Content pages, newest first */
+        get: operations["ContentPages_list"];
+        put?: never;
+        /**
+         * Create a page with an empty draft
+         * @description Visitors see nothing until the page is published.
+         */
+        post: operations["ContentPages_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/content/pages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A page with its draft and photos */
+        get: operations["ContentPages_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a page that visitors cannot open
+         * @description Its history and photos go too; this cannot be undone.
+         */
+        delete: operations["ContentPages_remove"];
+        options?: never;
+        head?: never;
+        /**
+         * Change the address of a page
+         * @description Only until the page has been live, so links to it never break.
+         */
+        patch: operations["ContentPages_update"];
+        trace?: never;
+    };
+    "/content/pages/{id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the default version of the draft
+         * @description The whole version is replaced. It may be unfinished: empty fields are allowed until the page is published.
+         */
+        put: operations["ContentPages_saveDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/content/pages/{id}/draft/{locale}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the version of a language
+         * @description A whole page of its own, with its own blocks. A language without one shows the default version.
+         */
+        put: operations["ContentPages_saveTranslation"];
+        post?: never;
+        /** Delete the version of a language from the draft */
+        delete: operations["ContentPages_removeTranslation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/content/pages/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish the draft now or at a time
+         * @description Visitors get a copy of the draft; later changes of the draft do not reach them. A revision that still waits for its time is replaced by this one. Repeating the call for a draft that is already live changes nothing.
+         */
+        post: operations["ContentPages_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/content/pages/{id}/unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a page down
+         * @description Its address answers 404 and a waiting revision is cancelled. The draft stays.
+         */
+        post: operations["ContentPages_unpublish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/content/pages/{id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel the revision that waits for its time
+         * @description What visitors see now stays.
+         */
+        delete: operations["ContentPages_cancelSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/content/pages/{id}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a photo for the blocks of a page
+         * @description JPEG, PNG or WebP up to 15 MB, detected from the bytes. Re-encoded as WebP, at most 2048 px, metadata removed. `400` carries a `code`: `unsupported_image`, `image_too_large`, `media_limit_reached`.
+         */
+        post: operations["ContentPages_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/content/pages/{id}/media/{mediaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a photo that no version of the page shows
+         * @description The row goes at once; the stored object is removed afterwards through the outbox.
+         */
+        delete: operations["ContentPages_removeMedia"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/storefront/taxonomies": {
         parameters: {
             query?: never;
@@ -777,6 +964,46 @@ export interface paths {
          * @description Public. Only visible products: live, `active`, with at least one variant a customer can buy (live, sellable, priced).
          */
         get: operations["Storefront_sitemap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storefront/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Published pages for the sitemap, newest first
+         * @description Public. Only pages whose time has come.
+         */
+        get: operations["StorefrontContent_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storefront/pages/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One published page by its address
+         * @description Public. A draft, a page before its time and an unpublished one are 404.
+         */
+        get: operations["StorefrontContent_page"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2755,7 +2982,7 @@ export interface components {
          */
         StaffRole: "owner" | "admin" | "florist" | "courier";
         /** @enum {string} */
-        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "orders:fulfil" | "orders:cancel" | "orders:return" | "pos:sell" | "pos:shifts" | "fiscal:read" | "analytics:read" | "customers:read" | "payments:refund" | "settings:manage" | "promotions:manage" | "docs:edit";
+        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "orders:fulfil" | "orders:cancel" | "orders:return" | "pos:sell" | "pos:shifts" | "fiscal:read" | "analytics:read" | "customers:read" | "payments:refund" | "settings:manage" | "promotions:manage" | "content:manage" | "docs:edit";
         ApiError: {
             /** @example 401 */
             statusCode: number;
@@ -2802,6 +3029,20 @@ export interface components {
             }[];
             /** @description Order lines that cannot be restocked, set by the not_restockable error */
             orderItemIds?: string[];
+            /** @description What keeps a content page from being published, set by the page_not_ready conflict */
+            problems?: {
+                /** @description Language of the version; null for the default one */
+                locale: string | null;
+                /**
+                 * @description Field of the content
+                 * @example blocks.2.items.0.answer
+                 */
+                path: string;
+                /** Format: uuid */
+                blockId: string | null;
+                /** @example empty */
+                problem: string;
+            }[];
         };
         UpdateMeRequest: {
             /** @description One of the configured locales (LOCALES), compared case-insensitively; null clears the choice */
@@ -3444,6 +3685,256 @@ export interface components {
                 [key: string]: components["schemas"]["NameTranslationInput"];
             };
         };
+        ContentPagePage: {
+            items: components["schemas"]["ContentPageSummary"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        ContentPageSummary: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            /**
+             * @description `published`: visitors see it now; `scheduled`: they will; a published page may have a newer revision in `scheduled` too
+             * @enum {string}
+             */
+            status: "draft" | "scheduled" | "published";
+            /** @description The revision visitors see */
+            live: components["schemas"]["ContentRevision"] | null;
+            /** @description The revision that waits for its time */
+            scheduled: components["schemas"]["ContentRevision"] | null;
+            draftVersion: number;
+            /** @description The draft differs from the newest revision, or there is none */
+            changed: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description Heading of the default version */
+            title: string;
+            /** @description Languages with a version of their own */
+            locales: string[];
+        };
+        ContentRevision: {
+            number: number;
+            /** Format: date-time */
+            publishAt: string;
+            draftVersion: number;
+        };
+        CreateContentPageRequest: {
+            /**
+             * @description Address of the page after the language. Not a name of a storefront page: a, account, cart, checkout, orders, p, products, s, stores, blog, news
+             * @example delivery
+             */
+            slug: string;
+            /** @description Heading of the page */
+            title: string;
+        };
+        ContentPage: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            /**
+             * @description `published`: visitors see it now; `scheduled`: they will; a published page may have a newer revision in `scheduled` too
+             * @enum {string}
+             */
+            status: "draft" | "scheduled" | "published";
+            /** @description The revision visitors see */
+            live: components["schemas"]["ContentRevision"] | null;
+            /** @description The revision that waits for its time */
+            scheduled: components["schemas"]["ContentRevision"] | null;
+            draftVersion: number;
+            /** @description The draft differs from the newest revision, or there is none */
+            changed: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description The page has been live: its address cannot change */
+            slugLocked: boolean;
+            draft: {
+                base: components["schemas"]["PageContent"];
+                /** @description Whole versions of other languages, by locale */
+                translations: {
+                    [key: string]: components["schemas"]["PageContent"];
+                };
+            };
+            media: components["schemas"]["ContentMedia"][];
+        };
+        PageContent: {
+            /** @description Heading of the page */
+            title: string;
+            /** @description Title in search results; null for the heading */
+            seoTitle: string | null;
+            seoDescription: string | null;
+            blocks: components["schemas"]["ContentBlock"][];
+        };
+        ContentBlock: {
+            /** @enum {string} */
+            type: "text";
+            /** Format: uuid */
+            id: string;
+            title: string | null;
+            /** @description Markdown: headings, lists, bold, italic, quotes, links. HTML is shown as text; photos have blocks of their own */
+            body: string;
+        } | {
+            /** @enum {string} */
+            type: "photo";
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description A photo uploaded to this page
+             */
+            mediaId: string | null;
+            alt: string | null;
+            caption: string | null;
+        } | {
+            /** @enum {string} */
+            type: "banner";
+            /** Format: uuid */
+            id: string;
+            title: string;
+            text: string | null;
+            /** @description Null for no link */
+            link: {
+                label: string;
+                /**
+                 * @description A page of the storefront without the language (`/products`), or an `https:`, `http:`, `mailto:` or `tel:` address
+                 * @example /products
+                 */
+                href: string;
+            } | null;
+            /**
+             * @description The coloured surface behind the photo or in its place
+             * @enum {string}
+             */
+            tone: "sky" | "love" | "birthday";
+            /**
+             * Format: uuid
+             * @description A photo uploaded to this page
+             */
+            mediaId: string | null;
+            /**
+             * @description Where the photo is: behind the text (light or dark there), or on the right
+             * @enum {string}
+             */
+            place: "light" | "dark" | "right";
+        } | {
+            /** @enum {string} */
+            type: "cards";
+            /** Format: uuid */
+            id: string;
+            title: string;
+            items: {
+                label: string;
+                text: string | null;
+                /**
+                 * @description A page of the storefront without the language (`/products`), or an `https:`, `http:`, `mailto:` or `tel:` address
+                 * @example /products
+                 */
+                href: string;
+                /**
+                 * @description The coloured surface behind the photo or in its place
+                 * @enum {string}
+                 */
+                tone: "sky" | "love" | "birthday";
+                /**
+                 * Format: uuid
+                 * @description A photo uploaded to this page
+                 */
+                mediaId: string | null;
+            }[];
+        } | {
+            /** @enum {string} */
+            type: "questions";
+            /** Format: uuid */
+            id: string;
+            title: string;
+            items: {
+                ask: string;
+                answer: string;
+            }[];
+        } | {
+            /** @enum {string} */
+            type: "facts";
+            /** Format: uuid */
+            id: string;
+            tables: {
+                title: string;
+                rows: {
+                    name: string;
+                    note: string | null;
+                    value: string;
+                }[];
+            }[];
+        } | {
+            /** @enum {string} */
+            type: "steps";
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /**
+             * @description The coloured surface behind the photo or in its place
+             * @enum {string}
+             */
+            tone: "sky" | "love" | "birthday";
+            items: {
+                /** @enum {string} */
+                drawing: "fresh" | "water" | "bloom" | "trim" | "dry";
+                title: string;
+                text: string;
+            }[];
+        } | {
+            /** @enum {string} */
+            type: "products";
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /**
+             * Format: uuid
+             * @description The newest products of this category are shown
+             */
+            taxonId: string | null;
+        };
+        ContentMedia: {
+            /**
+             * Format: uri
+             * @description Anonymous public URL of the WebP image
+             */
+            url: string;
+            width: number;
+            height: number;
+            /** Format: uuid */
+            id: string;
+        };
+        UpdateContentPageRequest: {
+            /**
+             * @description Address of the page after the language. Not a name of a storefront page: a, account, cart, checkout, orders, p, products, s, stores, blog, news
+             * @example delivery
+             */
+            slug: string;
+        };
+        SaveDraftRequest: {
+            /** @description Version of the draft the change was made from; `409 draft_changed` when it is not the current one */
+            version: number;
+            content: {
+                /** @description Heading of the page */
+                title: string;
+                /** @description Title in search results; null for the heading */
+                seoTitle: string | null;
+                seoDescription: string | null;
+                blocks: components["schemas"]["ContentBlock"][];
+            } & WithRequired<components["schemas"]["PageContent"], "title" | "seoTitle" | "seoDescription" | "blocks">;
+        };
+        PublishContentPageRequest: {
+            /** @description Version of the draft the change was made from; `409 draft_changed` when it is not the current one */
+            version: number;
+            /**
+             * Format: date-time
+             * @description When visitors see it, at most a year ahead; omit for now
+             */
+            publishAt?: string;
+        };
         StorefrontTaxonomyList: {
             items: components["schemas"]["StorefrontTaxonomy"][];
         };
@@ -3638,6 +4129,159 @@ export interface components {
             slug: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        StorefrontContentPagePage: {
+            items: components["schemas"]["StorefrontContentPageEntry"][];
+            /**
+             * Format: uuid
+             * @description Pass as `cursor` to get the next page; null on the last
+             */
+            nextCursor: string | null;
+        };
+        StorefrontContentPageEntry: {
+            slug: string;
+            /** @description Languages with a version of their own; any other shows the default one */
+            locales: string[];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        StorefrontContentPage: {
+            slug: string;
+            title: string;
+            seoTitle: string | null;
+            seoDescription: string | null;
+            blocks: components["schemas"]["StorefrontContentBlock"][];
+            /** @description Language of this content; null for the default version, shown when the requested language has none */
+            locale: string | null;
+            /** @description Languages with a version of their own; any other shows the default one */
+            locales: string[];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        StorefrontContentBlock: {
+            /** @enum {string} */
+            type: "text";
+            /** Format: uuid */
+            id: string;
+            title: string | null;
+            /** @description Markdown: headings, lists, bold, italic, quotes, links. HTML is shown as text; photos have blocks of their own */
+            body: string;
+        } | {
+            /** @enum {string} */
+            type: "photo";
+            /** Format: uuid */
+            id: string;
+            photo: components["schemas"]["ContentPhoto"] | null;
+            alt: string | null;
+            caption: string | null;
+        } | {
+            /** @enum {string} */
+            type: "banner";
+            /** Format: uuid */
+            id: string;
+            title: string;
+            text: string | null;
+            /** @description Null for no link */
+            link: {
+                label: string;
+                /**
+                 * @description A page of the storefront without the language (`/products`), or an `https:`, `http:`, `mailto:` or `tel:` address
+                 * @example /products
+                 */
+                href: string;
+            } | null;
+            /**
+             * @description The coloured surface behind the photo or in its place
+             * @enum {string}
+             */
+            tone: "sky" | "love" | "birthday";
+            photo: components["schemas"]["ContentPhoto"] | null;
+            /**
+             * @description Where the photo is: behind the text (light or dark there), or on the right
+             * @enum {string}
+             */
+            place: "light" | "dark" | "right";
+        } | {
+            /** @enum {string} */
+            type: "cards";
+            /** Format: uuid */
+            id: string;
+            title: string;
+            items: {
+                label: string;
+                text: string | null;
+                /**
+                 * @description A page of the storefront without the language (`/products`), or an `https:`, `http:`, `mailto:` or `tel:` address
+                 * @example /products
+                 */
+                href: string;
+                /**
+                 * @description The coloured surface behind the photo or in its place
+                 * @enum {string}
+                 */
+                tone: "sky" | "love" | "birthday";
+                photo: components["schemas"]["ContentPhoto"] | null;
+            }[];
+        } | {
+            /** @enum {string} */
+            type: "questions";
+            /** Format: uuid */
+            id: string;
+            title: string;
+            items: {
+                ask: string;
+                answer: string;
+            }[];
+        } | {
+            /** @enum {string} */
+            type: "facts";
+            /** Format: uuid */
+            id: string;
+            tables: {
+                title: string;
+                rows: {
+                    name: string;
+                    note: string | null;
+                    value: string;
+                }[];
+            }[];
+        } | {
+            /** @enum {string} */
+            type: "steps";
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /**
+             * @description The coloured surface behind the photo or in its place
+             * @enum {string}
+             */
+            tone: "sky" | "love" | "birthday";
+            items: {
+                /** @enum {string} */
+                drawing: "fresh" | "water" | "bloom" | "trim" | "dry";
+                title: string;
+                text: string;
+            }[];
+        } | {
+            /** @enum {string} */
+            type: "products";
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /**
+             * Format: uuid
+             * @description The newest products of this category are shown
+             */
+            taxonId: string | null;
+        };
+        ContentPhoto: {
+            /**
+             * Format: uri
+             * @description Anonymous public URL of the WebP image
+             */
+            url: string;
+            width: number;
+            height: number;
         };
         StockPage: {
             items: components["schemas"]["StockItem"][];
@@ -9190,6 +9834,802 @@ export interface operations {
             };
         };
     };
+    ContentPages_list: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentPagePage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ContentPages_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateContentPageRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `slug_taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ContentPages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ContentPages_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `page_is_public`: published or scheduled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ContentPages_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateContentPageRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `slug_taken` or `slug_locked` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ContentPages_saveDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveDraftRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentPage"];
+                };
+            };
+            /** @description Also `unknown_media` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `draft_changed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ContentPages_saveTranslation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                locale: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveDraftRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentPage"];
+                };
+            };
+            /** @description Also `unknown_media` and `unsupported_locale` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `draft_changed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ContentPages_removeTranslation: {
+        parameters: {
+            query: {
+                /** @description Version of the draft the change was made from */
+                version: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+                locale: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such page or language */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `draft_changed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ContentPages_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishContentPageRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentPage"];
+                };
+            };
+            /** @description Also `invalid_publish_at` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `draft_changed`, or `page_not_ready` with `problems`: empty fields and categories that are gone, in every language */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ContentPages_unpublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ContentPages_cancelSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ContentPages_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentMedia"];
+                };
+            };
+            /** @description No file, or a refused one */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ContentPages_removeMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                mediaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such page or photo */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `media_in_use`: the draft or a revision shows it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     Storefront_taxonomies: {
         parameters: {
             query?: {
@@ -9505,6 +10945,100 @@ export interface operations {
                 };
             };
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: read); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    StorefrontContent_list: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorefrontContentPagePage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: read); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    StorefrontContent_page: {
+        parameters: {
+            query?: {
+                /** @description Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content */
+                locale?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorefrontContentPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17074,3 +18608,6 @@ export interface operations {
         };
     };
 }
+type WithRequired<T, K extends keyof T> = T & {
+    [P in K]-?: T[P];
+};

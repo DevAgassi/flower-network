@@ -15,6 +15,7 @@ import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as LocaleIndexRouteImport } from './routes/$locale/index'
 import { Route as LocaleSplatRouteImport } from './routes/$locale/$'
+import { Route as LocalePageRouteImport } from './routes/$locale/$page'
 import { Route as LocaleARouteImport } from './routes/$locale/a'
 import { Route as LocaleCartRouteImport } from './routes/$locale/cart'
 import { Route as LocaleCheckoutRouteImport } from './routes/$locale/checkout'
@@ -56,6 +57,11 @@ const LocaleIndexRoute = LocaleIndexRouteImport.update({
 const LocaleSplatRoute = LocaleSplatRouteImport.update({
   id: '/$',
   path: '/$',
+  getParentRoute: () => LocaleRouteRoute,
+} as any)
+const LocalePageRoute = LocalePageRouteImport.update({
+  id: '/$page',
+  path: '/$page',
   getParentRoute: () => LocaleRouteRoute,
 } as any)
 const LocaleARoute = LocaleARouteImport.update({
@@ -127,6 +133,7 @@ export interface FileRoutesByFullPath {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/$locale/$': typeof LocaleSplatRoute
+  '/$locale/$page': typeof LocalePageRoute
   '/$locale/a': typeof LocaleARoute
   '/$locale/cart': typeof LocaleCartRoute
   '/$locale/checkout': typeof LocaleCheckoutRoute
@@ -146,6 +153,7 @@ export interface FileRoutesByTo {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/$locale/$': typeof LocaleSplatRoute
+  '/$locale/$page': typeof LocalePageRoute
   '/$locale/a': typeof LocaleARoute
   '/$locale/cart': typeof LocaleCartRoute
   '/$locale/checkout': typeof LocaleCheckoutRoute
@@ -167,6 +175,7 @@ export interface FileRoutesById {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/$locale/$': typeof LocaleSplatRoute
+  '/$locale/$page': typeof LocalePageRoute
   '/$locale/a': typeof LocaleARoute
   '/$locale/cart': typeof LocaleCartRoute
   '/$locale/checkout': typeof LocaleCheckoutRoute
@@ -189,6 +198,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/$locale/$'
+    | '/$locale/$page'
     | '/$locale/a'
     | '/$locale/cart'
     | '/$locale/checkout'
@@ -208,6 +218,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/$locale/$'
+    | '/$locale/$page'
     | '/$locale/a'
     | '/$locale/cart'
     | '/$locale/checkout'
@@ -228,6 +239,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/$locale/$'
+    | '/$locale/$page'
     | '/$locale/a'
     | '/$locale/cart'
     | '/$locale/checkout'
@@ -292,6 +304,13 @@ declare module '@tanstack/react-router' {
       path: '/$'
       fullPath: '/$locale/$'
       preLoaderRoute: typeof LocaleSplatRouteImport
+      parentRoute: typeof LocaleRouteRoute
+    }
+    '/$locale/$page': {
+      id: '/$locale/$page'
+      path: '/$page'
+      fullPath: '/$locale/$page'
+      preLoaderRoute: typeof LocalePageRouteImport
       parentRoute: typeof LocaleRouteRoute
     }
     '/$locale/a': {
@@ -383,6 +402,7 @@ declare module '@tanstack/react-router' {
 
 interface LocaleRouteRouteChildren {
   LocaleSplatRoute: typeof LocaleSplatRoute
+  LocalePageRoute: typeof LocalePageRoute
   LocaleARoute: typeof LocaleARoute
   LocaleCartRoute: typeof LocaleCartRoute
   LocaleCheckoutRoute: typeof LocaleCheckoutRoute
@@ -400,6 +420,7 @@ interface LocaleRouteRouteChildren {
 
 const LocaleRouteRouteChildren: LocaleRouteRouteChildren = {
   LocaleSplatRoute: LocaleSplatRoute,
+  LocalePageRoute: LocalePageRoute,
   LocaleARoute: LocaleARoute,
   LocaleCartRoute: LocaleCartRoute,
   LocaleCheckoutRoute: LocaleCheckoutRoute,

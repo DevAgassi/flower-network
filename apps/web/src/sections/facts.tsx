@@ -23,9 +23,9 @@ export function Facts({ tables }: { tables: FactsTable[] }) {
     <section
       className={`grid gap-10 lg:gap-12 ${shown.length > 1 ? 'lg:grid-cols-2' : ''}`}
     >
-      {shown.map((table) => (
+      {shown.map((table, index) => (
         <div
-          key={table.title}
+          key={index}
           id={table.id}
           className={`scroll-mt-20 ${
             shown.length > 1

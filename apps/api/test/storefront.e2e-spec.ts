@@ -327,6 +327,9 @@ describe('Storefront catalog (e2e)', () => {
         await get(`/storefront/products/${p.slug}`).expect(404);
       }
       await get(`/storefront/products/${unique()}`).expect(404);
+      // PostgreSQL refuses a NUL in a text, which would be a 500.
+      await get('/storefront/products/%00').expect(400);
+      await get('/storefront/pages/%00').expect(400);
     });
 
     it('lists the product in the sitemap and leaves hidden ones out', async () => {

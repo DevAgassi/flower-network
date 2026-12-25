@@ -1,6 +1,7 @@
 // Uses the real PostgreSQL and Redis: run `pnpm infra:up`. The seed runs into
 // its own database, created here and dropped afterwards.
 import { randomUUID } from 'node:crypto';
+import { exactLocale } from '@flower/i18n';
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { sql, type SQL } from 'drizzle-orm';
@@ -8,6 +9,7 @@ import { ANALYTICS_CHECKS } from '../src/analytics/analytics-checks.js';
 import { loadEnv } from '../src/config/env-files.js';
 import { runDataChecks } from '../src/database/data-checks.js';
 import { DATABASE, type Database } from '../src/database/database.module.js';
+import { ContentLocales } from '../src/i18n/content-locales.js';
 import { checkInvariants } from '../src/seed/invariants.js';
 import {
   mediaStorageKeys,
@@ -218,6 +220,29 @@ describe('Seed generator (e2e)', () => {
     const failed = (await checkInvariants(db)).filter((r) => r.violations > 0);
     expect(failed).toEqual([]);
   }, 180_000);
+
+  it('names the language of its texts as the default one', async () => {
+    const { locales } = app.get(ContentLocales, { strict: false });
+    const { rows } = await db.execute<{ locale: string | null }>(
+      sql`select default_locale as locale from settings`,
+    );
+    expect(rows).toEqual([{ locale: exactLocale('uk', locales) ?? null }]);
+  });
+
+  it('writes content pages in every state (CNT-01)', async () => {
+    const result = await db.execute<{ slug: string; state: string }>(sql`
+      select p.slug, case when r.id is null then 'draft'
+        when r.publish_at > now() then 'scheduled' else 'published' end as state
+      from content_pages p left join content_revisions r on r.page_id = p.id
+      order by p.slug
+    `);
+    expect(result.rows).toEqual([
+      { slug: 'flower-guide', state: 'published' },
+      { slug: 'wedding-flowers', state: 'draft' },
+      { slug: 'winter-flowers', state: 'scheduled' },
+      { slug: 'wrapping', state: 'published' },
+    ]);
+  });
 
   it('gives every product one photo whose URL serves', async () => {
     const result = await db.execute<{ id: string; photos: string }>(sql`
@@ -517,6 +542,29 @@ describe('Seed generator (e2e)', () => {
           from generate_series(1, 21) n
         `),
       ).toContain('address_book_within_limit');
+    });
+
+    it('a waiting revision that would replace a newer one (CNT-01)', async () => {
+      expect(
+        await violatedBy(sql`
+          update content_revisions set number = 2,
+            publish_at = now() - interval '1 day'
+          where page_id = (select id from content_pages
+            where slug = 'winter-flowers');
+          insert into content_revisions
+            (id, page_id, number, content, draft_version, publish_at, published_by)
+          select gen_random_uuid(), page_id, 1, content, draft_version,
+            now() + interval '1 day', published_by
+          from content_revisions where page_id = (select id from content_pages
+            where slug = 'winter-flowers')
+        `),
+      ).toContain('content_waiting_revision_is_last');
+    });
+
+    it('a content page that shows a photo it does not have (CNT-01)', async () => {
+      expect(await violatedBy(sql`delete from content_media`)).toContain(
+        'content_photos_exist',
+      );
     });
 
     it("an order under someone else's mobile number (IAM-05)", async () => {

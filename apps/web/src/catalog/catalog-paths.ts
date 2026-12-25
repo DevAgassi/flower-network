@@ -196,6 +196,19 @@ export function findCategory(
   return taxonomy && taxon ? { taxonomy, taxon } : null;
 }
 
+/** The page of a taxon known by its id; undefined when no tree has it. */
+export function taxonPath(
+  taxonomies: readonly Taxonomy[],
+  id: string,
+  locale: string,
+): string | undefined {
+  for (const { slug, taxons } of taxonomies) {
+    const taxon = taxons.find((t) => t.id === id);
+    if (taxon) return `/${locale}/${categorySplat(slug, taxon.path)}`;
+  }
+  return undefined;
+}
+
 /** The taxon's ancestors and itself, top first: the breadcrumbs. */
 export function taxonTrail(taxonomy: Taxonomy, path: string): Taxon[] {
   return taxonomy.taxons

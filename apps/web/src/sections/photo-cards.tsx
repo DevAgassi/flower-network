@@ -30,8 +30,8 @@ export function PhotoCards({
     <section>
       <SectionHeading title={title} link={link} />
       <ul className="grid gap-3 md:grid-cols-3 md:gap-4">
-        {cards.map((card) => (
-          <li key={card.path} className="grid min-w-0">
+        {cards.map((card, index) => (
+          <li key={index} className="grid min-w-0">
             <SectionLink
               link={card}
               className="flex min-w-0 overflow-hidden rounded-panel bg-white shadow-md hover:text-ink md:flex-col"

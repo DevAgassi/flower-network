@@ -1,16 +1,19 @@
 import { Module } from '@nestjs/common';
 import { CatalogModule } from '../catalog/catalog.module.js';
+import { ContentModule } from '../content/content.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { LocationsModule } from '../locations/locations.module.js';
+import { StorefrontContentController } from './storefront-content.controller.js';
 import { StorefrontController } from './storefront.controller.js';
 
 /**
  * The public storefront HTTP API (STF-01, STF-02). Composes `catalog` (read
- * model), `inventory` (availability) and `locations` (active stores);
- * `catalog` cannot import `inventory`, so the controller lives here.
+ * model), `inventory` (availability), `locations` (active stores) and
+ * `content` (published pages, CNT-01); `catalog` cannot import `inventory`,
+ * so the controller lives here.
  */
 @Module({
-  imports: [CatalogModule, InventoryModule, LocationsModule],
-  controllers: [StorefrontController],
+  imports: [CatalogModule, ContentModule, InventoryModule, LocationsModule],
+  controllers: [StorefrontController, StorefrontContentController],
 })
 export class StorefrontModule {}

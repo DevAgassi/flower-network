@@ -55,7 +55,7 @@ export async function areJobsRunning(db: Database): Promise<boolean> {
 }
 
 /**
- * Object keys of the product and taxon photos about to be removed by a reset. The
+ * Object keys of the product, taxon and content page photos about to be removed by a reset. The
  * rows go with the truncate, so the objects must be deleted first (through
  * `ObjectStorage.deleteMany`) or they stay in the bucket forever.
  */
@@ -65,6 +65,8 @@ export async function mediaStorageKeys(db: Database): Promise<string[]> {
       select storage_key from product_media
       union all
       select storage_key from taxon_photos
+      union all
+      select storage_key from content_media
     `,
   );
   return result.rows.map((r) => r.storage_key);

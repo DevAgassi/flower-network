@@ -1,3 +1,4 @@
+import { exactLocale } from '@flower/i18n';
 import type { INestApplicationContext } from '@nestjs/common';
 import { Logger } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
@@ -18,6 +19,9 @@ import { simulateHistory } from './simulation/run.js';
 
 const logger = new Logger('Seed');
 
+/** Language of the base names and texts of the demo data. */
+const SEED_LANGUAGE = 'uk';
+
 /** Demo data of the simulated network: Ukraine, hryvnia, Kyiv time. */
 const SEED_SETTINGS = {
   currency: 'UAH',
@@ -30,11 +34,21 @@ const SEED_SETTINGS = {
 /**
  * Writes the network settings of the simulated network into the one settings
  * row (the migration inserted it; reset keeps it) and returns its time zone.
+ * The default language is the one the base content is written in, because the
+ * storefront takes untranslated content for content in the default language.
  */
-async function applySeedSettings(db: Database): Promise<string> {
+async function applySeedSettings(
+  db: Database,
+  locales: readonly string[],
+): Promise<string> {
   const [row] = await db
     .update(settings)
-    .set({ ...SEED_SETTINGS, configuredAt: new Date(), updatedAt: new Date() })
+    .set({
+      ...SEED_SETTINGS,
+      defaultLocale: exactLocale(SEED_LANGUAGE, locales) ?? null,
+      configuredAt: new Date(),
+      updatedAt: new Date(),
+    })
     .returning({ timeZone: settings.timeZone });
   return row.timeZone;
 }
@@ -102,7 +116,7 @@ export async function runSeed(
   logger.log(
     `Profile ${profile.name}, seed ${options.seed}, ${days} days of history`,
   );
-  const timeZone = await applySeedSettings(db);
+  const timeZone = await applySeedSettings(db, services.contentLocales.locales);
   const staffPassword = generatePassword();
   const master = await createMasterData(
     services,

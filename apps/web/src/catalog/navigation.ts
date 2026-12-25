@@ -65,9 +65,10 @@ export type SiteTab = 'home' | 'catalog' | 'stores' | 'cart';
 
 /**
  * The storefront's own pages by their first segment after the locale, with
- * the tab each belongs to. Any other segment is a category tree, so the API
- * refuses these words as the slug of a tree (`STOREFRONT_PAGES` in
- * catalog.contract.ts); a test keeps the three lists together.
+ * the tab each belongs to. Any other segment is a category tree when more
+ * follows it (`/categories/roses`), else a content page (`/delivery`). The
+ * API refuses these words as the address of both (`STOREFRONT_PAGES` in
+ * storefront-pages.ts); a test keeps the three lists together.
  */
 export const PAGE_TABS: ReadonlyMap<string, SiteTab | undefined> = new Map([
   ['products', 'catalog'],
@@ -81,18 +82,22 @@ export const PAGE_TABS: ReadonlyMap<string, SiteTab | undefined> = new Map([
   ['s', undefined],
 ]);
 
-/** `/uk/categories/flowers` → `categories` */
-const sectionOf = (pathname: string) => pathname.split('/')[2] ?? '';
+/** `/uk/categories/flowers` → `['categories', 'flowers']` */
+const partsOf = (pathname: string) =>
+  pathname.split('/').filter(Boolean).slice(1);
 
-/** The tab a page belongs to; undefined for the account and order pages. */
+const isCategory = ([section, ...rest]: string[]) =>
+  !!section && rest.length > 0 && !PAGE_TABS.has(section);
+
+/** The tab a page belongs to; undefined for the account, order and content pages. */
 export function tabOf(pathname: string): SiteTab | undefined {
-  const section = sectionOf(pathname);
-  if (!section) return 'home';
-  return PAGE_TABS.has(section) ? PAGE_TABS.get(section) : 'catalog';
+  const parts = partsOf(pathname);
+  if (!parts[0]) return 'home';
+  return isCategory(parts) ? 'catalog' : PAGE_TABS.get(parts[0]);
 }
 
 /** A page with a list of products: all of them or those of a category. */
 export function isListing(pathname: string): boolean {
-  const section = sectionOf(pathname);
-  return section === 'products' || (!!section && !PAGE_TABS.has(section));
+  const parts = partsOf(pathname);
+  return parts[0] === 'products' || isCategory(parts);
 }

@@ -14,6 +14,7 @@ import { CartModule } from '../cart/cart.module.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { FulfillmentModule } from '../fulfillment/fulfillment.module.js';
 import { AppConfigModule } from '../config/app-config.module.js';
+import { ContentModule } from '../content/content.module.js';
 import {
   createPool,
   DATABASE,
@@ -146,6 +147,7 @@ export class SeedModule {
         InventoryModule,
         ProcurementModule,
         PricingModule,
+        ContentModule,
         CartModule,
         OrdersModule,
         PaymentsModule,

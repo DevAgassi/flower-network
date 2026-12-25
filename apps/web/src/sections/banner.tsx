@@ -78,7 +78,7 @@ export function Banner({
           {title}
         </h2>
         {text && (
-          <p className="mt-3 max-w-[340px] text-base md:mt-4 md:text-[17px]">
+          <p className="mt-3 max-w-[340px] text-base whitespace-pre-line md:mt-4 md:text-[17px]">
             {text}
           </p>
         )}

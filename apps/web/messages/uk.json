@@ -75,6 +75,10 @@
       }
     }
   },
+  "contentPage": {
+    "allProducts": "Показати всі",
+    "otherLanguage": "Цієї сторінки ще немає українською."
+  },
   "listing": {
     "title": "Усі товари",
     "searchTitle": "Пошук: {q}",

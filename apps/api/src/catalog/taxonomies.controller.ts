@@ -23,6 +23,7 @@ import {
 import { TRANSLATIONS_NOTE } from '../i18n/translations.contract.js';
 import { RequirePermission } from '../identity/auth.decorators.js';
 import { apiErrorSchema } from '../openapi/errors.contract.js';
+import { ImageUpload, type UploadedImage } from '../storage/image-upload.js';
 import {
   type CreateTaxonomyRequest,
   createTaxonomyRequestSchema,
@@ -39,7 +40,6 @@ import {
   type UpdateTaxonRequest,
   updateTaxonRequestSchema,
 } from './catalog.contract.js';
-import { ImageUpload, type UploadedImage } from './image-upload.js';
 import { TaxonPhotoService } from './taxon-photo.service.js';
 import {
   type TaxonNode,

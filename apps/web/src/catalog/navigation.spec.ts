@@ -83,6 +83,8 @@ describe('tabOf', () => {
     ['/uk/checkout', 'cart'],
     ['/uk/account', undefined],
     ['/uk/orders/abc', undefined],
+    ['/uk/delivery', undefined],
+    ['/uk/delivery/', undefined],
   ])('%s → %s', (path, tab) => {
     expect(tabOf(path)).toBe(tab);
   });
@@ -95,32 +97,39 @@ describe('isListing', () => {
     ['/uk/categories/flowers', true],
     ['/uk/p/romance', false],
     ['/uk/cart', false],
+    ['/uk/delivery', false],
   ])('%s → %s', (path, listing) => {
     expect(isListing(path)).toBe(listing);
   });
 });
 
-// A category lives at `/{locale}/{tree}/…`, next to the pages: a tree named
-// like a page could never be opened.
+// A category lives at `/{locale}/{tree}/…` and a content page at
+// `/{locale}/{slug}`, next to the pages: one named like a page could never be
+// opened.
 describe('names of the pages', () => {
   const routes = resolve(import.meta.dirname, '../routes/$locale');
   const pages = readdirSync(routes)
     .map((name) => name.replace(/\.tsx$/, ''))
-    .filter((name) => !['$', 'index', 'route'].includes(name))
+    .filter((name) => !['$', '$page', 'index', 'route'].includes(name))
     .sort();
 
   it('are all known to the navigation', () => {
     expect([...PAGE_TABS.keys()].sort()).toEqual(pages);
   });
 
-  it('are refused by the API as the slug of a tree', () => {
+  it('are refused by the API as the address of a tree or a content page', () => {
     const { components } = JSON.parse(
       readFileSync(
         resolve(import.meta.dirname, '../../../api/openapi.json'),
         'utf8',
       ),
     );
-    for (const request of ['CreateTaxonomyRequest', 'UpdateTaxonomyRequest']) {
+    for (const request of [
+      'CreateTaxonomyRequest',
+      'UpdateTaxonomyRequest',
+      'CreateContentPageRequest',
+      'UpdateContentPageRequest',
+    ]) {
       const slug = new RegExp(
         components.schemas[request].properties.slug.pattern,
       );

@@ -65,11 +65,12 @@ apps/api/src/
   settings/               network settings (currency, country, time zone, language), money-source registry
   i18n/                   content translations: ContentLocales, translation read/write helpers, locale query
   state-changes/          StateChanges: history of order, payment and shipment transitions (table state_changes)
-  storage/                ObjectStorage over S3 (RustFS locally): put, delete, public URLs
+  storage/                ObjectStorage over S3 (RustFS locally): put, delete, public URLs; processing of uploaded photos
   pos/                    counter sales: PosSales, POST /pos/sales, product search
   analytics/              materialized views of sales, returns, waste; AnalyticsRefresher; GET /analytics/dashboard
   fiscal/                 PRRO: FiscalProvider (stub, Checkbox), fiscal_documents, FiscalRegistrar (ordered per store)
-  storefront/             public storefront read API: composition of catalog + inventory + locations
+  content/                pages of blocks written by staff: drafts, revisions, schedule, a version per language (ADR-19)
+  storefront/             public storefront read API: composition of catalog + inventory + locations + content
   observability/          OpenTelemetry tracing, pino logging, Prometheus metrics (GET /metrics)
   openapi/                OpenAPI builder, /docs (dev only), generator
   health/                 GET /health (database, outbox)
@@ -80,7 +81,7 @@ apps/api/test/            e2e tests
 apps/api/load/            k6 load tests, their runner, cart storage benchmark
 apps/api/drizzle/         SQL migrations (generated)
 apps/api/openapi.json     API contract (generated)
-apps/web/src/             storefront, TanStack Start: routes/, sections/ (blocks any page can use), catalog/ (API calls, URL helpers), product/ (gallery and purchase of the product page), cart/, checkout/, account/ (parts of those pages), lib/api.server.ts (API client), seo/, env.server.ts, server-plugins/ (admin and POS: apps/admin)
+apps/web/src/             storefront, TanStack Start: routes/, sections/ (blocks any page can use), catalog/ (API calls, URL helpers), product/ (gallery and purchase of the product page), content/ (pages staff write: Markdown and blocks into sections), cart/, checkout/, account/ (parts of those pages), lib/api.server.ts (API client), seo/, env.server.ts, server-plugins/ (admin and POS: apps/admin)
 apps/admin/src/           admin + future POS (ADR-14), TanStack Start SPA mode; server/ functions hold the session cookie
 Dockerfile                production images: api (also worker, migrations), web, admin
 infra/production/         production server: compose, Caddy, backups, deploy.sh (docs/modules/platform/deployment.md, runbook.md)

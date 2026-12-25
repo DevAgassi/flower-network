@@ -86,6 +86,34 @@ describe('seoHead', () => {
   });
 });
 
+describe('a page that is not written in every language', () => {
+  const three = { ...site, locales: ['en', 'pl', 'uk'] };
+  const linksOf = (locale: string) =>
+    seoHead(
+      { ...three, locale },
+      { path: '/delivery', title: 'Delivery', locales: ['pl'] },
+    ).links.map((link) => [link.hrefLang ?? link.rel, link.href]);
+  const url = (locale: string) => `https://shop.example.com/${locale}/delivery`;
+  const alternates = [
+    ['pl', url('pl')],
+    ['uk', url('uk')],
+    ['x-default', url('uk')],
+  ];
+
+  it('is canonical in its own languages, elsewhere in the default one', () => {
+    expect(linksOf('pl')).toEqual([['canonical', url('pl')], ...alternates]);
+    expect(linksOf('en')).toEqual([['canonical', url('uk')], ...alternates]);
+  });
+
+  it('is in the sitemap only in its own languages', () => {
+    const xml = buildSitemap([{ path: '/delivery', locales: ['pl'] }], three);
+    expect(
+      [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, loc]) => loc),
+    ).toEqual([url('pl'), url('uk')]);
+    expect(xml).not.toContain('hreflang="en"');
+  });
+});
+
 describe('excerpt', () => {
   it('cuts long text at a word boundary', () => {
     const text = 'word '.repeat(50);

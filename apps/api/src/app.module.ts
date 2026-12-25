@@ -5,6 +5,7 @@ import { AnalyticsModule } from './analytics/analytics.module.js';
 import { CartModule } from './cart/cart.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { AppConfigModule } from './config/app-config.module.js';
+import { ContentModule } from './content/content.module.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { FiscalModule } from './fiscal/fiscal.module.js';
@@ -48,6 +49,7 @@ import { StorefrontModule } from './storefront/storefront.module.js';
     IdentityModule,
     LocationsModule,
     CatalogModule,
+    ContentModule,
     StorefrontModule,
     InventoryModule,
     ProcurementModule,
