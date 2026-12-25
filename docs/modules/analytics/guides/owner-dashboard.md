@@ -42,7 +42,7 @@ In **Top variants by sales** the row **Custom bouquets** is every custom bouquet
 
 ## How fresh the data is
 
-The note under the cards says: "Sales are live. Returns and waste as of …".
+The note at the top of the page says: "Sales are live. Returns and waste as of …".
 
 - Sales appear within seconds of the sale.
 - Returns, waste and the top lists are updated every 10 minutes, so they can be up to 10 minutes late. Press **Refresh** to load the page again.
