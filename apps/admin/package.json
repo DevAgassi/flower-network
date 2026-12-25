@@ -6,7 +6,7 @@
     "#/*": "./src/*"
   },
   "scripts": {
-    "dev": "vite dev --port 3002",
+    "dev": "node ../../scripts/wait-for-api.mjs && vite dev --port 3002",
     "build": "vite build",
     "preview": "vite preview",
     "start": "NODE_ENV=production TSS_SHELL=true node .output/server/index.mjs",
