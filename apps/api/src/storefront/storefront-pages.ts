@@ -11,6 +11,7 @@ export const STOREFRONT_PAGES = [
   'checkout',
   'orders',
   'p',
+  'preview',
   'products',
   's',
   'stores',

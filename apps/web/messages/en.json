@@ -77,7 +77,8 @@
   },
   "contentPage": {
     "allProducts": "Show all",
-    "otherLanguage": "This page is not available in English yet."
+    "otherLanguage": "This page is not available in English yet.",
+    "preview": "A preview of the draft: visitors do not see it yet."
   },
   "listing": {
     "title": "All products",

@@ -4,6 +4,7 @@ import type { INestApplication } from '@nestjs/common';
 import { OutboxRelay } from '@nestjs/outbox';
 import { Test } from '@nestjs/testing';
 import { and, eq, inArray, like } from 'drizzle-orm';
+import type { Redis } from 'ioredis';
 import sharp from 'sharp';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -11,6 +12,7 @@ import { AppModule } from '../src/app.module.js';
 import { taxonomies, taxons } from '../src/catalog/catalog.schema.js';
 import type {
   ContentPageDto,
+  ContentPreviewDto,
   StorefrontContentPageDto,
   StorefrontContentPageListDto,
 } from '../src/content/content.contract.js';
@@ -20,11 +22,16 @@ import {
   contentPages,
   contentRevisions,
 } from '../src/content/content.schema.js';
+import {
+  PREVIEW_TTL_SECONDS,
+  previewKey,
+} from '../src/content/page-previews.service.js';
 import { DATABASE, type Database } from '../src/database/database.module.js';
 import { ContentLocales } from '../src/i18n/content-locales.js';
 import { type StaffRole, users } from '../src/identity/identity.schema.js';
 import { SessionStore } from '../src/identity/session.store.js';
 import { UsersService } from '../src/identity/users.service.js';
+import { REDIS } from '../src/redis/redis.module.js';
 
 /** Every address made here starts with the run's tag: easy cleanup. */
 const TAG = `e2e${randomUUID().slice(0, 8)}`;
@@ -533,6 +540,66 @@ describe('Content pages (e2e)', () => {
         ({ slug }) => items.find((item) => item.slug === slug)?.status,
       ),
     ).toEqual(['published', 'draft', 'scheduled']);
+  });
+
+  it('shows a draft to whoever has its preview link, and to nobody else', async () => {
+    const page = await create('Secret');
+    const link = async () => {
+      const { body } = await admin()
+        .post(`/content/pages/${page.id}/preview`, { locale })
+        .expect(201);
+      return body as ContentPreviewDto;
+    };
+    const { url, expiresAt } = await link();
+    const token = url.split('/').at(-1)!;
+    expect(new URL(url).pathname).toBe(`/${locale}/preview/${token}`);
+    expect(new Date(expiresAt).getTime()).toBeGreaterThan(
+      Date.now() + 23 * HOUR,
+    );
+    const open = (secret: string, language?: string) =>
+      server()
+        .get('/storefront/preview')
+        .set('X-Preview-Token', secret)
+        .query(language ? { locale: language } : {});
+
+    const first = await open(token).expect(200);
+    expect(first.body).toMatchObject({ title: 'Secret', blocks: [] });
+    expect(first.headers['cache-control']).toBe('no-store');
+    await visit(page).expect(404);
+
+    // The link follows the draft and has its languages.
+    const saved = (await save(page, content('Changed'))).body as ContentPageDto;
+    await save(saved, content('Translated'), locale).expect(200);
+    expect((await open(token)).body).toMatchObject({ title: 'Changed' });
+    expect((await open(token, locale)).body).toMatchObject({
+      title: 'Translated',
+      locale,
+    });
+
+    // Only the digest of the token is kept, with an end.
+    const redis = app.get<Redis>(REDIS);
+    expect(await redis.exists(`content-preview:${token}`)).toBe(0);
+    const ttl = await redis.ttl(previewKey(token));
+    expect(ttl).toBeGreaterThan(23 * 3600);
+    expect(ttl).toBeLessThanOrEqual(PREVIEW_TTL_SECONDS);
+
+    await open('x'.repeat(43)).expect(404);
+    await open('short').expect(400);
+    await server().get('/storefront/preview').expect(400);
+    await as('florist')
+      .post(`/content/pages/${page.id}/preview`, { locale })
+      .expect(403);
+    const refused = await admin()
+      .post(`/content/pages/${page.id}/preview`, { locale: 'xx' })
+      .expect(400);
+    expect(refused.body).toMatchObject({ code: 'unsupported_locale' });
+    await admin()
+      .post(`/content/pages/${randomUUID()}/preview`, { locale })
+      .expect(404);
+
+    await admin().delete(`/content/pages/${page.id}`).expect(204);
+    await open(token).expect(404);
+    await redis.del(previewKey(token));
   });
 
   it('takes a page as long as the limit says', async () => {

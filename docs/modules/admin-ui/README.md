@@ -63,6 +63,7 @@ sequenceDiagram
 - [Write off goods](../inventory/guides/write-offs.md): florist, admin and owner.
 - [Assemble bouquets](../inventory/guides/assemblies.md): florist, admin and owner.
 - [Manage promotions and coupon codes](../pricing/guides/promotions.md): owner and admin.
+- [Write and publish pages of the site](../content/guides/pages.md): owner and admin.
 - [Find and follow an order](../orders/guides/orders-screen.md): owner, admin and florist.
 - [Find a customer](../customers/guides/customers-screen.md): owner and admin.
 

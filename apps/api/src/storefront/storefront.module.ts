@@ -4,6 +4,7 @@ import { ContentModule } from '../content/content.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { LocationsModule } from '../locations/locations.module.js';
 import { StorefrontContentController } from './storefront-content.controller.js';
+import { StorefrontPreviewsController } from './storefront-previews.controller.js';
 import { StorefrontController } from './storefront.controller.js';
 
 /**
@@ -14,6 +15,10 @@ import { StorefrontController } from './storefront.controller.js';
  */
 @Module({
   imports: [CatalogModule, ContentModule, InventoryModule, LocationsModule],
-  controllers: [StorefrontController, StorefrontContentController],
+  controllers: [
+    StorefrontController,
+    StorefrontContentController,
+    StorefrontPreviewsController,
+  ],
 })
 export class StorefrontModule {}

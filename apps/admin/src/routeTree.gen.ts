@@ -24,6 +24,7 @@ import { Route as AppAuthedGoodsReceiptsRouteImport } from './routes/_app/_authe
 import { Route as AppAuthedLocationsRouteImport } from './routes/_app/_authed/locations'
 import { Route as AppAuthedOptionTypesRouteImport } from './routes/_app/_authed/option-types'
 import { Route as AppAuthedOrdersRouteImport } from './routes/_app/_authed/orders'
+import { Route as AppAuthedPagesRouteImport } from './routes/_app/_authed/pages'
 import { Route as AppAuthedPosRouteImport } from './routes/_app/_authed/pos'
 import { Route as AppAuthedProductsRouteImport } from './routes/_app/_authed/products'
 import { Route as AppAuthedPromotionsRouteImport } from './routes/_app/_authed/promotions'
@@ -55,6 +56,9 @@ import { Route as AppAuthedLocationsIdRouteImport } from './routes/_app/_authed/
 import { Route as AppAuthedLocationsNewRouteImport } from './routes/_app/_authed/locations/new'
 import { Route as AppAuthedOrdersIndexRouteImport } from './routes/_app/_authed/orders/index'
 import { Route as AppAuthedOrdersNumberRouteImport } from './routes/_app/_authed/orders/$number'
+import { Route as AppAuthedPagesIndexRouteImport } from './routes/_app/_authed/pages/index'
+import { Route as AppAuthedPagesIdRouteImport } from './routes/_app/_authed/pages/$id'
+import { Route as AppAuthedPagesNewRouteImport } from './routes/_app/_authed/pages/new'
 import { Route as AppAuthedPosIndexRouteImport } from './routes/_app/_authed/pos/index'
 import { Route as AppAuthedPosShiftsRouteImport } from './routes/_app/_authed/pos/shifts'
 import { Route as AppAuthedProductsIndexRouteImport } from './routes/_app/_authed/products/index'
@@ -162,6 +166,11 @@ const AppAuthedOptionTypesRoute = AppAuthedOptionTypesRouteImport.update({
 const AppAuthedOrdersRoute = AppAuthedOrdersRouteImport.update({
   id: '/orders',
   path: '/orders',
+  getParentRoute: () => AppAuthedRoute,
+} as any)
+const AppAuthedPagesRoute = AppAuthedPagesRouteImport.update({
+  id: '/pages',
+  path: '/pages',
   getParentRoute: () => AppAuthedRoute,
 } as any)
 const AppAuthedPosRoute = AppAuthedPosRouteImport.update({
@@ -322,6 +331,21 @@ const AppAuthedOrdersNumberRoute = AppAuthedOrdersNumberRouteImport.update({
   id: '/$number',
   path: '/$number',
   getParentRoute: () => AppAuthedOrdersRoute,
+} as any)
+const AppAuthedPagesIndexRoute = AppAuthedPagesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppAuthedPagesRoute,
+} as any)
+const AppAuthedPagesIdRoute = AppAuthedPagesIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AppAuthedPagesRoute,
+} as any)
+const AppAuthedPagesNewRoute = AppAuthedPagesNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppAuthedPagesRoute,
 } as any)
 const AppAuthedPosIndexRoute = AppAuthedPosIndexRouteImport.update({
   id: '/',
@@ -519,6 +543,7 @@ export interface FileRoutesByFullPath {
   '/locations': typeof AppAuthedLocationsRouteWithChildren
   '/option-types': typeof AppAuthedOptionTypesRoute
   '/orders': typeof AppAuthedOrdersRouteWithChildren
+  '/pages': typeof AppAuthedPagesRouteWithChildren
   '/pos': typeof AppAuthedPosRouteWithChildren
   '/products': typeof AppAuthedProductsRouteWithChildren
   '/promotions': typeof AppAuthedPromotionsRouteWithChildren
@@ -543,6 +568,8 @@ export interface FileRoutesByFullPath {
   '/locations/$id': typeof AppAuthedLocationsIdRoute
   '/locations/new': typeof AppAuthedLocationsNewRoute
   '/orders/$number': typeof AppAuthedOrdersNumberRoute
+  '/pages/$id': typeof AppAuthedPagesIdRoute
+  '/pages/new': typeof AppAuthedPagesNewRoute
   '/pos/shifts': typeof AppAuthedPosShiftsRouteWithChildren
   '/products/$id': typeof AppAuthedProductsIdRoute
   '/products/new': typeof AppAuthedProductsNewRoute
@@ -570,6 +597,7 @@ export interface FileRoutesByFullPath {
   '/goods-receipts/': typeof AppAuthedGoodsReceiptsIndexRoute
   '/locations/': typeof AppAuthedLocationsIndexRoute
   '/orders/': typeof AppAuthedOrdersIndexRoute
+  '/pages/': typeof AppAuthedPagesIndexRoute
   '/pos/': typeof AppAuthedPosIndexRoute
   '/products/': typeof AppAuthedProductsIndexRoute
   '/promotions/': typeof AppAuthedPromotionsIndexRoute
@@ -605,6 +633,8 @@ export interface FileRoutesByTo {
   '/locations/$id': typeof AppAuthedLocationsIdRoute
   '/locations/new': typeof AppAuthedLocationsNewRoute
   '/orders/$number': typeof AppAuthedOrdersNumberRoute
+  '/pages/$id': typeof AppAuthedPagesIdRoute
+  '/pages/new': typeof AppAuthedPagesNewRoute
   '/products/$id': typeof AppAuthedProductsIdRoute
   '/products/new': typeof AppAuthedProductsNewRoute
   '/promotions/$id': typeof AppAuthedPromotionsIdRoute
@@ -631,6 +661,7 @@ export interface FileRoutesByTo {
   '/goods-receipts': typeof AppAuthedGoodsReceiptsIndexRoute
   '/locations': typeof AppAuthedLocationsIndexRoute
   '/orders': typeof AppAuthedOrdersIndexRoute
+  '/pages': typeof AppAuthedPagesIndexRoute
   '/pos': typeof AppAuthedPosIndexRoute
   '/products': typeof AppAuthedProductsIndexRoute
   '/promotions': typeof AppAuthedPromotionsIndexRoute
@@ -663,6 +694,7 @@ export interface FileRoutesById {
   '/_app/_authed/locations': typeof AppAuthedLocationsRouteWithChildren
   '/_app/_authed/option-types': typeof AppAuthedOptionTypesRoute
   '/_app/_authed/orders': typeof AppAuthedOrdersRouteWithChildren
+  '/_app/_authed/pages': typeof AppAuthedPagesRouteWithChildren
   '/_app/_authed/pos': typeof AppAuthedPosRouteWithChildren
   '/_app/_authed/products': typeof AppAuthedProductsRouteWithChildren
   '/_app/_authed/promotions': typeof AppAuthedPromotionsRouteWithChildren
@@ -688,6 +720,8 @@ export interface FileRoutesById {
   '/_app/_authed/locations/$id': typeof AppAuthedLocationsIdRoute
   '/_app/_authed/locations/new': typeof AppAuthedLocationsNewRoute
   '/_app/_authed/orders/$number': typeof AppAuthedOrdersNumberRoute
+  '/_app/_authed/pages/$id': typeof AppAuthedPagesIdRoute
+  '/_app/_authed/pages/new': typeof AppAuthedPagesNewRoute
   '/_app/_authed/pos/shifts': typeof AppAuthedPosShiftsRouteWithChildren
   '/_app/_authed/products/$id': typeof AppAuthedProductsIdRoute
   '/_app/_authed/products/new': typeof AppAuthedProductsNewRoute
@@ -715,6 +749,7 @@ export interface FileRoutesById {
   '/_app/_authed/goods-receipts/': typeof AppAuthedGoodsReceiptsIndexRoute
   '/_app/_authed/locations/': typeof AppAuthedLocationsIndexRoute
   '/_app/_authed/orders/': typeof AppAuthedOrdersIndexRoute
+  '/_app/_authed/pages/': typeof AppAuthedPagesIndexRoute
   '/_app/_authed/pos/': typeof AppAuthedPosIndexRoute
   '/_app/_authed/products/': typeof AppAuthedProductsIndexRoute
   '/_app/_authed/promotions/': typeof AppAuthedPromotionsIndexRoute
@@ -747,6 +782,7 @@ export interface FileRouteTypes {
     | '/locations'
     | '/option-types'
     | '/orders'
+    | '/pages'
     | '/pos'
     | '/products'
     | '/promotions'
@@ -771,6 +807,8 @@ export interface FileRouteTypes {
     | '/locations/$id'
     | '/locations/new'
     | '/orders/$number'
+    | '/pages/$id'
+    | '/pages/new'
     | '/pos/shifts'
     | '/products/$id'
     | '/products/new'
@@ -798,6 +836,7 @@ export interface FileRouteTypes {
     | '/goods-receipts/'
     | '/locations/'
     | '/orders/'
+    | '/pages/'
     | '/pos/'
     | '/products/'
     | '/promotions/'
@@ -833,6 +872,8 @@ export interface FileRouteTypes {
     | '/locations/$id'
     | '/locations/new'
     | '/orders/$number'
+    | '/pages/$id'
+    | '/pages/new'
     | '/products/$id'
     | '/products/new'
     | '/promotions/$id'
@@ -859,6 +900,7 @@ export interface FileRouteTypes {
     | '/goods-receipts'
     | '/locations'
     | '/orders'
+    | '/pages'
     | '/pos'
     | '/products'
     | '/promotions'
@@ -890,6 +932,7 @@ export interface FileRouteTypes {
     | '/_app/_authed/locations'
     | '/_app/_authed/option-types'
     | '/_app/_authed/orders'
+    | '/_app/_authed/pages'
     | '/_app/_authed/pos'
     | '/_app/_authed/products'
     | '/_app/_authed/promotions'
@@ -915,6 +958,8 @@ export interface FileRouteTypes {
     | '/_app/_authed/locations/$id'
     | '/_app/_authed/locations/new'
     | '/_app/_authed/orders/$number'
+    | '/_app/_authed/pages/$id'
+    | '/_app/_authed/pages/new'
     | '/_app/_authed/pos/shifts'
     | '/_app/_authed/products/$id'
     | '/_app/_authed/products/new'
@@ -942,6 +987,7 @@ export interface FileRouteTypes {
     | '/_app/_authed/goods-receipts/'
     | '/_app/_authed/locations/'
     | '/_app/_authed/orders/'
+    | '/_app/_authed/pages/'
     | '/_app/_authed/pos/'
     | '/_app/_authed/products/'
     | '/_app/_authed/promotions/'
@@ -1069,6 +1115,13 @@ declare module '@tanstack/react-router' {
       path: '/orders'
       fullPath: '/orders'
       preLoaderRoute: typeof AppAuthedOrdersRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
+    '/_app/_authed/pages': {
+      id: '/_app/_authed/pages'
+      path: '/pages'
+      fullPath: '/pages'
+      preLoaderRoute: typeof AppAuthedPagesRouteImport
       parentRoute: typeof AppAuthedRoute
     }
     '/_app/_authed/pos': {
@@ -1287,6 +1340,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/orders/$number'
       preLoaderRoute: typeof AppAuthedOrdersNumberRouteImport
       parentRoute: typeof AppAuthedOrdersRoute
+    }
+    '/_app/_authed/pages/': {
+      id: '/_app/_authed/pages/'
+      path: '/'
+      fullPath: '/pages/'
+      preLoaderRoute: typeof AppAuthedPagesIndexRouteImport
+      parentRoute: typeof AppAuthedPagesRoute
+    }
+    '/_app/_authed/pages/$id': {
+      id: '/_app/_authed/pages/$id'
+      path: '/$id'
+      fullPath: '/pages/$id'
+      preLoaderRoute: typeof AppAuthedPagesIdRouteImport
+      parentRoute: typeof AppAuthedPagesRoute
+    }
+    '/_app/_authed/pages/new': {
+      id: '/_app/_authed/pages/new'
+      path: '/new'
+      fullPath: '/pages/new'
+      preLoaderRoute: typeof AppAuthedPagesNewRouteImport
+      parentRoute: typeof AppAuthedPagesRoute
     }
     '/_app/_authed/pos/': {
       id: '/_app/_authed/pos/'
@@ -1641,6 +1715,22 @@ const AppAuthedOrdersRouteWithChildren = AppAuthedOrdersRoute._addFileChildren(
   AppAuthedOrdersRouteChildren,
 )
 
+interface AppAuthedPagesRouteChildren {
+  AppAuthedPagesIdRoute: typeof AppAuthedPagesIdRoute
+  AppAuthedPagesNewRoute: typeof AppAuthedPagesNewRoute
+  AppAuthedPagesIndexRoute: typeof AppAuthedPagesIndexRoute
+}
+
+const AppAuthedPagesRouteChildren: AppAuthedPagesRouteChildren = {
+  AppAuthedPagesIdRoute: AppAuthedPagesIdRoute,
+  AppAuthedPagesNewRoute: AppAuthedPagesNewRoute,
+  AppAuthedPagesIndexRoute: AppAuthedPagesIndexRoute,
+}
+
+const AppAuthedPagesRouteWithChildren = AppAuthedPagesRoute._addFileChildren(
+  AppAuthedPagesRouteChildren,
+)
+
 interface AppAuthedPosShiftsRouteChildren {
   AppAuthedPosShiftsIdRoute: typeof AppAuthedPosShiftsIdRoute
   AppAuthedPosShiftsIndexRoute: typeof AppAuthedPosShiftsIndexRoute
@@ -1843,6 +1933,7 @@ interface AppAuthedRouteChildren {
   AppAuthedLocationsRoute: typeof AppAuthedLocationsRouteWithChildren
   AppAuthedOptionTypesRoute: typeof AppAuthedOptionTypesRoute
   AppAuthedOrdersRoute: typeof AppAuthedOrdersRouteWithChildren
+  AppAuthedPagesRoute: typeof AppAuthedPagesRouteWithChildren
   AppAuthedPosRoute: typeof AppAuthedPosRouteWithChildren
   AppAuthedProductsRoute: typeof AppAuthedProductsRouteWithChildren
   AppAuthedPromotionsRoute: typeof AppAuthedPromotionsRouteWithChildren
@@ -1870,6 +1961,7 @@ const AppAuthedRouteChildren: AppAuthedRouteChildren = {
   AppAuthedLocationsRoute: AppAuthedLocationsRouteWithChildren,
   AppAuthedOptionTypesRoute: AppAuthedOptionTypesRoute,
   AppAuthedOrdersRoute: AppAuthedOrdersRouteWithChildren,
+  AppAuthedPagesRoute: AppAuthedPagesRouteWithChildren,
   AppAuthedPosRoute: AppAuthedPosRouteWithChildren,
   AppAuthedProductsRoute: AppAuthedProductsRouteWithChildren,
   AppAuthedPromotionsRoute: AppAuthedPromotionsRouteWithChildren,

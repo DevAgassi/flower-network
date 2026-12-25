@@ -732,6 +732,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/content/pages/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a link that shows the draft on the storefront
+         * @description Works for 24 hours without signing in, for this page only. It always shows the last saved draft.
+         */
+        post: operations["ContentPages_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/content/pages/{id}/publish": {
         parameters: {
             query?: never;
@@ -1004,6 +1024,26 @@ export interface paths {
          * @description Public. A draft, a page before its time and an unpublished one are 404.
          */
         get: operations["StorefrontContent_page"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storefront/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The draft of a page by the token of its preview link
+         * @description Public for whoever has the link. 404 when the link has expired or the page is deleted.
+         */
+        get: operations["StorefrontPreviews_preview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3499,7 +3539,7 @@ export interface components {
         CreateTaxonomyRequest: {
             name: string;
             /**
-             * @description First part of the category address on the storefront. Not a name of its pages: a, account, cart, checkout, orders, p, products, s, stores
+             * @description First part of the category address on the storefront. Not a name of its pages: a, account, cart, checkout, orders, p, preview, products, s, stores
              * @example categories
              */
             slug: string;
@@ -3509,7 +3549,7 @@ export interface components {
         UpdateTaxonomyRequest: {
             name?: string;
             /**
-             * @description First part of the category address on the storefront. Not a name of its pages: a, account, cart, checkout, orders, p, products, s, stores
+             * @description First part of the category address on the storefront. Not a name of its pages: a, account, cart, checkout, orders, p, preview, products, s, stores
              * @example categories
              */
             slug?: string;
@@ -3724,7 +3764,7 @@ export interface components {
         };
         CreateContentPageRequest: {
             /**
-             * @description Address of the page after the language. Not a name of a storefront page: a, account, cart, checkout, orders, p, products, s, stores, blog, news
+             * @description Address of the page after the language. Not a name of a storefront page: a, account, cart, checkout, orders, p, preview, products, s, stores, blog, news
              * @example delivery
              */
             slug: string;
@@ -3909,7 +3949,7 @@ export interface components {
         };
         UpdateContentPageRequest: {
             /**
-             * @description Address of the page after the language. Not a name of a storefront page: a, account, cart, checkout, orders, p, products, s, stores, blog, news
+             * @description Address of the page after the language. Not a name of a storefront page: a, account, cart, checkout, orders, p, preview, products, s, stores, blog, news
              * @example delivery
              */
             slug: string;
@@ -3925,6 +3965,22 @@ export interface components {
                 seoDescription: string | null;
                 blocks: components["schemas"]["ContentBlock"][];
             } & WithRequired<components["schemas"]["PageContent"], "title" | "seoTitle" | "seoDescription" | "blocks">;
+        };
+        CreateContentPreviewRequest: {
+            /**
+             * @description Language the link opens in
+             * @example uk
+             */
+            locale: string;
+        };
+        ContentPreview: {
+            /**
+             * Format: uri
+             * @description Page of the storefront that shows the draft; whoever has it can read the draft
+             */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         PublishContentPageRequest: {
             /** @description Version of the draft the change was made from; `409 draft_changed` when it is not the current one */
@@ -10328,6 +10384,74 @@ export interface operations {
             };
         };
     };
+    ContentPages_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateContentPreviewRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentPreview"];
+                };
+            };
+            /** @description Also `unsupported_locale` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `storefront_url_missing`: the API does not know the address of the storefront */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     ContentPages_publish: {
         parameters: {
             query?: never;
@@ -11018,6 +11142,58 @@ export interface operations {
             path: {
                 slug: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorefrontContentPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: read); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    StorefrontPreviews_preview: {
+        parameters: {
+            query?: {
+                /** @description Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content */
+                locale?: string;
+            };
+            header: {
+                /** @description The last part of the preview link */
+                "X-Preview-Token": string;
+            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;

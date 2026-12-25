@@ -156,6 +156,33 @@ export const publishRequestSchema = z
   .meta({ id: 'PublishContentPageRequest' });
 export type PublishRequest = z.infer<typeof publishRequestSchema>;
 
+export const createPreviewRequestSchema = z
+  .object({
+    locale: pageLocaleSchema.meta({
+      description: 'Language the link opens in',
+      example: 'uk',
+    }),
+  })
+  .meta({ id: 'CreateContentPreviewRequest' });
+export type CreatePreviewRequest = z.infer<typeof createPreviewRequestSchema>;
+
+export const contentPreviewSchema = z
+  .object({
+    url: z.url().meta({
+      description:
+        'Page of the storefront that shows the draft; whoever has it can read the draft',
+    }),
+    expiresAt: z.iso.datetime(),
+  })
+  .meta({ id: 'ContentPreview' });
+export type ContentPreviewDto = z.infer<typeof contentPreviewSchema>;
+
+/** The token travels in a header: addresses are logged. */
+export const PREVIEW_TOKEN_HEADER = 'x-preview-token';
+
+/** 256 random bits in base64url. */
+export const previewTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
 // ---- Public, for the storefront ----
 
 const ownLocales = z.array(z.string()).meta({

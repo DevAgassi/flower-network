@@ -41,8 +41,12 @@ import {
   contentPagePageSchema,
   contentPageSchema,
   type ContentPageSummaryDto,
+  type ContentPreviewDto,
+  contentPreviewSchema,
   type CreateContentPageRequest,
   createContentPageRequestSchema,
+  type CreatePreviewRequest,
+  createPreviewRequestSchema,
   type DraftVersionQuery,
   draftVersionQuerySchema,
   type ListContentPagesQuery,
@@ -57,6 +61,7 @@ import {
   type UpdateContentPageRequest,
   updateContentPageRequestSchema,
 } from './content.contract.js';
+import { PagePreviewsService } from './page-previews.service.js';
 
 const error = (status: HttpStatus, description?: string) =>
   ({ status, description, standardSchema: apiErrorSchema }) as const;
@@ -102,6 +107,7 @@ export class ContentPagesController {
   constructor(
     private readonly pages: ContentPagesService,
     private readonly media: ContentMediaService,
+    private readonly previews: PagePreviewsService,
   ) {}
 
   @Get()
@@ -264,6 +270,33 @@ export class ContentPagesController {
     return toDto(
       await this.pages.removeTranslation(user, id, locale, query.version),
     );
+  }
+
+  @Post(':id/preview')
+  @RequirePermission('content:manage')
+  @ApiOperation({
+    summary: 'Make a link that shows the draft on the storefront',
+    description:
+      'Works for 24 hours without signing in, for this page only. It always shows the last saved draft.',
+  })
+  @ApiResponse({
+    status: HttpStatus.CREATED,
+    standardSchema: contentPreviewSchema,
+  })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST, 'Also `unsupported_locale`'))
+  @ApiResponse(error(HttpStatus.NOT_FOUND))
+  @ApiResponse(
+    error(
+      HttpStatus.CONFLICT,
+      '`storefront_url_missing`: the API does not know the address of the storefront',
+    ),
+  )
+  async preview(
+    @Param('id', { schema: pageIdSchema }) id: string,
+    @Body({ schema: createPreviewRequestSchema }) body: CreatePreviewRequest,
+  ): Promise<ContentPreviewDto> {
+    const { url, expiresAt } = await this.previews.create(id, body.locale);
+    return { url, expiresAt: expiresAt.toISOString() };
   }
 
   @Post(':id/publish')

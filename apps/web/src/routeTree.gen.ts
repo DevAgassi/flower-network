@@ -26,6 +26,7 @@ import { Route as LocaleAccountIndexRouteImport } from './routes/$locale/account
 import { Route as LocaleAccountSignInRouteImport } from './routes/$locale/account/sign-in'
 import { Route as LocaleOrdersTokenRouteImport } from './routes/$locale/orders/$token'
 import { Route as LocalePSlugRouteImport } from './routes/$locale/p/$slug'
+import { Route as LocalePreviewTokenRouteImport } from './routes/$locale/preview.$token'
 import { Route as LocaleAccountContactConfirmRouteImport } from './routes/$locale/account/contact.confirm'
 import { Route as LocaleAccountSignInConfirmRouteImport } from './routes/$locale/account/sign-in_.confirm'
 
@@ -114,6 +115,11 @@ const LocalePSlugRoute = LocalePSlugRouteImport.update({
   path: '/p/$slug',
   getParentRoute: () => LocaleRouteRoute,
 } as any)
+const LocalePreviewTokenRoute = LocalePreviewTokenRouteImport.update({
+  id: '/preview/$token',
+  path: '/preview/$token',
+  getParentRoute: () => LocaleRouteRoute,
+} as any)
 const LocaleAccountContactConfirmRoute =
   LocaleAccountContactConfirmRouteImport.update({
     id: '/account/contact/confirm',
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/$locale/account/sign-in': typeof LocaleAccountSignInRoute
   '/$locale/orders/$token': typeof LocaleOrdersTokenRoute
   '/$locale/p/$slug': typeof LocalePSlugRoute
+  '/$locale/preview/$token': typeof LocalePreviewTokenRoute
   '/$locale/account/': typeof LocaleAccountIndexRoute
   '/$locale/account/contact/confirm': typeof LocaleAccountContactConfirmRoute
   '/$locale/account/sign-in/confirm': typeof LocaleAccountSignInConfirmRoute
@@ -164,6 +171,7 @@ export interface FileRoutesByTo {
   '/$locale/account/sign-in': typeof LocaleAccountSignInRoute
   '/$locale/orders/$token': typeof LocaleOrdersTokenRoute
   '/$locale/p/$slug': typeof LocalePSlugRoute
+  '/$locale/preview/$token': typeof LocalePreviewTokenRoute
   '/$locale/account': typeof LocaleAccountIndexRoute
   '/$locale/account/contact/confirm': typeof LocaleAccountContactConfirmRoute
   '/$locale/account/sign-in/confirm': typeof LocaleAccountSignInConfirmRoute
@@ -186,6 +194,7 @@ export interface FileRoutesById {
   '/$locale/account/sign-in': typeof LocaleAccountSignInRoute
   '/$locale/orders/$token': typeof LocaleOrdersTokenRoute
   '/$locale/p/$slug': typeof LocalePSlugRoute
+  '/$locale/preview/$token': typeof LocalePreviewTokenRoute
   '/$locale/account/': typeof LocaleAccountIndexRoute
   '/$locale/account/contact/confirm': typeof LocaleAccountContactConfirmRoute
   '/$locale/account/sign-in_/confirm': typeof LocaleAccountSignInConfirmRoute
@@ -209,6 +218,7 @@ export interface FileRouteTypes {
     | '/$locale/account/sign-in'
     | '/$locale/orders/$token'
     | '/$locale/p/$slug'
+    | '/$locale/preview/$token'
     | '/$locale/account/'
     | '/$locale/account/contact/confirm'
     | '/$locale/account/sign-in/confirm'
@@ -229,6 +239,7 @@ export interface FileRouteTypes {
     | '/$locale/account/sign-in'
     | '/$locale/orders/$token'
     | '/$locale/p/$slug'
+    | '/$locale/preview/$token'
     | '/$locale/account'
     | '/$locale/account/contact/confirm'
     | '/$locale/account/sign-in/confirm'
@@ -250,6 +261,7 @@ export interface FileRouteTypes {
     | '/$locale/account/sign-in'
     | '/$locale/orders/$token'
     | '/$locale/p/$slug'
+    | '/$locale/preview/$token'
     | '/$locale/account/'
     | '/$locale/account/contact/confirm'
     | '/$locale/account/sign-in_/confirm'
@@ -383,6 +395,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LocalePSlugRouteImport
       parentRoute: typeof LocaleRouteRoute
     }
+    '/$locale/preview/$token': {
+      id: '/$locale/preview/$token'
+      path: '/preview/$token'
+      fullPath: '/$locale/preview/$token'
+      preLoaderRoute: typeof LocalePreviewTokenRouteImport
+      parentRoute: typeof LocaleRouteRoute
+    }
     '/$locale/account/contact/confirm': {
       id: '/$locale/account/contact/confirm'
       path: '/account/contact/confirm'
@@ -413,6 +432,7 @@ interface LocaleRouteRouteChildren {
   LocaleAccountSignInRoute: typeof LocaleAccountSignInRoute
   LocaleOrdersTokenRoute: typeof LocaleOrdersTokenRoute
   LocalePSlugRoute: typeof LocalePSlugRoute
+  LocalePreviewTokenRoute: typeof LocalePreviewTokenRoute
   LocaleAccountIndexRoute: typeof LocaleAccountIndexRoute
   LocaleAccountContactConfirmRoute: typeof LocaleAccountContactConfirmRoute
   LocaleAccountSignInConfirmRoute: typeof LocaleAccountSignInConfirmRoute
@@ -431,6 +451,7 @@ const LocaleRouteRouteChildren: LocaleRouteRouteChildren = {
   LocaleAccountSignInRoute: LocaleAccountSignInRoute,
   LocaleOrdersTokenRoute: LocaleOrdersTokenRoute,
   LocalePSlugRoute: LocalePSlugRoute,
+  LocalePreviewTokenRoute: LocalePreviewTokenRoute,
   LocaleAccountIndexRoute: LocaleAccountIndexRoute,
   LocaleAccountContactConfirmRoute: LocaleAccountContactConfirmRoute,
   LocaleAccountSignInConfirmRoute: LocaleAccountSignInConfirmRoute,

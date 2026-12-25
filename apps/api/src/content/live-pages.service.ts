@@ -5,6 +5,7 @@ import { ContentLocales } from '../i18n/content-locales.js';
 import {
   blocksForVisitor,
   mediaIdsOf,
+  type PageVersions,
   type StorefrontBlock,
 } from './content-blocks.js';
 import { ContentMediaService } from './content-media.service.js';
@@ -56,7 +57,19 @@ export class LivePagesService {
       .orderBy(desc(contentRevisions.number))
       .limit(1);
     if (!row) throw new NotFoundException('Page not found');
-    const { base, translations } = row.content;
+    return this.view(
+      { slug, content: row.content, updatedAt: row.publishAt },
+      tag,
+    );
+  }
+
+  /** One edition of a page in the language of `tag`, or its default version. */
+  async view(
+    edition: { slug: string; content: PageVersions; updatedAt: Date },
+    tag?: string,
+  ): Promise<LivePage> {
+    const { slug, updatedAt } = edition;
+    const { base, translations } = edition.content;
     const wanted = this.contentLocales.resolve(tag);
     const locale = wanted !== null && translations[wanted] ? wanted : null;
     const { title, seoTitle, seoDescription, blocks } =
@@ -70,7 +83,7 @@ export class LivePagesService {
       blocks: blocksForVisitor(blocks, photos),
       locale,
       locales: this.deployed(Object.keys(translations)),
-      updatedAt: row.publishAt,
+      updatedAt,
     };
   }
 

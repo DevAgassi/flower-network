@@ -104,6 +104,14 @@ describe('visibleNavItems', () => {
     ).toEqual(['/', '/promotions', '/docs']);
   });
 
+  it('shows Pages with content:manage', () => {
+    expect(visibleNavItems(['content:manage']).map((item) => item.to)).toEqual([
+      '/',
+      '/pages',
+      '/docs',
+    ]);
+  });
+
   it('shows Locations with locations:manage', () => {
     expect(
       visibleNavItems(['locations:manage']).map((item) => item.to),

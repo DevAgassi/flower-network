@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Contact,
+  FileText,
   Flower2,
   FolderTree,
   House,
@@ -41,6 +42,7 @@ export interface NavItem {
     | '/taxonomies'
     | '/option-types'
     | '/promotions'
+    | '/pages'
     | '/locations'
     | '/stock'
     | '/stock-transfers'
@@ -67,6 +69,7 @@ export interface NavItem {
     | 'categories'
     | 'options'
     | 'promotions'
+    | 'pages'
     | 'locations'
     | 'stock'
     | 'stockTransfers'
@@ -92,6 +95,7 @@ export interface NavItem {
     | 'descriptions.categories'
     | 'descriptions.options'
     | 'descriptions.promotions'
+    | 'descriptions.pages'
     | 'descriptions.locations'
     | 'descriptions.stock'
     | 'descriptions.stockTransfers'
@@ -189,6 +193,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: TicketPercent,
     permission: 'promotions:manage',
     guide: 'modules/pricing/guides/promotions',
+  },
+  {
+    to: '/pages',
+    labelKey: 'pages',
+    descriptionKey: 'descriptions.pages',
+    icon: FileText,
+    permission: 'content:manage',
+    guide: 'modules/content/guides/pages',
   },
   {
     to: '/locations',

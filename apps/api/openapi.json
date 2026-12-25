@@ -4672,6 +4672,106 @@
         "x-required-permission": "content:manage"
       }
     },
+    "/content/pages/{id}/preview": {
+      "post": {
+        "description": "Works for 24 hours without signing in, for this page only. It always shows the last saved draft.",
+        "operationId": "ContentPages_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateContentPreviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Also `unsupported_locale`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `content:manage` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`storefront_url_missing`: the API does not know the address of the storefront",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Make a link that shows the draft on the storefront",
+        "tags": [
+          "content"
+        ],
+        "x-required-permission": "content:manage"
+      }
+    },
     "/content/pages/{id}/publish": {
       "post": {
         "description": "Visitors get a copy of the draft; later changes of the draft do not reach them. A revision that still waits for its time is replaced by this one. Repeating the call for a draft that is already live changes nothing.",
@@ -6008,6 +6108,94 @@
           }
         },
         "summary": "One published page by its address",
+        "tags": [
+          "storefront"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
+      }
+    },
+    "/storefront/preview": {
+      "get": {
+        "description": "Public for whoever has the link. 404 when the link has expired or the page is deleted.",
+        "operationId": "StorefrontPreviews_preview",
+        "parameters": [
+          {
+            "name": "locale",
+            "required": false,
+            "in": "query",
+            "description": "Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content",
+            "schema": {
+              "description": "Language of the content; missing or unsupported returns the default content",
+              "type": "string",
+              "maxLength": 35
+            }
+          },
+          {
+            "name": "X-Preview-Token",
+            "in": "header",
+            "description": "The last part of the preview link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontContentPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The draft of a page by the token of its preview link",
         "tags": [
           "storefront"
         ],
@@ -19765,9 +19953,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^(?!(?:a|account|cart|checkout|orders|p|products|s|stores)$)[a-z0-9]+(-[a-z0-9]+)*$",
+            "pattern": "^(?!(?:a|account|cart|checkout|orders|p|preview|products|s|stores)$)[a-z0-9]+(-[a-z0-9]+)*$",
             "example": "categories",
-            "description": "First part of the category address on the storefront. Not a name of its pages: a, account, cart, checkout, orders, p, products, s, stores"
+            "description": "First part of the category address on the storefront. Not a name of its pages: a, account, cart, checkout, orders, p, preview, products, s, stores"
           },
           "position": {
             "default": 0,
@@ -19793,9 +19981,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^(?!(?:a|account|cart|checkout|orders|p|products|s|stores)$)[a-z0-9]+(-[a-z0-9]+)*$",
+            "pattern": "^(?!(?:a|account|cart|checkout|orders|p|preview|products|s|stores)$)[a-z0-9]+(-[a-z0-9]+)*$",
             "example": "categories",
-            "description": "First part of the category address on the storefront. Not a name of its pages: a, account, cart, checkout, orders, p, products, s, stores"
+            "description": "First part of the category address on the storefront. Not a name of its pages: a, account, cart, checkout, orders, p, preview, products, s, stores"
           },
           "position": {
             "type": "integer",
@@ -20396,9 +20584,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^(?!(?:a|account|cart|checkout|orders|p|products|s|stores|blog|news)$)[a-z0-9]+(-[a-z0-9]+)*$",
+            "pattern": "^(?!(?:a|account|cart|checkout|orders|p|preview|products|s|stores|blog|news)$)[a-z0-9]+(-[a-z0-9]+)*$",
             "example": "delivery",
-            "description": "Address of the page after the language. Not a name of a storefront page: a, account, cart, checkout, orders, p, products, s, stores, blog, news"
+            "description": "Address of the page after the language. Not a name of a storefront page: a, account, cart, checkout, orders, p, preview, products, s, stores, blog, news"
           },
           "title": {
             "type": "string",
@@ -21043,9 +21231,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^(?!(?:a|account|cart|checkout|orders|p|products|s|stores|blog|news)$)[a-z0-9]+(-[a-z0-9]+)*$",
+            "pattern": "^(?!(?:a|account|cart|checkout|orders|p|preview|products|s|stores|blog|news)$)[a-z0-9]+(-[a-z0-9]+)*$",
             "example": "delivery",
-            "description": "Address of the page after the language. Not a name of a storefront page: a, account, cart, checkout, orders, p, products, s, stores, blog, news"
+            "description": "Address of the page after the language. Not a name of a storefront page: a, account, cart, checkout, orders, p, preview, products, s, stores, blog, news"
           }
         },
         "required": [
@@ -21105,6 +21293,41 @@
           "version",
           "content"
         ]
+      },
+      "CreateContentPreviewRequest": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 35,
+            "description": "Language the link opens in",
+            "example": "uk"
+          }
+        },
+        "required": [
+          "locale"
+        ]
+      },
+      "ContentPreview": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Page of the storefront that shows the draft; whoever has it can read the draft"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "url",
+          "expiresAt"
+        ],
+        "additionalProperties": false
       },
       "PublishContentPageRequest": {
         "type": "object",

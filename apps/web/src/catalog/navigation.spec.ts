@@ -109,7 +109,8 @@ describe('isListing', () => {
 describe('names of the pages', () => {
   const routes = resolve(import.meta.dirname, '../routes/$locale');
   const pages = readdirSync(routes)
-    .map((name) => name.replace(/\.tsx$/, ''))
+    // `preview.$token.tsx` is the page `preview`.
+    .map((name) => name.replace(/(?:\.\$\w+)?\.tsx$/, ''))
     .filter((name) => !['$', '$page', 'index', 'route'].includes(name))
     .sort();
 

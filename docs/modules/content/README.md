@@ -9,7 +9,7 @@ audience: [developer]
 
 Pages that staff write themselves, made of blocks: `/uk/flower-guide`. A page is prepared as a draft, published now or at a chosen time, and read by visitors without a release of the storefront.
 
-Roadmap: CNT-01 ([#267](https://github.com/DevAgassi/flower-network/issues/267)) in [ROADMAP.md](../../../ROADMAP.md); the editor is CNT-02 ([#268](https://github.com/DevAgassi/flower-network/issues/268)), until then pages are written through the API · Decision: [ADR-19](../../decisions/ADR-019-content-page-languages.md)
+Roadmap: CNT-01 ([#267](https://github.com/DevAgassi/flower-network/issues/267)), the editor CNT-02 ([#268](https://github.com/DevAgassi/flower-network/issues/268)) in [ROADMAP.md](../../../ROADMAP.md) · Guide for staff: [pages of the site](guides/pages.md) · Decision: [ADR-19](../../decisions/ADR-019-content-page-languages.md)
 
 Code: [`apps/api/src/content/`](../../../apps/api/src/content/), the public controller [`storefront-content.controller.ts`](../../../apps/api/src/storefront/storefront-content.controller.ts), the page in [`apps/web/src/content/`](../../../apps/web/src/content/) and [`$page.tsx`](../../../apps/web/src/routes/$locale/$page.tsx) · Tests: [`content-blocks.spec.ts`](../../../apps/api/src/content/content-blocks.spec.ts), [`content-pages.e2e-spec.ts`](../../../apps/api/test/content-pages.e2e-spec.ts), [`markdown.server.spec.ts`](../../../apps/web/src/content/markdown.server.spec.ts), [`page-sections.server.spec.ts`](../../../apps/web/src/content/page-sections.server.spec.ts)
 
@@ -39,7 +39,7 @@ stateDiagram-v2
 
 ## Address
 
-One segment after the language: lowercase letters, digits and hyphens. It is not a name of a storefront page (`cart`, `products`; the list is [`storefront-pages.ts`](../../../apps/api/src/storefront/storefront-pages.ts)), nor `blog` or `news`, which are kept for CNT-04 and CNT-06. A category always has at least two segments, so the two never meet.
+One segment after the language: lowercase letters, digits and hyphens. It is not a name of a storefront page (`cart`, `products`, `preview`; the list is [`storefront-pages.ts`](../../../apps/api/src/storefront/storefront-pages.ts)), nor `blog` or `news`, which are kept for CNT-04 and CNT-06. A category always has at least two segments, so the two never meet.
 
 The address can change until visitors could open the page, then it is permanent (`409 slug_locked`): links to it must keep working. A schedule cancelled in time does not lock it.
 
@@ -90,10 +90,25 @@ Staff routes need [`content:manage`](../identity/roles.md#permission-matrix) (ow
 | `DELETE /content/pages/{id}/schedule`        | cancel the waiting revision only                                                               |
 | `POST /content/pages/{id}/media`             | upload a photo (`file`, JPEG, PNG or WebP)                                                     |
 | `DELETE /content/pages/{id}/media/{mediaId}` | delete a photo that nothing shows                                                              |
+| `POST /content/pages/{id}/preview`           | a link that shows the draft in a language for 24 hours; `409 storefront_url_missing`           |
+| `GET /storefront/preview`                    | public: the draft of the link whose token is in `X-Preview-Token`                              |
 | `GET /storefront/pages/{slug}`               | public: a live page in a language, photos as addresses                                         |
 | `GET /storefront/pages`                      | public: all live pages for the sitemap                                                         |
 
 Deleted photos leave S3 through the outbox (`content.media.deleted`).
+
+## Preview
+
+A preview link is `/uk/preview/<token>` on the storefront. The token is random, 256 bits; Redis keeps only its hash, with the page and the language, for 24 hours ([`page-previews.service.ts`](../../../apps/api/src/content/page-previews.service.ts)). The link needs no account, so it can be sent to anyone, and shows the draft as it is when opened. The storefront passes the token to the API in a header: addresses of API requests are logged, headers are not. The page is `noindex` and its answer is never cached.
+
+## Editor
+
+Admin, `/pages` (`content:manage`): routes [`pages*`](../../../apps/admin/src/routes/_app/_authed/), components in [`components/content/`](../../../apps/admin/src/components/content/), pure state with tests in [`content/`](../../../apps/admin/src/content/), [`server/content.functions.ts`](../../../apps/admin/src/server/content.functions.ts).
+
+- **The text of the person is never lost silently.** The draft is loaded once and not refreshed in the background. A failed save, an ended session or someone else's save leaves the text on the screen; leaving the page with unsaved changes asks first.
+- **Saving sends only the changed languages**, one after another, each with the version the previous answer gave. Preview and publishing save first.
+- **After a call that does not name a version** (unpublish, cancel, a new address) the editor keeps its own draft version, so a draft saved meanwhile by someone else is refused at the next save, not overwritten ([`editor.ts`](../../../apps/admin/src/content/editor.ts)).
+- A new block type needs: its fields in `block-fields.tsx`, an empty one in `newBlock`, and messages `content.types` and `content.typeHints`.
 
 ## On the storefront
 
