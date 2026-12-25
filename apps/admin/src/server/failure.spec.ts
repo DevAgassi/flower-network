@@ -36,6 +36,7 @@ describe('contentFailure', () => {
     ['invalid_publish_at', 'invalidPublishAt'],
     ['reserved_slug', 'slugReserved'],
     ['unknown_tag', 'linkGone'],
+    ['unknown_article', 'linkGone'],
   ])('maps the 400 code %s to %s', (code, error) => {
     expect(contentFailure(status(400), { code })).toEqual({ ok: false, error });
   });

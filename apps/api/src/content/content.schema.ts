@@ -1,5 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
+  char,
   check,
   index,
   integer,
@@ -17,6 +19,7 @@ import { v7 as uuidv7 } from 'uuid';
 import { products, taxons } from '../catalog/catalog.schema.js';
 import { users } from '../identity/identity.schema.js';
 import type { PageVersions } from './content-blocks.js';
+import type { HolidayRule } from './holiday-dates.js';
 
 /** Where a page lives: `/uk/<slug>`, `/uk/blog/<slug>` (CNT-04) or `/uk/news/<slug>` (CNT-06). */
 export const contentKind = pgEnum('content_kind', ['page', 'article', 'news']);
@@ -270,3 +273,67 @@ export const contentMedia = pgTable(
   ],
 );
 export type ContentMedia = typeof contentMedia.$inferSelect;
+
+/**
+ * A day flowers are given (CNT-05). It holds a rule, never a date: the next
+ * date is computed when it is read.
+ */
+export const holidays = pgTable(
+  'holidays',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    /** ISO 3166-1; only those of the country of the network are read. */
+    country: char('country', { length: 2 }).notNull(),
+    /** Entry of the ready list it came from; null for one staff added. */
+    code: varchar('code', { length: 50 }),
+    name: varchar('name', { length: 100 }).notNull(),
+    description: varchar('description', { length: 300 }),
+    rule: jsonb('rule').$type<HolidayRule>().notNull(),
+    taxonId: uuid('taxon_id').references(() => taxons.id, {
+      onDelete: 'set null',
+    }),
+    /** A page of the kind `article`. */
+    articleId: uuid('article_id').references(() => contentPages.id, {
+      onDelete: 'set null',
+    }),
+    shown: boolean('shown').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    // Rows without a code never conflict: nulls are distinct.
+    uniqueIndex('holidays_country_code_unique').on(t.country, t.code),
+    index('holidays_taxon_idx').on(t.taxonId),
+    index('holidays_article_idx').on(t.articleId),
+    check('holidays_name_not_blank', sql`btrim(${t.name}) <> ''`),
+  ],
+);
+export type Holiday = typeof holidays.$inferSelect;
+
+/** Names and texts of holidays in other languages (ADR-13). */
+export const holidayTranslations = pgTable(
+  'holiday_translations',
+  {
+    holidayId: uuid('holiday_id')
+      .notNull()
+      .references(() => holidays.id, { onDelete: 'cascade' }),
+    locale: varchar('locale', { length: 35 }).notNull(),
+    name: varchar('name', { length: 100 }),
+    description: varchar('description', { length: 300 }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [primaryKey({ columns: [t.holidayId, t.locale] })],
+);

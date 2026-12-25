@@ -104,11 +104,12 @@ describe('visibleNavItems', () => {
     ).toEqual(['/', '/promotions', '/docs']);
   });
 
-  it('shows Pages and Articles with content:manage', () => {
+  it('shows Pages, Articles and Holidays with content:manage', () => {
     expect(visibleNavItems(['content:manage']).map((item) => item.to)).toEqual([
       '/',
       '/pages',
       '/articles',
+      '/holidays',
       '/docs',
     ]);
   });

@@ -10,6 +10,7 @@ export const STOREFRONT_PAGES = [
   'blog',
   'cart',
   'checkout',
+  'holidays',
   'orders',
   'p',
   'preview',

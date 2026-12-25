@@ -134,7 +134,7 @@ const ARTICLES: ArticleSeed[] = [
 
 /**
  * The blog (CNT-04): rubrics, tags, five live articles and a draft, linked
- * with categories and products of the catalog.
+ * with categories and products of the catalog. Returns the id of each by its slug.
  */
 export async function createArticles(
   services: SeedServices,
@@ -142,7 +142,8 @@ export async function createArticles(
   catalog: Pick<CatalogResult, 'taxons' | 'products'>,
   /** Locale of the English versions (as in LOCALES), or null for none. */
   en: string | null,
-): Promise<void> {
+): Promise<Map<string, string>> {
+  const ids = new Map<string, string>();
   const { contentPages, contentMedia } = services;
   const rubrics = await createTopics(services, 'rubric', RUBRICS, en);
   const tags = await createTopics(services, 'tag', TAGS, en);
@@ -157,6 +158,7 @@ export async function createArticles(
         rubricId: idOf(rubrics, seed.rubric),
       }),
     );
+    ids.set(slug, page.id);
     const { id: coverId } = await contentMedia.upload(
       page.id,
       await placeholderPhoto(slug),
@@ -199,6 +201,7 @@ export async function createArticles(
       publishRequestSchema.parse({ version: page.draftVersion }),
     );
   }
+  return ids;
 }
 
 /** Returns the id of each topic by its slug. */

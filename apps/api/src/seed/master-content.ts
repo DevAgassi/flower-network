@@ -291,7 +291,7 @@ async function createInformationPages(
   admin: AuthenticatedUser,
 ): Promise<void> {
   for (const [index, template] of PAGE_TEMPLATES.entries()) {
-    const { title } = draftFrom(template, 'uk', []).base;
+    const { title } = draftFrom(template, { main: 'uk', others: [] }).base;
     let { page } = await contentPages.create(
       admin,
       createContentPageRequestSchema.parse({ slug: template, title, template }),

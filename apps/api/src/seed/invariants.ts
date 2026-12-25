@@ -342,6 +342,10 @@ export const INVARIANTS: readonly Invariant[] = [
       union all
       select 'content_topic', topic_id, locale from content_topic_translations
       where name is null or btrim(name) = ''
+      union all
+      select 'holiday', holiday_id, locale from holiday_translations
+      where num_nonnulls(name, description) = 0
+        or btrim(name) = '' or btrim(description) = ''
     `,
   },
   {
@@ -1609,6 +1613,15 @@ export const INVARIANTS: readonly Invariant[] = [
       where used.media_id is not null and not exists (
         select 1 from content_media m
         where m.id::text = used.media_id and m.page_id = used.page_id)
+    `,
+  },
+  {
+    name: 'holiday_links_are_articles',
+    description: 'a holiday leads to an article, not to a page (CNT-05)',
+    query: sql`
+      select h.id as holiday_id, p.id as page_id, p.kind
+      from holidays h join content_pages p on p.id = h.article_id
+      where p.kind <> 'article'
     `,
   },
   {

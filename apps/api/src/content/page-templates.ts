@@ -4,6 +4,7 @@ import type {
   PageContent,
   PageVersions,
 } from './content-blocks.js';
+import { inLanguages, type Languages, type ReadyText } from './ready-texts.js';
 
 // Texts a new page can start from (CNT-03). What the network has to decide or
 // check itself, a term above all, is an example in `[[ ]]`: `pageProblems`
@@ -26,10 +27,7 @@ interface TemplateText {
   blocks: BlockDraft[];
 }
 
-/** By language; English is there for a network whose language has none. */
-type Template = { en: TemplateText } & Record<string, TemplateText>;
-
-const TEMPLATES: Record<PageTemplate, Template> = {
+const TEMPLATES: Record<PageTemplate, ReadyText<TemplateText>> = {
   delivery: {
     uk: {
       title: 'Доставка та оплата',
@@ -225,29 +223,19 @@ const contentOf = ({
   blocks: blocks.map((block) => ({ ...block, id: randomUUID() })),
 });
 
-/** Whether a template has a text in the language of `locale` (`uk-UA` is `uk`). */
-const textIn = (
-  template: Template,
-  locale: string,
-): TemplateText | undefined => {
-  const language = locale.toLowerCase().split('-')[0];
-  return Object.hasOwn(template, language) ? template[language] : undefined;
-};
-
-/** The draft of a new page: `main` is the language of its default version, `others` can have versions of their own. */
+/** The draft of a new page, in every language the template has. */
 export function draftFrom(
   name: PageTemplate,
-  main: string,
-  others: readonly string[],
+  languages: Languages,
 ): PageVersions {
-  const template = TEMPLATES[name];
+  const { base, translations } = inLanguages(TEMPLATES[name], languages);
   return {
-    base: contentOf(textIn(template, main) ?? template.en),
+    base: contentOf(base),
     translations: Object.fromEntries(
-      others.flatMap((locale) => {
-        const text = textIn(template, locale);
-        return text ? [[locale, contentOf(text)]] : [];
-      }),
+      Object.entries(translations).map(([locale, text]) => [
+        locale,
+        contentOf(text),
+      ]),
     ),
   };
 }

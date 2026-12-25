@@ -142,6 +142,27 @@ export class LiveArticlesService {
     return !!row;
   }
 
+  /** Addresses and titles of the live ones among these articles, for links. */
+  async titles(
+    ids: readonly string[],
+    locale: string | null,
+  ): Promise<Map<string, { slug: string; title: string }>> {
+    if (!ids.length) return new Map();
+    const [rows, editions] = await Promise.all([
+      this.db
+        .select({ id: contentPages.id, slug: contentPages.slug })
+        .from(contentPages)
+        .where(inArray(contentPages.id, [...ids])),
+      this.editions(ids, locale),
+    ]);
+    return new Map(
+      rows.flatMap(({ id, slug }) => {
+        const edition = editions.get(id);
+        return edition ? [[id, { slug, title: edition.title }] as const] : [];
+      }),
+    );
+  }
+
   async get(slug: string, tag?: string): Promise<LiveArticle> {
     const edition = await this.pages.edition('article', slug);
     const { pageId } = edition;

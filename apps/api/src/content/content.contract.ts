@@ -307,7 +307,7 @@ export const storefrontFooterSchema = z
         })
         .meta({ id: 'StorefrontFooterLink' }),
     ),
-    sections: z.array(z.enum(['blog'])).meta({
+    sections: z.array(z.enum(['blog', 'holidays'])).meta({
       description: 'Lists of the storefront that have something to show',
     }),
   })

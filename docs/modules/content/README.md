@@ -9,9 +9,9 @@ audience: [developer]
 
 Pages and articles that staff write themselves, made of blocks: `/uk/flower-guide`, `/uk/blog/how-to-keep-roses`. A page is prepared as a draft, published now or at a chosen time, and read by visitors without a release of the storefront.
 
-Roadmap: CNT-01 ([#267](https://github.com/DevAgassi/flower-network/issues/267)), the editor CNT-02 ([#268](https://github.com/DevAgassi/flower-network/issues/268)), information pages CNT-03 ([#269](https://github.com/DevAgassi/flower-network/issues/269)), articles CNT-04 ([#270](https://github.com/DevAgassi/flower-network/issues/270)) in [ROADMAP.md](../../../ROADMAP.md) · Guide for staff: [pages of the site](guides/pages.md), [articles](guides/articles.md) · Decision: [ADR-19](../../decisions/ADR-019-content-page-languages.md)
+Roadmap: CNT-01 ([#267](https://github.com/DevAgassi/flower-network/issues/267)), the editor CNT-02 ([#268](https://github.com/DevAgassi/flower-network/issues/268)), information pages CNT-03 ([#269](https://github.com/DevAgassi/flower-network/issues/269)), articles CNT-04 ([#270](https://github.com/DevAgassi/flower-network/issues/270)), holidays CNT-05 ([#271](https://github.com/DevAgassi/flower-network/issues/271)) in [ROADMAP.md](../../../ROADMAP.md) · Guide for staff: [pages of the site](guides/pages.md), [articles](guides/articles.md), [holidays](guides/holidays.md) · Decision: [ADR-19](../../decisions/ADR-019-content-page-languages.md)
 
-Code: [`apps/api/src/content/`](../../../apps/api/src/content/), the public controllers [`storefront-content.controller.ts`](../../../apps/api/src/storefront/storefront-content.controller.ts) and [`storefront-articles.controller.ts`](../../../apps/api/src/storefront/storefront-articles.controller.ts), the page in [`apps/web/src/content/`](../../../apps/web/src/content/) and [`$page.tsx`](../../../apps/web/src/routes/$locale/$page.tsx) · Tests: [`content-blocks.spec.ts`](../../../apps/api/src/content/content-blocks.spec.ts), [`content-pages.e2e-spec.ts`](../../../apps/api/test/content-pages.e2e-spec.ts), [`content-articles.e2e-spec.ts`](../../../apps/api/test/content-articles.e2e-spec.ts), [`markdown.server.spec.ts`](../../../apps/web/src/content/markdown.server.spec.ts), [`page-sections.server.spec.ts`](../../../apps/web/src/content/page-sections.server.spec.ts)
+Code: [`apps/api/src/content/`](../../../apps/api/src/content/), the public controllers [`storefront-content.controller.ts`](../../../apps/api/src/storefront/storefront-content.controller.ts) and [`storefront-articles.controller.ts`](../../../apps/api/src/storefront/storefront-articles.controller.ts), the page in [`apps/web/src/content/`](../../../apps/web/src/content/) and [`$page.tsx`](../../../apps/web/src/routes/$locale/$page.tsx) · Tests: [`content-blocks.spec.ts`](../../../apps/api/src/content/content-blocks.spec.ts), [`content-pages.e2e-spec.ts`](../../../apps/api/test/content-pages.e2e-spec.ts), [`content-articles.e2e-spec.ts`](../../../apps/api/test/content-articles.e2e-spec.ts), [`holiday-dates.spec.ts`](../../../apps/api/src/content/holiday-dates.spec.ts), [`content-holidays.e2e-spec.ts`](../../../apps/api/test/content-holidays.e2e-spec.ts), [`markdown.server.spec.ts`](../../../apps/web/src/content/markdown.server.spec.ts), [`page-sections.server.spec.ts`](../../../apps/web/src/content/page-sections.server.spec.ts)
 
 ## Draft and revisions
 
@@ -93,6 +93,21 @@ An article (CNT-04) is a content page of the kind `article`: `content_pages.kind
 - **Links work both ways.** The article shows its categories and the products that can be bought now; the pages of exactly these categories and products show the article. A failed request for articles hides the row, never the page.
 - **On the site:** `/blog`, `/blog/<slug>`, `/blog/rubric/<rubric>`, `/blog/tag/<tag>`. A tag page is `noindex` until it has 5 articles. The footer links the blog while there is an article to read.
 
+## Holidays
+
+The calendar at `/holidays` (CNT-05) says when flowers are given and leads to a category and an article. A holiday is not a page of blocks: it has a name, one text, a rule and two links, and a change works at once.
+
+| Table                  | What it holds                                                                                                                    |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `holidays`             | country, `code` of the ready list (null for one of the network itself), name, text, `rule` (`jsonb`), links, whether it is shown |
+| `holiday_translations` | name and text in other languages                                                                                                 |
+
+- **A rule, not a date.** `fixed` (8 March), `weekday` (the 2nd Sunday of May, `-1` is the last one) or `easter` (days from Orthodox or Western Easter). The next date is found when the calendar is read, in the time zone of the network ([`holiday-dates.ts`](../../../apps/api/src/content/holiday-dates.ts)), so nothing has to be renewed each year. A holiday stays in its place until its day ends.
+- **By country.** Only the holidays of the country in the settings are read and changed. A change of the country hides the others and deletes nothing.
+- **The ready list** is code ([`ready-holidays.ts`](../../../apps/api/src/content/ready-holidays.ts)): 12 holidays of Ukraine in Ukrainian and English. The import adds the codes the calendar lacks and never changes one that is there; the unique `(country, code)` makes two imports at once safe. A `code` is permanent. To add a country, add its list there.
+- **Links** go to a category and to an article (`400 unknown_category`, `unknown_article`). Deleting either leaves the holiday without the link. Visitors get the article only while it is live.
+- **On the site:** `/holidays`, a year ahead, by month. The footer and the sitemap have it while a holiday is shown.
+
 ## Languages
 
 Every language has a whole version of its own, not translated fields ([ADR-19](../../decisions/ADR-019-content-page-languages.md)). All versions are saved separately and published together. For a language without a version the API returns the default one with `locale: null`; `locales` lists the ones that exist.
@@ -119,12 +134,16 @@ Staff routes need [`content:manage`](../identity/roles.md#permission-matrix) (ow
 | `POST /content/pages/{id}/preview`           | a link that shows the draft in a language for 24 hours; `409 storefront_url_missing`                |
 | `GET`, `POST /content/topics`                | rubrics and tags; create one                                                                        |
 | `PATCH`, `DELETE /content/topics/{id}`       | change its names and place; delete it                                                               |
+| `GET`, `POST /content/holidays`              | the calendar of the country with the next dates; create a holiday                                   |
+| `PATCH`, `DELETE /content/holidays/{id}`     | change a holiday and its translations; delete it                                                    |
+| `POST /content/holidays/import`              | add what the ready list of the country has and the calendar lacks                                   |
 | `GET /storefront/preview`                    | public: the draft of the link whose token is in `X-Preview-Token`                                   |
 | `GET /storefront/pages/{slug}`               | public: a live page in a language, photos as addresses                                              |
 | `GET /storefront/pages`                      | public: everything live, with its `kind`, for the sitemap                                           |
 | `GET /storefront/articles`                   | public: live articles, filters `rubric`, `tag`, `taxonId`, `productId`                              |
 | `GET /storefront/articles/{slug}`            | public: a live article with its rubric, tags, categories and products                               |
 | `GET /storefront/topics`                     | public: rubrics and tags with the number of live articles                                           |
+| `GET /storefront/holidays`                   | public: shown holidays by their next date, with the category and the live article                   |
 | `GET /storefront/footer`                     | public: the pages linked in the footer, and the sections that have something to read                |
 
 Deleted photos leave S3 through the outbox (`content.media.deleted`).
@@ -143,6 +162,8 @@ Admin, `/pages` and `/articles` (`content:manage`): routes [`pages*`, `articles*
 - **One editor for every kind.** The kind decides the list to go back to and the cards: the footer for a page; summary, cover and links for an article. Links are saved with the draft, before it ([`links.ts`](../../../apps/admin/src/content/links.ts)).
 - A new block type needs: its fields in `block-fields.tsx`, an empty one in `newBlock`, and messages `content.types` and `content.typeHints`.
 
+The holidays have a screen of their own, `/holidays`: a table and a dialog ([`holiday-dialog.tsx`](../../../apps/admin/src/components/content/holiday-dialog.tsx), the rule in [`holiday-rule.ts`](../../../apps/admin/src/content/holiday-rule.ts)).
+
 ## On the storefront
 
 - [`content.functions.ts`](../../../apps/web/src/content/content.functions.ts) reads the page, the products of its rows and the delivery prices on the web server and returns ready props of the sections. A block with nothing to show (an empty category, no zones, a failed request) disappears; the page never fails because of it.
@@ -151,4 +172,4 @@ Admin, `/pages` and `/articles` (`content:manage`): routes [`pages*`, `articles*
 
 ## Seed and checks
 
-The [seed](../platform/seed-data.md) writes seven pages: `flower-guide` (most kinds of block, an English version in `demo`), `wrapping` (default language only), `winter-flowers` (scheduled 30 days ahead), `wedding-flowers` (an unfinished draft), and `delivery`, `returns`, `contacts` from the templates, linked in the footer. It also writes three rubrics, four tags and six articles ([`master-articles.ts`](../../../apps/api/src/seed/master-articles.ts)); one stays a draft. `db:verify` has [four rules](../platform/seed-invariants.md): `content_waiting_revision_is_last`, `content_photos_exist`, `content_topics_match_kind`, `live_articles_are_complete`.
+The [seed](../platform/seed-data.md) writes seven pages: `flower-guide` (most kinds of block, an English version in `demo`), `wrapping` (default language only), `winter-flowers` (scheduled 30 days ahead), `wedding-flowers` (an unfinished draft), and `delivery`, `returns`, `contacts` from the templates, linked in the footer. It also writes three rubrics, four tags and six articles ([`master-articles.ts`](../../../apps/api/src/seed/master-articles.ts)); one stays a draft. The holiday calendar ([`master-holidays.ts`](../../../apps/api/src/seed/master-holidays.ts)) has the ready list, one of it hidden and three linked, and a day of the network itself. `db:verify` has [five rules](../platform/seed-invariants.md): `content_waiting_revision_is_last`, `content_photos_exist`, `content_topics_match_kind`, `live_articles_are_complete`, `holiday_links_are_articles`.

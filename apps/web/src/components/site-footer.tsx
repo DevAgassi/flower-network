@@ -36,6 +36,15 @@ export function SiteFooter() {
             {t('blog')}
           </Link>
         )}
+        {footer.sections.includes('holidays') && (
+          <Link
+            to="/$locale/holidays"
+            params={{ locale }}
+            className="hover:text-white"
+          >
+            {t('holidays')}
+          </Link>
+        )}
         {footer.items.map(({ slug, title, locale: language }) => (
           <Link
             key={slug}

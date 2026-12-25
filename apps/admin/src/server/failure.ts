@@ -210,6 +210,7 @@ const CONTENT_REFUSALS: Record<string, ApiError> = {
   unknown_tag: 'linkGone',
   unknown_category: 'linkGone',
   unknown_product: 'linkGone',
+  unknown_article: 'linkGone',
   unknown_link: 'linkGone',
 };
 

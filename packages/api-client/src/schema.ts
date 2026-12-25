@@ -897,6 +897,71 @@ export interface paths {
         patch: operations["ContentTopics_update"];
         trace?: never;
     };
+    "/content/holidays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Holidays of the country of the network
+         * @description Hidden ones too, the nearest first.
+         */
+        get: operations["Holidays_list"];
+        put?: never;
+        /** Add a holiday */
+        post: operations["Holidays_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/content/holidays/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add the holidays of the ready list that are missing
+         * @description Safe to repeat: what is in the calendar stays as staff left it. Adds nothing for a country without a list.
+         */
+        post: operations["Holidays_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/content/holidays/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a holiday
+         * @description One of the ready list comes back with the next import; hide it to keep it away.
+         */
+        delete: operations["Holidays_remove"];
+        options?: never;
+        head?: never;
+        /**
+         * Change, translate, hide or show a holiday
+         * @description `translations` adds, replaces or deletes translations by locale in the same transaction as the other fields; a locale not in LOCALES is `400` with `code: unsupported_locale` and changes nothing.
+         */
+        patch: operations["Holidays_update"];
+        trace?: never;
+    };
     "/storefront/taxonomies": {
         parameters: {
             query?: never;
@@ -1169,6 +1234,26 @@ export interface paths {
          * @description Public. With the number of articles in each.
          */
         get: operations["StorefrontArticles_topics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storefront/holidays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Holidays of the next twelve months
+         * @description Public. Those of the country of the network, each on its nearest day.
+         */
+        get: operations["StorefrontHolidays_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3684,7 +3769,7 @@ export interface components {
         CreateTaxonomyRequest: {
             name: string;
             /**
-             * @description First part of the category address on the storefront. Not a name of its pages: a, account, blog, cart, checkout, orders, p, preview, products, s, stores
+             * @description First part of the category address on the storefront. Not a name of its pages: a, account, blog, cart, checkout, holidays, orders, p, preview, products, s, stores
              * @example categories
              */
             slug: string;
@@ -3694,7 +3779,7 @@ export interface components {
         UpdateTaxonomyRequest: {
             name?: string;
             /**
-             * @description First part of the category address on the storefront. Not a name of its pages: a, account, blog, cart, checkout, orders, p, preview, products, s, stores
+             * @description First part of the category address on the storefront. Not a name of its pages: a, account, blog, cart, checkout, holidays, orders, p, preview, products, s, stores
              * @example categories
              */
             slug?: string;
@@ -3926,7 +4011,7 @@ export interface components {
              */
             kind?: "page" | "article";
             /**
-             * @description Last part of the address, unique among its kind. For a page not a name of a storefront page: a, account, blog, cart, checkout, orders, p, preview, products, s, stores, news
+             * @description Last part of the address, unique among its kind. For a page not a name of a storefront page: a, account, blog, cart, checkout, holidays, orders, p, preview, products, s, stores, news
              * @example delivery
              */
             slug: string;
@@ -4163,7 +4248,7 @@ export interface components {
         };
         UpdateContentPageRequest: {
             /**
-             * @description Last part of the address, unique among its kind. For a page not a name of a storefront page: a, account, blog, cart, checkout, orders, p, preview, products, s, stores, news
+             * @description Last part of the address, unique among its kind. For a page not a name of a storefront page: a, account, blog, cart, checkout, holidays, orders, p, preview, products, s, stores, news
              * @example delivery
              */
             slug?: string;
@@ -4274,6 +4359,125 @@ export interface components {
                 [key: string]: components["schemas"]["NameTranslationInput"];
             };
         };
+        HolidayList: {
+            /**
+             * @description Country of the network settings; the list is of it only
+             * @example UA
+             */
+            country: string;
+            /** @description Entries of the ready list of the country that are not in the calendar; 0 also when there is no such list */
+            readyMissing: number;
+            /** @description By `nextDate` */
+            items: components["schemas"]["Holiday"][];
+        };
+        Holiday: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string | null;
+            rule: components["schemas"]["HolidayRule"];
+            /**
+             * Format: date
+             * @description The nearest day of the holiday, today included, in the time zone of the network
+             * @example 2027-03-08
+             */
+            nextDate: string;
+            /**
+             * Format: uuid
+             * @description Category with the flowers for it
+             */
+            taxonId: string | null;
+            /**
+             * Format: uuid
+             * @description Article of the blog about it
+             */
+            articleId: string | null;
+            /** @description Whether visitors see it */
+            shown: boolean;
+            /** @description Every stored translation by locale; a null field falls back to the base value */
+            translations: {
+                [key: string]: components["schemas"]["HolidayTranslation"];
+            };
+        };
+        /** @description How the date is found every year */
+        HolidayRule: components["schemas"]["HolidayFixedRule"] | components["schemas"]["HolidayWeekdayRule"] | components["schemas"]["HolidayEasterRule"];
+        /** @description The same day every year */
+        HolidayFixedRule: {
+            /** @enum {string} */
+            type: "fixed";
+            month: number;
+            day: number;
+        };
+        /** @description A weekday of a month: the second Sunday of May */
+        HolidayWeekdayRule: {
+            /** @enum {string} */
+            type: "weekday";
+            month: number;
+            /** @description Monday is 1, Sunday is 7 */
+            weekday: number;
+            /** @description 1 to 4 from the start; -1 is the last one */
+            nth: (1 | 2 | 3 | 4) | -1;
+        };
+        /** @description So many days from Easter */
+        HolidayEasterRule: {
+            /** @enum {string} */
+            type: "easter";
+            /** @enum {string} */
+            calendar: "orthodox" | "western";
+            /** @description Days after Easter; before it when negative */
+            offset: number;
+        };
+        HolidayTranslation: {
+            name: string | null;
+            description: string | null;
+        };
+        CreateHolidayRequest: {
+            name: string;
+            /** @description What is given and to whom */
+            description?: string | null;
+            rule: components["schemas"]["HolidayRule"];
+            /**
+             * Format: uuid
+             * @default null
+             */
+            taxonId: string | null;
+            /**
+             * Format: uuid
+             * @default null
+             */
+            articleId: string | null;
+            /** @default true */
+            shown: boolean;
+        };
+        HolidayImport: {
+            added: number;
+        };
+        UpdateHolidayRequest: {
+            name?: string;
+            /** @description What is given and to whom */
+            description?: string | null;
+            rule?: components["schemas"]["HolidayRule"];
+            /** Format: uuid */
+            taxonId?: string | null;
+            /** Format: uuid */
+            articleId?: string | null;
+            shown?: boolean;
+            /**
+             * @description Translations by locale (one of LOCALES). An object replaces that locale (omitted or empty fields become null, so the base value shows); null or an object with every field empty deletes it; locales not named stay
+             * @example {
+             *       "en": {
+             *         "name": "Red rose"
+             *       }
+             *     }
+             */
+            translations?: {
+                [key: string]: components["schemas"]["HolidayTranslationInput"];
+            };
+        };
+        HolidayTranslationInput: {
+            name?: string | null;
+            description?: string | null;
+        } | null;
         StorefrontTaxonomyList: {
             items: components["schemas"]["StorefrontTaxonomy"][];
         };
@@ -4641,7 +4845,7 @@ export interface components {
         StorefrontFooter: {
             items: components["schemas"]["StorefrontFooterLink"][];
             /** @description Lists of the storefront that have something to show */
-            sections: "blog"[];
+            sections: ("blog" | "holidays")[];
         };
         StorefrontFooterLink: {
             slug: string;
@@ -4714,6 +4918,30 @@ export interface components {
             /** @description Live articles in it */
             articles: number;
         };
+        StorefrontHolidayList: {
+            /** @description By date; each holiday once */
+            items: components["schemas"]["StorefrontHoliday"][];
+        };
+        StorefrontHoliday: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date
+             * @description The nearest day of the holiday, today included, in the time zone of the network
+             * @example 2027-03-08
+             */
+            date: string;
+            name: string;
+            description: string | null;
+            /** Format: uuid */
+            taxonId: string | null;
+            article: components["schemas"]["StorefrontHolidayArticle"];
+        };
+        /** @description Null when there is none on the site */
+        StorefrontHolidayArticle: {
+            slug: string;
+            title: string;
+        } | null;
         StockPage: {
             items: components["schemas"]["StockItem"][];
             /**
@@ -11362,6 +11590,239 @@ export interface operations {
             };
         };
     };
+    Holidays_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HolidayList"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Holidays_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateHolidayRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Holiday"];
+                };
+            };
+            /** @description Also `unknown_category`, `unknown_article`, `unknown_link` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Holidays_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HolidayImport"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Holidays_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Holidays_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateHolidayRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Holiday"];
+                };
+            };
+            /** @description Also `unsupported_locale`, `unknown_category`, `unknown_article`, `unknown_link` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     Storefront_taxonomies: {
         parameters: {
             query?: {
@@ -12006,6 +12467,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StorefrontTopics"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: read); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    StorefrontHolidays_list: {
+        parameters: {
+            query?: {
+                /** @description Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content */
+                locale?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorefrontHolidayList"];
                 };
             };
             400: {

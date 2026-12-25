@@ -7,19 +7,26 @@ import { ContentPagesController } from './content-pages.controller.js';
 import { ContentPagesService } from './content-pages.service.js';
 import { ContentTopicsController } from './content-topics.controller.js';
 import { ContentTopicsService } from './content-topics.service.js';
+import { HolidaysController } from './holidays.controller.js';
+import { HolidaysService } from './holidays.service.js';
 import { LiveArticlesService } from './live-articles.service.js';
 import { LivePagesService } from './live-pages.service.js';
 import { PagePreviewsService } from './page-previews.service.js';
+import { NetworkLanguages } from './ready-texts.js';
 
 /**
  * Pages of blocks that staff write (CNT-01) and articles, which are such
- * pages with a rubric and links (CNT-04). Visitors read them through
- * `LivePagesService` and `LiveArticlesService`; their controllers live in
- * `StorefrontModule`.
+ * pages with a rubric and links (CNT-04), and the holiday calendar (CNT-05).
+ * Visitors read them through `LivePagesService`, `LiveArticlesService` and
+ * `HolidaysService`; their controllers live in `StorefrontModule`.
  */
 @Module({
   imports: [CatalogModule, I18nModule],
-  controllers: [ContentPagesController, ContentTopicsController],
+  controllers: [
+    ContentPagesController,
+    ContentTopicsController,
+    HolidaysController,
+  ],
   providers: [
     ContentPagesService,
     ContentMediaService,
@@ -28,7 +35,14 @@ import { PagePreviewsService } from './page-previews.service.js';
     LivePagesService,
     LiveArticlesService,
     PagePreviewsService,
+    HolidaysService,
+    NetworkLanguages,
   ],
-  exports: [LivePagesService, LiveArticlesService, PagePreviewsService],
+  exports: [
+    LivePagesService,
+    LiveArticlesService,
+    PagePreviewsService,
+    HolidaysService,
+  ],
 })
 export class ContentModule {}

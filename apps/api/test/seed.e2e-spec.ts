@@ -253,6 +253,20 @@ describe('Seed generator (e2e)', () => {
     ]);
   });
 
+  it('fills the holiday calendar: ready ones and one of the network (CNT-05)', async () => {
+    const { rows } = await db.execute<Record<string, number>>(sql`
+      select count(code)::int as ready,
+        (count(*) - count(code))::int as own,
+        (count(*) filter (where not shown))::int as hidden,
+        count(taxon_id)::int as with_category,
+        count(article_id)::int as with_article
+      from holidays where country = 'UA'
+    `);
+    expect(rows).toEqual([
+      { ready: 12, own: 1, hidden: 1, with_category: 4, with_article: 2 },
+    ]);
+  });
+
   it('gives every product one photo whose URL serves', async () => {
     const result = await db.execute<{ id: string; photos: string }>(sql`
       select p.id, count(m.id) as photos from products p
@@ -593,6 +607,25 @@ describe('Seed generator (e2e)', () => {
           select id, rubric_id from content_pages where slug = 'spring-bulbs'
         `),
       ).toContain('content_topics_match_kind');
+    });
+
+    it('a holiday that leads to a page (CNT-05)', async () => {
+      expect(
+        await violatedBy(sql`
+          update holidays set article_id = (select id from content_pages
+            where slug = 'delivery')
+          where code = 'easter'
+        `),
+      ).toContain('holiday_links_are_articles');
+    });
+
+    it('a holiday translation with nothing in it (CNT-05)', async () => {
+      expect(
+        await violatedBy(sql`
+          insert into holiday_translations (holiday_id, locale)
+          select id, 'xx' from holidays limit 1
+        `),
+      ).toContain('translations_not_empty');
     });
 
     it('a live article without a summary (CNT-04)', async () => {

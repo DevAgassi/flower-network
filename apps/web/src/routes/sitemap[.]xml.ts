@@ -11,7 +11,7 @@ import { buildSitemap, type SitemapPage } from '#/seo/seo';
 /**
  * Every page search engines should index, in every locale: home, all
  * products, stores, each category, each visible product (STF-01), each
- * content page (CNT-01) and the blog (CNT-04); a page and an article only in
+ * content page (CNT-01), the blog (CNT-04) and the holidays (CNT-05); a page and an article only in
  * the languages it is written in. Slugs and paths are the same in every locale, so the base content is read.
  */
 async function sitemapPages(): Promise<SitemapPage[]> {
@@ -56,7 +56,7 @@ async function sitemapPages(): Promise<SitemapPage[]> {
     }
     cursor = page.nextCursor ?? undefined;
   } while (cursor);
-  return [...pages, ...(await blogPages(api))];
+  return [...pages, ...(await blogPages(api)), ...(await holidayPages(api))];
 }
 
 /** The blog, its rubrics, the tags worth indexing and every article; nothing while there are none. */
@@ -91,6 +91,16 @@ async function blogPages(
       .map(({ slug }) => ({ path: `/blog/tag/${slug}` })),
     ...articles,
   ];
+}
+
+/** The holiday calendar (CNT-05); nothing while it is empty. */
+async function holidayPages(
+  api: ReturnType<typeof visitorApi>,
+): Promise<SitemapPage[]> {
+  const { data, response } = await api.GET('/storefront/holidays');
+  if (!data)
+    throw new Error(`API /storefront/holidays responded ${response.status}`);
+  return data.items.length ? [{ path: '/holidays' }] : [];
 }
 
 export const Route = createFileRoute('/sitemap.xml')({

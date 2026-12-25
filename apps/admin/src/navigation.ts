@@ -1,5 +1,6 @@
 import type { ApiSchemas } from '@flower/api-client';
 import {
+  CalendarHeart,
   ArrowLeftRight,
   Banknote,
   BookOpen,
@@ -45,6 +46,7 @@ export interface NavItem {
     | '/promotions'
     | '/pages'
     | '/articles'
+    | '/holidays'
     | '/locations'
     | '/stock'
     | '/stock-transfers'
@@ -73,6 +75,7 @@ export interface NavItem {
     | 'promotions'
     | 'pages'
     | 'articles'
+    | 'holidays'
     | 'locations'
     | 'stock'
     | 'stockTransfers'
@@ -100,6 +103,7 @@ export interface NavItem {
     | 'descriptions.promotions'
     | 'descriptions.pages'
     | 'descriptions.articles'
+    | 'descriptions.holidays'
     | 'descriptions.locations'
     | 'descriptions.stock'
     | 'descriptions.stockTransfers'
@@ -213,6 +217,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: Newspaper,
     permission: 'content:manage',
     guide: 'modules/content/guides/articles',
+  },
+  {
+    to: '/holidays',
+    labelKey: 'holidays',
+    descriptionKey: 'descriptions.holidays',
+    icon: CalendarHeart,
+    permission: 'content:manage',
+    guide: 'modules/content/guides/holidays',
   },
   {
     to: '/locations',

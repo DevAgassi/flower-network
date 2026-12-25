@@ -5533,6 +5533,331 @@
         "x-required-permission": "content:manage"
       }
     },
+    "/content/holidays": {
+      "get": {
+        "description": "Hidden ones too, the nearest first.",
+        "operationId": "Holidays_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HolidayList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `content:manage` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Holidays of the country of the network",
+        "tags": [
+          "content"
+        ],
+        "x-required-permission": "content:manage"
+      },
+      "post": {
+        "operationId": "Holidays_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateHolidayRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Holiday"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Also `unknown_category`, `unknown_article`, `unknown_link`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `content:manage` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a holiday",
+        "tags": [
+          "content"
+        ],
+        "x-required-permission": "content:manage"
+      }
+    },
+    "/content/holidays/import": {
+      "post": {
+        "description": "Safe to repeat: what is in the calendar stays as staff left it. Adds nothing for a country without a list.",
+        "operationId": "Holidays_import",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HolidayImport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `content:manage` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add the holidays of the ready list that are missing",
+        "tags": [
+          "content"
+        ],
+        "x-required-permission": "content:manage"
+      }
+    },
+    "/content/holidays/{id}": {
+      "patch": {
+        "description": "`translations` adds, replaces or deletes translations by locale in the same transaction as the other fields; a locale not in LOCALES is `400` with `code: unsupported_locale` and changes nothing.",
+        "operationId": "Holidays_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateHolidayRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Holiday"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Also `unsupported_locale`, `unknown_category`, `unknown_article`, `unknown_link`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `content:manage` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change, translate, hide or show a holiday",
+        "tags": [
+          "content"
+        ],
+        "x-required-permission": "content:manage"
+      },
+      "delete": {
+        "description": "One of the ready list comes back with the next import; hide it to keep it away.",
+        "operationId": "Holidays_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requires the `content:manage` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete a holiday",
+        "tags": [
+          "content"
+        ],
+        "x-required-permission": "content:manage"
+      }
+    },
     "/storefront/taxonomies": {
       "get": {
         "description": "Public. Every taxonomy in position order with its taxons depth-first; names in the requested locale.",
@@ -6869,6 +7194,75 @@
           }
         },
         "summary": "Rubrics and tags that have published articles",
+        "tags": [
+          "storefront"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
+      }
+    },
+    "/storefront/holidays": {
+      "get": {
+        "description": "Public. Those of the country of the network, each on its nearest day.",
+        "operationId": "StorefrontHolidays_list",
+        "parameters": [
+          {
+            "name": "locale",
+            "required": false,
+            "in": "query",
+            "description": "Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content",
+            "schema": {
+              "description": "Language of the content; missing or unsupported returns the default content",
+              "type": "string",
+              "maxLength": 35
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontHolidayList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Holidays of the next twelve months",
         "tags": [
           "storefront"
         ],
@@ -20695,9 +21089,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^(?!(?:a|account|blog|cart|checkout|orders|p|preview|products|s|stores)$)[a-z0-9]+(-[a-z0-9]+)*$",
+            "pattern": "^(?!(?:a|account|blog|cart|checkout|holidays|orders|p|preview|products|s|stores)$)[a-z0-9]+(-[a-z0-9]+)*$",
             "example": "categories",
-            "description": "First part of the category address on the storefront. Not a name of its pages: a, account, blog, cart, checkout, orders, p, preview, products, s, stores"
+            "description": "First part of the category address on the storefront. Not a name of its pages: a, account, blog, cart, checkout, holidays, orders, p, preview, products, s, stores"
           },
           "position": {
             "default": 0,
@@ -20723,9 +21117,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^(?!(?:a|account|blog|cart|checkout|orders|p|preview|products|s|stores)$)[a-z0-9]+(-[a-z0-9]+)*$",
+            "pattern": "^(?!(?:a|account|blog|cart|checkout|holidays|orders|p|preview|products|s|stores)$)[a-z0-9]+(-[a-z0-9]+)*$",
             "example": "categories",
-            "description": "First part of the category address on the storefront. Not a name of its pages: a, account, blog, cart, checkout, orders, p, preview, products, s, stores"
+            "description": "First part of the category address on the storefront. Not a name of its pages: a, account, blog, cart, checkout, holidays, orders, p, preview, products, s, stores"
           },
           "position": {
             "type": "integer",
@@ -21361,7 +21755,7 @@
             "maxLength": 100,
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
             "example": "delivery",
-            "description": "Last part of the address, unique among its kind. For a page not a name of a storefront page: a, account, blog, cart, checkout, orders, p, preview, products, s, stores, news"
+            "description": "Last part of the address, unique among its kind. For a page not a name of a storefront page: a, account, blog, cart, checkout, holidays, orders, p, preview, products, s, stores, news"
           },
           "rubricId": {
             "description": "Rubric of an article: required for one, refused otherwise",
@@ -22167,7 +22561,7 @@
             "maxLength": 100,
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
             "example": "delivery",
-            "description": "Last part of the address, unique among its kind. For a page not a name of a storefront page: a, account, blog, cart, checkout, orders, p, preview, products, s, stores, news"
+            "description": "Last part of the address, unique among its kind. For a page not a name of a storefront page: a, account, blog, cart, checkout, holidays, orders, p, preview, products, s, stores, news"
           },
           "rubricId": {
             "type": "string",
@@ -22459,6 +22853,362 @@
             }
           }
         }
+      },
+      "HolidayList": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "example": "UA",
+            "description": "Country of the network settings; the list is of it only"
+          },
+          "readyMissing": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Entries of the ready list of the country that are not in the calendar; 0 also when there is no such list"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Holiday"
+            },
+            "description": "By `nextDate`"
+          }
+        },
+        "required": [
+          "country",
+          "readyMissing",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "Holiday": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/HolidayRule"
+          },
+          "nextDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "example": "2027-03-08",
+            "description": "The nearest day of the holiday, today included, in the time zone of the network"
+          },
+          "taxonId": {
+            "nullable": true,
+            "description": "Category with the flowers for it",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "articleId": {
+            "nullable": true,
+            "description": "Article of the blog about it",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "shown": {
+            "type": "boolean",
+            "description": "Whether visitors see it"
+          },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/HolidayTranslation"
+            },
+            "description": "Every stored translation by locale; a null field falls back to the base value"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "rule",
+          "nextDate",
+          "taxonId",
+          "articleId",
+          "shown",
+          "translations"
+        ],
+        "additionalProperties": false
+      },
+      "HolidayRule": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/HolidayFixedRule"
+          },
+          {
+            "$ref": "#/components/schemas/HolidayWeekdayRule"
+          },
+          {
+            "$ref": "#/components/schemas/HolidayEasterRule"
+          }
+        ],
+        "description": "How the date is found every year"
+      },
+      "HolidayFixedRule": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "fixed"
+            ]
+          },
+          "month": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "day": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31
+          }
+        },
+        "required": [
+          "type",
+          "month",
+          "day"
+        ],
+        "additionalProperties": false,
+        "description": "The same day every year"
+      },
+      "HolidayWeekdayRule": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "weekday"
+            ]
+          },
+          "month": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "weekday": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7,
+            "description": "Monday is 1, Sunday is 7"
+          },
+          "nth": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  -1
+                ]
+              }
+            ],
+            "description": "1 to 4 from the start; -1 is the last one"
+          }
+        },
+        "required": [
+          "type",
+          "month",
+          "weekday",
+          "nth"
+        ],
+        "additionalProperties": false,
+        "description": "A weekday of a month: the second Sunday of May"
+      },
+      "HolidayEasterRule": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "easter"
+            ]
+          },
+          "calendar": {
+            "type": "string",
+            "enum": [
+              "orthodox",
+              "western"
+            ]
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": -70,
+            "maximum": 70,
+            "description": "Days after Easter; before it when negative"
+          }
+        },
+        "required": [
+          "type",
+          "calendar",
+          "offset"
+        ],
+        "additionalProperties": false,
+        "description": "So many days from Easter"
+      },
+      "HolidayTranslation": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "nullable": true,
+            "type": "string"
+          },
+          "description": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description"
+        ],
+        "additionalProperties": false
+      },
+      "CreateHolidayRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": {
+            "nullable": true,
+            "description": "What is given and to whom",
+            "type": "string",
+            "maxLength": 300
+          },
+          "rule": {
+            "$ref": "#/components/schemas/HolidayRule"
+          },
+          "taxonId": {
+            "default": null,
+            "nullable": true,
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "articleId": {
+            "default": null,
+            "nullable": true,
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "shown": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "rule"
+        ]
+      },
+      "HolidayImport": {
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "added"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateHolidayRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": {
+            "nullable": true,
+            "description": "What is given and to whom",
+            "type": "string",
+            "maxLength": 300
+          },
+          "rule": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HolidayRule"
+              }
+            ]
+          },
+          "taxonId": {
+            "nullable": true,
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "articleId": {
+            "nullable": true,
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "shown": {
+            "type": "boolean"
+          },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/HolidayTranslationInput"
+            },
+            "description": "Translations by locale (one of LOCALES). An object replaces that locale (omitted or empty fields become null, so the base value shows); null or an object with every field empty deletes it; locales not named stay",
+            "example": {
+              "en": {
+                "name": "Red rose"
+              }
+            }
+          }
+        }
+      },
+      "HolidayTranslationInput": {
+        "nullable": true,
+        "type": "object",
+        "properties": {
+          "name": {
+            "nullable": true,
+            "type": "string",
+            "maxLength": 100
+          },
+          "description": {
+            "nullable": true,
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "additionalProperties": false
       },
       "StorefrontTaxonomyList": {
         "type": "object",
@@ -23843,7 +24593,8 @@
             "items": {
               "type": "string",
               "enum": [
-                "blog"
+                "blog",
+                "holidays"
               ]
             },
             "description": "Lists of the storefront that have something to show"
@@ -24123,6 +24874,82 @@
           "slug",
           "name",
           "articles"
+        ],
+        "additionalProperties": false
+      },
+      "StorefrontHolidayList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorefrontHoliday"
+            },
+            "description": "By date; each holiday once"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "StorefrontHoliday": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "example": "2027-03-08",
+            "description": "The nearest day of the holiday, today included, in the time zone of the network"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "taxonId": {
+            "nullable": true,
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "article": {
+            "$ref": "#/components/schemas/StorefrontHolidayArticle"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "name",
+          "description",
+          "taxonId",
+          "article"
+        ],
+        "additionalProperties": false
+      },
+      "StorefrontHolidayArticle": {
+        "nullable": true,
+        "description": "Null when there is none on the site",
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title"
         ],
         "additionalProperties": false
       },

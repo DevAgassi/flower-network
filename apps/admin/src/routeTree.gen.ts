@@ -22,6 +22,7 @@ import { Route as AppAuthedCustomersRouteImport } from './routes/_app/_authed/cu
 import { Route as AppAuthedDocsRouteImport } from './routes/_app/_authed/docs'
 import { Route as AppAuthedFiscalRouteImport } from './routes/_app/_authed/fiscal'
 import { Route as AppAuthedGoodsReceiptsRouteImport } from './routes/_app/_authed/goods-receipts'
+import { Route as AppAuthedHolidaysRouteImport } from './routes/_app/_authed/holidays'
 import { Route as AppAuthedLocationsRouteImport } from './routes/_app/_authed/locations'
 import { Route as AppAuthedOptionTypesRouteImport } from './routes/_app/_authed/option-types'
 import { Route as AppAuthedOrdersRouteImport } from './routes/_app/_authed/orders'
@@ -161,6 +162,11 @@ const AppAuthedFiscalRoute = AppAuthedFiscalRouteImport.update({
 const AppAuthedGoodsReceiptsRoute = AppAuthedGoodsReceiptsRouteImport.update({
   id: '/goods-receipts',
   path: '/goods-receipts',
+  getParentRoute: () => AppAuthedRoute,
+} as any)
+const AppAuthedHolidaysRoute = AppAuthedHolidaysRouteImport.update({
+  id: '/holidays',
+  path: '/holidays',
   getParentRoute: () => AppAuthedRoute,
 } as any)
 const AppAuthedLocationsRoute = AppAuthedLocationsRouteImport.update({
@@ -571,6 +577,7 @@ export interface FileRoutesByFullPath {
   '/docs': typeof AppAuthedDocsRouteWithChildren
   '/fiscal': typeof AppAuthedFiscalRouteWithChildren
   '/goods-receipts': typeof AppAuthedGoodsReceiptsRouteWithChildren
+  '/holidays': typeof AppAuthedHolidaysRoute
   '/locations': typeof AppAuthedLocationsRouteWithChildren
   '/option-types': typeof AppAuthedOptionTypesRoute
   '/orders': typeof AppAuthedOrdersRouteWithChildren
@@ -655,6 +662,7 @@ export interface FileRoutesByTo {
   '/setup': typeof AppSetupRoute
   '/$': typeof AppAuthedSplatRoute
   '/analytics': typeof AppAuthedAnalyticsRoute
+  '/holidays': typeof AppAuthedHolidaysRoute
   '/option-types': typeof AppAuthedOptionTypesRoute
   '/settings': typeof AppAuthedSettingsRoute
   '/api/pos/feed': typeof ApiPosFeedRoute
@@ -731,6 +739,7 @@ export interface FileRoutesById {
   '/_app/_authed/docs': typeof AppAuthedDocsRouteWithChildren
   '/_app/_authed/fiscal': typeof AppAuthedFiscalRouteWithChildren
   '/_app/_authed/goods-receipts': typeof AppAuthedGoodsReceiptsRouteWithChildren
+  '/_app/_authed/holidays': typeof AppAuthedHolidaysRoute
   '/_app/_authed/locations': typeof AppAuthedLocationsRouteWithChildren
   '/_app/_authed/option-types': typeof AppAuthedOptionTypesRoute
   '/_app/_authed/orders': typeof AppAuthedOrdersRouteWithChildren
@@ -824,6 +833,7 @@ export interface FileRouteTypes {
     | '/docs'
     | '/fiscal'
     | '/goods-receipts'
+    | '/holidays'
     | '/locations'
     | '/option-types'
     | '/orders'
@@ -908,6 +918,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/$'
     | '/analytics'
+    | '/holidays'
     | '/option-types'
     | '/settings'
     | '/api/pos/feed'
@@ -983,6 +994,7 @@ export interface FileRouteTypes {
     | '/_app/_authed/docs'
     | '/_app/_authed/fiscal'
     | '/_app/_authed/goods-receipts'
+    | '/_app/_authed/holidays'
     | '/_app/_authed/locations'
     | '/_app/_authed/option-types'
     | '/_app/_authed/orders'
@@ -1159,6 +1171,13 @@ declare module '@tanstack/react-router' {
       path: '/goods-receipts'
       fullPath: '/goods-receipts'
       preLoaderRoute: typeof AppAuthedGoodsReceiptsRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
+    '/_app/_authed/holidays': {
+      id: '/_app/_authed/holidays'
+      path: '/holidays'
+      fullPath: '/holidays'
+      preLoaderRoute: typeof AppAuthedHolidaysRouteImport
       parentRoute: typeof AppAuthedRoute
     }
     '/_app/_authed/locations': {
@@ -2041,6 +2060,7 @@ interface AppAuthedRouteChildren {
   AppAuthedDocsRoute: typeof AppAuthedDocsRouteWithChildren
   AppAuthedFiscalRoute: typeof AppAuthedFiscalRouteWithChildren
   AppAuthedGoodsReceiptsRoute: typeof AppAuthedGoodsReceiptsRouteWithChildren
+  AppAuthedHolidaysRoute: typeof AppAuthedHolidaysRoute
   AppAuthedLocationsRoute: typeof AppAuthedLocationsRouteWithChildren
   AppAuthedOptionTypesRoute: typeof AppAuthedOptionTypesRoute
   AppAuthedOrdersRoute: typeof AppAuthedOrdersRouteWithChildren
@@ -2070,6 +2090,7 @@ const AppAuthedRouteChildren: AppAuthedRouteChildren = {
   AppAuthedDocsRoute: AppAuthedDocsRouteWithChildren,
   AppAuthedFiscalRoute: AppAuthedFiscalRouteWithChildren,
   AppAuthedGoodsReceiptsRoute: AppAuthedGoodsReceiptsRouteWithChildren,
+  AppAuthedHolidaysRoute: AppAuthedHolidaysRoute,
   AppAuthedLocationsRoute: AppAuthedLocationsRouteWithChildren,
   AppAuthedOptionTypesRoute: AppAuthedOptionTypesRoute,
   AppAuthedOrdersRoute: AppAuthedOrdersRouteWithChildren,

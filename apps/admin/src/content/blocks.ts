@@ -27,6 +27,8 @@ export const LIMITS = {
   slug: 100,
   footerPosition: 99,
   topicName: 100,
+  holidayName: 100,
+  holidayDescription: 300,
   /** Tags, categories or products of one article. */
   links: 12,
   bytes: 90_000,

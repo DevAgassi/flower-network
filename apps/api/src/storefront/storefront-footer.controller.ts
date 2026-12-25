@@ -6,6 +6,7 @@ import {
   type StorefrontPageQuery,
   storefrontPageQuerySchema,
 } from '../content/content.contract.js';
+import { HolidaysService } from '../content/holidays.service.js';
 import { LiveArticlesService } from '../content/live-articles.service.js';
 import { LivePagesService } from '../content/live-pages.service.js';
 import { localeApiQuery } from '../i18n/translations.contract.js';
@@ -20,6 +21,7 @@ export class StorefrontFooterController {
   constructor(
     private readonly pages: LivePagesService,
     private readonly articles: LiveArticlesService,
+    private readonly holidays: HolidaysService,
   ) {}
 
   @Get()
@@ -42,10 +44,14 @@ export class StorefrontFooterController {
   async footer(
     @Query({ schema: storefrontPageQuerySchema }) query: StorefrontPageQuery,
   ): Promise<StorefrontFooterDto> {
-    const [items, blog] = await Promise.all([
+    const [items, blog, holidays] = await Promise.all([
       this.pages.footer(query.locale),
       this.articles.any(),
+      this.holidays.any(),
     ]);
-    return { items, sections: blog ? ['blog'] : [] };
+    const sections: StorefrontFooterDto['sections'] = [];
+    if (blog) sections.push('blog');
+    if (holidays) sections.push('holidays');
+    return { items, sections };
   }
 }

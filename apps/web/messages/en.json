@@ -25,7 +25,8 @@
     "cartLabel": "Cart, {count, plural, one {# item} other {# items}}",
     "account": "Account",
     "signIn": "Sign in",
-    "blog": "Blog"
+    "blog": "Blog",
+    "holidays": "Holidays"
   },
   "home": {
     "hero": {
@@ -97,6 +98,12 @@
     "products": "Products of the article",
     "about": "Read about it",
     "tag": "Articles: {name}"
+  },
+  "holidays": {
+    "title": "When flowers are given",
+    "lead": "Holidays of the next twelve months: the day, what to give, and where to look for it.",
+    "empty": "There are no holidays here yet.",
+    "chooseFor": "{category}: flowers for {holiday}"
   },
   "listing": {
     "title": "All products",

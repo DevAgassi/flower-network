@@ -1,8 +1,6 @@
-import { pickDefaultLocale } from '@flower/i18n';
 import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { and, desc, eq, inArray, isNull, lt, max, sql } from 'drizzle-orm';
 import { CatalogService } from '../catalog/catalog.service.js';
-import { AppConfigService } from '../config/app-config.module.js';
 import {
   DATABASE,
   type Database,
@@ -11,7 +9,6 @@ import {
 import type { AuthenticatedUser } from '../identity/authenticated-user.js';
 import { ContentLocales } from '../i18n/content-locales.js';
 import { toPage } from '../openapi/pagination.contract.js';
-import { SettingsService } from '../settings/settings.service.js';
 import {
   type ArticleLinks,
   type ArticleLinksChange,
@@ -45,6 +42,7 @@ import {
   contentRevisions,
 } from './content.schema.js';
 import { draftFrom, type PageTemplate } from './page-templates.js';
+import { NetworkLanguages } from './ready-texts.js';
 
 const EMPTY_DRAFT: PageVersions = {
   base: { title: '', seoTitle: null, seoDescription: null, blocks: [] },
@@ -92,8 +90,7 @@ export class ContentPagesService {
     private readonly locales: ContentLocales,
     private readonly catalog: CatalogService,
     private readonly media: ContentMediaService,
-    private readonly settings: SettingsService,
-    private readonly config: AppConfigService,
+    private readonly languages: NetworkLanguages,
     private readonly topics: ContentTopicsService,
     private readonly links: ArticleLinksService,
   ) {}
@@ -147,7 +144,9 @@ export class ContentPagesService {
     }
     if (kind === 'article') await this.assertRubric(this.db, rubricId);
     else if (rubricId) throw onlyArticles();
-    const draft = template ? await this.draftOf(template) : EMPTY_DRAFT;
+    const draft = template
+      ? draftFrom(template, await this.languages.read())
+      : EMPTY_DRAFT;
     const [page] = await this.db
       .insert(contentPages)
       .values({
@@ -225,22 +224,6 @@ export class ContentPagesService {
     if (!known.has(rubricId)) {
       throw badRequest('unknown_rubric', `Not a rubric: ${rubricId}`);
     }
-  }
-
-  /** The text of a template in the main language of the network and the others it has. */
-  private async draftOf(template: PageTemplate): Promise<PageVersions> {
-    const { locales } = this.locales;
-    const { defaultLocale } = await this.settings.read();
-    const main = pickDefaultLocale(
-      defaultLocale,
-      locales,
-      this.config.get('DEFAULT_LOCALE', { infer: true }),
-    );
-    return draftFrom(
-      template,
-      main,
-      locales.filter((locale) => locale !== main),
-    );
   }
 
   /** Saves a whole version: the default one, or that of a language. */

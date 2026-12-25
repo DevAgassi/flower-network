@@ -19,6 +19,7 @@ import { Route as LocalePageRouteImport } from './routes/$locale/$page'
 import { Route as LocaleARouteImport } from './routes/$locale/a'
 import { Route as LocaleCartRouteImport } from './routes/$locale/cart'
 import { Route as LocaleCheckoutRouteImport } from './routes/$locale/checkout'
+import { Route as LocaleHolidaysRouteImport } from './routes/$locale/holidays'
 import { Route as LocaleProductsRouteImport } from './routes/$locale/products'
 import { Route as LocaleSRouteImport } from './routes/$locale/s'
 import { Route as LocaleStoresRouteImport } from './routes/$locale/stores'
@@ -82,6 +83,11 @@ const LocaleCartRoute = LocaleCartRouteImport.update({
 const LocaleCheckoutRoute = LocaleCheckoutRouteImport.update({
   id: '/checkout',
   path: '/checkout',
+  getParentRoute: () => LocaleRouteRoute,
+} as any)
+const LocaleHolidaysRoute = LocaleHolidaysRouteImport.update({
+  id: '/holidays',
+  path: '/holidays',
   getParentRoute: () => LocaleRouteRoute,
 } as any)
 const LocaleProductsRoute = LocaleProductsRouteImport.update({
@@ -167,6 +173,7 @@ export interface FileRoutesByFullPath {
   '/$locale/a': typeof LocaleARoute
   '/$locale/cart': typeof LocaleCartRoute
   '/$locale/checkout': typeof LocaleCheckoutRoute
+  '/$locale/holidays': typeof LocaleHolidaysRoute
   '/$locale/products': typeof LocaleProductsRoute
   '/$locale/s': typeof LocaleSRoute
   '/$locale/stores': typeof LocaleStoresRoute
@@ -192,6 +199,7 @@ export interface FileRoutesByTo {
   '/$locale/a': typeof LocaleARoute
   '/$locale/cart': typeof LocaleCartRoute
   '/$locale/checkout': typeof LocaleCheckoutRoute
+  '/$locale/holidays': typeof LocaleHolidaysRoute
   '/$locale/products': typeof LocaleProductsRoute
   '/$locale/s': typeof LocaleSRoute
   '/$locale/stores': typeof LocaleStoresRoute
@@ -219,6 +227,7 @@ export interface FileRoutesById {
   '/$locale/a': typeof LocaleARoute
   '/$locale/cart': typeof LocaleCartRoute
   '/$locale/checkout': typeof LocaleCheckoutRoute
+  '/$locale/holidays': typeof LocaleHolidaysRoute
   '/$locale/products': typeof LocaleProductsRoute
   '/$locale/s': typeof LocaleSRoute
   '/$locale/stores': typeof LocaleStoresRoute
@@ -247,6 +256,7 @@ export interface FileRouteTypes {
     | '/$locale/a'
     | '/$locale/cart'
     | '/$locale/checkout'
+    | '/$locale/holidays'
     | '/$locale/products'
     | '/$locale/s'
     | '/$locale/stores'
@@ -272,6 +282,7 @@ export interface FileRouteTypes {
     | '/$locale/a'
     | '/$locale/cart'
     | '/$locale/checkout'
+    | '/$locale/holidays'
     | '/$locale/products'
     | '/$locale/s'
     | '/$locale/stores'
@@ -298,6 +309,7 @@ export interface FileRouteTypes {
     | '/$locale/a'
     | '/$locale/cart'
     | '/$locale/checkout'
+    | '/$locale/holidays'
     | '/$locale/products'
     | '/$locale/s'
     | '/$locale/stores'
@@ -392,6 +404,13 @@ declare module '@tanstack/react-router' {
       path: '/checkout'
       fullPath: '/$locale/checkout'
       preLoaderRoute: typeof LocaleCheckoutRouteImport
+      parentRoute: typeof LocaleRouteRoute
+    }
+    '/$locale/holidays': {
+      id: '/$locale/holidays'
+      path: '/holidays'
+      fullPath: '/$locale/holidays'
+      preLoaderRoute: typeof LocaleHolidaysRouteImport
       parentRoute: typeof LocaleRouteRoute
     }
     '/$locale/products': {
@@ -501,6 +520,7 @@ interface LocaleRouteRouteChildren {
   LocaleARoute: typeof LocaleARoute
   LocaleCartRoute: typeof LocaleCartRoute
   LocaleCheckoutRoute: typeof LocaleCheckoutRoute
+  LocaleHolidaysRoute: typeof LocaleHolidaysRoute
   LocaleProductsRoute: typeof LocaleProductsRoute
   LocaleSRoute: typeof LocaleSRoute
   LocaleStoresRoute: typeof LocaleStoresRoute
@@ -524,6 +544,7 @@ const LocaleRouteRouteChildren: LocaleRouteRouteChildren = {
   LocaleARoute: LocaleARoute,
   LocaleCartRoute: LocaleCartRoute,
   LocaleCheckoutRoute: LocaleCheckoutRoute,
+  LocaleHolidaysRoute: LocaleHolidaysRoute,
   LocaleProductsRoute: LocaleProductsRoute,
   LocaleSRoute: LocaleSRoute,
   LocaleStoresRoute: LocaleStoresRoute,

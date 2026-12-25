@@ -5,7 +5,10 @@ describe('page templates', () => {
   it.each(PAGE_TEMPLATES)(
     '%s is a valid page that only its examples keep from publishing',
     (name) => {
-      const { base, translations } = draftFrom(name, 'uk', ['en']);
+      const { base, translations } = draftFrom(name, {
+        main: 'uk',
+        others: ['en'],
+      });
       for (const content of [base, translations.en]) {
         expect(pageContentSchema.parse(content)).toEqual(content);
         const problems = pageProblems(content, new Set());
@@ -22,8 +25,13 @@ describe('page templates', () => {
   );
 
   it('starts in English where the main language has no text', () => {
-    const { base, translations } = draftFrom('delivery', 'pl', ['uk', 'de']);
-    expect(base.title).toBe(draftFrom('delivery', 'en', []).base.title);
+    const { base, translations } = draftFrom('delivery', {
+      main: 'pl',
+      others: ['uk', 'de'],
+    });
+    expect(base.title).toBe(
+      draftFrom('delivery', { main: 'en', others: [] }).base.title,
+    );
     expect(Object.keys(translations)).toEqual(['uk']);
   });
 });
