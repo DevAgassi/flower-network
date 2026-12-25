@@ -7,6 +7,7 @@ import { LocationsModule } from '../locations/locations.module.js';
 import { OrdersModule } from '../orders/orders.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { CashShifts } from './cash-shifts.service.js';
+import { DiscountApprovals } from './discount-approvals.service.js';
 import { PosController } from './pos.controller.js';
 import { PosFeed } from './pos-feed.service.js';
 import { PosFeedPublisher } from './pos-feed-publisher.service.js';
@@ -33,6 +34,7 @@ import { PosSales } from './pos-sales.service.js';
   controllers: [PosController],
   providers: [
     PosSales,
+    DiscountApprovals,
     PosHandovers,
     CashShifts,
     PosQueue,

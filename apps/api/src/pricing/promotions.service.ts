@@ -33,7 +33,8 @@ export interface PromotionCheck {
 /** A priced cart line as the promotion sees it. */
 export interface PromotionLineInput {
   key: string;
-  variantId: string;
+  /** `null` for a custom bouquet of the counter (POS-04): no product or category rule matches it. */
+  variantId: string | null;
   qty: number;
   unitPrice: bigint;
 }
@@ -170,7 +171,7 @@ export class Promotions {
         ),
       );
 
-    const variantIds = ctx.lines.map((l) => l.variantId);
+    const variantIds = ctx.lines.flatMap((l) => l.variantId ?? []);
     const summaries = await this.catalog.variantSummaries(variantIds, db);
     const taxonIds = rules.flatMap((r) =>
       r.type === 'taxon' ? r.taxonIds : [],
@@ -180,10 +181,10 @@ export class Promotions {
       : new Map<string, Set<string>>();
     const lines: PromotionLine[] = ctx.lines.map((l) => ({
       key: l.key,
-      productId: summaries.get(l.variantId)?.productId ?? '',
+      productId: summaries.get(l.variantId ?? '')?.productId ?? '',
       qty: l.qty,
       unitPrice: l.unitPrice,
-      matchedTaxonIds: inTaxons.get(l.variantId) ?? new Set<string>(),
+      matchedTaxonIds: inTaxons.get(l.variantId ?? '') ?? new Set<string>(),
     }));
 
     const definition: PromotionDefinition = {

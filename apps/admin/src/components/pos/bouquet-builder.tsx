@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { currencyFractionDigits, minorToDecimal } from '@flower/i18n';
 import { useFormatMoney } from '@flower/i18n/react';
 import { useTranslations } from 'use-intl';
 import { Alert, AlertDescription } from '#/components/ui/alert';
@@ -8,6 +9,7 @@ import { Button } from '#/components/ui/button';
 import { Input } from '#/components/ui/input';
 import { Label } from '#/components/ui/label';
 import { useCurrency } from '#/documents/currency';
+import { parseCost } from '#/documents/money';
 import {
   type BouquetComponent,
   type BouquetDraft,
@@ -29,7 +31,7 @@ function productTitle(name: string, label: readonly string[]): string {
 /**
  * The custom bouquet builder next to the ticket (POS-04): a name, components
  * picked from what the store has (only `kitType=none` products), pieces per
- * component, the live price and how many bouquets. `initial` reopens a bouquet
+ * component, the live price, the florist's fee and how many bouquets. `initial` reopens a bouquet
  * of the ticket for editing.
  */
 export function BouquetBuilder({
@@ -64,6 +66,11 @@ export function BouquetBuilder({
   const [components, setComponents] = useState<readonly BouquetComponent[]>(
     initial?.components ?? [],
   );
+  const [feeText, setFeeText] = useState(
+    initial?.fee === undefined
+      ? ''
+      : minorToDecimal(initial.fee, currencyFractionDigits(currency)),
+  );
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
 
@@ -88,8 +95,18 @@ export function BouquetBuilder({
   });
   const found = products.data?.pages.flatMap((page) => page.items) ?? [];
 
-  const draft: BouquetDraft = { name, qty, components };
-  const unitPrice = bouquetUnitPrice(components);
+  // An empty or zero fee is no fee.
+  const fee =
+    feeText.trim() === ''
+      ? ({ ok: true, amount: 0n } as const)
+      : parseCost(feeText, currency);
+  const draft: BouquetDraft = {
+    name,
+    qty,
+    components,
+    ...(fee.ok && fee.amount > 0n && { fee: fee.amount }),
+  };
+  const unitPrice = bouquetUnitPrice(components) + (draft.fee ?? 0n);
 
   return (
     <section
@@ -250,6 +267,28 @@ export function BouquetBuilder({
         </ul>
       )}
 
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="pos-bouquet-fee">{t('bouquet.feeLabel')}</Label>
+        <Input
+          id="pos-bouquet-fee"
+          inputMode="decimal"
+          autoComplete="off"
+          className="max-w-48"
+          aria-invalid={!fee.ok}
+          value={feeText}
+          onChange={(event) => setFeeText(event.target.value)}
+        />
+        {fee.ok ? (
+          <p className="text-muted-foreground text-sm">
+            {t('bouquet.feeHint')}
+          </p>
+        ) : (
+          <p className="text-destructive text-sm" role="alert">
+            {t('changeInvalid')}
+          </p>
+        )}
+      </div>
+
       <p className="font-medium" data-testid="pos-bouquet-price">
         {t('bouquet.price', { price: money(unitPrice) })}
       </p>
@@ -269,7 +308,10 @@ export function BouquetBuilder({
       </div>
 
       <div className="flex gap-2">
-        <Button disabled={!isDraftReady(draft)} onClick={() => onSave(draft)}>
+        <Button
+          disabled={!isDraftReady(draft) || !fee.ok}
+          onClick={() => onSave(draft)}
+        >
           {initial ? t('bouquet.save') : t('bouquet.add')}
         </Button>
         <Button variant="outline" onClick={onCancel}>

@@ -13,34 +13,36 @@ The business facts of one installation: the currency, the country, the time zone
 
 **`settings`** ([`settings.schema.ts`](../../../apps/api/src/settings/settings.schema.ts)) always has exactly one row (`singleton` is unique and always true). Migration `0017` inserts the defaults.
 
-| Column                     | Meaning                                               | Default       |
-| -------------------------- | ----------------------------------------------------- | ------------- |
-| `currency`                 | ISO 4217 code; all amounts are minor units of it      | `UAH`         |
-| `country`                  | ISO 3166-1 alpha-2 code                               | `UA`          |
-| `time_zone`                | IANA zone: opening hours, dates, day boundaries       | `Europe/Kyiv` |
-| `default_locale`           | one of the API `LOCALES`, or null for the app default | null          |
-| `cash_rounding_step`       | cash rounding step in minor units, null = off         | null          |
-| `configured_at`            | set by the first successful `PATCH`; null before      | null          |
-| `updated_at`, `updated_by` | last change and the staff member who made it          |               |
+| Column                       | Meaning                                                               | Default       |
+| ---------------------------- | --------------------------------------------------------------------- | ------------- |
+| `currency`                   | ISO 4217 code; all amounts are minor units of it                      | `UAH`         |
+| `country`                    | ISO 3166-1 alpha-2 code                                               | `UA`          |
+| `time_zone`                  | IANA zone: opening hours, dates, day boundaries                       | `Europe/Kyiv` |
+| `default_locale`             | one of the API `LOCALES`, or null for the app default                 | null          |
+| `cash_rounding_step`         | cash rounding step in minor units, null = off                         | null          |
+| `pos_discount_limit_percent` | share of a counter ticket staff may take off without a manager, 0-100 | 10            |
+| `configured_at`              | set by the first successful `PATCH`; null before                      | null          |
+| `updated_at`, `updated_by`   | last change and the staff member who made it                          |               |
 
 Money everywhere is `bigint` in **minor units of this currency** (the number of digits comes from `Intl`: 2 for UAH, 0 for JPY). Prices, stock costs and totals carry no currency of their own.
 
 ## API
 
-| Endpoint          | Permission        | Response and errors                                                                              |
-| ----------------- | ----------------- | ------------------------------------------------------------------------------------------------ |
-| `GET /settings`   | public            | `{ currency, country, timeZone, defaultLocale, cashRoundingStep, configuredAt, currencyLocked }` |
-| `PATCH /settings` | `settings:manage` | the same object; `400` invalid value or empty body; `401`; `403`; `409` `currency_locked`        |
+| Endpoint          | Permission        | Response and errors                                                                                                       |
+| ----------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `GET /settings`   | public            | `{ currency, country, timeZone, defaultLocale, cashRoundingStep, posDiscountLimitPercent, configuredAt, currencyLocked }` |
+| `PATCH /settings` | `settings:manage` | the same object; `400` invalid value or empty body; `401`; `403`; `409` `currency_locked`                                 |
 
 `GET` is public because the storefront needs the time zone and currency before any sign-in. `settings:manage` belongs to the owner only ([roles](../identity/roles.md)).
 
-`PATCH` takes a partial body of `currency`, `country`, `timeZone`, `defaultLocale` and `cashRoundingStep`; at least one field is required.
+`PATCH` takes a partial body of `currency`, `country`, `timeZone`, `defaultLocale`, `cashRoundingStep` and `posDiscountLimitPercent`; at least one field is required.
 
 - `currency`: upper-case code known to `Intl` (ISO 4217).
 - `country`: upper-case alpha-2 code known to `Intl`, except `ZZ`.
 - `timeZone`: a zone `Intl` accepts (IANA).
 - `defaultLocale`: one of the API `LOCALES` (stored as spelled there), or `null` to fall back to `DEFAULT_LOCALE`. An unsupported tag is `400`. Changing it moves no text: the base columns of [translatable content](localization.md#content-translations) stay in the language they were written in.
 - `cashRoundingStep` (POS-07): the smallest coin at the counter in minor units (`50` = 50 kopecks), or `null` for no cash rounding (the default). It must divide one major unit and be above 1 (`isCashRoundingStep` of `@flower/i18n`: UAH allows 2, 4, 5, 10, 20, 25, 50, 100; a currency without minor units allows none), else `400`. The check also runs on a currency change, against the new currency. A cash shift copies the step when it opens, so a change applies from the next shift; see [Cash shifts](../pos/cash-shifts.md#cash-rounding-pos-07). The demo seed sets 50.
+- `posDiscountLimitPercent` (POS-06): whole percent, 0 to 100. `0` means that every manual discount needs a manager, `100` that none does. It applies to the next sale at once; see [Discounts](../pos/discounts.md#limit-and-approval).
 
 The change runs in one transaction that locks the row with `FOR UPDATE`, so two concurrent changes cannot interleave with the lock check. The first successful `PATCH` sets `configured_at`; later ones keep it.
 

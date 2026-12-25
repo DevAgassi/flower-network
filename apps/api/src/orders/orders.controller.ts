@@ -482,6 +482,22 @@ export function toStaffDto(
       unitCost: cost(i.unitCost),
       cost: cost(i.cost),
     })),
+    adjustments: view.adjustments.map((a) => ({
+      ...toAdjustmentDto(a),
+      reason: a.reason,
+      note: a.note,
+      approvedBy: a.approverName,
+    })),
+  };
+}
+
+function toAdjustmentDto(a: OrderView['adjustments'][number]) {
+  return {
+    orderItemId: a.orderItemId,
+    shipmentId: a.shipmentId,
+    sourceType: a.sourceType,
+    label: a.label,
+    amount: toMoney(a.amount),
   };
 }
 
@@ -532,13 +548,7 @@ function toGuestDto(view: OrderView): GuestOrderDto {
     placedAt: order.placedAt.toISOString(),
     pickupExpiresAt: order.pickupExpiresAt?.toISOString() ?? null,
     items: items.map(toItemDto),
-    adjustments: adjustments.map((a) => ({
-      orderItemId: a.orderItemId,
-      shipmentId: a.shipmentId,
-      sourceType: a.sourceType,
-      label: a.label,
-      amount: toMoney(a.amount),
-    })),
+    adjustments: adjustments.map(toAdjustmentDto),
     itemTotal: toMoney(order.itemTotal),
     adjustmentTotal: toMoney(order.adjustmentTotal),
     promoTotal: toMoney(order.promoTotal),

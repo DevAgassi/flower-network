@@ -8,6 +8,7 @@ import {
   clampBouquetQty,
   isDraftReady,
 } from './bouquet';
+import { type Discount, discountBody } from './discount';
 
 /**
  * Mirrors `MAX_POS_LINES` and `MAX_POS_QTY` of apps/api/src/pos/pos.contract.ts;
@@ -40,6 +41,7 @@ export interface VariantLine {
   qty: number;
   /** What the store can sell, as of the last search or stock answer. */
   availableQty: number;
+  discount?: Discount;
 }
 
 /** A custom bouquet on the ticket (POS-04): a name and its components, no variant. */
@@ -51,6 +53,9 @@ export interface BouquetLine {
   /** Number of such bouquets. */
   qty: number;
   components: readonly BouquetComponent[];
+  /** The florist's work on one bouquet, minor units. */
+  fee?: bigint;
+  discount?: Discount;
 }
 
 export type TicketLine = VariantLine | BouquetLine;
@@ -162,6 +167,7 @@ export function addBouquet(
       name: draft.name.trim(),
       qty: clampBouquetQty(draft.qty),
       components: draft.components,
+      fee: draft.fee,
     },
   ];
 }
@@ -180,9 +186,19 @@ export function replaceBouquet(
           name: draft.name.trim(),
           qty: clampBouquetQty(draft.qty),
           components: draft.components,
+          fee: draft.fee,
         }
       : line,
   );
+}
+
+/** Sets or, with `undefined`, removes the discount of the line `id`. */
+export function setLineDiscount(
+  lines: readonly TicketLine[],
+  id: string,
+  discount: Discount | undefined,
+): readonly TicketLine[] {
+  return lines.map((line) => (line.id === id ? { ...line, discount } : line));
 }
 
 /** What each variant of the ticket is asked for: catalog lines plus bouquet components × bouquets. */
@@ -295,18 +311,34 @@ export function overAvailable(lines: readonly TicketLine[]): OverAvailable[] {
   });
 }
 
+/** The line at catalog prices, without its fee and discount (the API prices those). */
 export function lineTotal(line: TicketLine): bigint {
   return line.kind === 'bouquet'
     ? bouquetTotal(line)
     : line.unitPrice * BigInt(line.qty);
 }
 
-/** The body of `POST /pos/sales` for the ticket: catalog lines and bouquets. */
-export function saleBody(lines: readonly TicketLine[]) {
+/** What changes the price of the ticket as a whole (POS-06); the API takes one of the two. */
+export interface TicketPricing {
+  discount?: Discount;
+  couponCode?: string;
+}
+
+/** The ticket as `POST /pos/quote` and `POST /pos/sales` take it. */
+export function saleBody(
+  lines: readonly TicketLine[],
+  pricing: TicketPricing = {},
+) {
   return {
     lines: lines.flatMap((line) =>
       line.kind === 'variant'
-        ? [{ variantId: line.variantId, qty: line.qty }]
+        ? [
+            {
+              variantId: line.variantId,
+              qty: line.qty,
+              ...(line.discount && { discount: discountBody(line.discount) }),
+            },
+          ]
         : [],
     ),
     bouquets: bouquetsOf(lines).map((line) => ({
@@ -316,8 +348,52 @@ export function saleBody(lines: readonly TicketLine[]) {
         variantId,
         qty,
       })),
+      ...(line.fee !== undefined && { fee: line.fee.toString() }),
+      ...(line.discount && { discount: discountBody(line.discount) }),
     })),
+    ...(pricing.discount && { discount: discountBody(pricing.discount) }),
+    ...(pricing.couponCode !== undefined && { couponCode: pricing.couponCode }),
   };
+}
+
+/** A manual discount is on the ticket or on one of its lines: a promo code does not go with it. */
+export function hasDiscount(
+  lines: readonly TicketLine[],
+  pricing: TicketPricing,
+): boolean {
+  return (
+    pricing.discount !== undefined ||
+    lines.some((line) => line.discount !== undefined)
+  );
+}
+
+/** The ticket differs from catalog prices: only the API knows its total. */
+export function needsQuote(
+  lines: readonly TicketLine[],
+  pricing: TicketPricing,
+): boolean {
+  return (
+    lines.length > 0 &&
+    (hasDiscount(lines, pricing) ||
+      pricing.couponCode !== undefined ||
+      lines.some((line) => line.kind === 'bouquet' && line.fee !== undefined))
+  );
+}
+
+/** The quoted line of every ticket line: the API answers catalog lines and bouquets apart, each in the order sent. */
+export function quotedLines<Q>(
+  lines: readonly TicketLine[],
+  quote: { lines: readonly Q[]; bouquets: readonly Q[] },
+): Map<string, Q> {
+  const byId = new Map<string, Q>();
+  const next = { variant: 0, bouquet: 0 };
+  for (const line of lines) {
+    const quoted = (line.kind === 'variant' ? quote.lines : quote.bouquets)[
+      next[line.kind]++
+    ];
+    if (quoted) byId.set(line.id, quoted);
+  }
+  return byId;
 }
 
 /** Sum of unit price × qty in minor units; bigint, never a JS number. */

@@ -1,4 +1,5 @@
 import type { VariantSummary } from '../catalog/catalog.service.js';
+import { isManualAdjustment } from '../pricing/manual-adjustments.js';
 import type { Quote } from '../pricing/price-calculator.service.js';
 import type { orderAdjustments, orderItems, orders } from './orders.schema.js';
 
@@ -56,8 +57,10 @@ export function buildOrderRows(input: {
   contact: OrderContact | null;
   /** Names of the custom bouquet lines (POS-04), by the quote's line key. */
   bouquetNames?: ReadonlyMap<string, string>;
+  /** Under which limit manual discounts were given and who allowed them (POS-06). */
+  discounts?: { limitPercent: number; approvedBy: string | null };
 }): OrderRows {
-  const { quote, summaries, contact, bouquetNames } = input;
+  const { quote, summaries, contact, bouquetNames, discounts } = input;
   if (quote.unpriced.length) {
     throw new Error(
       `Unpriced lines cannot be ordered: ${quote.unpriced.join(', ')}`,
@@ -111,6 +114,11 @@ export function buildOrderRows(input: {
         label: a.label,
         amount: a.amount,
         requestedAmount: a.requestedAmount,
+        ...(isManualAdjustment(a) && {
+          reason: a.reason,
+          note: a.note,
+          ...(a.reason !== 'florist_fee' && discounts),
+        }),
       },
     };
   });

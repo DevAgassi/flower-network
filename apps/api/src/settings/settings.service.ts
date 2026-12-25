@@ -23,6 +23,7 @@ export interface SettingsChanges {
   timeZone?: string;
   defaultLocale?: string | null;
   cashRoundingStep?: number | null;
+  posDiscountLimitPercent?: number;
 }
 
 export interface SettingsView extends Settings {
@@ -124,6 +125,9 @@ export class SettingsService {
           ...(defaultLocale !== undefined && { defaultLocale }),
           ...(changes.cashRoundingStep !== undefined && {
             cashRoundingStep: changes.cashRoundingStep,
+          }),
+          ...(changes.posDiscountLimitPercent !== undefined && {
+            posDiscountLimitPercent: changes.posDiscountLimitPercent,
           }),
           configuredAt: current.configuredAt ?? now,
           updatedAt: now,

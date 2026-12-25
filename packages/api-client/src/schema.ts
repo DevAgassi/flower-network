@@ -2980,6 +2980,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pos/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Totals of a counter ticket before its sale
+         * @description The same calculation as `POST /pos/sales`, nothing written: totals per line, florist fees, discounts, the promo code and whether a manager must approve. The base of a line discount is the line with its florist fee, the base of the ticket discount is the lines after their own discounts; a percent rounds half up. Stock is not checked.
+         */
+        post: operations["Pos_quote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/discount-approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A manager approves a discount above the limit
+         * @description The manager types their own email and password on the screen of the cashier; no session is opened. The approval is for the signed-in cashier, this store and one sale of at most `percent`, and lives 10 minutes. The manager needs `pos:discount_any` and access to the store.
+         */
+        post: operations["Pos_approveDiscount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pos/sales": {
         parameters: {
             query?: never;
@@ -2991,7 +3031,7 @@ export interface paths {
         put?: never;
         /**
          * Sell at the counter
-         * @description One transaction: an order of channel `pos` with its lines, stock consumed (FIFO cost), a pickup shipment at the store, the counter payment for the whole total, the order `completed` and `paid`, and the payment written to the cash ledger of the open shift of the store (a store without an open shift cannot sell: `409` with code `shift_not_open`; a repeat of an earlier sale is still returned). Sells what the storefront sells (storefront-visible variants with a price). `expectedTotal` is what the customer was shown; a different computed total is `409` with code `pos_total_changed` and the new `total` and `cashDue`, nothing written. A cash sale is rounded to the cash rounding step of the open shift: `expectedCashDue` is the cash due the customer was shown (required for `pos_cash`, forbidden for `pos_card`); the payment keeps the exact total and carries the signed `cashRounding`; a cash total that rounds to 0 is `409 cash_rounds_to_zero`. The store must be an active store the user may access.
+         * @description One transaction: an order of channel `pos` with its lines, stock consumed (FIFO cost), a pickup shipment at the store, the counter payment for the whole total, the order `completed` and `paid`, and the payment written to the cash ledger of the open shift of the store (a store without an open shift cannot sell: `409` with code `shift_not_open`; a repeat of an earlier sale is still returned). Sells what the storefront sells (storefront-visible variants with a price). `expectedTotal` is what the customer was shown; a different computed total is `409` with code `pos_total_changed` and the new `total` and `cashDue`, nothing written. A cash sale is rounded to the cash rounding step of the open shift: `expectedCashDue` is the cash due the customer was shown (required for `pos_cash`, forbidden for `pos_card`); the payment keeps the exact total and carries the signed `cashRounding`; a cash total that rounds to 0 is `409 cash_rounds_to_zero`. Discounts, florist fees and the promo code (POS-06) are priced as in `POST /pos/quote`; a discount above the limit needs `approvalId` or the permission `pos:discount_any`. The store must be an active store the user may access.
          */
         post: operations["Pos_sell"];
         delete?: never;
@@ -3332,7 +3372,7 @@ export interface components {
          */
         StaffRole: "owner" | "admin" | "florist" | "courier";
         /** @enum {string} */
-        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "orders:fulfil" | "orders:cancel" | "orders:return" | "pos:sell" | "pos:shifts" | "fiscal:read" | "analytics:read" | "customers:read" | "payments:refund" | "settings:manage" | "promotions:manage" | "content:manage" | "docs:edit";
+        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "orders:fulfil" | "orders:cancel" | "orders:return" | "pos:sell" | "pos:discount_any" | "pos:shifts" | "fiscal:read" | "analytics:read" | "customers:read" | "payments:refund" | "settings:manage" | "promotions:manage" | "content:manage" | "docs:edit";
         ApiError: {
             /** @example 401 */
             statusCode: number;
@@ -3349,6 +3389,12 @@ export interface components {
             total?: string;
             /** @description The total rounded to the cash rounding step of the shift, minor units; set by the pos_total_changed conflict (POS-07) */
             cashDue?: string;
+            /** @description Why a coupon code gives nothing: a `PromotionReason` or, at the counter, `no_discount`; set by the COUPON_NOT_APPLICABLE conflict */
+            reason?: string;
+            /** @description The share of the ticket the manual discounts take off, whole percent; set by discount_over_limit (POS-06) */
+            discountPercent?: number;
+            /** @description The share the cashier may take off alone, whole percent; set by discount_over_limit (POS-06) */
+            limitPercent?: number;
             /**
              * Format: uuid
              * @description The open shift, set by the shift_already_open conflict
@@ -6405,6 +6451,11 @@ export interface components {
              */
             cashRoundingStep: number | null;
             /**
+             * @description The largest share of a counter ticket, whole percent, that staff without `pos:discount_any` may take off alone (POS-06)
+             * @example 10
+             */
+            posDiscountLimitPercent: number;
+            /**
              * Format: date-time
              * @description First confirmation of the settings; null until then
              */
@@ -6426,6 +6477,11 @@ export interface components {
              * @example 50
              */
             cashRoundingStep?: number | null;
+            /**
+             * @description The largest share of a counter ticket, whole percent, that staff without `pos:discount_any` may take off alone; 0 sends every discount to a manager. Applies from the next sale
+             * @example 10
+             */
+            posDiscountLimitPercent?: number;
         };
         DeliveryZones: {
             /** Format: uuid */
@@ -6841,7 +6897,7 @@ export interface components {
              * @description Deadline set when a pickup order becomes ready: it expires if nobody collects it by then. Kept after the order leaves ready_for_pickup; null for courier orders and before mark_ready
              */
             pickupExpiresAt: string | null;
-            adjustments: components["schemas"]["OrderAdjustment"][];
+            adjustments: components["schemas"]["StaffOrderAdjustment"][];
             itemTotal: components["schemas"]["MoneyAmount"];
             adjustmentTotal: components["schemas"]["MoneyAmount"];
             promoTotal: components["schemas"]["MoneyAmount"];
@@ -6861,6 +6917,34 @@ export interface components {
             shipment: components["schemas"]["StaffShipment"];
             items: components["schemas"]["StaffOrderItem"][];
         };
+        StaffOrderAdjustment: {
+            /**
+             * Format: uuid
+             * @description The line it applies to; null for the whole order
+             */
+            orderItemId: string | null;
+            /**
+             * Format: uuid
+             * @description The shipment it applies to (the delivery cost); null otherwise
+             */
+            shipmentId: string | null;
+            /** @enum {string} */
+            sourceType: "promotion" | "shipping" | "manual";
+            label: string;
+            /** @description Applied amount: negative is a discount, positive a charge; may be less than asked after clamping */
+            amount: components["schemas"]["MoneyAmount"];
+            /** @description Set for a discount or a fee given at the counter */
+            reason: components["schemas"]["ManualAdjustmentReason"] | null;
+            /** @description The cashier's words */
+            note: string | null;
+            /** @description Name of the manager who allowed a discount above the limit; null within the limit */
+            approvedBy: string | null;
+        };
+        /**
+         * @description Why a person changed the price at the counter (POS-06); `florist_fee` is a charge for the work on a bouquet, the others are discounts
+         * @enum {string}
+         */
+        ManualAdjustmentReason: "regular_customer" | "quality" | "apology" | "other" | "florist_fee";
         OrderContact: {
             name: string;
             phone: string;
@@ -7445,37 +7529,43 @@ export interface components {
             quantity: number;
             amount: components["schemas"]["MoneyAmount"];
         };
-        PosSaleRequest: {
+        /** @description The ticket as the sale will send it, without the payment */
+        PosQuoteRequest: {
             /**
              * Format: uuid
              * @description The store the sale is made at; an active store, not a warehouse
              */
             locationId: string;
-            /**
-             * @description Catalog lines of the ticket; no variant twice. The ticket needs at least one line or bouquet
-             * @default []
-             */
-            lines: {
+            /** @description Catalog lines of the ticket; no variant twice. The ticket needs at least one line or bouquet */
+            lines?: {
                 /** Format: uuid */
                 variantId: string;
                 qty: number;
+                discount?: components["schemas"]["PosDiscount"];
             }[];
+            /** @description Custom bouquets built at the counter (POS-04); lines + bouquets are at most 100. A variant may be in a line and in a bouquet */
+            bouquets?: components["schemas"]["PosBouquet"][];
+            /** @description Off the whole ticket, after the discounts of the lines (POS-06) */
+            discount?: components["schemas"]["PosDiscount"];
             /**
-             * @description Custom bouquets built at the counter (POS-04); lines + bouquets are at most 100. A variant may be in a line and in a bouquet
-             * @default []
+             * @description A promo code (PRI-02), case does not matter; not together with a discount on a line or the ticket. It never discounts a florist fee
+             * @example SPRING10
              */
-            bouquets: components["schemas"]["PosBouquet"][];
-            paymentMethod: components["schemas"]["PosPaymentMethod"];
+            couponCode?: string;
+        };
+        /** @description A discount given by a person at the counter (POS-06) */
+        PosDiscount: {
+            /** @description Whole percent; give either `percent` or `amount` */
+            percent?: number;
             /**
-             * @description The total the cashier showed the customer, minor units; the sale is refused (`pos_total_changed`) when the computed total differs
+             * @description Minor units off the whole line or ticket, not per piece; more than its price takes it to 0
              * @example 12500
              */
-            expectedTotal: string;
-            /**
-             * @description The cash due the cashier showed: the total rounded to the open shift's cash rounding step (equal to the total without a step), minor units. Required for `pos_cash`, forbidden for `pos_card`; a different cash due is refused (`pos_total_changed`)
-             * @example 12500
-             */
-            expectedCashDue?: string;
+            amount?: string;
+            /** @enum {string} */
+            reason: "regular_customer" | "quality" | "apology" | "other";
+            /** @description Required for the reason `other`, up to 200 characters */
+            note?: string;
         };
         PosBouquet: {
             /** @description The name on the receipt, given by the florist */
@@ -7488,6 +7578,117 @@ export interface components {
                 /** @description Pieces per one bouquet */
                 qty: number;
             }[];
+            /**
+             * @description The florist's work on one bouquet, minor units (POS-06): a charge on the line, the unit price stays the sum of the components
+             * @example 12500
+             */
+            fee?: string;
+            discount?: components["schemas"]["PosDiscount"];
+        };
+        PosQuote: {
+            /** @description In the order of the `lines` of the request */
+            lines: components["schemas"]["PosQuoteLine"][];
+            /** @description In the order of the `bouquets` of the request */
+            bouquets: components["schemas"]["PosQuoteLine"][];
+            /** @description Goods at catalog prices */
+            itemTotal: components["schemas"]["MoneyAmount"];
+            /** @description Florist fees */
+            feeTotal: components["schemas"]["MoneyAmount"];
+            /** @description What the manual discounts take off, not negative */
+            discountTotal: components["schemas"]["MoneyAmount"];
+            /** @description What the promo code takes off, not negative */
+            promoTotal: components["schemas"]["MoneyAmount"];
+            /** @description What the customer pays: send it as `expectedTotal`. A ticket of 0 cannot be sold (`pos_total_zero`) */
+            total: components["schemas"]["MoneyAmount"];
+            coupon: {
+                code: string;
+                /** @description Null when the code gives a discount; otherwise the sale would be refused */
+                reason: components["schemas"]["PosCouponReason"] | null;
+            } | null;
+            /** @description The share of the ticket the manual discounts take off, whole percent, rounded up */
+            discountPercent: number;
+            /** @description The share staff may take off without a manager */
+            limitPercent: number;
+            /** @description The sale needs an `approvalId` for at least `discountPercent` */
+            approvalRequired: boolean;
+        };
+        PosQuoteLine: {
+            /** @description One piece; of a bouquet, the sum of its components */
+            unitPrice: components["schemas"]["MoneyAmount"];
+            /** @description `unitPrice` × quantity */
+            amount: components["schemas"]["MoneyAmount"];
+            /** @description The florist fee and the discounts of this line, signed */
+            adjustmentTotal: components["schemas"]["MoneyAmount"];
+            total: components["schemas"]["MoneyAmount"];
+        };
+        /**
+         * @description Why a code gives nothing at the counter: a `PromotionReason`, or `no_discount` (it applies but takes nothing off the goods, e.g. free delivery)
+         * @enum {string}
+         */
+        PosCouponReason: "not_found" | "inactive" | "not_started" | "expired" | "usage_limit_reached" | "code_usage_limit_reached" | "location_not_eligible" | "min_total_not_met" | "no_eligible_items" | "no_discount";
+        /** @description The manager's own email and password, typed on the cashier's screen */
+        DiscountApprovalRequest: {
+            /** Format: uuid */
+            locationId: string;
+            /**
+             * Format: email
+             * @example florist@example.com
+             */
+            email: string;
+            password: string;
+            /** @description The largest share of the ticket the sale may take off: `discountPercent` of the quote */
+            percent: number;
+        };
+        DiscountApproval: {
+            /**
+             * Format: uuid
+             * @description Send it as `approvalId` of the sale
+             */
+            id: string;
+            /** @description Name of the manager */
+            approvedBy: string;
+            maxPercent: number;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        PosSaleRequest: {
+            /**
+             * Format: uuid
+             * @description The store the sale is made at; an active store, not a warehouse
+             */
+            locationId: string;
+            /** @description Catalog lines of the ticket; no variant twice. The ticket needs at least one line or bouquet */
+            lines?: {
+                /** Format: uuid */
+                variantId: string;
+                qty: number;
+                discount?: components["schemas"]["PosDiscount"];
+            }[];
+            /** @description Custom bouquets built at the counter (POS-04); lines + bouquets are at most 100. A variant may be in a line and in a bouquet */
+            bouquets?: components["schemas"]["PosBouquet"][];
+            /** @description Off the whole ticket, after the discounts of the lines (POS-06) */
+            discount?: components["schemas"]["PosDiscount"];
+            /**
+             * @description A promo code (PRI-02), case does not matter; not together with a discount on a line or the ticket. It never discounts a florist fee
+             * @example SPRING10
+             */
+            couponCode?: string;
+            paymentMethod: components["schemas"]["PosPaymentMethod"];
+            /**
+             * @description The total the cashier showed the customer, minor units; the sale is refused (`pos_total_changed`) when the computed total differs
+             * @example 12500
+             */
+            expectedTotal: string;
+            /**
+             * @description The cash due the cashier showed: the total rounded to the open shift's cash rounding step (equal to the total without a step), minor units. Required for `pos_cash`, forbidden for `pos_card`; a different cash due is refused (`pos_total_changed`)
+             * @example 12500
+             */
+            expectedCashDue?: string;
+            /**
+             * Format: uuid
+             * @description The approval of a manager (`POST /pos/discount-approvals`); needed when the quote says `approvalRequired`, otherwise ignored and not used up
+             */
+            approvalId?: string;
         };
         /**
          * @description `pos_cash`: cash at the counter; `pos_card`: the shop's bank terminal
@@ -7521,7 +7722,7 @@ export interface components {
              * @description Deadline set when a pickup order becomes ready: it expires if nobody collects it by then. Kept after the order leaves ready_for_pickup; null for courier orders and before mark_ready
              */
             pickupExpiresAt: string | null;
-            adjustments: components["schemas"]["OrderAdjustment"][];
+            adjustments: components["schemas"]["StaffOrderAdjustment"][];
             itemTotal: components["schemas"]["MoneyAmount"];
             adjustmentTotal: components["schemas"]["MoneyAmount"];
             promoTotal: components["schemas"]["MoneyAmount"];
@@ -19468,6 +19669,146 @@ export interface operations {
             };
         };
     };
+    Pos_quote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PosQuoteRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosQuote"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description No access to the store
+             *
+             *     Requires the `pos:sell` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not an active store */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Items not for sale (the message names the variants) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Pos_approveDiscount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscountApprovalRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscountApproval"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /**
+             * @description `approver_not_recognized` (wrong email or password), `approver_not_allowed` (this colleague may not approve discounts at this store), or the cashier has no access to the store
+             *
+             *     Requires the `pos:sell` permission
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not an active store */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many failed attempts for this email or address, counted together with failed sign-ins */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     Pos_sell: {
         parameters: {
             query?: never;
@@ -19509,7 +19850,7 @@ export interface operations {
                 };
             };
             /**
-             * @description No access to the store
+             * @description No access to the store, or `discount_over_limit` (with `discountPercent` and `limitPercent`): no approval, or one that is used, expired, for less, for another cashier or store
              *
              *     Requires the `pos:sell` permission
              */
@@ -19530,7 +19871,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description `shift_not_open` (the store has no open cash shift), `insufficient_stock` (the ledger body), items not for sale (the message names the variants), `pos_total_changed` (with `total` and `cashDue`), `cash_rounds_to_zero` (a cash total that rounds to 0: take the payment by card), or the key was used at another store */
+            /** @description `COUPON_NOT_APPLICABLE` (with `reason`), `pos_total_zero` (discounted to nothing), `shift_not_open` (the store has no open cash shift), `insufficient_stock` (the ledger body), items not for sale (the message names the variants), `pos_total_changed` (with `total` and `cashDue`), `cash_rounds_to_zero` (a cash total that rounds to 0: take the payment by card), or the key was used at another store */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -9,7 +9,7 @@ audience: [developer]
 
 The point of sale at the counter of a store. A customer takes goods from the shelf, pays at once and leaves. The sale is an ordinary [order](../orders/README.md) of channel `pos`, so revenue, FIFO cost, stock movements and later analytics are counted in one place. The florist works on the `/pos` screen of the admin ([ADR-14](../../decisions/ADR-014-admin-app.md)).
 
-Roadmap: POS-01 ([#68](https://github.com/DevAgassi/flower-network/issues/68)), POS-02 ([#69](https://github.com/DevAgassi/flower-network/issues/69)), POS-03 ([#70](https://github.com/DevAgassi/flower-network/issues/70)), POS-04 ([#71](https://github.com/DevAgassi/flower-network/issues/71)), POS-05 ([#72](https://github.com/DevAgassi/flower-network/issues/72)) in [ROADMAP.md](../../../ROADMAP.md) · Design: [Quick sale](quick-sale.md), [Cash shifts](cash-shifts.md), [ADR-14](../../decisions/ADR-014-admin-app.md)
+Roadmap: POS-01 ([#68](https://github.com/DevAgassi/flower-network/issues/68)), POS-02 ([#69](https://github.com/DevAgassi/flower-network/issues/69)), POS-03 ([#70](https://github.com/DevAgassi/flower-network/issues/70)), POS-04 ([#71](https://github.com/DevAgassi/flower-network/issues/71)), POS-05 ([#72](https://github.com/DevAgassi/flower-network/issues/72)), POS-06 ([#278](https://github.com/DevAgassi/flower-network/issues/278)) in [ROADMAP.md](../../../ROADMAP.md) · Design: [Quick sale](quick-sale.md), [Cash shifts](cash-shifts.md), [ADR-14](../../decisions/ADR-014-admin-app.md)
 
 ## Pieces
 
@@ -31,6 +31,7 @@ Roadmap: POS-01 ([#68](https://github.com/DevAgassi/flower-network/issues/68)), 
 | Admin screen `/pos`, server functions, ticket logic                                         | [`pos/index.tsx`](../../../apps/admin/src/routes/_app/_authed/pos/index.tsx), [`pos.functions.ts`](../../../apps/admin/src/server/pos.functions.ts), [`pos/`](../../../apps/admin/src/pos/)                                           | [Guide](guides/quick-sale.md)                       |
 | Custom bouquet: `bouquets` in the sale, `kitType` search                                    | [`pos.contract.ts`](../../../apps/api/src/pos/pos.contract.ts), [`pos-sales.service.ts`](../../../apps/api/src/pos/pos-sales.service.ts)                                                                                              | [Quick sale](quick-sale.md#custom-bouquet)          |
 | Admin: bouquet builder, bouquet logic                                                       | [`bouquet-builder.tsx`](../../../apps/admin/src/components/pos/bouquet-builder.tsx), [`bouquet.ts`](../../../apps/admin/src/pos/bouquet.ts)                                                                                           | [Guide](guides/quick-sale.md#sell-a-custom-bouquet) |
+| `DiscountApprovals`: discounts, fees, promo codes and a manager's approval (POS-06)         | [`discount-approvals.service.ts`](../../../apps/api/src/pos/discount-approvals.service.ts), [`pos-tickets.service.ts`](../../../apps/api/src/orders/pos-tickets.service.ts)                                                           | [Discounts](discounts.md)                           |
 
 Tests: [`pos.contract.spec.ts`](../../../apps/api/src/pos/pos.contract.spec.ts), [`pos.e2e-spec.ts`](../../../apps/api/test/pos.e2e-spec.ts) (needs PostgreSQL), [`ticket.spec.ts`](../../../apps/admin/src/pos/ticket.spec.ts), [`bouquet.spec.ts`](../../../apps/admin/src/pos/bouquet.spec.ts), [`search.spec.ts`](../../../apps/admin/src/pos/search.spec.ts), [`cash-summary.spec.ts`](../../../apps/api/src/pos/cash-summary.spec.ts), [`pos-shifts.e2e-spec.ts`](../../../apps/api/test/pos-shifts.e2e-spec.ts) (needs PostgreSQL), seed [`shifts.spec.ts`](../../../apps/api/src/seed/simulation/shifts.spec.ts), [`pos-handover.e2e-spec.ts`](../../../apps/api/test/pos-handover.e2e-spec.ts) (needs PostgreSQL), [`pickup.spec.ts`](../../../apps/admin/src/pos/pickup.spec.ts), [`pos-orders.e2e-spec.ts`](../../../apps/api/test/pos-orders.e2e-spec.ts) (needs PostgreSQL and Redis), [`pos-feed.service.spec.ts`](../../../apps/api/src/pos/pos-feed.service.spec.ts), [`pos-feed-publisher.service.spec.ts`](../../../apps/api/src/pos/pos-feed-publisher.service.spec.ts), [`queue.spec.ts`](../../../apps/admin/src/pos/queue.spec.ts).
 
@@ -39,6 +40,7 @@ Tests: [`pos.contract.spec.ts`](../../../apps/api/src/pos/pos.contract.spec.ts),
 - `cash_shifts`: one cash drawer period of a store (opening cash, who opened and closed it, expected and counted cash at close); at most one open shift per store. Details: [Cash shifts](cash-shifts.md).
 - `cash_operations`: every cash movement of a shift: `payment` (one per counter payment), `cash_in`, `cash_out`. Shift totals are computed from these two tables only.
 - Cash at the counter is rounded to the smallest coin in use (POS-07, 50 kopecks since 2025-10-01): each shift copies the network's `cashRoundingStep`, a cash payment or refund keeps its exact amount and stores a signed `cash_rounding`, the expected cash and the Z-report include it, and the admin shows the cash due and the rounding. See [Cash shifts](cash-shifts.md#cash-rounding-pos-07).
+- `pos_discount_approvals`: a manager's approval of a discount above the limit, for one sale (POS-06). See [Discounts, fees and promo codes](discounts.md).
 - A counter sale has no table of its own: it is a row of `orders` with channel `pos`, see [Quick sale](quick-sale.md).
 
 ## How it fits together
@@ -50,7 +52,7 @@ The `pos` module composes: `orders` writes the order, `payments` takes the count
 - Fiscal shift, blind close, several drawers, auto-closing of shifts: see [Cash shifts](cash-shifts.md#not-done-yet).
 - Cancelling an order from the counter, sound alerts, a courier app: see [Order feed](order-feed.md#not-done-yet).
 - Seed handovers of online pickup orders: PLT-21, see [Pickup handover](pickup-handover.md#not-done-yet).
-- Discounts and promo codes at the counter, a florist fee or a manual bouquet price (proposed POS-06), a customer contact on a sale, split payment, offline mode, returns (ORD-04, PAY-03). Counter sales, refunds and cash movements are fiscalized by the [fiscal module](../fiscal/README.md) (FSC-01); a printed or QR receipt waits for a later issue.
+- A discount on an order handed over at the counter, a report of discounts by florist, PIN codes of managers (see [Discounts](discounts.md#not-done-yet)), a customer contact on a sale, split payment, offline mode, returns (ORD-04, PAY-03). Counter sales, refunds and cash movements are fiscalized by the [fiscal module](../fiscal/README.md) (FSC-01); a printed or QR receipt waits for a later issue.
 
 The [seed](../platform/seed-data.md) creates shifts and counter sales through `CashShifts` and `PosSales`.
 

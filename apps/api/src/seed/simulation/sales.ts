@@ -1,9 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { roundCash } from '@flower/i18n';
 import { inArray } from 'drizzle-orm';
+import type { z } from 'zod';
 import { prices } from '../../catalog/catalog.schema.js';
 import type { Database } from '../../database/database.module.js';
-import { posSaleRequestSchema } from '../../pos/pos.contract.js';
+import {
+  posQuoteRequestSchema,
+  type posSaleRequestSchema,
+} from '../../pos/pos.contract.js';
 import { backdateSale } from '../backdate.js';
 import type { StockGroup } from '../network-data.js';
 import type { SeedStore } from '../seed-types.js';
@@ -257,6 +261,61 @@ export function planSale(
   return lines.length || bouquets.length ? { lines, bouquets } : null;
 }
 
+/** What the cashier changes in the price of a planned sale (POS-06). */
+export type PriceChange = Pick<
+  z.input<typeof posSaleRequestSchema>,
+  'lines' | 'bouquets' | 'discount' | 'couponCode'
+>;
+
+/** Every so many sales the counter changes a price; the four kinds take turns. */
+export const PRICE_CHANGE_EVERY = 6;
+/** A florist fee per custom bouquet, minor units, in whole hundreds. */
+export const FLORIST_FEE = { min: 50, max: 200 };
+
+/**
+ * The ticket of a planned sale with the prices the counter gives (POS-06):
+ * most custom bouquets carry a florist fee, and every sixth sale (`turn`)
+ * has a regular customer's 5 %, a wilted line at half price, the code
+ * `SPRING10` or 20 % off with a note. The second and the last may need a
+ * manager.
+ */
+export function planPriceChange(
+  sale: PlannedSale,
+  turn: number,
+  random: Random,
+): PriceChange {
+  const ticket: PriceChange = {
+    lines: sale.lines.map((l) => ({ ...l })),
+    bouquets: sale.bouquets.map((b) => ({
+      ...b,
+      ...(random.chance(0.8) && {
+        fee: String(random.int(FLORIST_FEE.min, FLORIST_FEE.max) * 100),
+      }),
+    })),
+  };
+  if (turn % PRICE_CHANGE_EVERY !== 0) return ticket;
+  switch ((turn / PRICE_CHANGE_EVERY) % 4) {
+    case 0: {
+      const wilted = ticket.lines?.[0] ?? ticket.bouquets![0]!;
+      wilted.discount = { percent: 50, reason: 'quality' };
+      break;
+    }
+    case 1:
+      ticket.discount = { percent: 5, reason: 'regular_customer' };
+      break;
+    case 2:
+      ticket.couponCode = 'SPRING10';
+      break;
+    default:
+      ticket.discount = {
+        percent: 20,
+        reason: 'other',
+        note: 'Довго чекали на букет',
+      };
+  }
+  return ticket;
+}
+
 /** One thing that happens at a store inside the sales window, at its business time. */
 export interface TimelineEvent {
   at: Date;
@@ -295,6 +354,8 @@ export async function runSales(
 ): Promise<void> {
   const random = ctx.random.fork(`day${day.index}:sales`);
   const { db, master, services, profile } = ctx;
+  // Which sales get a price change moves on from day to day.
+  let turn = day.index * 7;
   const start = localTime(
     ctx.timeZone,
     day.date,
@@ -337,47 +398,41 @@ export async function runSales(
           shelfEmpty = true;
           return;
         }
-        const price = (variantId: string) => sellable.prices.get(variantId)!;
-        const total =
-          sale.lines.reduce(
-            (sum, l) => sum + price(l.variantId) * BigInt(l.qty),
-            0n,
-          ) +
-          sale.bouquets.reduce(
-            (sum, b) =>
-              sum +
-              BigInt(b.qty) *
-                b.components.reduce(
-                  (inner, c) => inner + price(c.variantId) * BigInt(c.qty),
-                  0n,
-                ),
-            0n,
-          );
+        const cashier = store.florists[(day.index + n) % store.florists.length];
+        const ticket = posQuoteRequestSchema.parse({
+          locationId: store.id,
+          // A fork of its own: the plans of the other sales do not move.
+          ...planPriceChange(
+            sale,
+            turn++,
+            random.fork(`price${storeIndex}:${n}`),
+          ),
+        });
+        const quote = await services.posSales.quote(cashier, ticket);
+        const total = quote.ticket.quote.total;
+        const approval = quote.approvalRequired
+          ? await services.discountApprovals.grant(
+              cashier.id,
+              ctx.master.admin.id,
+              {
+                locationId: store.id,
+                percent: quote.ticket.discountPercent,
+              },
+            )
+          : null;
         // The draw is always made (the other data stays the same); a cash
         // total that rounds to 0 is paid by card instead (POS-07).
         const wantsCash = random.chance(CASH_SHARE);
         const cash = wantsCash && roundCash(total, shift.cashRoundingStep) > 0n;
-        const body = posSaleRequestSchema.parse({
-          locationId: store.id,
-          lines: sale.lines,
-          bouquets: sale.bouquets,
+        const { view } = await services.posSales.sell(cashier, randomUUID(), {
+          ...ticket,
           paymentMethod: cash ? 'pos_cash' : 'pos_card',
-          expectedTotal: total.toString(),
-          ...(cash
-            ? {
-                expectedCashDue: roundCash(
-                  total,
-                  shift.cashRoundingStep,
-                ).toString(),
-              }
-            : {}),
+          expectedTotal: total,
+          ...(cash && {
+            expectedCashDue: roundCash(total, shift.cashRoundingStep),
+          }),
+          ...(approval && { approvalId: approval.id }),
         });
-        const cashier = store.florists[(day.index + n) % store.florists.length];
-        const { view } = await services.posSales.sell(
-          cashier,
-          randomUUID(),
-          body,
-        );
         await backdateSale(db, view.order.id, at);
         ctx.documents++;
       },

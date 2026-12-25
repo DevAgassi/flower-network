@@ -17,7 +17,8 @@ The network settings are the currency, the country, the time zone and the defaul
 4. Choose the **time zone**. Opening hours of your locations and all dates follow it.
 5. Choose the **default language**, or leave it empty to use the language of the installation. Staff and customers who picked their own language keep it.
 6. Choose **Cash rounding**: the smallest coin that cash at the counter is rounded to, or **Off**. In Ukraine choose 0.50 (the rule since 1 October 2025). Card payments are never rounded.
-7. Press **Save**.
+7. Set **Discount limit at the counter, %**: the largest share of a ticket staff may take off without a manager. With 0 every discount needs a manager. You and administrators give any discount.
+8. Press **Save**.
 
 A new cash rounding applies from the next cash shift of each store. A shift that is already open keeps its rule until it closes.
 

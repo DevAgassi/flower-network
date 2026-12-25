@@ -26,6 +26,7 @@ const updateSchema = z
     timeZone: z.string().min(1).max(100),
     defaultLocale: z.string().min(1).max(35).nullable(),
     cashRoundingStep: z.number().int().min(2).nullable(),
+    posDiscountLimitPercent: z.number().int().min(0).max(100),
   })
   .partial();
 

@@ -7,9 +7,11 @@ import {
   Param,
   Post,
   Query,
+  Req,
   Sse,
   type MessageEvent,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import type { Observable } from 'rxjs';
 import {
   ApiBearerAuth,
@@ -42,6 +44,10 @@ import {
   closeShiftRequestSchema,
   type CurrentShiftDto,
   currentShiftSchema,
+  type DiscountApprovalDto,
+  type DiscountApprovalRequest,
+  discountApprovalRequestSchema,
+  discountApprovalSchema,
   type ListOperationsQuery,
   type ListShiftsQuery,
   listOperationsQuerySchema,
@@ -66,6 +72,10 @@ import {
   type PosProductsQuery,
   posProductPageSchema,
   posProductsQuerySchema,
+  type PosQuoteDto,
+  type PosQuoteRequest,
+  posQuoteRequestSchema,
+  posQuoteSchema,
   type PosSaleDto,
   type PosSaleRequest,
   posSaleRequestSchema,
@@ -80,7 +90,11 @@ import {
 import { PosFeed } from './pos-feed.service.js';
 import { PosQueue } from './pos-queue.service.js';
 import { PosHandovers } from './pos-handovers.service.js';
-import { PosSales } from './pos-sales.service.js';
+import {
+  APPROVAL_TTL_MINUTES,
+  DiscountApprovals,
+} from './discount-approvals.service.js';
+import { type PosQuote, PosSales } from './pos-sales.service.js';
 
 const error = (status: HttpStatus, description?: string) =>
   ({ status, description, standardSchema: apiErrorSchema }) as const;
@@ -152,6 +166,32 @@ function toOperationDto({
   };
 }
 
+function toQuoteDto({
+  ticket: { input, quote, coupon, discountTotal, discountPercent },
+  limitPercent,
+  approvalRequired,
+}: PosQuote): PosQuoteDto {
+  const lines = quote.lines.map((l) => ({
+    unitPrice: toMoney(l.unitPrice),
+    amount: toMoney(l.amount),
+    adjustmentTotal: toMoney(l.adjustmentTotal),
+    total: toMoney(l.total),
+  }));
+  return {
+    lines: lines.slice(0, input.lines.length),
+    bouquets: lines.slice(input.lines.length),
+    itemTotal: toMoney(quote.itemTotal),
+    feeTotal: toMoney(quote.adjustmentTotal - quote.promoTotal + discountTotal),
+    discountTotal: toMoney(discountTotal),
+    promoTotal: toMoney(-quote.promoTotal),
+    total: toMoney(quote.total),
+    coupon,
+    discountPercent,
+    limitPercent,
+    approvalRequired,
+  };
+}
+
 const CURSOR_QUERY = [
   {
     name: 'limit',
@@ -178,7 +218,80 @@ export class PosController {
     private readonly shifts: CashShifts,
     private readonly queue: PosQueue,
     private readonly feed: PosFeed,
+    private readonly approvals: DiscountApprovals,
   ) {}
+
+  @Post('quote')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @RequirePermission('pos:sell')
+  @ApiOperation({
+    summary: 'Totals of a counter ticket before its sale',
+    description:
+      'The same calculation as `POST /pos/sales`, nothing written: totals per line, florist fees, discounts, the promo code and whether a manager must approve. The base of a line discount is the line with its florist fee, the base of the ticket discount is the lines after their own discounts; a percent rounds half up. Stock is not checked.',
+  })
+  @ApiResponse({ status: HttpStatus.OK, standardSchema: posQuoteSchema })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(error(HttpStatus.UNAUTHORIZED))
+  @ApiResponse(error(HttpStatus.FORBIDDEN, 'No access to the store'))
+  @ApiResponse(error(HttpStatus.NOT_FOUND, 'Not an active store'))
+  @ApiResponse(
+    error(
+      HttpStatus.CONFLICT,
+      'Items not for sale (the message names the variants)',
+    ),
+  )
+  async quote(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body({ schema: posQuoteRequestSchema }) body: PosQuoteRequest,
+  ): Promise<PosQuoteDto> {
+    return toQuoteDto(await this.sales.quote(user, body));
+  }
+
+  @Post('discount-approvals')
+  @ApiBearerAuth()
+  @RequirePermission('pos:sell')
+  @ApiOperation({
+    summary: 'A manager approves a discount above the limit',
+    description: `The manager types their own email and password on the screen of the cashier; no session is opened. The approval is for the signed-in cashier, this store and one sale of at most \`percent\`, and lives ${APPROVAL_TTL_MINUTES} minutes. The manager needs \`pos:discount_any\` and access to the store.`,
+  })
+  @ApiResponse({
+    status: HttpStatus.CREATED,
+    standardSchema: discountApprovalSchema,
+  })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(error(HttpStatus.UNAUTHORIZED))
+  @ApiResponse(
+    error(
+      HttpStatus.FORBIDDEN,
+      '`approver_not_recognized` (wrong email or password), `approver_not_allowed` (this colleague may not approve discounts at this store), or the cashier has no access to the store',
+    ),
+  )
+  @ApiResponse(error(HttpStatus.NOT_FOUND, 'Not an active store'))
+  @ApiResponse(
+    error(
+      HttpStatus.TOO_MANY_REQUESTS,
+      'Too many failed attempts for this email or address, counted together with failed sign-ins',
+    ),
+  )
+  async approveDiscount(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body({ schema: discountApprovalRequestSchema })
+    body: DiscountApprovalRequest,
+    @Req() request: Request,
+  ): Promise<DiscountApprovalDto> {
+    const { approval, approverName } = await this.approvals.approve(
+      user,
+      body,
+      request.ip ?? 'unknown',
+    );
+    return {
+      id: approval.id,
+      approvedBy: approverName,
+      maxPercent: approval.maxPercent,
+      expiresAt: approval.expiresAt.toISOString(),
+    };
+  }
 
   @Post('sales')
   @ApiBearerAuth()
@@ -192,17 +305,22 @@ export class PosController {
   @ApiOperation({
     summary: 'Sell at the counter',
     description:
-      'One transaction: an order of channel `pos` with its lines, stock consumed (FIFO cost), a pickup shipment at the store, the counter payment for the whole total, the order `completed` and `paid`, and the payment written to the cash ledger of the open shift of the store (a store without an open shift cannot sell: `409` with code `shift_not_open`; a repeat of an earlier sale is still returned). Sells what the storefront sells (storefront-visible variants with a price). `expectedTotal` is what the customer was shown; a different computed total is `409` with code `pos_total_changed` and the new `total` and `cashDue`, nothing written. A cash sale is rounded to the cash rounding step of the open shift: `expectedCashDue` is the cash due the customer was shown (required for `pos_cash`, forbidden for `pos_card`); the payment keeps the exact total and carries the signed `cashRounding`; a cash total that rounds to 0 is `409 cash_rounds_to_zero`. The store must be an active store the user may access.',
+      'One transaction: an order of channel `pos` with its lines, stock consumed (FIFO cost), a pickup shipment at the store, the counter payment for the whole total, the order `completed` and `paid`, and the payment written to the cash ledger of the open shift of the store (a store without an open shift cannot sell: `409` with code `shift_not_open`; a repeat of an earlier sale is still returned). Sells what the storefront sells (storefront-visible variants with a price). `expectedTotal` is what the customer was shown; a different computed total is `409` with code `pos_total_changed` and the new `total` and `cashDue`, nothing written. A cash sale is rounded to the cash rounding step of the open shift: `expectedCashDue` is the cash due the customer was shown (required for `pos_cash`, forbidden for `pos_card`); the payment keeps the exact total and carries the signed `cashRounding`; a cash total that rounds to 0 is `409 cash_rounds_to_zero`. Discounts, florist fees and the promo code (POS-06) are priced as in `POST /pos/quote`; a discount above the limit needs `approvalId` or the permission `pos:discount_any`. The store must be an active store the user may access.',
   })
   @ApiResponse({ status: HttpStatus.CREATED, standardSchema: posSaleSchema })
   @ApiResponse(error(HttpStatus.BAD_REQUEST))
   @ApiResponse(error(HttpStatus.UNAUTHORIZED))
-  @ApiResponse(error(HttpStatus.FORBIDDEN, 'No access to the store'))
+  @ApiResponse(
+    error(
+      HttpStatus.FORBIDDEN,
+      'No access to the store, or `discount_over_limit` (with `discountPercent` and `limitPercent`): no approval, or one that is used, expired, for less, for another cashier or store',
+    ),
+  )
   @ApiResponse(error(HttpStatus.NOT_FOUND, 'Not an active store'))
   @ApiResponse(
     error(
       HttpStatus.CONFLICT,
-      '`shift_not_open` (the store has no open cash shift), `insufficient_stock` (the ledger body), items not for sale (the message names the variants), `pos_total_changed` (with `total` and `cashDue`), `cash_rounds_to_zero` (a cash total that rounds to 0: take the payment by card), or the key was used at another store',
+      '`COUPON_NOT_APPLICABLE` (with `reason`), `pos_total_zero` (discounted to nothing), `shift_not_open` (the store has no open cash shift), `insufficient_stock` (the ledger body), items not for sale (the message names the variants), `pos_total_changed` (with `total` and `cashDue`), `cash_rounds_to_zero` (a cash total that rounds to 0: take the payment by card), or the key was used at another store',
     ),
   )
   async sell(

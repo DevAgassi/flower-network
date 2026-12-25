@@ -42,7 +42,7 @@ flowchart LR
 ```
 
 - The cart (CRT-01) calls `quote` to show a total; orders write the first one at placement, and `OrderUpdater` (ORD-06) later recomputes it with `calculatePrice` via `recalculateOrder`, from the snapshot prices.
-- Unit prices come from the catalog. Adjustments are given by the caller: [Promotions](promotions.md) (PRI-02) produce `promotion` adjustments, FUL-02 gives the cost of the selected shipping rate as a `shipping` adjustment, staff add `manual` ones later.
+- Unit prices come from the catalog. Adjustments are given by the caller: [Promotions](promotions.md) (PRI-02) produce `promotion` adjustments, FUL-02 gives the cost of the selected shipping rate as a `shipping` adjustment, the counter gives `manual` ones for discounts and florist fees ([POS-06](../pos/discounts.md)).
 
 ## Rules
 

@@ -8,6 +8,7 @@ const SETTINGS: NetworkSettings = {
   timeZone: 'Europe/Kyiv',
   defaultLocale: null,
   cashRoundingStep: null,
+  posDiscountLimitPercent: 10,
   configuredAt: null,
   currencyLocked: false,
 };
@@ -20,6 +21,7 @@ describe('toBody', () => {
       timeZone: 'Europe/Kyiv',
       defaultLocale: null,
       cashRoundingStep: null,
+      posDiscountLimitPercent: 10,
     });
   });
 });
@@ -43,6 +45,15 @@ describe('toChanges', () => {
     expect(
       toChanges({ ...fieldsOf(withLocale), defaultLocale: '' }, withLocale),
     ).toEqual({ defaultLocale: null });
+  });
+
+  it('sends the discount limit as a number, 0 too', () => {
+    expect(
+      toChanges(
+        { ...fieldsOf(SETTINGS), posDiscountLimitPercent: '0' },
+        SETTINGS,
+      ),
+    ).toEqual({ posDiscountLimitPercent: 0 });
   });
 
   it('maps the cash rounding step to a number and "Off" to null', () => {

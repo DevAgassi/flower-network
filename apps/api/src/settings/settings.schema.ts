@@ -37,6 +37,13 @@ export const settings = pgTable(
      * A cash shift copies it when it opens.
      */
     cashRoundingStep: integer('cash_rounding_step'),
+    /**
+     * The largest share of a counter ticket, in whole percent, that staff
+     * without `pos:discount_any` may take off alone (POS-06).
+     */
+    posDiscountLimitPercent: integer('pos_discount_limit_percent')
+      .notNull()
+      .default(10),
     /** Set by the first successful change; null while nobody confirmed them. */
     configuredAt: timestamp('configured_at', {
       withTimezone: true,
@@ -52,6 +59,10 @@ export const settings = pgTable(
     check(
       'settings_cash_rounding_step',
       sql`${t.cashRoundingStep} is null or ${t.cashRoundingStep} > 1`,
+    ),
+    check(
+      'settings_pos_discount_limit_percent',
+      sql`${t.posDiscountLimitPercent} between 0 and 100`,
     ),
   ],
 );

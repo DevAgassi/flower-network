@@ -424,6 +424,37 @@ describe('Seed generator (e2e)', () => {
       ).toContain('prices_only_on_sellable');
     });
 
+    it('a counter discount above the limit without an approver (POS-06)', async () => {
+      const { rows } = await db.execute<Record<string, number>>(sql`
+        select
+          count(*) filter (where reason = 'florist_fee')::int as fees,
+          count(*) filter (where limit_percent is not null)::int as discounts,
+          count(approved_by)::int as approved,
+          (select count(*)::int from pos_discount_approvals where order_id is not null) as approvals,
+          (select count(*)::int from promotion_redemptions r
+            join orders o on o.id = r.order_id where o.channel = 'pos') as codes
+        from order_adjustments
+      `);
+      for (const [what, count] of Object.entries(rows[0]!)) {
+        expect(count, what).toBeGreaterThan(0);
+      }
+      const violated = await violatedBy(sql`
+        update order_adjustments set approved_by = null
+        where order_id = (select order_id from pos_discount_approvals where order_id is not null limit 1)
+      `);
+      expect(violated).toContain('pos_discounts_within_limit');
+      expect(violated).toContain('pos_discount_approvals_match_sale');
+    });
+
+    it('a discount approval used for a bigger discount (POS-06)', async () => {
+      expect(
+        await violatedBy(sql`
+          update pos_discount_approvals set max_percent = 1
+          where id = (select id from pos_discount_approvals where order_id is not null limit 1)
+        `),
+      ).toContain('pos_discount_approvals_match_sale');
+    });
+
     it('a state change dated before the order step that preceded it', async () => {
       expect(
         await violatedBy(sql`
@@ -826,7 +857,8 @@ describe('Seed generator (e2e)', () => {
           set method = case method when 'cash' then 'card'::fiscal_payment_method
             else 'cash'::fiscal_payment_method end
           where id = (select id from fiscal_documents
-            where kind = 'sale' and register = 'counter' limit 1)
+            where kind = 'sale' and register = 'counter'
+              and cash_rounding = 0 limit 1)
         `),
       ).toContain('fiscal_shift_documents_complete');
     });

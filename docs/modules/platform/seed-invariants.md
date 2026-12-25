@@ -49,6 +49,8 @@ The time checks tolerate 60 seconds of clock skew: PostgreSQL's `now()` and Node
 - `custom_bouquet_lines_match_components` — a `custom_bouquet` line has at least one component and `unit_price` equal to the sum of component `unit_price x qty`; a `variant` line has none (POS-04)
 - `custom_bouquets_only_at_pos` — `custom_bouquet` lines belong to `pos` orders only (POS-04)
 - `custom_bouquet_movements_match_components` — a sold bouquet line consumed its components x line qty per variant, and the `sale_pos` movements of its order equal the consumed reservations (POS-04)
+- `pos_discounts_within_limit` — the manual discounts of a counter sale above the limit of that moment name who allowed them, and no order has both a promotion and a manual discount (POS-06)
+- `pos_discount_approvals_match_sale` — a used discount approval belongs to a sale at its store, by its approver, of at most its percent (POS-06)
 - `pos_payments_have_cash_operation` — every counter payment has exactly one `payment` operation of its amount, cash rounding and method in a shift of the order's store, and every payment operation has such a payment (POS-02, POS-07)
 - `cash_operations_inside_shift` — a cash operation lies between the open and the close of its shift (POS-02)
 - `closed_shift_expected_cash_adds_up` — a closed shift's `expected_cash` is opening cash + cash payments + cash in - cash out - cash refunds, cash payments and refunds with their rounding (POS-02, PAY-03, POS-07)

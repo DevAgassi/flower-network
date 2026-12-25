@@ -60,6 +60,12 @@ Either applicable (the adjustments and a `freeShipping` flag) or a reason: `not_
 
 `evaluateForCheckout` locks the promotion row `FOR UPDATE` before counting redemptions, and the lock lasts until the order transaction commits: two checkouts cannot both take the last use. Lock order: cart, promotion, stock rows (placement); order, promotion (release); staff edits lock only the promotion. No cycle.
 
+At the counter (POS-06) the order is: sale key, cash shift, promotion, discount approval, stock rows.
+
+## At the counter
+
+A sale at the counter takes the same codes with the same rules and usage limits, and writes the same redemption ([Discounts, fees and promo codes](../pos/discounts.md#promo-code)). A custom bouquet has no variant: it counts for the order total and an order discount, and never matches a product or taxon rule.
+
 ## Redemption and release
 
 - Placement writes a redemption only when the final order holds at least one `promotion` adjustment of that promotion. A free-shipping code on a pickup, or a percent that rounds to 0, does not use the code up.

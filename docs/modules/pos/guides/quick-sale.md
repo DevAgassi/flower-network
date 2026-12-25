@@ -33,10 +33,35 @@ Use this when you build a bouquet for the customer from what is in the store.
 3. Type in **Add flowers and materials** and click a product to add it to the bouquet. The list shows only plain items: a ready bouquet or a kit cannot be a part of a bouquet.
 4. Under **Components**, press **+** or **−** to change the pieces of each component per bouquet, or **×** to remove it. The line shows **Not enough stock: available** a number when the store has less than you took. The count includes the rest of the ticket, so the same flower in a plain line is not counted twice.
 5. The **Bouquet price** is shown as you build: it is the sum of the prices of the components. Under **Number of bouquets** set how many identical bouquets you make.
-6. Press **Add to ticket**. The bouquet is one line of the ticket with its components listed under it. Press **Cancel** to close the builder without adding it.
-7. To change a bouquet, press **Edit** on its line, change it and press **Save changes**. To remove it, press **×** on its line.
+6. In **Florist fee per bouquet** you may enter the price of your work on one bouquet. It is added to the price; leave it empty for no fee.
+7. Press **Add to ticket**. The bouquet is one line of the ticket with its components listed under it. Press **Cancel** to close the builder without adding it.
+8. To change a bouquet, press **Edit** on its line, change it and press **Save changes**. To remove it, press **×** on its line.
 
-The ticket may have plain products and bouquets together. The bouquet price has no fee and cannot be edited by hand. The sale takes the components off the stock; the **Sale completed** panel lists the bouquet with its components.
+The ticket may have plain products and bouquets together. The price of the components cannot be edited by hand: use the fee or a discount. The sale takes the components off the stock; the **Sale completed** panel lists the bouquet with its components.
+
+## Give a discount
+
+1. Press **Discount** under a line of the ticket, or **Discount on the ticket** under all lines.
+2. Choose **Percent** or **Amount** and enter it. An amount is taken off the whole line or ticket, not off each piece.
+3. Choose the **Reason**. For **Other reason** write a note. The reason is saved with the order.
+4. Press **Apply**. The ticket shows the goods, the discounts and the new **Total**. To take the discount back, open it again and press **Remove discount**.
+
+All discounts of a ticket together may take off only a part of it (10% unless the owner set another limit). Above that a message says that a manager has to approve:
+
+1. Press **Ask a manager**.
+2. The manager enters their own email and password and presses **Approve**. You stay signed in.
+3. The screen shows who approved and up to what percent. Complete the sale within 10 minutes. The approval is for one sale; if you raise the discount above the approved percent, ask again.
+
+An owner or an administrator who sells gives any discount without this step.
+
+A ticket cannot be discounted to zero. To give goods away, write them off.
+
+## Use a promo code
+
+1. Ask the customer for the code, type it in **Promo code** and press **Apply**. Upper or lower case does not matter.
+2. If the code works, the discount is shown above the total. If not, a red message says why: for example, it is over, used up, or not for this store. Press **Remove code** to sell without it.
+
+A promo code and a discount do not go together on one ticket: remove one to use the other. A florist fee is never discounted by a code.
 
 ## Take the payment
 
@@ -57,6 +82,8 @@ The **Sale completed** panel shows the order number, the lines, the total, how i
 
 - **The price changed:** a message shows the new total next to the one on the ticket. Nothing is sold yet. Tell the customer, then press **Sell for** the new total. If the customer declines, change or clear the ticket.
 - **The amount to pay in cash changed:** the rounding of the shift is not what the screen showed, for example because a new shift opened with another rule. The message shows the new amounts. Nothing is sold yet. Confirm as for a changed price.
+- **The discount is above the limit, and there is no valid approval:** the approval is older than 10 minutes or was used. Nothing is sold. Ask the manager to approve again.
+- **The promo code no longer applies:** someone used it up or it ended while you worked. The reason is next to the code. Remove it or tell the customer the new total.
 - **This amount cannot be paid in cash:** a total under 0.25 rounds to zero in cash. Take the card.
 - **Not enough stock:** a message lists the products and the pieces that are available now. For a bouquet it names the components that are short. The ticket is updated to those numbers. Reduce the quantity or remove the line, then press **Complete sale** again.
 - **The sale could not be completed (connection lost):** the ticket is kept. Check the connection and press **Complete sale** again. Pressing it twice never sells twice: the same ticket makes one sale.

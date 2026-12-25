@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { loginRequestSchema } from '../identity/identity.contract.js';
+import { DISCOUNT_REASONS } from '../pricing/manual-adjustments.js';
+import { PROMOTION_REASONS } from '../pricing/promotion-engine.js';
 import { kitTypeSchema } from '../catalog/catalog.contract.js';
 import { moneyAmount, moneyInput } from '../openapi/money.contract.js';
 import { shipmentMethodSchema } from '../fulfillment/fulfillment.contract.js';
@@ -40,6 +43,47 @@ export const posPaymentMethodSchema = z.enum(['pos_cash', 'pos_card']).meta({
     "`pos_cash`: cash at the counter; `pos_card`: the shop's bank terminal",
 });
 
+/** Length of a typed promo code; an unknown one is reported, not a `400`. */
+export const MAX_COUPON_INPUT = 64;
+/** Length of the cashier's note to a discount. */
+export const MAX_DISCOUNT_NOTE = 200;
+
+export const posDiscountSchema = z
+  .object({
+    percent: z.number().int().min(1).max(100).optional().meta({
+      description: 'Whole percent; give either `percent` or `amount`',
+    }),
+    amount: moneyInput
+      .refine((v) => v > 0n, 'Amount must be positive')
+      .optional()
+      .meta({
+        description:
+          'Minor units off the whole line or ticket, not per piece; more than its price takes it to 0',
+      }),
+    reason: z.enum(DISCOUNT_REASONS),
+    note: z
+      .string()
+      .trim()
+      .min(1)
+      .max(MAX_DISCOUNT_NOTE)
+      .optional()
+      .meta({
+        description: `Required for the reason \`other\`, up to ${MAX_DISCOUNT_NOTE} characters`,
+      }),
+  })
+  .refine((d) => (d.percent === undefined) !== (d.amount === undefined), {
+    path: ['percent'],
+    message: 'Give either percent or amount',
+  })
+  .refine((d) => d.reason !== 'other' || d.note !== undefined, {
+    path: ['note'],
+    message: 'The reason "other" needs a note',
+  })
+  .meta({
+    id: 'PosDiscount',
+    description: 'A discount given by a person at the counter (POS-06)',
+  });
+
 export const posBouquetSchema = z
   .object({
     name: z.string().trim().min(1).max(MAX_BOUQUET_NAME).meta({
@@ -61,6 +105,14 @@ export const posBouquetSchema = z
         description:
           'What the bouquet is made of; no variant twice; only variants that are not kits',
       }),
+    fee: moneyInput
+      .refine((v) => v > 0n, 'Amount must be positive')
+      .optional()
+      .meta({
+        description:
+          "The florist's work on one bouquet, minor units (POS-06): a charge on the line, the unit price stays the sum of the components",
+      }),
+    discount: posDiscountSchema.optional(),
   })
   .refine(
     (b) =>
@@ -70,29 +122,71 @@ export const posBouquetSchema = z
   )
   .meta({ id: 'PosBouquet' });
 
+/** What is on the ticket, the same for its quote and its sale. */
+const ticketFields = {
+  locationId: z.uuid().meta({
+    description:
+      'The store the sale is made at; an active store, not a warehouse',
+  }),
+  lines: z
+    .array(
+      z.object({
+        variantId: z.uuid(),
+        qty: z.number().int().min(1).max(MAX_POS_QTY),
+        discount: posDiscountSchema.optional(),
+      }),
+    )
+    .max(MAX_POS_LINES)
+    .default([])
+    .meta({
+      description:
+        'Catalog lines of the ticket; no variant twice. The ticket needs at least one line or bouquet',
+    }),
+  bouquets: z.array(posBouquetSchema).max(MAX_POS_BOUQUETS).default([]).meta({
+    description:
+      'Custom bouquets built at the counter (POS-04); lines + bouquets are at most 100. A variant may be in a line and in a bouquet',
+  }),
+  discount: posDiscountSchema.optional().meta({
+    description:
+      'Off the whole ticket, after the discounts of the lines (POS-06)',
+  }),
+  couponCode: z.string().trim().min(1).max(MAX_COUPON_INPUT).optional().meta({
+    description:
+      'A promo code (PRI-02), case does not matter; not together with a discount on a line or the ticket. It never discounts a florist fee',
+    example: 'SPRING10',
+  }),
+};
+
+interface TicketBody {
+  lines: { variantId: string; discount?: unknown }[];
+  bouquets: { discount?: unknown }[];
+  discount?: unknown;
+  couponCode?: string;
+}
+
+function checkTicket(v: TicketBody, ctx: z.RefinementCtx): void {
+  const issue = (path: string, message: string) =>
+    ctx.addIssue({ code: 'custom', path: [path], message });
+  if (new Set(v.lines.map((l) => l.variantId)).size !== v.lines.length) {
+    issue('lines', 'A variant may appear only once');
+  }
+  const count = v.lines.length + v.bouquets.length;
+  if (count < 1)
+    issue('lines', 'The ticket needs at least one line or bouquet');
+  if (count > MAX_POS_LINES) {
+    issue('lines', `Lines and bouquets together: at most ${MAX_POS_LINES}`);
+  }
+  if (
+    v.couponCode !== undefined &&
+    (v.discount || [...v.lines, ...v.bouquets].some((l) => l.discount))
+  ) {
+    issue('couponCode', 'A promo code does not go with a manual discount');
+  }
+}
+
 export const posSaleRequestSchema = z
   .object({
-    locationId: z.uuid().meta({
-      description:
-        'The store the sale is made at; an active store, not a warehouse',
-    }),
-    lines: z
-      .array(
-        z.object({
-          variantId: z.uuid(),
-          qty: z.number().int().min(1).max(MAX_POS_QTY),
-        }),
-      )
-      .max(MAX_POS_LINES)
-      .default([])
-      .meta({
-        description:
-          'Catalog lines of the ticket; no variant twice. The ticket needs at least one line or bouquet',
-      }),
-    bouquets: z.array(posBouquetSchema).max(MAX_POS_BOUQUETS).default([]).meta({
-      description:
-        'Custom bouquets built at the counter (POS-04); lines + bouquets are at most 100. A variant may be in a line and in a bouquet',
-    }),
+    ...ticketFields,
     paymentMethod: posPaymentMethodSchema,
     expectedTotal: moneyInput.meta({
       description:
@@ -101,6 +195,10 @@ export const posSaleRequestSchema = z
     expectedCashDue: moneyInput.optional().meta({
       description:
         "The cash due the cashier showed: the total rounded to the open shift's cash rounding step (equal to the total without a step), minor units. Required for `pos_cash`, forbidden for `pos_card`; a different cash due is refused (`pos_total_changed`)",
+    }),
+    approvalId: z.uuid().optional().meta({
+      description:
+        'The approval of a manager (`POST /pos/discount-approvals`); needed when the quote says `approvalRequired`, otherwise ignored and not used up',
     }),
   })
   .superRefine((v, ctx) => {
@@ -120,21 +218,7 @@ export const posSaleRequestSchema = z
       });
     }
   })
-  .refine(
-    (v) => new Set(v.lines.map((l) => l.variantId)).size === v.lines.length,
-    {
-      path: ['lines'],
-      message: 'A variant may appear only once',
-    },
-  )
-  .refine((v) => v.lines.length + v.bouquets.length >= 1, {
-    path: ['lines'],
-    message: 'The ticket needs at least one line or bouquet',
-  })
-  .refine((v) => v.lines.length + v.bouquets.length <= MAX_POS_LINES, {
-    path: ['lines'],
-    message: `Lines and bouquets together: at most ${MAX_POS_LINES}`,
-  })
+  .superRefine(checkTicket)
   .meta({ id: 'PosSaleRequest' });
 export type PosSaleRequest = z.infer<typeof posSaleRequestSchema>;
 
@@ -146,6 +230,109 @@ export const posSaleSchema = staffOrderSchema
       'The sale as the staff order view (channel `pos`, `completed` / `paid`, `contact` null) plus the counter payment',
   });
 export type PosSaleDto = z.infer<typeof posSaleSchema>;
+
+export const posQuoteRequestSchema = z
+  .object(ticketFields)
+  .superRefine(checkTicket)
+  .meta({
+    id: 'PosQuoteRequest',
+    description: 'The ticket as the sale will send it, without the payment',
+  });
+export type PosQuoteRequest = z.infer<typeof posQuoteRequestSchema>;
+
+const posQuoteLineSchema = z
+  .object({
+    unitPrice: moneyAmount.meta({
+      description: 'One piece; of a bouquet, the sum of its components',
+    }),
+    amount: moneyAmount.meta({ description: '`unitPrice` × quantity' }),
+    adjustmentTotal: moneyAmount.meta({
+      description: 'The florist fee and the discounts of this line, signed',
+    }),
+    total: moneyAmount,
+  })
+  .meta({ id: 'PosQuoteLine' });
+
+export const posCouponReasonSchema = z
+  .enum([...PROMOTION_REASONS, 'no_discount'])
+  .meta({
+    id: 'PosCouponReason',
+    description:
+      'Why a code gives nothing at the counter: a `PromotionReason`, or `no_discount` (it applies but takes nothing off the goods, e.g. free delivery)',
+  });
+
+export const posQuoteSchema = z
+  .object({
+    lines: z.array(posQuoteLineSchema).meta({
+      description: 'In the order of the `lines` of the request',
+    }),
+    bouquets: z.array(posQuoteLineSchema).meta({
+      description: 'In the order of the `bouquets` of the request',
+    }),
+    itemTotal: moneyAmount.meta({ description: 'Goods at catalog prices' }),
+    feeTotal: moneyAmount.meta({ description: 'Florist fees' }),
+    discountTotal: moneyAmount.meta({
+      description: 'What the manual discounts take off, not negative',
+    }),
+    promoTotal: moneyAmount.meta({
+      description: 'What the promo code takes off, not negative',
+    }),
+    total: moneyAmount.meta({
+      description:
+        'What the customer pays: send it as `expectedTotal`. A ticket of 0 cannot be sold (`pos_total_zero`)',
+    }),
+    coupon: z
+      .object({
+        code: z.string(),
+        reason: posCouponReasonSchema.nullable().meta({
+          description:
+            'Null when the code gives a discount; otherwise the sale would be refused',
+        }),
+      })
+      .nullable(),
+    discountPercent: z.number().int().meta({
+      description:
+        'The share of the ticket the manual discounts take off, whole percent, rounded up',
+    }),
+    limitPercent: z.number().int().meta({
+      description: 'The share staff may take off without a manager',
+    }),
+    approvalRequired: z.boolean().meta({
+      description:
+        'The sale needs an `approvalId` for at least `discountPercent`',
+    }),
+  })
+  .meta({ id: 'PosQuote' });
+export type PosQuoteDto = z.infer<typeof posQuoteSchema>;
+
+export const discountApprovalRequestSchema = z
+  .object({
+    locationId: z.uuid(),
+    email: loginRequestSchema.shape.email,
+    password: loginRequestSchema.shape.password,
+    percent: z.number().int().min(1).max(100).meta({
+      description:
+        'The largest share of the ticket the sale may take off: `discountPercent` of the quote',
+    }),
+  })
+  .meta({
+    id: 'DiscountApprovalRequest',
+    description:
+      "The manager's own email and password, typed on the cashier's screen",
+  });
+export type DiscountApprovalRequest = z.infer<
+  typeof discountApprovalRequestSchema
+>;
+
+export const discountApprovalSchema = z
+  .object({
+    id: z.uuid().meta({ description: 'Send it as `approvalId` of the sale' }),
+    approvedBy: z.string().meta({ description: 'Name of the manager' }),
+    maxPercent: z.number().int(),
+    expiresAt: z.iso.datetime(),
+  })
+  .meta({ id: 'DiscountApproval' });
+export type DiscountApprovalDto = z.infer<typeof discountApprovalSchema>;
 
 export const posProductsQuerySchema = z.object({
   ...paginationQuery,

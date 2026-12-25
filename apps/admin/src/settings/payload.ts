@@ -8,6 +8,8 @@ export interface SettingsFields {
   defaultLocale: string;
   /** Empty string = no rounding (null in the API); else the step in minor units. */
   cashRoundingStep: string;
+  /** Whole percent, 0–100. */
+  posDiscountLimitPercent: string;
 }
 
 /** Body of `PATCH /settings`: only the fields that changed. */
@@ -17,6 +19,7 @@ export interface SettingsChanges {
   timeZone?: string;
   defaultLocale?: string | null;
   cashRoundingStep?: number | null;
+  posDiscountLimitPercent?: number;
 }
 
 export function fieldsOf(settings: NetworkSettings): SettingsFields {
@@ -29,6 +32,7 @@ export function fieldsOf(settings: NetworkSettings): SettingsFields {
       settings.cashRoundingStep === null
         ? ''
         : String(settings.cashRoundingStep),
+    posDiscountLimitPercent: String(settings.posDiscountLimitPercent),
   };
 }
 
@@ -41,6 +45,7 @@ export function toBody(fields: SettingsFields): Required<SettingsChanges> {
     defaultLocale: fields.defaultLocale === '' ? null : fields.defaultLocale,
     cashRoundingStep:
       fields.cashRoundingStep === '' ? null : Number(fields.cashRoundingStep),
+    posDiscountLimitPercent: Number(fields.posDiscountLimitPercent),
   };
 }
 
@@ -60,6 +65,9 @@ export function toChanges(
     }),
     ...(fields.cashRoundingStep !== saved.cashRoundingStep && {
       cashRoundingStep: body.cashRoundingStep,
+    }),
+    ...(fields.posDiscountLimitPercent !== saved.posDiscountLimitPercent && {
+      posDiscountLimitPercent: body.posDiscountLimitPercent,
     }),
   };
 }

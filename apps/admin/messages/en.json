@@ -257,7 +257,13 @@
     "refundUnavailable": "The provider of this payment cannot refund. Refund it in the provider's cabinet.",
     "refundNotPending": "This refund is no longer pending: someone resolved it meanwhile.",
     "refundKeyReused": "This request was already used for another refund. Fill the form again.",
-    "refundOutcomeUnknown": "The provider did not answer. The refund is pending: check it in the provider's cabinet, then resolve it here."
+    "refundOutcomeUnknown": "The provider did not answer. The refund is pending: check it in the provider's cabinet, then resolve it here.",
+    "discountOverLimit": "The discount is above the limit, and there is no valid approval for it. Ask a manager to approve it again.",
+    "couponNotApplicable": "The promo code no longer applies to this ticket.",
+    "saleTotalZero": "The discounts take the ticket to zero, and it cannot be sold. To give goods away, write them off.",
+    "approverNotRecognized": "Wrong email or password.",
+    "approverNotAllowed": "This colleague may not approve discounts at this store.",
+    "tooManyAttempts": "Too many failed attempts. Try again in 15 minutes."
   },
   "products": {
     "title": "Products",
@@ -992,6 +998,17 @@
       "pending": "Pending",
       "completed": "Completed",
       "failed": "Failed"
+    },
+    "adjustments": {
+      "delivery": "Delivery",
+      "approvedBy": "approved by {name}",
+      "reasons": {
+        "regular_customer": "Regular customer",
+        "quality": "Quality of the goods",
+        "apology": "Apology",
+        "other": "Other reason",
+        "florist_fee": "Florist fee"
+      }
     }
   },
   "customers": {
@@ -1206,6 +1223,10 @@
       "off": "Messages to phones are turned off on this server, nothing was sent.",
       "invalid": "This is not a mobile number. Check it and try again.",
       "failed": "Could not queue the test message. Try again."
+    },
+    "discountLimit": {
+      "label": "Discount limit at the counter, %",
+      "hint": "The largest share of a ticket staff may take off without a manager. 0 means that every discount needs a manager."
     }
   },
   "stockTransfers": {
@@ -2002,7 +2023,10 @@
       "save": "Save changes",
       "cancel": "Cancel",
       "edit": "Edit the bouquet {name}",
-      "editButton": "Edit"
+      "editButton": "Edit",
+      "feeLabel": "Florist fee per bouquet",
+      "feeHint": "Optional: the price of the work, on top of the components.",
+      "fee": "Florist fee: {fee} per bouquet"
     },
     "receipt": {
       "title": "Sale completed",
@@ -2121,6 +2145,74 @@
         "title": "Order handed over",
         "back": "Back to pickups"
       }
+    },
+    "discount": {
+      "open": "Discount",
+      "openLine": "Discount on {name}",
+      "change": "Change discount",
+      "openTicket": "Discount on the ticket",
+      "changeTicket": "Change the ticket discount",
+      "given": "Discount {value}: {reason}",
+      "ticketTitle": "Discount on the whole ticket",
+      "lineTitle": "Discount on {name}",
+      "description": "The reason is saved with the order. A large discount needs a manager.",
+      "kind": "Discount as",
+      "kinds": {
+        "percent": "Percent",
+        "amount": "Amount"
+      },
+      "value": "Value",
+      "reason": "Reason",
+      "chooseReason": "Choose a reason",
+      "note": "Note (optional)",
+      "noteRequired": "Note: explain the reason",
+      "save": "Apply",
+      "remove": "Remove discount",
+      "problems": {
+        "percent": "Enter a whole percent from 1 to 100.",
+        "amount": "Enter an amount above zero, such as 50 or 12.50.",
+        "reason": "Choose a reason.",
+        "note": "Write what the reason is."
+      }
+    },
+    "coupon": {
+      "label": "Promo code",
+      "apply": "Apply",
+      "applied": "Promo code {code}",
+      "remove": "Remove code",
+      "notWithDiscount": "A promo code does not go with a discount: remove the discounts first.",
+      "noDiscounts": "With a promo code no other discount can be given.",
+      "reasons": {
+        "not_found": "There is no such code.",
+        "inactive": "The promotion is switched off.",
+        "not_started": "The promotion has not started yet.",
+        "expired": "The promotion is over.",
+        "usage_limit_reached": "The promotion is used up.",
+        "code_usage_limit_reached": "The code is used up.",
+        "location_not_eligible": "The code does not work at this store.",
+        "min_total_not_met": "The ticket is below the minimum total for this code.",
+        "no_eligible_items": "The code does not cover anything on the ticket.",
+        "no_discount": "The code takes nothing off this ticket."
+      }
+    },
+    "totals": {
+      "goods": "Goods",
+      "fee": "Florist fee",
+      "discount": "Discounts ({percent}%)",
+      "promo": "Promo code {code}",
+      "failed": "Could not calculate the total."
+    },
+    "approval": {
+      "needed": "The discount is {percent}% of the ticket, staff may give {limit}%. A manager has to approve it.",
+      "open": "Ask a manager",
+      "given": "Approved by {name}, up to {percent}%.",
+      "title": "Approve a discount of {percent}%",
+      "description": "The limit is {limit}%. The manager signs with their own email and password; the approval is for one sale within 10 minutes. The cashier stays signed in.",
+      "email": "Manager's email",
+      "password": "Manager's password",
+      "submit": "Approve",
+      "submitting": "Checking...",
+      "failed": "No answer from the server. Try again."
     }
   },
   "analytics": {

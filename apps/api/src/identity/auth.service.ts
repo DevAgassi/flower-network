@@ -30,15 +30,38 @@ export class AuthService {
     private readonly config: AppConfigService,
   ) {}
 
-  /**
-   * Unknown email, wrong password and disabled user all fail the same way
-   * and take the same time, so a caller cannot tell which emails exist.
-   */
   async login(
     email: string,
     password: string,
     ip: string,
   ): Promise<LoginResult> {
+    return this.startSession(await this.verify(email, password, ip));
+  }
+
+  /**
+   * Proves who a colleague is on someone else's screen (POS-06, a manager
+   * approves a discount): the same check and attempt limits as `login`, but
+   * no session is opened.
+   */
+  async identify(
+    email: string,
+    password: string,
+    ip: string,
+  ): Promise<AuthenticatedUser> {
+    const user = await this.verify(email, password, ip);
+    const member = await this.users.findMember(user.id);
+    return toAuthenticatedUser(user, member?.locationIds ?? []);
+  }
+
+  /**
+   * Unknown email, wrong password and disabled user all fail the same way
+   * and take the same time, so a caller cannot tell which emails exist.
+   */
+  private async verify(
+    email: string,
+    password: string,
+    ip: string,
+  ): Promise<User> {
     const normalized = normalizeEmail(email);
     await this.limiter.assertAllowed(normalized, ip);
 
@@ -53,7 +76,7 @@ export class AuthService {
     }
 
     await this.limiter.reset(normalized);
-    return this.startSession(user);
+    return user;
   }
 
   /** Signs in a user whose identity the caller has already proven. */

@@ -150,6 +150,18 @@ export async function backdateSale(
     await tx.execute(
       sql`update order_items set created_at = ${at} where order_id = ${orderId}`,
     );
+    await tx.execute(
+      sql`update order_adjustments set created_at = ${at} where order_id = ${orderId}`,
+    );
+    await tx.execute(
+      sql`update promotion_redemptions set created_at = ${at} where order_id = ${orderId}`,
+    );
+    await tx.execute(sql`
+      update pos_discount_approvals
+      set created_at = ${at}::timestamptz - interval '1 minute',
+        expires_at = ${at}::timestamptz + interval '9 minutes'
+      where order_id = ${orderId}
+    `);
     await tx.execute(sql`
       update shipping_rates set created_at = ${at}
       where shipment_id in (select id from shipments where order_id = ${orderId})
