@@ -327,6 +327,11 @@
       "none": "There are no option types yet. Create them in the Options section.",
       "lockedHint": "Delete the variants first to add an option type.",
       "saved": "Options saved."
+    },
+    "storefront": {
+      "open": "Open on the site",
+      "draft": "Not on the site: draft",
+      "unpriced": "Not on the site: no price"
     }
   },
   "variants": {

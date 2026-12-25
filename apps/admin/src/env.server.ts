@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 /** Default API location for local development. */
 const DEVELOPMENT_API_URL = 'http://localhost:3001';
+const DEVELOPMENT_STOREFRONT_URL = 'http://localhost:3000';
 
 /**
  * .env files read outside production, relative to the app directory
@@ -21,6 +22,8 @@ export const envSchema = z
       .enum(['development', 'test', 'production'])
       .default('development'),
     API_URL: optional(z.url({ protocol: /^https?$/ })),
+    // Links from the admin to the pages of the site; not set = no links.
+    STOREFRONT_URL: optional(z.url({ protocol: /^https?$/ })),
     // Supported UI locales (BCP 47, comma-separated), each needs messages/<locale>.json.
     LOCALES: optional(z.string()).transform((value, ctx) => {
       try {
@@ -86,6 +89,10 @@ export const envSchema = z
   .transform((env) => ({
     ...env,
     API_URL: env.API_URL ?? DEVELOPMENT_API_URL,
+    STOREFRONT_URL: (
+      env.STOREFRONT_URL ??
+      (env.NODE_ENV === 'production' ? undefined : DEVELOPMENT_STOREFRONT_URL)
+    )?.replace(/\/+$/, ''),
     DEFAULT_LOCALE:
       exactLocale(env.DEFAULT_LOCALE, env.LOCALES) ?? env.DEFAULT_LOCALE,
   }));

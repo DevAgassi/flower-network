@@ -117,6 +117,7 @@ services:
     environment:
       PORT: 3000
       API_URL: http://api:3001
+      STOREFRONT_URL: https://${SHOP_DOMAIN:?}
       LOCALES: ${LOCALES:-en,uk}
       DEFAULT_LOCALE: ${DEFAULT_LOCALE:-en}
       DOCS_EDITING: ${DOCS_EDITING:-none}
