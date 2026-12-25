@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import {
   getSignInOptions,
@@ -10,6 +10,11 @@ import {
 import { type AuthErrorCode, safeRedirectPath } from '#/account/account-logic';
 import { useCaptcha } from '#/account/use-captcha';
 import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
+import { buttonClass } from '#/components/button-class';
+import { Pill } from '#/components/choice';
+import { TextField } from '#/components/form-field';
+import { MailIcon } from '#/components/icons';
+import { SmallCard } from '#/components/small-card';
 import { seoHead } from '#/seo/seo';
 
 /** Sign-in by a one-time link sent to an email or a phone: `/{locale}/account/sign-in`. */
@@ -32,22 +37,23 @@ export const Route = createFileRoute('/$locale/account/sign-in')({
   component: SignIn,
 });
 
-const inputClass = 'mt-1 w-full max-w-sm rounded border px-3 py-2';
-
 function SignIn() {
   const t = useTranslations('account.signIn');
   const { methods } = Route.useLoaderData();
   const [first] = methods;
   if (!first) {
     return (
-      <section>
-        <h1 className="section-title">{t('title')}</h1>
-        <p className="mt-4">{t('off')}</p>
-      </section>
+      <SmallCard title={t('title')}>
+        <p>{t('off')}</p>
+      </SmallCard>
     );
   }
   return <SignInForm methods={methods} initialMethod={first} />;
 }
+
+const strong = (text: ReactNode) => (
+  <strong className="font-medium break-words text-ink">{text}</strong>
+);
 
 function SignInForm({
   methods,
@@ -104,25 +110,33 @@ function SignInForm({
   }
 
   const sentTitle = byPhone ? t('phoneSentTitle') : t('sentTitle');
+  // What was typed is wrong: the field says it.
+  const fieldError =
+    !sent && error === 'invalid' ? errorText('invalid') : undefined;
+  const failure = error && !fieldError && (
+    <p role="alert" className="text-berry">
+      {errorText(error)}
+    </p>
+  );
 
   return (
-    <section>
-      <h1 className="section-title">{sent ? sentTitle : t('title')}</h1>
-      {error && (
-        <p role="alert" className="mt-3 text-red-700">
-          {errorText(error)}
-        </p>
-      )}
+    <SmallCard
+      title={sent ? sentTitle : t('title')}
+      icon={sent && <MailIcon />}
+    >
       {sent ? (
-        <div className="mt-4">
-          <p>
-            {byPhone ? t('phoneSentHint', { phone }) : t('sentHint', { email })}
+        <>
+          <p role="status" className="text-stone">
+            {byPhone
+              ? t.rich('phoneSentHint', { phone, b: strong })
+              : t.rich('sentHint', { email, b: strong })}
           </p>
+          {failure}
           <button
             type="button"
             disabled={busy || !captcha.ready}
             onClick={() => void submit()}
-            className="mt-4 rounded bg-neutral-900 px-5 py-2 text-white disabled:opacity-40"
+            className={`${buttonClass.soft} h-11`}
           >
             {t('sendAgain')}
           </button>
@@ -132,70 +146,72 @@ function SignInForm({
               setSent(false);
               setError(null);
             }}
-            className="ml-3 underline"
+            className={`${buttonClass.plain} h-11`}
           >
             {byPhone ? t('changePhone') : t('changeEmail')}
           </button>
-        </div>
+        </>
       ) : (
-        <form onSubmit={submit} className="mt-4">
+        <form onSubmit={submit} className="flex flex-col gap-[18px]">
           {methods.length > 1 && (
-            <fieldset className="mb-4">
-              <legend>{t('method')}</legend>
+            <div
+              role="group"
+              aria-label={t('method')}
+              className="grid grid-cols-2 gap-2"
+            >
               {methods.map((value) => (
-                <label key={value} className="mr-4">
-                  <input
-                    type="radio"
-                    name="method"
-                    value={value}
-                    checked={method === value}
+                <Pill
+                  key={value}
+                  chosen={method === value}
+                  aria-disabled={busy}
+                  onClick={() => {
                     // A link on its way belongs to the method it was sent by.
-                    disabled={busy}
-                    onChange={() => {
-                      setMethod(value);
-                      setError(null);
-                    }}
-                  />{' '}
+                    if (busy) return;
+                    setMethod(value);
+                    setError(null);
+                  }}
+                >
                   {t(`methods.${value}`)}
-                </label>
+                </Pill>
               ))}
-            </fieldset>
+            </div>
           )}
-          <p>{byPhone ? t('phoneHint') : t('emailHint')}</p>
+          <p className="text-stone">
+            {byPhone ? t('phoneHint') : t('emailHint')}
+          </p>
           {byPhone ? (
-            <label key="phone" className="mt-3 block">
-              {t('phone')}
-              <input
-                type="tel"
-                name="phone"
-                autoComplete="tel"
-                required
-                minLength={5}
-                maxLength={32}
-                value={phone}
-                onChange={(event) => setPhone(event.target.value)}
-                className={inputClass}
-              />
-            </label>
+            <TextField
+              key="phone"
+              label={t('phone')}
+              error={fieldError}
+              type="tel"
+              name="phone"
+              autoComplete="tel"
+              required
+              minLength={5}
+              maxLength={32}
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+            />
           ) : (
-            <label key="email" className="mt-3 block">
-              {t('email')}
-              <input
-                type="email"
-                name="email"
-                autoComplete="email"
-                required
-                maxLength={254}
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                className={inputClass}
-              />
-            </label>
+            <TextField
+              key="email"
+              label={t('email')}
+              error={fieldError}
+              type="email"
+              name="email"
+              autoComplete="email"
+              required
+              maxLength={254}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
           )}
+          {failure}
           <button
             type="submit"
             disabled={busy || !captcha.ready}
-            className="mt-4 rounded bg-neutral-900 px-5 py-2 text-white disabled:opacity-40"
+            className={`${buttonClass.buy} h-[54px]`}
           >
             {t('sendLink')}
           </button>
@@ -203,6 +219,9 @@ function SignInForm({
       )}
       {/* Outside both views, so the widget survives the switch between them. */}
       {captcha.widget}
-    </section>
+      {!sent && (
+        <p className="text-center text-sm text-stone">{t('guestHint')}</p>
+      )}
+    </SmallCard>
   );
 }

@@ -4,6 +4,7 @@ import { exactLocale } from '@flower/i18n';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { cartAccess, dropCartToken } from '#/cart/cart-access.server';
+import { pastDayText } from '#/checkout/checkout-logic';
 import { getServerEnv } from '#/env.server';
 import { moneyFormatter } from '#/i18n/money.server';
 import { getNetworkSettings } from '#/i18n/network-settings';
@@ -256,11 +257,7 @@ export const listMyOrders = createServerFn({ method: 'GET' })
       moneyFormatter(data.locale),
       getNetworkSettings(),
     ]);
-    const date = new Intl.DateTimeFormat(tag, {
-      timeZone: settings.timeZone,
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    });
+    const now = new Date();
     return {
       status: 'ok',
       nextCursor: page.nextCursor,
@@ -271,7 +268,7 @@ export const listMyOrders = createServerFn({ method: 'GET' })
         paymentState: order.paymentState,
         method: order.method,
         totalText: format(order.total),
-        placedAtText: date.format(new Date(order.placedAt)),
+        placedAtText: pastDayText(order.placedAt, settings.timeZone, tag, now),
       })),
     };
   });

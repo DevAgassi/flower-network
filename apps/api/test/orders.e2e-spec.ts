@@ -470,8 +470,27 @@ describe('Orders (e2e)', () => {
       .get('/orders/guest')
       .set('X-Order-Token', body.token)
       .expect(200);
-    expect(guest.body).toEqual(body.order);
+    const { history, ...order } = guest.body;
+    expect(order).toEqual(body.order);
     expect(JSON.stringify(guest.body)).not.toContain(contact.phone);
+    const step = (state: string) => ({
+      state,
+      at: expect.stringMatching(/Z$/) as string,
+    });
+    // Paid in the store: the system confirms it at once.
+    expect(history).toEqual([step('placed'), step('confirmed')]);
+
+    // A step of the staff comes without the person who made it.
+    await as('florist')
+      .post(`/orders/${body.order.number}/transitions`, {
+        event: 'start_assembly',
+      })
+      .expect(200);
+    const later = await http()
+      .get('/orders/guest')
+      .set('X-Order-Token', body.token)
+      .expect(200);
+    expect(later.body.history).toEqual([...history, step('assembling')]);
 
     await http().get('/orders/guest').expect(400);
     await http()

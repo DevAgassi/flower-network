@@ -1,22 +1,25 @@
-import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
-import { useServerFn } from '@tanstack/react-start';
-import { useId, useState } from 'react';
+import { Link, createFileRoute } from '@tanstack/react-router';
+import { useId, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 import { useCustomerQuery } from '#/account/use-customer';
 import {
-  getCart,
-  applyCoupon,
+  type CartWithCards,
+  getCartWithCards,
   getStoreLocations,
-  removeCartItem,
-  removeCoupon,
-  setCartItem,
-  setCartLocation,
 } from '#/cart/cart.functions';
-import { MAX_LINE_QTY } from '#/cart/cart-logic';
-import type { CartWriteResult, CouponWriteResult } from '#/cart/cart-logic';
-import { useInvalidateCart } from '#/cart/use-cart';
+import { CartLine } from '#/cart/cart-line';
+import { CartPromo } from '#/cart/cart-promo';
+import { useCartChanges } from '#/cart/use-cart-changes';
+import { getNetworkClock, listProducts } from '#/catalog/catalog.functions';
 import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
+import { Alarm } from '#/components/alarm';
 import { buttonClass } from '#/components/button-class';
+import { BagIcon } from '#/components/icons';
+import { PhoneTotalBar } from '#/components/phone-bar';
+import { SelectBox } from '#/components/select-box';
+import { useNextOpening } from '#/components/store-hours';
+import { Totals } from '#/components/totals';
+import { PRODUCT_ROW_SIZE, ProductRow } from '#/sections/product-row';
 import { seoHead } from '#/seo/seo';
 
 /** The cart: `/{locale}/cart`, private to the visitor, never indexed. */
@@ -27,11 +30,16 @@ export const Route = createFileRoute('/$locale/cart')({
     staleReloadMode: 'blocking',
     handler: async ({ params }) => {
       const data = { locale: params.locale };
-      const [cart, stores] = await Promise.all([
-        getCart({ data }),
+      const [cart, stores, clock] = await Promise.all([
+        getCartWithCards({ data }),
         getStoreLocations({ data }),
+        getNetworkClock(),
       ]);
-      return { cart, stores };
+      const newest = cart?.items.length
+        ? []
+        : (await listProducts({ data: { ...data, limit: PRODUCT_ROW_SIZE } }))
+            .items;
+      return { cart, stores, clock, newest };
     },
   },
   head: ({ matches }) => {
@@ -42,331 +50,234 @@ export const Route = createFileRoute('/$locale/cart')({
       noindex: true,
     });
   },
-  component: CartView,
+  component: CartPage,
 });
 
-function CartView() {
+function CartPage() {
+  const { cart } = Route.useLoaderData();
+  return cart?.items.length ? <FullCart cart={cart} /> : <EmptyCart />;
+}
+
+function EmptyCart() {
   const t = useTranslations('cart');
+  const tHome = useTranslations('home.newest');
   const { locale } = Route.useParams();
-  const { cart, stores } = Route.useLoaderData();
-  const router = useRouter();
-  const invalidateBadge = useInvalidateCart();
+  const { newest } = Route.useLoaderData();
   // Null once it is known that nobody is signed in.
   const signedIn = useCustomerQuery();
-  const setItem = useServerFn(setCartItem);
-  const removeItem = useServerFn(removeCartItem);
-  const setLocation = useServerFn(setCartLocation);
-  const applyCode = useServerFn(applyCoupon);
-  const dropCode = useServerFn(removeCoupon);
-  const promoId = useId();
-  const [code, setCode] = useState('');
-  const [couponError, setCouponError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function run(action: () => Promise<CartWriteResult | unknown>) {
-    setBusy(true);
-    setError(null);
-    try {
-      const result = (await action()) as CartWriteResult | null;
-      if (result && 'ok' in result && !result.ok) {
-        setError(t(`errors.${result.error}`));
-      }
-      await Promise.all([router.invalidate(), invalidateBadge()]);
-    } catch {
-      setError(t('errors.generic'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function submitCoupon(event: React.FormEvent) {
-    event.preventDefault();
-    if (!code.trim()) return;
-    setBusy(true);
-    setCouponError(null);
-    try {
-      const result: CouponWriteResult = await applyCode({
-        data: { locale, code },
-      });
-      if (result.ok) setCode('');
-      else setCouponError(t(`promo.reasons.${result.reason}`));
-      await Promise.all([router.invalidate(), invalidateBadge()]);
-    } catch {
-      setCouponError(t('errors.generic'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (!cart || cart.items.length === 0) {
-    return (
-      <section>
-        <h1 className="section-title">{t('title')}</h1>
-        <p className="mt-4">{t('empty')}</p>
+  return (
+    <div className="card-page">
+      <h1 className="page-title">{t('title')}</h1>
+      <div className="white-card mt-4 flex flex-col items-center gap-4 py-11 text-center md:mt-6 md:py-18">
+        <span className="flex size-[72px] items-center justify-center rounded-full bg-rose-tint text-rose *:size-[34px]">
+          <BagIcon />
+        </span>
+        <h2 className="card-title md:text-[26px]">{t('empty')}</h2>
         <Link
           to="/$locale/products"
           params={{ locale }}
-          className="mt-4 inline-block underline"
+          className={`${buttonClass.buy} h-[54px] min-w-60`}
         >
           {t('browse')}
         </Link>
         {signedIn.data === null && (
-          <p className="mt-4">
+          <p className="mt-1.5 text-stone">
             {t('signInHint')}{' '}
             <Link
               to="/$locale/account/sign-in"
               params={{ locale }}
               search={{ redirect: `/${locale}/cart` }}
-              className="underline"
+              className="text-blue"
             >
               {t('signIn')}
             </Link>
           </p>
         )}
-      </section>
+      </div>
+      <div className="mt-9 md:mt-12">
+        <ProductRow
+          title={tHome('title')}
+          link={{ label: tHome('all'), path: `/${locale}/products` }}
+          products={newest}
+        />
+      </div>
+    </div>
+  );
+}
+
+function FullCart({ cart }: { cart: CartWithCards }) {
+  const t = useTranslations('cart');
+  const { locale } = Route.useParams();
+  const { stores, clock } = Route.useLoaderData();
+  const changes = useCartChanges(locale);
+  const nextOpening = useNextOpening();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const id = useId();
+
+  const store = stores.find((s) => s.id === (changes.store ?? cart.locationId));
+  const opening = store && nextOpening(store.hours, clock);
+  const problems = cart.items.filter((item) => item.issues.length).length;
+  const storeIssue = cart.issues.find(
+    (issue) =>
+      issue === 'location_required' || issue === 'location_unavailable',
+  );
+  const hint = cart.checkoutReady
+    ? t('deliveryLater')
+    : problems
+      ? t('fixLines')
+      : cart.issues[0] && t(`issues.${cart.issues[0]}`);
+  const next = (className: string) =>
+    cart.checkoutReady ? (
+      <Link
+        to="/$locale/checkout"
+        params={{ locale }}
+        className={`${buttonClass.buy} ${className}`}
+      >
+        {t('checkout')}
+      </Link>
+    ) : (
+      <button
+        type="button"
+        disabled
+        aria-describedby={`${id}-hint`}
+        className={`${buttonClass.buyOff} ${className}`}
+      >
+        {t('checkout')}
+      </button>
     );
-  }
 
   return (
-    <section>
-      <h1 className="section-title">{t('title')}</h1>
-      {error && (
-        <p
-          role="alert"
-          className="mt-4 rounded border border-red-300 p-3 text-red-700"
-        >
-          {error}
-        </p>
-      )}
-      <ul className="mt-6 divide-y">
-        {cart.items.map((item) => (
-          <li
-            key={item.variantId}
-            className="flex flex-wrap items-center gap-4 py-4"
+    <div className="card-page">
+      <h1
+        ref={heading}
+        tabIndex={-1}
+        className="page-title mb-3.5 outline-none md:mb-6"
+      >
+        {t('title')}
+      </h1>
+      <div className="grid items-start gap-3.5 xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-6">
+        <div className="flex min-w-0 flex-col gap-3.5">
+          {changes.error && <Alarm>{changes.error}</Alarm>}
+          {problems > 0 && <Alarm>{t('problems', { count: problems })}</Alarm>}
+          <div className="white-card py-1 md:py-1">
+            <ul aria-busy={changes.busy}>
+              {cart.items.map((item) => (
+                <CartLine
+                  key={item.variantId}
+                  item={item}
+                  locale={locale}
+                  busy={changes.busy}
+                  onQty={(qty) => void changes.setQty(item.variantId, qty)}
+                  onRemove={() => {
+                    if (changes.busy) return;
+                    void changes.remove(item.variantId);
+                    // The button goes with its line.
+                    heading.current?.focus({ preventScroll: true });
+                  }}
+                />
+              ))}
+            </ul>
+          </div>
+          <Link
+            to="/$locale/products"
+            params={{ locale }}
+            className="self-start py-2.5 text-blue max-md:hidden"
           >
-            <div className="min-w-48 flex-1">
-              <p className="font-medium">{item.productName}</p>
-              <p className="text-xs text-neutral-500">
-                {t('sku', { sku: item.sku })}
-              </p>
-              {item.unitPriceText && (
-                <p className="text-sm">
-                  {t('unitPrice', { price: item.unitPriceText })}
+            {t('goOn')}
+          </Link>
+        </div>
+        <div className="flex min-w-0 flex-col gap-3.5">
+          <section className="white-card flex flex-col gap-3.5">
+            <h2 className="card-title">{t('store')}</h2>
+            <div>
+              <label
+                htmlFor={`${id}-store`}
+                className="mb-1.5 block text-sm text-stone"
+              >
+                {t('storeHint')}
+              </label>
+              <SelectBox
+                id={`${id}-store`}
+                value={store?.id ?? ''}
+                aria-invalid={storeIssue && !changes.store ? true : undefined}
+                aria-describedby={storeIssue ? `${id}-store-error` : undefined}
+                autoComplete="off"
+                onChange={(event) =>
+                  void changes.chooseStore(event.target.value)
+                }
+              >
+                {!store && (
+                  <option value="" disabled>
+                    {t('chooseStore')}
+                  </option>
+                )}
+                {stores.map(({ id: storeId, name }) => (
+                  <option key={storeId} value={storeId}>
+                    {name}
+                  </option>
+                ))}
+              </SelectBox>
+              {storeIssue && !changes.store && (
+                <p
+                  id={`${id}-store-error`}
+                  className="mt-1.5 text-sm text-berry"
+                >
+                  {t(`issues.${storeIssue}`)}
                 </p>
               )}
-              {item.issues.map((issue) => (
-                <p key={issue} className="text-sm text-red-700">
-                  {t(`lineIssues.${issue}`, {
-                    available: item.availableQty ?? 0,
-                  })}
-                </p>
-              ))}
             </div>
-            <div
-              className="flex items-center"
-              role="group"
-              aria-label={t('quantity')}
-            >
-              <button
-                type="button"
-                disabled={busy || item.qty <= 1}
-                aria-label={t('decrease')}
-                onClick={() =>
-                  void run(() =>
-                    setItem({
-                      data: {
-                        locale,
-                        variantId: item.variantId,
-                        qty: item.qty - 1,
+            {store && (
+              <p className="text-sm text-stone">
+                {store.address}
+                {opening && (
+                  <>
+                    <br />
+                    {opening.text}
+                  </>
+                )}
+              </p>
+            )}
+          </section>
+          <section className="white-card flex flex-col gap-[18px]">
+            <h2 className="card-title">{t('summary')}</h2>
+            <CartPromo
+              coupon={cart.coupon}
+              busy={changes.busy}
+              onApply={changes.applyPromo}
+              onRemove={() => void changes.removePromo()}
+            />
+            <Totals
+              rows={[
+                {
+                  id: 'items',
+                  label: t('itemTotal'),
+                  value: cart.itemTotalText,
+                },
+                ...(cart.hasDiscount
+                  ? [
+                      {
+                        id: 'promo',
+                        label: t('promo.discount'),
+                        value: cart.promoTotalText,
+                        discount: true,
                       },
-                    }),
-                  )
-                }
-                className="rounded-l border px-3 py-1 disabled:opacity-40"
-              >
-                −
-              </button>
-              <span className="w-12 border-y px-2 py-1 text-center">
-                {item.qty}
-              </span>
-              <button
-                type="button"
-                disabled={busy || item.qty >= MAX_LINE_QTY}
-                aria-label={t('increase')}
-                onClick={() =>
-                  void run(() =>
-                    setItem({
-                      data: {
-                        locale,
-                        variantId: item.variantId,
-                        qty: item.qty + 1,
-                      },
-                    }),
-                  )
-                }
-                className="rounded-r border px-3 py-1 disabled:opacity-40"
-              >
-                +
-              </button>
-            </div>
-            <p className="w-28 text-right font-medium">
-              {item.totalText ?? '—'}
+                    ]
+                  : []),
+              ]}
+              label={t('total')}
+              total={cart.totalText}
+            />
+            {next('h-[54px] max-md:hidden')}
+            <p id={`${id}-hint`} className="text-sm text-stone empty:hidden">
+              {hint}
             </p>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                void run(() =>
-                  removeItem({ data: { locale, variantId: item.variantId } }),
-                )
-              }
-              className="text-sm underline disabled:opacity-40"
-            >
-              {t('remove')}
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      <fieldset className="mt-6" disabled={busy}>
-        <legend className="font-medium">{t('store')}</legend>
-        <div className="mt-2 space-y-2">
-          {stores.map((store) => (
-            <label key={store.id} className="flex items-start gap-2">
-              <input
-                type="radio"
-                name="store"
-                value={store.id}
-                checked={cart.locationId === store.id}
-                onChange={() =>
-                  void run(() =>
-                    setLocation({ data: { locale, locationId: store.id } }),
-                  )
-                }
-                className="mt-1"
-              />
-              <span>
-                {store.name}
-                <span className="block text-sm text-neutral-600">
-                  {store.address}
-                </span>
-              </span>
-            </label>
-          ))}
+          </section>
         </div>
-      </fieldset>
-
-      {cart.issues.length > 0 && (
-        <ul className="mt-4 space-y-1 text-sm text-red-700">
-          {cart.issues.map((issue) => (
-            <li key={issue}>{t(`issues.${issue}`)}</li>
-          ))}
-        </ul>
-      )}
-
-      <div className="mt-6 max-w-sm">
-        {cart.coupon ? (
-          <div>
-            <div className="flex items-center justify-between gap-4">
-              <p className="font-medium">
-                {t('promo.applied', { code: cart.coupon.code })}
-              </p>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void run(() => {
-                    setCouponError(null);
-                    return dropCode({ data: { locale } });
-                  })
-                }
-                className="text-sm underline disabled:opacity-40"
-              >
-                {t('promo.remove')}
-              </button>
-            </div>
-            {cart.coupon.status === 'not_applicable' && cart.coupon.reason && (
-              <p role="alert" className="mt-1 text-sm text-red-700">
-                {t(`promo.reasons.${cart.coupon.reason}`)}
-              </p>
-            )}
-            {cart.coupon.status === 'applied' && cart.coupon.freeShipping && (
-              <p className="mt-1 text-sm text-neutral-600">
-                {t('promo.freeShipping')}
-              </p>
-            )}
-          </div>
-        ) : (
-          <form onSubmit={(e) => void submitCoupon(e)}>
-            <label htmlFor={promoId} className="font-medium">
-              {t('promo.label')}
-            </label>
-            <div className="mt-1 flex gap-2">
-              <input
-                id={promoId}
-                type="text"
-                value={code}
-                maxLength={64}
-                autoComplete="off"
-                disabled={busy}
-                aria-invalid={couponError ? true : undefined}
-                aria-describedby={couponError ? `${promoId}-error` : undefined}
-                onChange={(e) => setCode(e.target.value)}
-                className="min-w-0 flex-1 rounded border px-3 py-1"
-              />
-              <button
-                type="submit"
-                disabled={busy || !code.trim()}
-                className="rounded border px-4 py-1 disabled:opacity-40"
-              >
-                {busy ? t('promo.applying') : t('promo.apply')}
-              </button>
-            </div>
-            <p
-              id={`${promoId}-error`}
-              role="alert"
-              className="mt-1 text-sm text-red-700"
-            >
-              {couponError}
-            </p>
-          </form>
-        )}
       </div>
-
-      <dl className="mt-6 max-w-sm space-y-1">
-        <div className="flex justify-between">
-          <dt>{t('itemTotal')}</dt>
-          <dd>{cart.itemTotalText}</dd>
-        </div>
-        {cart.hasDiscount && (
-          <div className="flex justify-between">
-            <dt>{t('promo.discount')}</dt>
-            <dd>{cart.promoTotalText}</dd>
-          </div>
-        )}
-        <div className="flex justify-between text-lg font-bold">
-          <dt>{t('total')}</dt>
-          <dd>{cart.totalText}</dd>
-        </div>
-      </dl>
-
-      {cart.checkoutReady ? (
-        <Link
-          to="/$locale/checkout"
-          params={{ locale }}
-          className={`${buttonClass.buy} mt-6 h-12`}
-        >
-          {t('checkout')}
-        </Link>
-      ) : (
-        <span
-          aria-disabled="true"
-          className={`${buttonClass.buy} mt-6 h-12 opacity-50`}
-        >
-          {t('checkout')}
-        </span>
-      )}
-    </section>
+      <div className="h-3.5 md:hidden" />
+      <PhoneTotalBar label={t('total')} total={cart.totalText}>
+        {next('h-[54px] px-2 text-base')}
+      </PhoneTotalBar>
+    </div>
   );
 }

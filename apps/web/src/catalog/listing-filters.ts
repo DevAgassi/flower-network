@@ -58,6 +58,16 @@ export function filtersOf(
   };
 }
 
+/** How many filters work: a price range is one, a text too short for a search is none. */
+export function chosenFilters(filters: ListingFilters): number {
+  const { q, categories, options, store, from, to } = searchOf(filters);
+  return (
+    (categories?.split(',').length ?? 0) +
+    (options?.split(',').length ?? 0) +
+    [q, store, from ?? to].filter(Boolean).length
+  );
+}
+
 /** The digits of a typed or pasted price, without its cents: `1 200,50` is 1200. */
 export function priceDigits(text: string): string {
   return text

@@ -10,6 +10,8 @@ import { useInvalidateCustomer } from '#/account/use-customer';
 import { useLinkToken } from '#/account/use-link-token';
 import { useInvalidateCart } from '#/cart/use-cart';
 import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
+import { buttonClass } from '#/components/button-class';
+import { SmallCard } from '#/components/small-card';
 import { seoHead } from '#/seo/seo';
 
 /**
@@ -36,9 +38,6 @@ export const Route = createFileRoute('/$locale/account/contact/confirm')({
   },
   component: ConfirmContact,
 });
-
-const buttonClass =
-  'mt-4 rounded bg-neutral-900 px-5 py-2 text-white disabled:opacity-40';
 
 function ConfirmContact() {
   const t = useTranslations('account.contacts');
@@ -82,41 +81,39 @@ function ConfirmContact() {
     });
   }
 
-  const heading = <h1 className="section-title">{t('confirm.title')}</h1>;
-
   if (missing || error === 'link_invalid') {
     return (
-      <section>
-        {heading}
-        <p role="alert" className="mt-3">
+      <SmallCard title={t('confirm.title')}>
+        <p role="alert" className="text-stone">
           {t('errors.link_invalid')}
         </p>
         <Link
           to="/$locale/account"
           params={{ locale }}
-          className="mt-4 inline-block underline"
+          className={`${buttonClass.plain} h-11`}
         >
           {t('confirm.toAccount')}
         </Link>
-      </section>
+      </SmallCard>
     );
   }
 
   if (!customer || error === 'signed_out') {
     return (
-      <section>
-        {heading}
-        <p className="mt-3">{t('confirm.signedOut')}</p>
+      <SmallCard title={t('confirm.title')}>
+        <p>{t('confirm.signedOut')}</p>
         <SignInAgain locale={locale} text={t('confirm.signedOutOther')} />
-        <p className="mt-4">{t('confirm.signInWithLinkHint')}</p>
+        <p className="text-[15px] text-stone">
+          {t('confirm.signInWithLinkHint')}
+        </p>
         <button
           type="button"
           onClick={() => void signInWithLink()}
-          className="mt-2 rounded border px-4 py-2"
+          className={`${buttonClass.plain} h-11`}
         >
           {t('confirm.signInWithLink')}
         </button>
-      </section>
+      </SmallCard>
     );
   }
 
@@ -126,39 +123,37 @@ function ConfirmContact() {
 
   if (error === 'other_account') {
     return (
-      <section>
-        <h1 className="section-title">{t('confirm.joinTitle')}</h1>
-        <p className="mt-3">{t('confirm.joinHint', { login })}</p>
+      <SmallCard title={t('confirm.joinTitle')}>
+        <p className="text-stone">{t('confirm.joinHint', { login })}</p>
         <button
           type="button"
           disabled={busy}
           onClick={() => void submit(true)}
-          className={buttonClass}
+          className={`${buttonClass.buy} h-[54px]`}
         >
           {t('confirm.joinButton')}
         </button>
         <Link
           to="/$locale/account"
           params={{ locale }}
-          className="ml-3 underline"
+          className={`${buttonClass.plain} h-11`}
         >
           {t('cancel')}
         </Link>
-      </section>
+      </SmallCard>
     );
   }
 
   return (
-    <section>
-      {heading}
-      <p className="mt-3">{t('confirm.hint', { login })}</p>
+    <SmallCard title={t('confirm.title')}>
+      <p className="text-stone">{t('confirm.hint', { login })}</p>
       {error === 'recent_sign_in_required' ? (
         <div role="alert">
           <SignInAgain locale={locale} text={t(`errors.${error}`)} />
         </div>
       ) : (
         error && (
-          <p role="alert" className="mt-3 text-red-700">
+          <p role="alert" className="text-berry">
             {t(`errors.${error}`)}
           </p>
         )
@@ -167,10 +162,10 @@ function ConfirmContact() {
         type="button"
         disabled={busy}
         onClick={() => void submit(false)}
-        className={buttonClass}
+        className={`${buttonClass.buy} h-[54px]`}
       >
         {t('confirm.button')}
       </button>
-    </section>
+    </SmallCard>
   );
 }

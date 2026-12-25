@@ -1,6 +1,9 @@
 // Pure helpers of the address book (IAM-06): the account page and the
 // checkout share them. No server-only imports, so unit tests can load this file.
 
+/** The limit of the API for each of the two lists. */
+export const MAX_SAVED_ENTRIES = 20;
+
 /** Why a change of the address book was refused, in terms the UI can show. */
 export type BookErrorCode = 'signed_out' | 'invalid' | 'full' | 'gone';
 

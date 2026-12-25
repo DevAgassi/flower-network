@@ -115,21 +115,22 @@ export function useStoreChoice(locale: string, stores: Stores) {
       (
         listingOf(matches)?.loaderData as
           { usable?: UsableFilters | null } | undefined
-      )?.usable?.locationIds ?? null,
+      )?.usable?.locations ?? null,
   });
   const { data: inCatalog } = useQuery({
     queryKey: ['usable-stores'],
     queryFn: async () =>
-      (await getUsableFilters({ data: { locale } }))?.locationIds ?? null,
+      (await getUsableFilters({ data: { locale } }))?.locations ?? null,
     enabled: wide && !listing,
     staleTime: 5 * 60_000,
   });
+  const usable = listing ? onPage : inCatalog;
 
   return {
     listing,
     search,
     chosen: activeStoreId(listing ? search.store : remembered, stores),
     /** Ids of the stores worth offering; null when unknown: offer all. */
-    usable: (listing ? onPage : inCatalog) ?? null,
+    usable: usable?.map(({ id }) => id) ?? null,
   };
 }

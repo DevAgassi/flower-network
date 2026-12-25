@@ -725,6 +725,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/storefront/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Name, options and photo of the given variants
+         * @description Public. What a line of a cart or an order shows next to its own numbers. A variant that is no longer sold is answered too, because such a line may still hold it; no price or stock is given.
+         */
+        get: operations["Storefront_variants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/storefront/products/{slug}": {
         parameters: {
             query?: never;
@@ -3498,20 +3518,45 @@ export interface components {
             alt: string | null;
         };
         StorefrontFilters: {
+            /** @description Products that match all the filters: the length of the whole list of `GET /storefront/products` */
+            total: number;
+            /** @description `total` as it would be without `locationId` */
+            totalInAllStores: number;
             /** @description Option types the products of `taxonId` and the search have at all; the other filters do not narrow them */
             optionTypeIds: string[];
             /** @description Option values that find a product together with the store, the price, the chosen taxons and the chosen values of the other option types */
-            optionValueIds: string[];
+            optionValues: components["schemas"]["StorefrontFilterValue"][];
             /** @description Taxonomies the products of `taxonId` and the search belong to at all, like `optionTypeIds` */
             taxonomyIds: string[];
             /** @description Taxons that find a product, in them or below, together with the store, the price, the chosen option values and the chosen taxons of the other taxonomies */
-            taxonIds: string[];
+            taxons: components["schemas"]["StorefrontFilterValue"][];
             /** @description Active stores with a product for the chosen option values, taxons and price; the chosen store does not narrow them */
-            locationIds: string[];
+            locations: components["schemas"]["StorefrontFilterValue"][];
             /** @description Lowest price of a variant for the other filters, minor units; the chosen price does not narrow it. Null when they find nothing */
             priceMin: components["schemas"]["MoneyAmount"] | null;
             /** @description Highest price, like `priceMin` */
             priceMax: components["schemas"]["MoneyAmount"] | null;
+        };
+        StorefrontFilterValue: {
+            /** Format: uuid */
+            id: string;
+            /** @description Products found with this value and the filters of the other groups; every product counts once */
+            products: number;
+        };
+        StorefrontVariantList: {
+            /** @description In no particular order; unknown ids are absent */
+            items: components["schemas"]["StorefrontVariantCard"][];
+        };
+        StorefrontVariantCard: {
+            /** Format: uuid */
+            id: string;
+            /** @description The page of the product; null when the storefront has none (withdrawn from sale, deleted) */
+            productSlug: string | null;
+            productName: string;
+            /** @description Names of its option values, in the order of the option types of the product */
+            options: string[];
+            /** @description The first photo of the variant, else of the whole product; never of another variant */
+            image: components["schemas"]["StorefrontImage"] | null;
         };
         StorefrontProduct: {
             /** Format: uuid */
@@ -5229,6 +5274,52 @@ export interface components {
             qty: number;
             /** @description Price per piece at the sale */
             unitPrice: components["schemas"]["MoneyAmount"];
+        };
+        /** @description What the status page of an order shows; no contact data, address or staff */
+        GuestOrderStatus: {
+            /** @example R123456789 */
+            number: string;
+            state: components["schemas"]["OrderState"];
+            paymentState: components["schemas"]["OrderPaymentState"];
+            paymentMethod: components["schemas"]["OrderPaymentMethod"];
+            /**
+             * Format: date-time
+             * @description Deadline of an online order for its payment: unpaid, it is cancelled after it. Null for `in_store` orders and once the order is paid
+             */
+            paymentExpiresAt: string | null;
+            shipmentState: components["schemas"]["OrderShipmentState"];
+            /** @description Storefront locale the order was placed in; null when unknown */
+            locale: string | null;
+            /**
+             * Format: uuid
+             * @description The store that fulfils the order
+             */
+            locationId: string;
+            /** Format: date-time */
+            placedAt: string;
+            /**
+             * Format: date-time
+             * @description Deadline set when a pickup order becomes ready: it expires if nobody collects it by then. Kept after the order leaves ready_for_pickup; null for courier orders and before mark_ready
+             */
+            pickupExpiresAt: string | null;
+            adjustments: components["schemas"]["OrderAdjustment"][];
+            itemTotal: components["schemas"]["MoneyAmount"];
+            adjustmentTotal: components["schemas"]["MoneyAmount"];
+            promoTotal: components["schemas"]["MoneyAmount"];
+            shipmentTotal: components["schemas"]["MoneyAmount"];
+            total: components["schemas"]["MoneyAmount"];
+            paymentTotal: components["schemas"]["MoneyAmount"];
+            /** @description What has been paid back (completed refunds); the net paid is `paymentTotal - refundTotal` */
+            refundTotal: components["schemas"]["MoneyAmount"];
+            shipment: components["schemas"]["GuestShipment"];
+            items: components["schemas"]["OrderItem"][];
+            /** @description States the order has been in, oldest first, from its placement on */
+            history: components["schemas"]["GuestOrderStep"][];
+        };
+        GuestOrderStep: {
+            state: components["schemas"]["OrderState"];
+            /** Format: date-time */
+            at: string;
         };
         CustomerOrderPage: {
             items: components["schemas"]["CustomerOrder"][];
@@ -9285,6 +9376,49 @@ export interface operations {
                 };
             };
             /** @description Too many requests from this address (limit group: read, search); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Storefront_variants: {
+        parameters: {
+            query: {
+                /** @description Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content */
+                locale?: string;
+                /** @description Comma-separated variant uuids, 1–100; unknown ones are ignored */
+                ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorefrontVariantList"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: read); retry after `Retry-After` seconds. */
             429: {
                 headers: {
                     /** @description Seconds until the limit window ends */
@@ -14622,7 +14756,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GuestOrder"];
+                    "application/json": components["schemas"]["GuestOrderStatus"];
                 };
             };
             400: {

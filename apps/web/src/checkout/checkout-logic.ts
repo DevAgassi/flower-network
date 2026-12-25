@@ -283,36 +283,98 @@ export function slotRange(
   return `${timeOf(new Date(startsAt), timeZone, locale)}–${timeOf(new Date(endsAt), timeZone, locale)}`;
 }
 
+/** The day in words: `Today`, else `Mon, 5 May`. */
+function dayText(
+  instant: Date,
+  timeZone: string,
+  locale: string,
+  now: Date,
+): string {
+  const text =
+    dateKeyOf(instant, timeZone) === dateKeyOf(now, timeZone)
+      ? new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(
+          0,
+          'day',
+        )
+      : new Intl.DateTimeFormat(locale, {
+          timeZone,
+          weekday: 'short',
+          day: 'numeric',
+          month: 'long',
+        }).format(instant);
+  return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+}
+
 /** Date and time range of a slot for the order page, e.g. `Mon, 5 May, 10:00–12:00`. */
 export function slotText(
   startsAt: string,
   endsAt: string,
   timeZone: string,
   locale: string,
+  now: Date,
 ): string {
-  const date = new Intl.DateTimeFormat(locale, {
-    timeZone,
-    weekday: 'short',
-    day: 'numeric',
-    month: 'long',
-  }).format(new Date(startsAt));
-  return `${date}, ${slotRange(startsAt, endsAt, timeZone, locale)}`;
+  return `${dayText(new Date(startsAt), timeZone, locale, now)}, ${slotRange(startsAt, endsAt, timeZone, locale)}`;
 }
 
-/** Deadline of a ready pickup order for the order page, e.g. `Mon, 5 May, 18:00`. */
-export function pickupByText(
-  expiresAt: string,
+/** A moment as a text of its own, e.g. `Today, 18:00` or `Mon, 5 May, 18:00`. */
+export function momentText(
+  at: string,
   timeZone: string,
   locale: string,
+  now: Date,
 ): string {
-  return new Intl.DateTimeFormat(locale, {
+  const instant = new Date(at);
+  return `${dayText(instant, timeZone, locale, now)}, ${timeOf(instant, timeZone, locale)}`;
+}
+
+/** A deadline inside a sentence: `18:00` when it is today, else `5 May, 18:00`. */
+export function deadlineText(
+  at: string,
+  timeZone: string,
+  locale: string,
+  now: Date,
+): string {
+  const instant = new Date(at);
+  const time = timeOf(instant, timeZone, locale);
+  if (dateKeyOf(instant, timeZone) === dateKeyOf(now, timeZone)) return time;
+  const day = new Intl.DateTimeFormat(locale, {
     timeZone,
-    weekday: 'short',
     day: 'numeric',
     month: 'long',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(expiresAt));
+  }).format(instant);
+  return `${day}, ${time}`;
+}
+
+/** The day of a past order: `5 May`, with the year when it is not this year. */
+export function pastDayText(
+  at: string,
+  timeZone: string,
+  locale: string,
+  now: Date,
+): string {
+  const instant = new Date(at);
+  const year = (moment: Date) => dateKeyOf(moment, timeZone).slice(0, 4);
+  return new Intl.DateTimeFormat(locale, {
+    timeZone,
+    day: 'numeric',
+    month: 'long',
+    year: year(instant) === year(now) ? undefined : 'numeric',
+  }).format(instant);
+}
+
+/** Moments one after another: the day only where it changes. */
+export function timelineTexts(
+  moments: readonly string[],
+  timeZone: string,
+  locale: string,
+  now: Date,
+): string[] {
+  const days = moments.map((at) => dateKeyOf(new Date(at), timeZone));
+  return moments.map((at, i) =>
+    days[i] === days[i - 1]
+      ? timeOf(new Date(at), timeZone, locale)
+      : momentText(at, timeZone, locale, now),
+  );
 }
 
 /**
@@ -324,6 +386,7 @@ export function groupSlots(
   slots: readonly RawSlot[],
   timeZone: string,
   locale: string,
+  now: Date,
 ): SlotGroup[] {
   const groups = new Map<string, SlotGroup>();
   for (const slot of slots) {
@@ -333,12 +396,7 @@ export function groupSlots(
     if (!group) {
       group = {
         dateKey,
-        dateText: new Intl.DateTimeFormat(locale, {
-          timeZone,
-          weekday: 'long',
-          day: 'numeric',
-          month: 'long',
-        }).format(start),
+        dateText: dayText(start, timeZone, locale, now),
         slots: [],
       };
       groups.set(dateKey, group);

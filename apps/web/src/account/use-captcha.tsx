@@ -105,14 +105,14 @@ export function useCaptcha(
       reset.current?.();
     },
     widget: siteKey && (
-      <div className="mt-4">
+      <div className="flex flex-col gap-2">
         <div ref={container} />
         {failed ? (
-          <p role="alert" className="mt-2 text-red-700">
+          <p role="alert" className="text-berry">
             {t('failed')}{' '}
             <button
               type="button"
-              className="underline"
+              className="text-action"
               onClick={() => {
                 setFailed(false);
                 setToken(undefined);
@@ -124,7 +124,7 @@ export function useCaptcha(
           </p>
         ) : (
           token === undefined && (
-            <p role="status" className="mt-2">
+            <p role="status" className="text-sm text-stone">
               {t('checking')}
             </p>
           )

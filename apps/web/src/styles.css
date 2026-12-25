@@ -49,17 +49,7 @@
   --shadow-buy: 0 2px 4px -1px rgb(154 95 107 / 0.35);
   --shadow-bar: 0 -6px 16px -2px rgb(74 44 52 / 0.12);
 
-  /*
-   * Pages the design does not cover yet (cart, checkout, account, order) use
-   * the neutral scale, red and the plain `rounded`: they are mapped to the
-   * design too.
-   */
   --radius: var(--radius-control);
-  --color-red-700: var(--color-berry);
-  --color-neutral-100: var(--color-mist);
-  --color-neutral-500: var(--color-stone);
-  --color-neutral-600: var(--color-stone);
-  --color-neutral-900: var(--color-ink);
 
   /* Roles that shadcn/ui components expect */
   --color-background: var(--color-milk);
@@ -132,6 +122,101 @@
 
   @media (width >= 48rem) {
     font-size: 36px;
+  }
+}
+
+/* A page made of cards starts closer to the header than one made of sections. */
+@utility card-page {
+  margin-top: -8px;
+
+  @media (width >= 48rem) {
+    margin-top: -16px;
+  }
+}
+
+/* The h1 of a page made of cards (a list, the cart, an order): 28 px, 40 px. */
+@utility page-title {
+  font-family: var(--font-serif);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  overflow-wrap: break-word;
+
+  @media (width >= 48rem) {
+    font-size: 40px;
+  }
+}
+
+/* The heading of a card. */
+@utility card-title {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+/* A white card with content of its own. */
+@utility white-card {
+  min-width: 0;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: white;
+  box-shadow: var(--shadow-md);
+
+  @media (width >= 48rem) {
+    padding: 24px;
+  }
+}
+
+/*
+ * A text field, a select or a textarea: 48 px high, red when invalid. The
+ * text is 16 px everywhere: a phone zooms into a field with smaller text.
+ */
+@utility form-field {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding-inline: 14px;
+  border: 1px solid var(--color-field);
+  border-radius: var(--radius-control);
+  background-color: white;
+  color: var(--color-ink);
+  font-size: 16px;
+  /* A field that gets the focus is not left under the bars of a phone. */
+  scroll-margin-block: 100px 160px;
+
+  &::placeholder {
+    color: var(--color-stone);
+  }
+
+  &[aria-invalid='true'] {
+    border-color: var(--color-berry);
+  }
+
+  &:disabled {
+    background-color: var(--color-mist);
+    color: var(--color-stone);
+  }
+}
+
+/* A small button or link in the text. */
+@utility text-action {
+  min-height: 24px;
+  color: var(--color-blue);
+  font-size: 15px;
+  text-align: start;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    text-decoration: none;
   }
 }
 

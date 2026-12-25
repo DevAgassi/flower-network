@@ -8,11 +8,16 @@ import {
   paymentOptions,
   paymentReturnPath,
   safeRedirectUrl,
+  deadlineText,
   groupSlots,
-  pickupByText,
+  momentText,
+  pastDayText,
   slotText,
+  timelineTexts,
   validateCheckout,
 } from './checkout-logic';
+
+const NOW = new Date('2026-05-03T09:00:00Z');
 
 describe('payment methods', () => {
   it('offers in_store only for a pickup', () => {
@@ -219,6 +224,7 @@ describe('groupSlots', () => {
       ],
       'Europe/Kyiv',
       'en-GB',
+      new Date('2026-05-04T06:00:00Z'),
     );
     expect(groups.map((g) => g.dateKey)).toEqual(['2026-05-04', '2026-05-05']);
     expect(groups[0].slots).toEqual([
@@ -233,7 +239,8 @@ describe('groupSlots', () => {
         label: '12:00–14:00',
       },
     ]);
-    expect(groups[0].dateText).toContain('Monday');
+    expect(groups[0].dateText).toBe('Today');
+    expect(groups[1].dateText).toContain('5 May');
   });
 
   it('puts a late evening slot on the local date, not the UTC one', () => {
@@ -241,6 +248,7 @@ describe('groupSlots', () => {
       [slot('2026-05-04T21:30:00Z', '2026-05-04T22:30:00Z')],
       'Europe/Kyiv',
       'en-GB',
+      NOW,
     );
     expect(group.dateKey).toBe('2026-05-05');
     expect(group.slots[0].label).toBe('00:30–01:30');
@@ -258,6 +266,7 @@ describe('groupSlots', () => {
       ],
       'Europe/Kyiv',
       'en-GB',
+      NOW,
     );
     expect(groups.map((g) => g.dateKey)).toEqual(['2026-10-25', '2026-10-26']);
     expect(groups[0].slots.map((s) => s.label)).toEqual([
@@ -267,24 +276,63 @@ describe('groupSlots', () => {
   });
 });
 
-describe('slotText', () => {
-  it('has the date and the range', () => {
+describe('texts of a moment', () => {
+  const zone = ['Europe/Kyiv', 'en-GB'] as const;
+
+  it('gives a slot its date and range', () => {
     const text = slotText(
       '2026-05-04T07:00:00Z',
       '2026-05-04T09:00:00Z',
-      'Europe/Kyiv',
-      'en-GB',
+      ...zone,
+      NOW,
     );
     expect(text).toContain('4 May');
     expect(text.endsWith(', 10:00–12:00')).toBe(true);
   });
-});
 
-describe('pickupByText', () => {
-  it('has the date and the time in the network time zone', () => {
-    const text = pickupByText('2026-05-04T15:00:00Z', 'Europe/Kyiv', 'en-GB');
+  it('gives a moment its date and time in the network time zone', () => {
+    const text = momentText('2026-05-04T15:00:00Z', ...zone, NOW);
     expect(text).toContain('4 May');
-    expect(text.endsWith('18:00')).toBe(true);
+    expect(text.endsWith(', 18:00')).toBe(true);
+  });
+
+  it('says today by the day of the network, not of UTC', () => {
+    // 00:30 on the 3rd in Kyiv, still the 2nd in UTC.
+    const now = new Date('2026-05-02T21:30:00Z');
+    expect(momentText('2026-05-03T15:00:00Z', ...zone, now)).toBe(
+      'Today, 18:00',
+    );
+    expect(momentText('2026-05-02T15:00:00Z', ...zone, now)).toContain('2 May');
+    expect(momentText('2026-05-03T15:00:00Z', 'Europe/Kyiv', 'uk', now)).toBe(
+      'Сьогодні, 18:00',
+    );
+  });
+
+  it('leaves the day out of a deadline today', () => {
+    expect(deadlineText('2026-05-03T15:00:00Z', ...zone, NOW)).toBe('18:00');
+    expect(deadlineText('2026-05-04T15:00:00Z', ...zone, NOW)).toBe(
+      '4 May, 18:00',
+    );
+  });
+
+  it('writes the year of a past day only when it is another year', () => {
+    expect(pastDayText('2026-03-08T07:00:00Z', ...zone, NOW)).toBe('8 March');
+    // Already the new year in the network time zone.
+    expect(pastDayText('2025-12-31T23:30:00Z', ...zone, NOW)).toBe('1 January');
+    expect(pastDayText('2025-02-14T07:00:00Z', ...zone, NOW)).toBe(
+      '14 February 2025',
+    );
+  });
+
+  it('writes the day of a timeline only where it changes', () => {
+    const [first, second, third] = timelineTexts(
+      ['2026-05-03T07:00:00Z', '2026-05-03T08:00:00Z', '2026-05-04T07:00:00Z'],
+      ...zone,
+      NOW,
+    );
+    expect(first).toBe('Today, 10:00');
+    expect(second).toBe('11:00');
+    expect(third).toContain('4 May, 10:00');
   });
 });
 

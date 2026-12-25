@@ -21,6 +21,7 @@ import {
   translatorOf,
 } from '#/catalog/locale-data';
 import { withChosenStore } from '#/catalog/chosen-store';
+import { Breadcrumbs } from '#/components/breadcrumbs';
 import { ProductListing } from '#/components/product-listing';
 import { seoHead } from '#/seo/seo';
 
@@ -65,12 +66,14 @@ export const Route = createFileRoute('/$locale/products')({
 
 function AllProducts() {
   const t = useTranslations('listing');
+  const tNav = useTranslations('nav');
   const { page, optionTypes, stores, usable } = Route.useLoaderData();
   const search = Route.useSearch();
   const { taxonomies } = localeRoute.useLoaderData();
   return (
-    <>
-      <h1 className="section-title mb-6">
+    <div className="card-page">
+      <Breadcrumbs steps={[{ id: 'catalog', name: tNav('catalog') }]} />
+      <h1 className="page-title mt-3.5 mb-5 md:mt-[18px] md:mb-7">
         {search.q ? t('searchTitle', { q: search.q }) : t('title')}
       </h1>
       <ProductListing
@@ -81,6 +84,6 @@ function AllProducts() {
         usable={usable}
         search={search}
       />
-    </>
+    </div>
   );
 }

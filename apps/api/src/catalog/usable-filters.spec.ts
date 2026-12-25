@@ -7,10 +7,11 @@ const cm50 = value('50', 'length');
 const cm60 = value('60', 'length');
 
 const candidates = [
-  { id: 'red50', price: 100n, values: [red, cm50] },
-  { id: 'white60', price: 300n, values: [white, cm60] },
-  { id: 'pot', price: 900n, values: [] },
+  { id: 'red50', productId: 'rose', price: 100n, values: [red, cm50] },
+  { id: 'white60', productId: 'peony', price: 300n, values: [white, cm60] },
+  { id: 'pot', productId: 'pot', price: 900n, values: [] },
 ];
+const ids = (values: { id: string }[]) => values.map((v) => v.id).sort();
 const stores = new Map([
   ['a', ['red50', 'pot']],
   ['b', ['white60']],
@@ -19,8 +20,8 @@ const stores = new Map([
 const usable = (chosen: Partial<Parameters<typeof usableFilters>[1]>) => {
   const result = usableFilters(candidates, { values: [], ...chosen }, stores);
   return {
-    values: result.valueIds.sort(),
-    stores: result.locationIds.sort(),
+    values: ids(result.values),
+    stores: ids(result.locations),
   };
 };
 
@@ -111,7 +112,7 @@ describe('usableFilters', () => {
     ).toEqual(['color', 'length']);
     expect(
       groups(
-        [{ id: 'pot', price: 900n, values: [] }],
+        [{ id: 'pot', productId: 'pot', price: 900n, values: [] }],
         { values: [red] },
         stores,
       ),
@@ -125,14 +126,26 @@ describe('usableFilters', () => {
     const birthday = value('birthday', 'occasions');
     const love = value('love', 'occasions');
     const offered = (chosen: (typeof roses)[]) =>
-      usableFilters(
-        [
-          { id: 'rose', price: 1n, values: [flowers, roses, birthday, red] },
-          { id: 'tulip', price: 1n, values: [flowers, tulips, love, white] },
-        ],
-        { values: chosen },
-        new Map(),
-      ).valueIds.sort();
+      ids(
+        usableFilters(
+          [
+            {
+              id: 'red',
+              productId: 'rose',
+              price: 1n,
+              values: [flowers, roses, birthday, red],
+            },
+            {
+              id: 'white',
+              productId: 'tulip',
+              price: 1n,
+              values: [flowers, tulips, love, white],
+            },
+          ],
+          { values: chosen },
+          new Map(),
+        ).values,
+      );
     expect(offered([birthday])).toEqual([
       'birthday',
       'flowers',
@@ -149,11 +162,72 @@ describe('usableFilters', () => {
     ]);
   });
 
+  it('counts products, not variants, against the other filters', () => {
+    const roses = [
+      { id: 'r50', productId: 'rose', price: 100n, values: [red, cm50] },
+      { id: 'r60', productId: 'rose', price: 200n, values: [red, cm60] },
+      { id: 'w50', productId: 'rose', price: 100n, values: [white, cm50] },
+      { id: 't50', productId: 'tulip', price: 100n, values: [red, cm50] },
+    ];
+    const stock = new Map([
+      ['a', ['r50', 'r60', 'w50']],
+      ['b', ['t50']],
+    ]);
+    const count = (chosen: Partial<Parameters<typeof usableFilters>[1]>) => {
+      const { total, values, locations } = usableFilters(
+        roses,
+        { values: [], ...chosen },
+        stock,
+      );
+      return {
+        total,
+        ...Object.fromEntries(
+          [...values, ...locations].map((v) => [v.id, v.products]),
+        ),
+      };
+    };
+    expect(count({})).toEqual({
+      total: 2,
+      red: 2,
+      white: 1,
+      50: 2,
+      60: 1,
+      a: 1,
+      b: 1,
+    });
+    // White adds to red, so its count does not depend on red.
+    expect(count({ values: [red] })).toMatchObject({ total: 2, white: 1 });
+    expect(count({ values: [white] })).toEqual({
+      total: 1,
+      red: 2,
+      white: 1,
+      50: 1,
+      a: 1,
+    });
+    // The price is held by one variant together with the rest.
+    expect(count({ values: [cm50], priceFrom: 200n })).toEqual({
+      total: 0,
+      60: 1,
+    });
+    expect(
+      usableFilters(roses, { values: [red], locationId: 'b' }, stock),
+    ).toMatchObject({ total: 1, totalInAllStores: 2 });
+    expect(count({ locationId: 'b' })).toEqual({
+      total: 1,
+      red: 1,
+      50: 1,
+      a: 1,
+      b: 1,
+    });
+  });
+
   it('finds nothing among no products', () => {
     expect(usableFilters([], { values: [red] }, stores)).toEqual({
+      total: 0,
+      totalInAllStores: 0,
       groupIds: [],
-      valueIds: [],
-      locationIds: [],
+      values: [],
+      locations: [],
       priceMin: null,
       priceMax: null,
     });

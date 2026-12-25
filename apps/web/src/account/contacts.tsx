@@ -2,12 +2,15 @@ import { Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
+import { buttonClass } from '#/components/button-class';
+import { TextField } from '#/components/form-field';
 import {
   type CustomerView,
   requestLink,
   type SignInMethod,
 } from './account.functions';
 import type { AuthErrorCode } from './account-logic';
+import { ConfirmAsk } from './confirm-ask';
 import { type ContactAccess, removeContact } from './contacts.functions';
 import type { ContactErrorCode } from './contacts-logic';
 import { useCaptcha } from './use-captcha';
@@ -33,24 +36,28 @@ export function Contacts({
   onSignedOut: () => Promise<void>;
 }) {
   const t = useTranslations('account.contacts');
+  const [adding, setAdding] = useState(false);
   const both = customer.email !== null && customer.verifiedPhone !== null;
   const missing: SignInMethod = customer.email === null ? 'email' : 'phone';
+  const canAdd = !both && options.methods.includes(missing);
   const rows = [
     { kind: 'email', value: customer.email },
     { kind: 'phone', value: customer.verifiedPhone },
   ] as const;
 
   return (
-    <section>
-      <h2 className="mt-6 text-xl font-semibold">{t('title')}</h2>
-      <ul className="mt-2">
+    <section className="white-card">
+      <h2 className="card-title">{t('title')}</h2>
+      <ul className="mt-1.5 divide-y divide-line">
         {rows.map(
           ({ kind, value }) =>
             value !== null && (
-              <li key={kind} className="flex flex-wrap items-center gap-3 py-1">
-                <span>
-                  {t(`kinds.${kind}`)}: {value}
-                </span>
+              <li
+                key={kind}
+                className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-3 py-1"
+              >
+                <span className="min-w-0 break-words">{value}</span>
+                <span className="text-sm text-stone">{t(`kinds.${kind}`)}</span>
                 {access.canRemove && (
                   <RemoveContact
                     kind={kind}
@@ -61,23 +68,30 @@ export function Contacts({
               </li>
             ),
         )}
+        {canAdd && (
+          <li className="flex min-h-[52px] items-center justify-between gap-3">
+            <span className="text-stone">{t(`missing.${missing}`)}</span>
+            {access.canAdd && (
+              <button
+                type="button"
+                aria-expanded={adding}
+                onClick={() => setAdding((open) => !open)}
+                className="text-action min-h-11"
+              >
+                {adding ? t('cancel') : t('add')}
+              </button>
+            )}
+          </li>
+        )}
       </ul>
       {both && !access.canRemove && (
         <SignInAgain locale={locale} text={t('removeNeedsEmail')} />
       )}
-      {!both && options.methods.includes(missing) && (
-        <>
-          <p className="mt-2">{t(`addHint.${missing}`)}</p>
-          {access.canAdd ? (
-            <AddContact
-              kind={missing}
-              siteKey={options.siteKey}
-              locale={locale}
-            />
-          ) : (
-            <SignInAgain locale={locale} text={t('addNeedsSignIn')} />
-          )}
-        </>
+      {canAdd && !access.canAdd && (
+        <SignInAgain locale={locale} text={t('addNeedsSignIn')} />
+      )}
+      {canAdd && access.canAdd && adding && (
+        <AddContact kind={missing} siteKey={options.siteKey} locale={locale} />
       )}
     </section>
   );
@@ -93,13 +107,13 @@ export function SignInAgain({
 }) {
   const t = useTranslations('account.contacts');
   return (
-    <p className="mt-2">
+    <p className="text-[15px] text-stone">
       {text}{' '}
       <Link
         to="/$locale/account/sign-in"
         params={{ locale }}
         search={{ redirect: `/${locale}/account` }}
-        className="underline"
+        className="text-blue"
       >
         {t('signInAgain')}
       </Link>
@@ -140,44 +154,33 @@ function RemoveContact({
     }
   }
 
-  if (!asking) {
-    return (
-      <button
-        type="button"
-        onClick={() => setAsking(true)}
-        className="text-red-700 underline"
-      >
-        {t(`remove.${kind}`)}
-      </button>
-    );
-  }
   return (
-    <span role="alertdialog" className="flex flex-wrap items-center gap-2">
-      <span>{t(`removeConfirm.${kind}`)}</span>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => void submit()}
-        className="rounded bg-red-700 px-4 py-2 text-white disabled:opacity-40"
-      >
-        {t('removeYes')}
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          setAsking(false);
-          setError(null);
-        }}
-        className="underline"
-      >
-        {t('cancel')}
-      </button>
-      {error && (
-        <span role="alert" className="text-red-700">
-          {t(`errors.${error}`)}
-        </span>
+    <div className="basis-full">
+      {asking ? (
+        <div className="py-2">
+          <ConfirmAsk
+            text={t(`removeConfirm.${kind}`)}
+            yes={t('removeYes')}
+            no={t('cancel')}
+            busy={busy}
+            error={error && t(`errors.${error}`)}
+            onYes={() => void submit()}
+            onNo={() => {
+              setAsking(false);
+              setError(null);
+            }}
+          />
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setAsking(true)}
+          className="text-action min-h-11 text-stone"
+        >
+          {t(`remove.${kind}`)}
+        </button>
       )}
-    </span>
+    </div>
   );
 }
 
@@ -235,40 +238,37 @@ function AddContact({
   }
 
   return (
-    <form onSubmit={submit} className="mt-2">
-      <label className="block">
-        {signIn(kind)}
-        <input
-          type={byPhone ? 'tel' : 'email'}
-          // Not `phone`: the profile form on the same page has that field.
-          name={byPhone ? 'signInPhone' : 'signInEmail'}
-          autoComplete={byPhone ? 'tel' : 'email'}
-          required
-          minLength={byPhone ? 5 : undefined}
-          maxLength={byPhone ? 32 : 254}
-          value={address}
-          onChange={(event) => setAddress(event.target.value)}
-          className="mt-1 w-full max-w-sm rounded border px-3 py-2"
-        />
-      </label>
+    <form onSubmit={submit} className="mt-1.5 flex flex-col gap-3.5">
+      <TextField
+        label={signIn(kind)}
+        hint={t(`addHint.${kind}`)}
+        error={error === 'invalid' ? errorText(error) : undefined}
+        type={byPhone ? 'tel' : 'email'}
+        // Not `phone`: the profile form on the same page has that field.
+        name={byPhone ? 'signInPhone' : 'signInEmail'}
+        autoComplete={byPhone ? 'tel' : 'email'}
+        required
+        minLength={byPhone ? 5 : undefined}
+        maxLength={byPhone ? 32 : 254}
+        value={address}
+        onChange={(event) => setAddress(event.target.value)}
+      />
+      {captcha.widget}
       <button
         type="submit"
         disabled={busy || !captcha.ready}
-        className="mt-3 rounded border px-4 py-2 disabled:opacity-40"
+        className={`${buttonClass.soft} h-11`}
       >
         {signIn('sendLink')}
       </button>
       {sentTo !== null && (
-        <p role="status" className="mt-2">
-          {t(`sent.${kind}`, { address: sentTo })}
-        </p>
+        <p role="status">{t(`sent.${kind}`, { address: sentTo })}</p>
       )}
-      {error && (
-        <p role="alert" className="mt-2 text-red-700">
+      {error && error !== 'invalid' && (
+        <p role="alert" className="text-berry">
           {errorText(error)}
         </p>
       )}
-      {captcha.widget}
     </form>
   );
 }

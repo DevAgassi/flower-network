@@ -9,6 +9,30 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### The delivery cost stood twice in the summary of an order
+
+- **When:** 2026-12-25 · STF-08 (#253); there since STF-03
+- **Symptom:** a courier order listed "Delivery 80 ₴" (always in English) and "Доставка 80 ₴"; the total was right.
+- **Cause:** the delivery cost of an order is also an adjustment with the source `shipping`. The page listed all adjustments and the cost of the shipment.
+- **Fix:** `getGuestOrder` leaves out `shipping` adjustments.
+- **Lesson:** look at a paid courier order too, not only at a pickup, where the cost is zero.
+
+### A class of its own that was also a colour
+
+- **When:** 2026-12-25 · STF-08 (#253)
+- **Symptom:** a utility `text-field` for form inputs made their text light grey.
+- **Cause:** Tailwind generates `text-<token>` for every colour, and there is a token `--color-field`. Both rules applied. In the same way `text-berry` after `buttonClass.plain` changed nothing: of two classes with one property the order in the stylesheet decides, not the order in `className`.
+- **Fix:** the utility is `form-field`; a red button is `buttonClass.danger`, not `plain` with extra classes.
+- **Lesson:** a utility is not named `<prefix>-<token>`, and a class does not override another one of the same property: make a variant.
+
+### A button lost its name while it was working
+
+- **When:** 2026-12-25 · STF-08 (#253)
+- **Symptom:** a test by the role and name did not find a button that showed its progress.
+- **Cause:** the text inside was a `role="status"`, and a name is not taken from a live region.
+- **Fix:** the status stands beside the button.
+- **Lesson:** no live region inside a control.
+
 ### A bad value in the address of a listing gave a 500
 
 - **When:** 2026-12-24 · STF-10 (#259); there since STF-01

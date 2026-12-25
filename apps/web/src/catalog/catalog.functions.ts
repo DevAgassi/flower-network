@@ -23,11 +23,16 @@ export type ProductCard = ApiSchemas['StorefrontProductCard'] & {
   /** `priceMin` formatted in the page locale and network currency. */
   priceMinText: string;
 };
+/** A variant next to its line in the cart or an order: name, options, photo, page. */
+export type VariantCard = ApiSchemas['StorefrontVariantCard'];
 export type StoreOption = ApiSchemas['StorefrontLocation'];
 export type UsableFilters = ApiSchemas['StorefrontFilters'] & {
   /** `priceMin` and `priceMax` formatted; null when there is no product. */
   priceMinText: string | null;
   priceMaxText: string | null;
+  /** The chosen price range formatted; null for an open end. */
+  chosenFromText: string | null;
+  chosenToText: string | null;
 };
 /** Pieces of one variant by store id (absent means none), and the network's clock. */
 export type VariantStock = { clock: NetworkClock; qty: Record<string, number> };
@@ -102,15 +107,20 @@ export const getUsableFilters = createServerFn({ method: 'GET' })
   .validator(filtersInput)
   .handler(async ({ data }): Promise<UsableFilters | null> => {
     try {
+      const query = await filterQuery(data);
       const { data: body } = await api().GET('/storefront/filters', {
-        params: { query: await filterQuery(data) },
+        params: { query },
       });
       if (!body) return null;
-      const format = await moneyFormatter(data.locale);
+      const money = await moneyFormatter(data.locale);
+      const format = (price: string | null | undefined) =>
+        price ? money(price) : null;
       return {
         ...body,
-        priceMinText: body.priceMin && format(body.priceMin),
-        priceMaxText: body.priceMax && format(body.priceMax),
+        priceMinText: format(body.priceMin),
+        priceMaxText: format(body.priceMax),
+        chosenFromText: format(query.priceFrom),
+        chosenToText: format(query.priceTo),
       };
     } catch {
       return null;

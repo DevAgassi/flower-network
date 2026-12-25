@@ -21,6 +21,10 @@ interface Props {
 
 const START_ZOOM = 12;
 
+/** The pin; its point is at 20, 46. */
+const PIN =
+  '<svg aria-hidden="true" width="40" height="48" viewBox="0 0 40 48" style="color:var(--color-rose)"><path d="M20 46C20 46 36 30 36 18A16 16 0 0 0 4 18C4 30 20 46 20 46Z" fill="currentColor" stroke="#ffffff" stroke-width="2"/><circle cx="20" cy="18" r="6" fill="#ffffff"/></svg>';
+
 /**
  * Map where the customer places the delivery pin: a click sets it, a drag
  * moves it, and a point set from outside (a saved address) moves it too.
@@ -69,9 +73,11 @@ export function DeliveryMap({
       if (storeName) {
         L.circleMarker(store, {
           radius: 9,
-          color: '#166534',
-          fillColor: '#22c55e',
-          fillOpacity: 0.9,
+          // `--color-blue`: Leaflet writes an attribute, which takes no variable.
+          color: '#ffffff',
+          weight: 3,
+          fillColor: '#1f5f99',
+          fillOpacity: 1,
         })
           .bindTooltip(storeName)
           .addTo(map);
@@ -87,9 +93,9 @@ export function DeliveryMap({
           draggable: true,
           icon: L.divIcon({
             className: '',
-            html: '<div style="width:22px;height:22px;border-radius:50%;background:#dc2626;border:3px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.6)"></div>',
-            iconSize: [22, 22],
-            iconAnchor: [11, 11],
+            html: PIN,
+            iconSize: [40, 48],
+            iconAnchor: [20, 46],
           }),
         }).addTo(map);
         marker.on('dragend', () => {
@@ -139,7 +145,7 @@ export function DeliveryMap({
       role="application"
       aria-label={label}
       // `isolate`: Leaflet gives its controls a z-index above the site header.
-      className="isolate h-80 w-full rounded-card border"
+      className="isolate h-[220px] w-full rounded-control border border-line md:h-[260px]"
     />
   );
 }

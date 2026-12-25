@@ -80,7 +80,7 @@ apps/api/test/            e2e tests
 apps/api/load/            k6 load tests, their runner, cart storage benchmark
 apps/api/drizzle/         SQL migrations (generated)
 apps/api/openapi.json     API contract (generated)
-apps/web/src/             storefront, TanStack Start: routes/, sections/ (blocks any page can use), catalog/ (API calls, URL helpers), product/ (gallery and purchase of the product page), lib/api.server.ts (API client), seo/, env.server.ts, server-plugins/ (admin and POS: apps/admin)
+apps/web/src/             storefront, TanStack Start: routes/, sections/ (blocks any page can use), catalog/ (API calls, URL helpers), product/ (gallery and purchase of the product page), cart/, checkout/, account/ (parts of those pages), lib/api.server.ts (API client), seo/, env.server.ts, server-plugins/ (admin and POS: apps/admin)
 apps/admin/src/           admin + future POS (ADR-14), TanStack Start SPA mode; server/ functions hold the session cookie
 Dockerfile                production images: api (also worker, migrations), web, admin
 infra/production/         production server: compose, Caddy, backups, deploy.sh (docs/modules/platform/deployment.md, runbook.md)

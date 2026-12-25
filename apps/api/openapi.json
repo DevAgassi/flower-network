@@ -4406,6 +4406,84 @@
         }
       }
     },
+    "/storefront/variants": {
+      "get": {
+        "description": "Public. What a line of a cart or an order shows next to its own numbers. A variant that is no longer sold is answered too, because such a line may still hold it; no price or stock is given.",
+        "operationId": "Storefront_variants",
+        "parameters": [
+          {
+            "name": "locale",
+            "required": false,
+            "in": "query",
+            "description": "Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content",
+            "schema": {
+              "description": "Language of the content; missing or unsupported returns the default content",
+              "type": "string",
+              "maxLength": 35
+            }
+          },
+          {
+            "name": "ids",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma-separated variant uuids, 1–100; unknown ones are ignored"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontVariantList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Name, options and photo of the given variants",
+        "tags": [
+          "storefront"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
+      }
+    },
     "/storefront/products/{slug}": {
       "get": {
         "description": "Public. Only visible products: live, `active`, with at least one variant a customer can buy (live, sellable, priced). Any other slug is 404.",
@@ -12855,7 +12933,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GuestOrder"
+                  "$ref": "#/components/schemas/GuestOrderStatus"
                 }
               }
             }
@@ -19064,6 +19142,18 @@
       "StorefrontFilters": {
         "type": "object",
         "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Products that match all the filters: the length of the whole list of `GET /storefront/products`"
+          },
+          "totalInAllStores": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "`total` as it would be without `locationId`"
+          },
           "optionTypeIds": {
             "type": "array",
             "items": {
@@ -19073,12 +19163,10 @@
             },
             "description": "Option types the products of `taxonId` and the search have at all; the other filters do not narrow them"
           },
-          "optionValueIds": {
+          "optionValues": {
             "type": "array",
             "items": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              "$ref": "#/components/schemas/StorefrontFilterValue"
             },
             "description": "Option values that find a product together with the store, the price, the chosen taxons and the chosen values of the other option types"
           },
@@ -19091,21 +19179,17 @@
             },
             "description": "Taxonomies the products of `taxonId` and the search belong to at all, like `optionTypeIds`"
           },
-          "taxonIds": {
+          "taxons": {
             "type": "array",
             "items": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              "$ref": "#/components/schemas/StorefrontFilterValue"
             },
             "description": "Taxons that find a product, in them or below, together with the store, the price, the chosen option values and the chosen taxons of the other taxonomies"
           },
-          "locationIds": {
+          "locations": {
             "type": "array",
             "items": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              "$ref": "#/components/schemas/StorefrontFilterValue"
             },
             "description": "Active stores with a product for the chosen option values, taxons and price; the chosen store does not narrow them"
           },
@@ -19129,13 +19213,94 @@
           }
         },
         "required": [
+          "total",
+          "totalInAllStores",
           "optionTypeIds",
-          "optionValueIds",
+          "optionValues",
           "taxonomyIds",
-          "taxonIds",
-          "locationIds",
+          "taxons",
+          "locations",
           "priceMin",
           "priceMax"
+        ],
+        "additionalProperties": false
+      },
+      "StorefrontFilterValue": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "products": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Products found with this value and the filters of the other groups; every product counts once"
+          }
+        },
+        "required": [
+          "id",
+          "products"
+        ],
+        "additionalProperties": false
+      },
+      "StorefrontVariantList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorefrontVariantCard"
+            },
+            "description": "In no particular order; unknown ids are absent"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "StorefrontVariantCard": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "productSlug": {
+            "nullable": true,
+            "description": "The page of the product; null when the storefront has none (withdrawn from sale, deleted)",
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of its option values, in the order of the option types of the product"
+          },
+          "image": {
+            "nullable": true,
+            "description": "The first photo of the variant, else of the whole product; never of another variant",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StorefrontImage"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "productSlug",
+          "productName",
+          "options",
+          "image"
         ],
         "additionalProperties": false
       },
@@ -24861,6 +25026,149 @@
           "sku",
           "qty",
           "unitPrice"
+        ],
+        "additionalProperties": false
+      },
+      "GuestOrderStatus": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "pattern": "^R[0-9]{9}$",
+            "example": "R123456789"
+          },
+          "state": {
+            "$ref": "#/components/schemas/OrderState"
+          },
+          "paymentState": {
+            "$ref": "#/components/schemas/OrderPaymentState"
+          },
+          "paymentMethod": {
+            "$ref": "#/components/schemas/OrderPaymentMethod"
+          },
+          "paymentExpiresAt": {
+            "nullable": true,
+            "description": "Deadline of an online order for its payment: unpaid, it is cancelled after it. Null for `in_store` orders and once the order is paid",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "shipmentState": {
+            "$ref": "#/components/schemas/OrderShipmentState"
+          },
+          "locale": {
+            "nullable": true,
+            "description": "Storefront locale the order was placed in; null when unknown",
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The store that fulfils the order"
+          },
+          "placedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "pickupExpiresAt": {
+            "nullable": true,
+            "description": "Deadline set when a pickup order becomes ready: it expires if nobody collects it by then. Kept after the order leaves ready_for_pickup; null for courier orders and before mark_ready",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "adjustments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderAdjustment"
+            }
+          },
+          "itemTotal": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
+          "adjustmentTotal": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
+          "promoTotal": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
+          "shipmentTotal": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
+          "total": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
+          "paymentTotal": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          },
+          "refundTotal": {
+            "description": "What has been paid back (completed refunds); the net paid is `paymentTotal - refundTotal`",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "shipment": {
+            "$ref": "#/components/schemas/GuestShipment"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GuestOrderStep"
+            },
+            "description": "States the order has been in, oldest first, from its placement on"
+          }
+        },
+        "required": [
+          "number",
+          "state",
+          "paymentState",
+          "paymentMethod",
+          "paymentExpiresAt",
+          "shipmentState",
+          "locale",
+          "locationId",
+          "placedAt",
+          "pickupExpiresAt",
+          "adjustments",
+          "itemTotal",
+          "adjustmentTotal",
+          "promoTotal",
+          "shipmentTotal",
+          "total",
+          "paymentTotal",
+          "refundTotal",
+          "shipment",
+          "items",
+          "history"
+        ],
+        "additionalProperties": false,
+        "description": "What the status page of an order shows; no contact data, address or staff"
+      },
+      "GuestOrderStep": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/OrderState"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "state",
+          "at"
         ],
         "additionalProperties": false
       },

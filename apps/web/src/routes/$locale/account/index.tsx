@@ -9,6 +9,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 import {
+  type CustomerView,
   type MyOrderView,
   deleteAccount,
   getCustomer,
@@ -19,6 +20,7 @@ import {
 } from '#/account/account.functions';
 import { AddressBook } from '#/account/address-book';
 import { getAddressBook } from '#/account/address-book.functions';
+import { ConfirmAsk } from '#/account/confirm-ask';
 import { Contacts, SignInAgain } from '#/account/contacts';
 import { getContactAccess } from '#/account/contacts.functions';
 import { useInvalidateCustomer } from '#/account/use-customer';
@@ -31,6 +33,11 @@ import {
   translatorOf,
 } from '#/catalog/locale-data';
 import { getMapConfig } from '#/checkout/checkout.functions';
+import { orderTone, paymentMatters } from '#/checkout/order-steps';
+import { buttonClass } from '#/components/button-class';
+import { SelectField, TextField } from '#/components/form-field';
+import { nativeName } from '#/components/language-switcher';
+import { StateBadge } from '#/components/state-badge';
 import { seoHead } from '#/seo/seo';
 
 /** The account page: `/{locale}/account`; signed-out visitors go to sign-in. */
@@ -77,31 +84,19 @@ export const Route = createFileRoute('/$locale/account/')({
   component: Account,
 });
 
-const inputClass = 'mt-1 w-full max-w-sm rounded border px-3 py-2';
-
 function Account() {
   const t = useTranslations('account');
   const { locale } = Route.useParams();
-  const { locales } = localeRoute.useLoaderData();
-  const orderLabels = useTranslations('order');
   const initial = Route.useLoaderData();
   const navigate = useNavigate();
   const invalidate = useInvalidateCustomer();
   const invalidateCart = useInvalidateCart();
-  const save = useServerFn(updateProfile);
   const exit = useServerFn(signOut);
   const remove = useServerFn(deleteAccount);
   const more = useServerFn(listMyOrders);
 
   const router = useRouter();
   const { customer } = initial;
-  const [name, setName] = useState(customer.name ?? '');
-  const [phone, setPhone] = useState(customer.phone ?? '');
-  const [language, setLanguage] = useState(customer.locale ?? '');
-  const [saved, setSaved] = useState<'idle' | 'saved' | 'invalid' | 'failed'>(
-    'idle',
-  );
-  const [saving, setSaving] = useState(false);
   const [orders, setOrders] = useState<MyOrderView[]>(initial.orders.items);
   const [cursor, setCursor] = useState(initial.orders.nextCursor);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -123,30 +118,6 @@ function Account() {
       params: { locale },
       search: { redirect: `/${locale}/account` },
     });
-  }
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    if (saving) return;
-    setSaving(true);
-    setSaved('idle');
-    try {
-      const result = await save({
-        data: { name, phone, locale: language || null },
-      });
-      if (result.ok) {
-        setSaved('saved');
-        await invalidate();
-      } else if (result.error === 'signed_out') {
-        await toSignIn();
-      } else {
-        setSaved('invalid');
-      }
-    } catch {
-      setSaved('failed');
-    } finally {
-      setSaving(false);
-    }
   }
 
   async function loadMore() {
@@ -196,177 +167,221 @@ function Account() {
   }
 
   return (
-    <article>
-      <h1 className="section-title">{t('title')}</h1>
-      <p className="mt-2">
+    <article className="card-page">
+      <h1 className="page-title">{t('title')}</h1>
+      <p className="mt-1 mb-3.5 break-words text-stone md:mb-6">
         {t('signedInAs', {
           login: customer.email ?? customer.verifiedPhone ?? '',
         })}
       </p>
-
-      <h2 className="mt-6 text-xl font-semibold">{t('profile')}</h2>
-      <form onSubmit={submit} className="mt-2">
-        <label className="block">
-          {t('name')}
-          <input
-            name="name"
-            autoComplete="name"
-            maxLength={200}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            className={inputClass}
+      {/* On a phone the cards of both columns are one list: orders, profile,
+          contacts, saved entries, leaving. */}
+      <div className="flex flex-col gap-3.5 xl:grid xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start xl:gap-6">
+        <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-3.5">
+          <section className="white-card">
+            <h2 className="card-title">{t('orders')}</h2>
+            {orders.length === 0 ? (
+              <p className="mt-2 text-stone">{t('noOrders')}</p>
+            ) : (
+              <ul className="mt-1.5 divide-y divide-line">
+                {orders.map((order) => (
+                  <li key={order.token}>
+                    <OrderRow order={order} locale={locale} />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {cursor && (
+              <button
+                type="button"
+                onClick={() => void loadMore()}
+                disabled={loadingMore}
+                className={`${buttonClass.plain} mt-3 h-11 max-md:w-full`}
+              >
+                {t('loadMore')}
+              </button>
+            )}
+          </section>
+          <AddressBook
+            book={initial.book}
+            center={initial.center}
+            map={initial.map}
+            className="max-xl:order-1"
+            onSignedOut={toSignIn}
           />
-        </label>
-        <label className="mt-3 block">
-          {t('phone')}
-          <input
-            name="phone"
-            type="tel"
-            autoComplete="tel"
-            maxLength={40}
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-            className={inputClass}
+        </div>
+
+        <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-3.5">
+          <Profile customer={customer} onSignedOut={toSignIn} />
+          <Contacts
+            customer={customer}
+            access={initial.access}
+            options={initial.options}
+            locale={locale}
+            onChanged={contactsChanged}
+            onSignedOut={toSignIn}
           />
-        </label>
-        <label className="mt-3 block">
-          {t('language')}
-          <select
-            name="locale"
-            value={language}
-            onChange={(event) => setLanguage(event.target.value)}
-            className={inputClass}
-          >
-            <option value="">{t('languageNone')}</option>
-            {locales.map((tag) => (
-              <option key={tag} value={tag}>
-                {tag}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          type="submit"
-          disabled={saving}
-          className="mt-4 rounded bg-neutral-900 px-5 py-2 text-white disabled:opacity-40"
-        >
-          {t('save')}
-        </button>
-        {saved === 'saved' && (
-          <p role="status" className="mt-2">
-            {t('saved')}
-          </p>
-        )}
-        {(saved === 'invalid' || saved === 'failed') && (
-          <p role="alert" className="mt-2 text-red-700">
-            {t(saved === 'invalid' ? 'saveInvalid' : 'saveFailed')}
-          </p>
-        )}
-      </form>
-
-      <Contacts
-        customer={customer}
-        access={initial.access}
-        options={initial.options}
-        locale={locale}
-        onChanged={contactsChanged}
-        onSignedOut={toSignIn}
-      />
-
-      <AddressBook
-        book={initial.book}
-        center={initial.center}
-        map={initial.map}
-        onSignedOut={toSignIn}
-      />
-
-      <h2 className="mt-6 text-xl font-semibold">{t('orders')}</h2>
-      {orders.length === 0 ? (
-        <p className="mt-2">{t('noOrders')}</p>
-      ) : (
-        <ul className="mt-2 divide-y">
-          {orders.map((order) => (
-            <li
-              key={order.token}
-              className="flex flex-wrap justify-between gap-2 py-2"
-            >
-              <span>
-                <Link
-                  to="/$locale/orders/$token"
-                  params={{ locale, token: order.token }}
-                  className="underline"
-                >
-                  {t('orderNumber', { number: order.number })}
-                </Link>
-                <span className="block text-sm text-neutral-600">
-                  {order.placedAtText}
-                </span>
-              </span>
-              <span className="text-right">
-                {order.totalText}
-                <span className="block text-sm text-neutral-600">
-                  {orderLabels(`states.${order.state}`)} ·{' '}
-                  {orderLabels(`paymentStates.${order.paymentState}`)}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {cursor && (
-        <button
-          type="button"
-          onClick={() => void loadMore()}
-          disabled={loadingMore}
-          className="mt-3 rounded border px-4 py-2 disabled:opacity-40"
-        >
-          {t('loadMore')}
-        </button>
-      )}
-
-      <div className="mt-8 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={() => void leave(() => exit())}
-          disabled={busy}
-          className="rounded border px-4 py-2 disabled:opacity-40"
-        >
-          {t('signOut')}
-        </button>
-        {confirmDelete ? (
-          <span
-            role="alertdialog"
-            className="flex flex-wrap items-center gap-2"
-          >
-            <span>{t('deleteConfirm')}</span>
+          <section className="white-card flex flex-col items-center gap-2 max-xl:order-2">
             <button
               type="button"
-              onClick={() => void leave(() => remove())}
+              onClick={() => void leave(() => exit())}
               disabled={busy}
-              className="rounded bg-red-700 px-4 py-2 text-white disabled:opacity-40"
+              className={`${buttonClass.plain} h-11 w-full`}
             >
-              {t('deleteYes')}
+              {t('signOut')}
             </button>
-            <button
-              type="button"
-              onClick={() => setConfirmDelete(false)}
-              className="underline"
-            >
-              {t('deleteCancel')}
-            </button>
-          </span>
-        ) : deleteNeedsEmail ? (
-          <SignInAgain locale={locale} text={t('deleteNeedsEmail')} />
-        ) : (
-          <button
-            type="button"
-            onClick={() => setConfirmDelete(true)}
-            className="text-red-700 underline"
-          >
-            {t('delete')}
-          </button>
-        )}
+            {confirmDelete ? (
+              <div className="mt-2 w-full">
+                <ConfirmAsk
+                  text={t('deleteConfirm')}
+                  yes={t('deleteYes')}
+                  no={t('deleteCancel')}
+                  busy={busy}
+                  onYes={() => void leave(() => remove())}
+                  onNo={() => setConfirmDelete(false)}
+                />
+              </div>
+            ) : deleteNeedsEmail ? (
+              <SignInAgain locale={locale} text={t('deleteNeedsEmail')} />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                className="text-action min-h-11 text-berry"
+              >
+                {t('delete')}
+              </button>
+            )}
+          </section>
+        </div>
       </div>
     </article>
+  );
+}
+
+/** One order of the list: the whole row opens it. */
+function OrderRow({ order, locale }: { order: MyOrderView; locale: string }) {
+  const t = useTranslations('order');
+  return (
+    <Link
+      to="/$locale/orders/$token"
+      params={{ locale, token: order.token }}
+      className="flex flex-col gap-1.5 py-3 text-ink hover:text-ink"
+    >
+      <span className="flex justify-between gap-3">
+        <span className="font-medium">{order.number}</span>
+        <span className="font-semibold">{order.totalText}</span>
+      </span>
+      <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-sm text-stone">
+        {order.placedAtText}
+        <span className="ml-auto flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1">
+          <StateBadge tone={orderTone(order.state)}>
+            {t(`states.${order.state}`)}
+          </StateBadge>
+          {paymentMatters(order) && t(`paymentStates.${order.paymentState}`)}
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+function Profile({
+  customer,
+  onSignedOut,
+}: {
+  customer: CustomerView;
+  onSignedOut: () => Promise<void>;
+}) {
+  const t = useTranslations('account');
+  const { locales } = localeRoute.useLoaderData();
+  const invalidate = useInvalidateCustomer();
+  const save = useServerFn(updateProfile);
+  const [name, setName] = useState(customer.name ?? '');
+  const [phone, setPhone] = useState(customer.phone ?? '');
+  const [language, setLanguage] = useState(customer.locale ?? '');
+  const [saved, setSaved] = useState<'idle' | 'saved' | 'invalid' | 'failed'>(
+    'idle',
+  );
+  const [saving, setSaving] = useState(false);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    setSaved('idle');
+    try {
+      const result = await save({
+        data: { name, phone, locale: language || null },
+      });
+      if (result.ok) {
+        setSaved('saved');
+        await invalidate();
+      } else if (result.error === 'signed_out') {
+        await onSignedOut();
+      } else {
+        setSaved('invalid');
+      }
+    } catch {
+      setSaved('failed');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="white-card">
+      <h2 className="card-title">{t('profile')}</h2>
+      <form onSubmit={submit} className="mt-3 flex flex-col gap-3.5">
+        <TextField
+          label={t('name')}
+          name="name"
+          autoComplete="name"
+          maxLength={200}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <TextField
+          label={t('phone')}
+          name="phone"
+          type="tel"
+          autoComplete="tel"
+          maxLength={40}
+          value={phone}
+          onChange={(event) => setPhone(event.target.value)}
+        />
+        <SelectField
+          label={t('language')}
+          name="locale"
+          value={language}
+          onChange={(event) => setLanguage(event.target.value)}
+        >
+          <option value="">{t('languageNone')}</option>
+          {locales.map((tag) => (
+            <option key={tag} value={tag} lang={tag}>
+              {nativeName(tag)}
+            </option>
+          ))}
+        </SelectField>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            disabled={saving}
+            className={`${buttonClass.soft} h-11 min-w-[140px] max-md:w-full`}
+          >
+            {t('save')}
+          </button>
+          {saved === 'saved' && (
+            <p role="status" className="text-stone">
+              {t('saved')}
+            </p>
+          )}
+          {(saved === 'invalid' || saved === 'failed') && (
+            <p role="alert" className="text-berry">
+              {t(saved === 'invalid' ? 'saveInvalid' : 'saveFailed')}
+            </p>
+          )}
+        </div>
+      </form>
+    </section>
   );
 }
