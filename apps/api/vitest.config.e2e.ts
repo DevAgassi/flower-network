@@ -1,4 +1,5 @@
 import { configDefaults, defineConfig } from 'vitest/config';
+import { e2eEnvironment } from './test/e2e-environment.js';
 
 /**
  * Specs that must not share the database with other running apps. Every e2e
@@ -22,12 +23,15 @@ export default defineConfig({
   test: {
     globals: true,
     root: './',
+    globalSetup: ['./test/e2e-database.ts'],
     // Every spec file boots its own app, and files run in parallel (one per
     // core but one): with the default pool of 10 the apps together exceeded
     // PostgreSQL's 100 connections ("too many clients already"). Five per
     // app still lets the concurrency tests run their transactions side by
     // side. A real environment variable wins over the .env files.
     env: {
+      // A database of this run, never the development one.
+      ...e2eEnvironment(),
       DATABASE_POOL_MAX: '5',
       // Every spec shares the client address 127.0.0.1, so the real limits
       // would trip across files. test/rate-limits.e2e-spec.ts replaces the

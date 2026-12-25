@@ -37,7 +37,7 @@ Short rules distilled from the module journals and review findings. The journal 
 
 ## Tests and local environment
 
-- e2e runs against the shared dev database: isolate by a per-run tag, assert only your rows, never run e2e while a smoke test writes data.
+- e2e specs run in parallel in one database, created for the run and dropped after it (`test/e2e-database.ts`): isolate by a tag, assert only your rows. It starts empty: a spec cannot rely on seeded data.
 - A test that fails before its restore step cascades; fix the first failure, restore in `finally`.
 - A dev server started in the background survives `/clear` and holds its port; the next `pnpm dev` silently moves to another port. Stop what you start.
 - To redo an unmerged migration in the dev database (container `flower-network-postgres-1`): drop its objects, delete the last row of `drizzle.migrations`, run `pnpm db:migrate`. Never edit a migration that is on `main`.

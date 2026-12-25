@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### Every e2e run left data in the development database
+
+- **When:** 2026-12-25 · PLT-23 (#281), reported by the owner: the dashboard showed 24 stores named by their id
+- **Symptom:** after a full e2e run the dashboard listed sales of stores that do not exist, and the bar chart of the stores grew to several screens.
+- **Cause:** the e2e tests ran in the development database and each spec deleted its own rows. The sales rollup `realtime_location_sales` is written by an outbox consumer and has no foreign key, so most specs neither knew about it nor failed because of it. Some messages were also handled after the cleanup.
+- **Fix:** every run gets its own database, dropped at the end, its own Redis database and no mail server ([`e2e-database.ts`](../../../apps/api/test/e2e-database.ts)). The chart draws at most eight stores.
+- **Lesson:** cleaning up after tests row by row misses whatever a later feature derives from those rows. Give the tests a place that can be thrown away. And a chart whose height depends on the data needs a limit.
+
 ### Prometheus ran for weeks without its alert rules
 
 - **When:** 2026-12-25 · PLT-23 (#281), found by the first answer of `GET /monitoring/metrics`

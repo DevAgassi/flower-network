@@ -5,7 +5,7 @@ Reference: `apps/api/test/suppliers.e2e-spec.ts` (plain CRUD), `apps/api/test/go
 ## Skeleton
 
 ```ts
-// Uses the real PostgreSQL and Redis: run `pnpm infra:up` and `pnpm db:migrate`.
+// Uses the real PostgreSQL and Redis: run `pnpm infra:up`.
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -60,7 +60,7 @@ describe('Suppliers (e2e)', () => {
 ## Rules
 
 - One `it` per behaviour, named as a sentence. Cover every acceptance criterion, then 400 / 403 / 404 / 409 where the code has them.
-- Never depend on other files' data or on test order. The dev database is shared: select and assert only this run's rows (by `run` tag or ids you created) — the outbox relay of one spec also delivers other specs' messages (NTF-02).
+- Never depend on other files' data or on test order. The specs of a run share one database (created for the run and dropped after it, `test/e2e-database.ts`; never the dev one): select and assert only this run's rows (by `run` tag or ids you created) — the outbox relay of one spec also delivers other specs' messages (NTF-02).
 - Never write to a shared table without a filter on your own rows, not even in a transaction that rolls back: its locks deadlock with the cleanup of other files (#218). To test SQL that covers a whole table, create temporary tables with the same names (`create temp table orders on commit drop as select … from public.orders where …`): they hide the real ones.
 - Stock for a test goes through the ledger: `receiveStock(...)`; clean with `purgeStock(...)` (deletes reservations first) before deleting locations.
 - Orders that need payment: `withPayment(body)` and `payOrder(server, orderToken)`; delete `payment_events`, then `payments`, before orders.
