@@ -315,6 +315,7 @@ The `Issue` column is filled in once the issue is created.
 | PLT-21 | E_PLT_S4 | Seed: online orders through checkout | PLT-20, POS-05 | done | [#196](https://github.com/DevAgassi/flower-network/issues/196) |
 | PLT-22 | E_PLT_S4 | Rate limits on public API routes; private `/metrics` | PLT-05, IAM-03 | done | [#220](https://github.com/DevAgassi/flower-network/issues/220) |
 | PLT-23 | E_PLT_S4 | Monitoring page in the admin: services, metrics, alerts, local mail | PLT-05, ADM-01, ANL-04 | done | [#281](https://github.com/DevAgassi/flower-network/issues/281) |
+| PLT-24 | E_PLT_S4 | Security audit before launch | PLT-10, PLT-22, IAM-05 | todo | [#285](https://github.com/DevAgassi/flower-network/issues/285) |
 | ADM-05 | E_ADM_S4 | Edit documentation in the admin: saving a page opens a GitHub pull request with the change | ADM-04 | done | [#114](https://github.com/DevAgassi/flower-network/issues/114) |
 | ADM-08 | E_ADM_S4 | Orders screen in the admin: list, detail, transitions | ORD-02, ADM-01 | done | [#225](https://github.com/DevAgassi/flower-network/issues/225) |
 | AI-01 | E_AI_S4 | AI foundation: provider settings, assistant tools, MCP server | STF-01, INV-07, CAT-04 | todo | [#115](https://github.com/DevAgassi/flower-network/issues/115) |
@@ -348,7 +349,7 @@ The `Issue` column is filled in once the issue is created.
 | ID | Epic | Feature | Depends on | Status | Issue |
 |---|---|---|---|---|---|
 | STF-12 | E_STF_S6 | Structured data (JSON-LD): product, breadcrumbs, stores | STF-07 | done | [#266](https://github.com/DevAgassi/flower-network/issues/266) |
-| STF-13 | E_STF_S6 | Address search in the checkout and the address book | STF-03, IAM-06 | done | — |
+| STF-13 | E_STF_S6 | Address search in the checkout and the address book | STF-03, IAM-06 | done | [#286](https://github.com/DevAgassi/flower-network/issues/286) |
 | CNT-01 | E_CNT_S6 | Content module: pages of blocks, drafts, scheduled publishing, translations | PLT-16, STF-06 | done | [#267](https://github.com/DevAgassi/flower-network/issues/267) |
 | CNT-02 | E_CNT_S6 | Page editor in the admin | CNT-01, ADM-01 | done | [#268](https://github.com/DevAgassi/flower-network/issues/268) |
 | CNT-03 | E_CNT_S6 | Information pages: delivery and payment, returns, contacts | CNT-02 | done | [#269](https://github.com/DevAgassi/flower-network/issues/269) |
