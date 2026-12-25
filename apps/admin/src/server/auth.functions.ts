@@ -22,6 +22,7 @@ import {
   requestApi,
   saveSessionToken,
 } from './api';
+import { authMiddleware } from './auth-middleware';
 import { getNetworkSettings } from './network-settings';
 import { ownerExists } from './setup-state';
 
@@ -136,6 +137,48 @@ export const login = createServerFn({ method: 'POST' })
       return { ok: false, error: 'unavailable' };
     } catch {
       return { ok: false, error: 'unavailable' };
+    }
+  });
+
+export type ChangePasswordResult =
+  | { ok: true }
+  | {
+      ok: false;
+      error: 'wrongPassword' | 'invalid' | 'tooManyAttempts' | 'unavailable';
+    };
+
+/**
+ * Replaces the user's own password. The API ends all their sessions and
+ * answers a new one, whose token takes the place of the old in the cookie.
+ */
+export const changePassword = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  // Loose on purpose, like `login`: the API validates and its 400 is shown.
+  .validator(
+    z.object({
+      currentPassword: z.string().max(1000),
+      newPassword: z.string().max(1000),
+    }),
+  )
+  .handler(async ({ context, data }): Promise<ChangePasswordResult> => {
+    const { data: body, response } = await context.api.POST(
+      '/auth/me/password',
+      { body: data },
+    );
+    if (body) {
+      saveSessionToken(body.token);
+      return { ok: true };
+    }
+    onUnauthorized(response);
+    switch (response.status) {
+      case 400:
+        return { ok: false, error: 'invalid' };
+      case 403:
+        return { ok: false, error: 'wrongPassword' };
+      case 429:
+        return { ok: false, error: 'tooManyAttempts' };
+      default:
+        return { ok: false, error: 'unavailable' };
     }
   });
 

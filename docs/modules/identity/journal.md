@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### Simultaneous guesses got past the login limit
+
+- **When:** 2026-12-25 · PLT-24 (#285), found by the security audit
+- **Symptom:** twelve wrong passwords sent at the same moment were all checked, although the limit is five.
+- **Cause:** the limiter read the counter before the password check and increased it after. The check takes a good part of a second on purpose, so every request saw the old number.
+- **Fix:** the attempt is counted first and taken back after a success. A refused attempt is never taken back: the first version did that, and it gave extra guesses. A similar race let a login that overlapped a password reset keep its session; the login now checks once more after the session exists.
+- **Lesson:** a limit is "add one, then look at the result", never "look, work, add one".
+
 ### The trusted-proxy login limit test failed in CI now and then
 
 - **When:** 2026-11-28 · found on the CAT-03 PR (#127)

@@ -9,7 +9,7 @@ audience: [developer]
 
 The technical foundation every business module stands on: repository and build, configuration, database access, events between modules and local infrastructure. It holds no business logic.
 
-Roadmap: PLT-01…PLT-18 in [ROADMAP.md](../../../ROADMAP.md) · Architecture: [architecture.md](../../architecture.md)
+Roadmap: PLT-01…PLT-25 in [ROADMAP.md](../../../ROADMAP.md) · Architecture: [architecture.md](../../architecture.md)
 
 ## Pieces
 
@@ -29,6 +29,7 @@ Roadmap: PLT-01…PLT-18 in [ROADMAP.md](../../../ROADMAP.md) · Architecture: [
 | Rate limits           | [`apps/api/src/rate-limit/`](../../../apps/api/src/rate-limit/)                                                                     | [Rate limits](rate-limits.md)                                             |
 | Load tests            | [`apps/api/load/`](../../../apps/api/load/)                                                                                         | [Load tests](load-tests.md)                                               |
 | Production            | [`Dockerfile`](../../../Dockerfile), [`infra/production/`](../../../infra/production/compose.yaml)                                  | [Deployment](deployment.md), [Backups](backups.md), [Runbook](runbook.md) |
+| Security              | [`SECURITY.md`](../../../SECURITY.md), [`.github/workflows/`](../../../.github/workflows/)                                          | [Security](security.md)                                                   |
 | Health check          | [`apps/api/src/health/`](../../../apps/api/src/health/)                                                                             | [API and worker](../../apps/api.md#health-check)                          |
 
 ## How it fits together

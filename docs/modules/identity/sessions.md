@@ -11,14 +11,15 @@ Staff sign in with email and password and get an opaque session token. Every req
 
 ## API
 
-| Endpoint                                              | Auth    | Response                                                                                                       |
-| ----------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------- |
-| `POST /auth/login` `{ email, password }`              | public  | `201 { token, expiresAt, user }`; `400`, `401`, `429`                                                          |
-| `POST /auth/logout`                                   | session | `204`                                                                                                          |
-| `GET /auth/me`                                        | session | `200 { id, email, name, role, permissions, locations, locale }`; `401`                                         |
-| `PATCH /auth/me` `{ locale }`                         | session | `200` the same user; `400`, `401`                                                                              |
-| `GET /setup`                                          | public  | `200 { ownerExists }`                                                                                          |
-| `POST /setup/owner` `{ code, name, email, password }` | public  | `201` like `POST /auth/login`; `400`, `403 setup_code_invalid`, `409 already_set_up`, `409 email_taken`, `429` |
+| Endpoint                                                    | Auth    | Response                                                                                                       |
+| ----------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------- |
+| `POST /auth/login` `{ email, password }`                    | public  | `201 { token, expiresAt, user }`; `400`, `401`, `429`                                                          |
+| `POST /auth/logout`                                         | session | `204`                                                                                                          |
+| `GET /auth/me`                                              | session | `200 { id, email, name, role, permissions, locations, locale }`; `401`                                         |
+| `PATCH /auth/me` `{ locale }`                               | session | `200` the same user; `400`, `401`                                                                              |
+| `POST /auth/me/password` `{ currentPassword, newPassword }` | session | `200` like `POST /auth/login`; `400`, `401`, `403 wrong_password`, `429`                                       |
+| `GET /setup`                                                | public  | `200 { ownerExists }`                                                                                          |
+| `POST /setup/owner` `{ code, name, email, password }`       | public  | `201` like `POST /auth/login`; `400`, `403 setup_code_invalid`, `409 already_set_up`, `409 email_taken`, `429` |
 
 `locale` is `string | null`. `PATCH /auth/me` changes only the caller's own profile and needs no permission beyond a session. The value must be exactly one of `LOCALES` (case-insensitive, stored as spelled there), otherwise `400`; `null` clears the setting. It is stored in `users.locale` (`varchar(35)`, nullable) and comes first when the web chooses a language ([Localization](../platform/localization.md#choosing-the-locale)).
 
@@ -76,9 +77,19 @@ Why not Argon2id: `crypto.argon2` exists since Node 24.7 but is still experiment
 - `user-sessions:<userId>` lists a user's session hashes, so `UsersService.setStatus(id, 'disabled')` ends all of them at once.
 - Logout deletes the session; a deleted or expired session answers `401 Sign in required`.
 
+## Own password
+
+`POST /auth/me/password` changes the password of the signed-in person (screen: [Change your password](../admin-ui/guides/sign-in.md#change-your-password)).
+
+- It asks for the current password: an unlocked computer is not enough to take over the account.
+- The new one has 12 to 200 characters and differs from the current one.
+- Success ends **all** sessions of the person and returns a new one for this browser.
+- The password is replaced only if it is still the one that was checked. A login that was checking the old password at that moment does not get a session either.
+
 ## Login limits
 
 - 5 failed logins for an email, or 20 from an IP, within 15 minutes → `429` until the window (started by the first failure) passes — even with the right password.
+- An attempt is counted **before** the password is checked and taken back only when the password was right (or the check itself failed), so simultaneous guesses cannot slip past the limit ([`login-limiter.ts`](../../../apps/api/src/identity/login-limiter.ts)). A wrong current password in `POST /auth/me/password` counts the same way.
 - Besides, the `login` group of the [rate limits](../platform/rate-limits.md), shared with `POST /setup/owner`, allows 60 requests per 15 minutes per address, failed or not.
 - A successful login resets the email's counter. Email counters use a SHA-256 of the email as key: no personal data in key names.
 - Unknown email, wrong password and disabled user all answer the same `401 Invalid email or password` after the same amount of hashing work, so emails cannot be discovered.

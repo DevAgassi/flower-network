@@ -82,6 +82,8 @@ services:
       - ALL
     cap_add:
       - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
     logging: *logging
 
   web:
@@ -225,6 +227,8 @@ services:
       start_period: 60s
     # A stop writes everything to the disk first; a kill means a recovery.
     stop_grace_period: 2m
+    security_opt:
+      - no-new-privileges:true
     logging: *logging
 
   # Sessions, limits and the live feed. Losing it signs everybody out.
@@ -240,6 +244,8 @@ services:
     volumes:
       - redis-data:/data
     networks: [data]
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: [CMD, redis-cli, ping]
       interval: 5s
@@ -259,6 +265,8 @@ services:
       # No name: deleted together with the container.
       - /var/lib/postgresql/data
     networks: [data]
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: [CMD, pg_isready, -h, 127.0.0.1, -U, flower, -d, flower]
       interval: 5s
@@ -294,6 +302,10 @@ services:
       - ../prometheus/rules:/etc/prometheus-rules:ro
       - prometheus-data:/prometheus
     networks: [monitoring]
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     logging: *logging
 
   grafana:
@@ -309,6 +321,10 @@ services:
       - ../grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     networks: [monitoring]
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     logging: *logging
 
 networks:

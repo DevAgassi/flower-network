@@ -48,6 +48,20 @@ export const updateMeRequestSchema = z
   })
   .meta({ id: 'UpdateMeRequest' });
 
+/** A password a person thinks up; generated ones are longer than needed. */
+const newPasswordSchema = z.string().min(12).max(200);
+
+export const changePasswordRequestSchema = z
+  .object({
+    currentPassword: z.string().min(1).max(200),
+    newPassword: newPasswordSchema,
+  })
+  .refine((body) => body.newPassword !== body.currentPassword, {
+    path: ['newPassword'],
+    message: 'Must differ from the current password',
+  })
+  .meta({ id: 'ChangePasswordRequest' });
+
 export const loginResponseSchema = z
   .object({
     token: z.string().meta({
@@ -136,7 +150,7 @@ export const createFirstOwnerRequestSchema = z
     }),
     email: z.email().max(254).meta({ example: 'owner@example.com' }),
     name: nameSchema,
-    password: z.string().min(12).max(200),
+    password: newPasswordSchema,
   })
   .meta({ id: 'CreateFirstOwnerRequest' });
 
@@ -144,6 +158,7 @@ export type SetupState = z.infer<typeof setupStateSchema>;
 export type CreateFirstOwnerRequest = z.infer<
   typeof createFirstOwnerRequestSchema
 >;
+export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 export type UpdateMeRequest = z.infer<typeof updateMeRequestSchema>;
 export type StaffUser = z.infer<typeof staffUserSchema>;

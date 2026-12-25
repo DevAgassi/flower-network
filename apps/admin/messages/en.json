@@ -27,6 +27,7 @@
     "analytics": "Dashboard",
     "staff": "Staff",
     "account": "Account",
+    "changePassword": "Change password",
     "signOut": "Sign out",
     "products": "Products",
     "categories": "Categories",
@@ -67,6 +68,27 @@
       "invalidCredentials": "Wrong email or password.",
       "tooManyAttempts": "Too many failed attempts. Try again in 15 minutes.",
       "unavailable": "The service is unavailable. Try again in a moment."
+    }
+  },
+  "account": {
+    "password": {
+      "title": "Change your password",
+      "description": "You stay signed in here and are signed out on all other devices.",
+      "current": "Current password",
+      "new": "New password",
+      "hint": "At least {min} characters. Several random words work well.",
+      "repeat": "Repeat the new password",
+      "submit": "Change password",
+      "submitting": "Changing...",
+      "done": "The password is changed. Use it the next time you sign in.",
+      "errors": {
+        "wrongPassword": "The current password is wrong.",
+        "invalid": "This password is not accepted. Choose another one.",
+        "samePassword": "The new password is the same as the current one.",
+        "passwordsDiffer": "The new passwords are not the same.",
+        "tooManyAttempts": "Too many failed attempts. Try again in 15 minutes.",
+        "unavailable": "The service is unavailable. Try again in a moment."
+      }
     }
   },
   "setup": {

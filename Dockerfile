@@ -66,6 +66,10 @@ FROM node:24-bookworm-slim AS runtime
 LABEL org.opencontainers.image.source=https://github.com/DevAgassi/flower-network
 ENV NODE_ENV=production
 WORKDIR /app
+# Nothing installs packages here, and npm brings vulnerable packages of its own.
+RUN rm -rf /usr/local/lib/node_modules /opt/yarn-* \
+  /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+  /usr/local/bin/yarn /usr/local/bin/yarnpkg
 USER node
 
 FROM runtime AS api

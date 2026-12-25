@@ -13,7 +13,7 @@ Open **Staff** in the menu. You see everyone in the network: name, email, role, 
 
 - The **owner** manages everyone.
 - An **administrator** manages florists and couriers only. Owners and administrators are shown, but you cannot change them.
-- Nobody changes their own role, status or password here. Ask the owner.
+- Nobody changes their own role or status. Ask the owner. Everyone [changes their own password](sign-in.md#change-your-password) in the account menu.
 - The network always keeps at least one active owner.
 
 ## Add a staff member
@@ -24,6 +24,7 @@ Open **Staff** in the menu. You see everyone in the network: name, email, role, 
 4. Press **Create**.
 5. A window shows the new password **once**. Copy it with **Copy** and hand it to the person in person or through a private channel.
 6. Press **Done**.
+7. Ask the person to [change the password](sign-in.md#change-your-password) after the first sign-in.
 
 The password cannot be shown again. If it is lost, reset it (below).
 

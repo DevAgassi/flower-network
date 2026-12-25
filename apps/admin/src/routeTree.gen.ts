@@ -15,6 +15,7 @@ import { Route as AppLoginRouteImport } from './routes/_app/login'
 import { Route as AppSetupRouteImport } from './routes/_app/setup'
 import { Route as AppAuthedIndexRouteImport } from './routes/_app/_authed/index'
 import { Route as AppAuthedSplatRouteImport } from './routes/_app/_authed/$'
+import { Route as AppAuthedAccountRouteImport } from './routes/_app/_authed/account'
 import { Route as AppAuthedAnalyticsRouteImport } from './routes/_app/_authed/analytics'
 import { Route as AppAuthedArticlesRouteImport } from './routes/_app/_authed/articles'
 import { Route as AppAuthedAssembliesRouteImport } from './routes/_app/_authed/assemblies'
@@ -132,6 +133,11 @@ const AppAuthedIndexRoute = AppAuthedIndexRouteImport.update({
 const AppAuthedSplatRoute = AppAuthedSplatRouteImport.update({
   id: '/$',
   path: '/$',
+  getParentRoute: () => AppAuthedRoute,
+} as any)
+const AppAuthedAccountRoute = AppAuthedAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => AppAuthedRoute,
 } as any)
 const AppAuthedAnalyticsRoute = AppAuthedAnalyticsRouteImport.update({
@@ -600,6 +606,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof AppLoginRoute
   '/setup': typeof AppSetupRoute
   '/$': typeof AppAuthedSplatRoute
+  '/account': typeof AppAuthedAccountRoute
   '/analytics': typeof AppAuthedAnalyticsRoute
   '/articles': typeof AppAuthedArticlesRouteWithChildren
   '/assemblies': typeof AppAuthedAssembliesRouteWithChildren
@@ -696,6 +703,7 @@ export interface FileRoutesByTo {
   '/login': typeof AppLoginRoute
   '/setup': typeof AppSetupRoute
   '/$': typeof AppAuthedSplatRoute
+  '/account': typeof AppAuthedAccountRoute
   '/analytics': typeof AppAuthedAnalyticsRoute
   '/holidays': typeof AppAuthedHolidaysRoute
   '/monitoring': typeof AppAuthedMonitoringRoute
@@ -771,6 +779,7 @@ export interface FileRoutesById {
   '/_app/login': typeof AppLoginRoute
   '/_app/setup': typeof AppSetupRoute
   '/_app/_authed/$': typeof AppAuthedSplatRoute
+  '/_app/_authed/account': typeof AppAuthedAccountRoute
   '/_app/_authed/analytics': typeof AppAuthedAnalyticsRoute
   '/_app/_authed/articles': typeof AppAuthedArticlesRouteWithChildren
   '/_app/_authed/assemblies': typeof AppAuthedAssembliesRouteWithChildren
@@ -870,6 +879,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/setup'
     | '/$'
+    | '/account'
     | '/analytics'
     | '/articles'
     | '/assemblies'
@@ -966,6 +976,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/setup'
     | '/$'
+    | '/account'
     | '/analytics'
     | '/holidays'
     | '/monitoring'
@@ -1040,6 +1051,7 @@ export interface FileRouteTypes {
     | '/_app/login'
     | '/_app/setup'
     | '/_app/_authed/$'
+    | '/_app/_authed/account'
     | '/_app/_authed/analytics'
     | '/_app/_authed/articles'
     | '/_app/_authed/assemblies'
@@ -1180,6 +1192,13 @@ declare module '@tanstack/react-router' {
       path: '/$'
       fullPath: '/$'
       preLoaderRoute: typeof AppAuthedSplatRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
+    '/_app/_authed/account': {
+      id: '/_app/_authed/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AppAuthedAccountRouteImport
       parentRoute: typeof AppAuthedRoute
     }
     '/_app/_authed/analytics': {
@@ -2162,6 +2181,7 @@ const AppAuthedWriteOffsRouteWithChildren =
 
 interface AppAuthedRouteChildren {
   AppAuthedSplatRoute: typeof AppAuthedSplatRoute
+  AppAuthedAccountRoute: typeof AppAuthedAccountRoute
   AppAuthedAnalyticsRoute: typeof AppAuthedAnalyticsRoute
   AppAuthedArticlesRoute: typeof AppAuthedArticlesRouteWithChildren
   AppAuthedAssembliesRoute: typeof AppAuthedAssembliesRouteWithChildren
@@ -2194,6 +2214,7 @@ interface AppAuthedRouteChildren {
 
 const AppAuthedRouteChildren: AppAuthedRouteChildren = {
   AppAuthedSplatRoute: AppAuthedSplatRoute,
+  AppAuthedAccountRoute: AppAuthedAccountRoute,
   AppAuthedAnalyticsRoute: AppAuthedAnalyticsRoute,
   AppAuthedArticlesRoute: AppAuthedArticlesRouteWithChildren,
   AppAuthedAssembliesRoute: AppAuthedAssembliesRouteWithChildren,

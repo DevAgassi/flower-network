@@ -1,6 +1,11 @@
 // Loaded before any other application module (see main.ts / worker.ts): the
 // instrumentations can only patch libraries that are imported after them.
-import { context, propagation, trace } from '@opentelemetry/api';
+import {
+  type Attributes,
+  context,
+  propagation,
+  trace,
+} from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
@@ -11,13 +16,17 @@ import { NestInstrumentation } from '@opentelemetry/instrumentation-nestjs-core'
 import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import { BatchSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace';
-import { ATTR_SERVICE_NAME } from '@opentelemetry/semantic-conventions';
+import {
+  ATTR_SERVICE_NAME,
+  ATTR_URL_QUERY,
+} from '@opentelemetry/semantic-conventions';
 import {
   register as registerEsmHooks,
   supportsSyncHooks,
 } from 'import-in-the-middle/register-hooks.mjs';
 import { loadEnv } from '../config/env-files.js';
 import type { Env } from '../config/env.schema.js';
+import { pathOf } from './path-of.js';
 
 /**
  * Modules that go through the ESM hook: the ones the instrumentations below
@@ -37,6 +46,14 @@ const INSTRUMENTED_MODULES: Array<string | RegExp> = [
 
 /** Requests that never get a trace: Prometheus scrapes every 15 s. */
 const UNTRACED_PATHS = new Set(['/metrics']);
+
+/**
+ * Replaces the query of an incoming request in its span: the instrumentation
+ * can hide only parameters known by name, and a search text may be anywhere.
+ */
+export function hideQuery(req: { url?: string }): Attributes {
+  return req.url?.includes('?') ? { [ATTR_URL_QUERY]: 'REDACTED' } : {};
+}
 
 let provider: TracerProvider | undefined;
 
@@ -89,7 +106,8 @@ export function startTracing(serviceName: string): void {
     instrumentations: [
       new HttpInstrumentation({
         ignoreIncomingRequestHook: (req) =>
-          UNTRACED_PATHS.has(req.url?.split('?')[0] ?? ''),
+          UNTRACED_PATHS.has(pathOf(req.url) ?? ''),
+        startIncomingSpanHook: hideQuery,
       }),
       new ExpressInstrumentation(),
       new NestInstrumentation(),

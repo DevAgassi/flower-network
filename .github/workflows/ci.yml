@@ -23,13 +23,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # pnpm from package.json → packageManager, Node.js, `pnpm install` with a cached store.
-      - uses: pnpm/setup@v3
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           runtime: node@${{ env.NODE_VERSION }}
           cache: true
+
+      # Packages that reach production. Development tools are covered by Dependabot.
+      - name: No known vulnerabilities (high, critical)
+        run: pnpm audit --prod --audit-level high
 
       - name: Format
         run: pnpm format:check
@@ -56,7 +60,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh extension install DevAgassi/gh-roadmap
+          gh extension install DevAgassi/gh-roadmap --pin 0660026607fe7649ffebbd88edb2de7db01e929f
           gh roadmap sync --dry-run
 
   # Named `database` for the branch rule; also runs Redis and S3 (RustFS) for the e2e tests.
@@ -105,9 +109,9 @@ jobs:
       DATABASE_URL: postgres://flower:flower@localhost:5432/flower
       REDIS_URL: redis://localhost:6379
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/setup@v3
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           runtime: node@${{ env.NODE_VERSION }}
           cache: true

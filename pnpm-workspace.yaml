@@ -9,6 +9,14 @@ allowBuilds:
   # Download analytics pulled in by swagger-ui-dist; not needed to work.
   '@scarf/scarf': false
 
+# Versions without known vulnerabilities for tools that ask for older ones
+# (PLT-24). None of them reaches production. Remove a line when `pnpm why`
+# shows the fixed version without it.
+overrides:
+  '@esbuild-kit/core-utils>esbuild': ^0.25.0 # drizzle-kit
+  minimatch@11: ^11.0.8 # @nestjs/cli
+  '@tailwindcss/typography>postcss-selector-parser': ^6.1.6
+
 # Cross-platform script shell, so `NODE_ENV=production node ...` works on Windows too.
 shellEmulator: true
 
