@@ -2,6 +2,7 @@ import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
 import { useFormatMoney } from '@flower/i18n/react';
 import { useFormatter, useTranslations } from 'use-intl';
 import { z } from 'zod';
+import { FirstRows } from '#/components/first-rows';
 import { RouteNotFound } from '#/components/route-not-found';
 import { Button } from '#/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '#/components/ui/card';
@@ -309,28 +310,35 @@ function Dashboard({
       <AnalyticsCharts dashboard={dashboard} names={names} />
 
       <Section title={t('sections.days')}>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('columns.day')}</TableHead>
-              {figureHead}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {days.map((row) => (
-              <TableRow key={row.businessDate}>
-                <TableCell className="font-medium">
-                  {/* A business date has no time: format it as a UTC date. */}
-                  {format.dateTime(new Date(`${row.businessDate}T00:00:00Z`), {
-                    dateStyle: 'medium',
-                    timeZone: 'UTC',
-                  })}
-                </TableCell>
-                {figureCells(row)}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <FirstRows key={`${dashboard.from} ${dashboard.to}`} rows={days}>
+          {(visible) => (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('columns.day')}</TableHead>
+                  {figureHead}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {visible.map((row) => (
+                  <TableRow key={row.businessDate}>
+                    <TableCell className="font-medium">
+                      {/* A business date has no time: format it as a UTC date. */}
+                      {format.dateTime(
+                        new Date(`${row.businessDate}T00:00:00Z`),
+                        {
+                          dateStyle: 'medium',
+                          timeZone: 'UTC',
+                        },
+                      )}
+                    </TableCell>
+                    {figureCells(row)}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </FirstRows>
       </Section>
 
       <Section title={t('sections.stores')}>

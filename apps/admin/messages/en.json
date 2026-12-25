@@ -18,7 +18,8 @@
     "slug": "Slug",
     "slugHint": "Lowercase letters a-z, digits and single hyphens, for example ecuador-rose.",
     "notBlank": "Enter more than spaces.",
-    "reload": "Reload"
+    "reload": "Reload",
+    "shownOf": "{shown} of {total}"
   },
   "nav": {
     "menu": "Main navigation",

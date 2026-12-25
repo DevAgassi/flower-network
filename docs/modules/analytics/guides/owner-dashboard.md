@@ -26,7 +26,7 @@ Open **Dashboard** in the menu, right after Home. It shows sales, margin and was
 
 ## Charts and tables
 
-Below the cards are charts, and below the charts are tables with the same figures. The chart of the stores draws the eight with the highest net revenue; the table has all of them. Both follow the chosen period and store.
+Below the cards are charts, and below the charts are tables with the same figures. The chart of the stores draws the eight with the highest net revenue; the table has all of them. The table by day starts with the ten latest days; press **Show more** for earlier ones. Both follow the chosen period and store.
 
 - **By day:** lines of net revenue, margin and waste cost. A margin below zero means the goods were sold for less than they cost.
 - **By store:** net revenue and margin of each store, the best-selling store first.
