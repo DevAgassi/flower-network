@@ -22,7 +22,8 @@
     "POS": { "name": "pos", "color": "be123c" },
     "FSC": { "name": "fiscal", "color": "78716c" },
     "ANL": { "name": "analytics", "color": "4f46e5" },
-    "AI": { "name": "ai", "color": "0f766e" }
+    "AI": { "name": "ai", "color": "0f766e" },
+    "CNT": { "name": "content", "color": "65a30d" }
   },
   "links": [{ "label": "docs", "path": "docs/README.md" }]
 }

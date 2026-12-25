@@ -7,7 +7,7 @@ Architecture: [docs/architecture.md](docs/architecture.md); decisions: [docs/dec
 
 | Level | In this file | In GitHub |
 |---|---|---|
-| Stage | `S1`…`S5` | Milestone `Stage 1`…`Stage 5` |
+| Stage | `S1`…`S6` | Milestone `Stage 1`…`Stage 6` |
 | Module | `INV`, `ORD`, … | Label `module:inventory`, `module:orders`, … |
 | Epic | `E_INV_S2` (module × stage) | Parent issue with sub-issues |
 | Feature | `INV-01` | Sub-issue; title starts with the feature ID, e.g. `INV-01: Stock ledger core` |
@@ -64,13 +64,15 @@ flowchart LR
     FSC[fiscal]
     NTF[notifications]
     ANL[analytics]
+    CNT[content]
   end
 
-  STF --> CAT & CRT & ORD
-  ADM --> CAT & INV & PRC & ANL
+  STF --> CAT & CRT & ORD & CNT
+  ADM --> CAT & INV & PRC & ANL & CNT
   POSUI --> POS
 
   CAT --> LOC
+  CNT --> CAT
   INV --> CAT & LOC
   PRC --> INV
   CRT --> CAT & INV & PRI
@@ -142,7 +144,12 @@ flowchart TB
     E_STF_S5["STF · Storefront design"]
   end
 
-  S1 --> S2 --> S3 --> S4 --> S5
+  subgraph S6["Stage 6 · Content & SEO"]
+    E_STF_S6["STF · Storefront SEO"]
+    E_CNT_S6["CNT · Pages, articles, news"]
+  end
+
+  S1 --> S2 --> S3 --> S4 --> S5 --> S6
 
   classDef todo fill:#e5e7eb,stroke:#6b7280,color:#111827
   classDef wip fill:#fde68a,stroke:#b45309,color:#111827
@@ -150,7 +157,7 @@ flowchart TB
   classDef blocked fill:#fecaca,stroke:#b91c1c,color:#111827
 
   %% status:start
-  class E_PLT_S1,E_IAM_S1,E_LOC_S2,E_PLT_S2,E_CAT_S2,E_PRC_S2,E_INV_S2,E_ADM_S2,E_STF_S3,E_CRT_S3,E_ORD_S3,E_PAY_S3,E_FUL_S3,E_NTF_S3,E_IAM_S3,E_INV_S3,E_PRI_S3,E_PLT_S3,E_POS_S4,E_FSC_S4,E_ORD_S4,E_PAY_S4,E_ANL_S4,E_INV_S4,E_PLT_S4,E_ADM_S4,E_AI_S4,E_IAM_S4,E_NTF_S4,E_STF_S4,E_STF_S5 todo
+  class E_PLT_S1,E_IAM_S1,E_LOC_S2,E_PLT_S2,E_CAT_S2,E_PRC_S2,E_INV_S2,E_ADM_S2,E_STF_S3,E_CRT_S3,E_ORD_S3,E_PAY_S3,E_FUL_S3,E_NTF_S3,E_IAM_S3,E_INV_S3,E_PRI_S3,E_PLT_S3,E_POS_S4,E_FSC_S4,E_ORD_S4,E_PAY_S4,E_ANL_S4,E_INV_S4,E_PLT_S4,E_ADM_S4,E_AI_S4,E_IAM_S4,E_NTF_S4,E_STF_S4,E_STF_S5,E_STF_S6,E_CNT_S6 todo
   %% status:end
 ```
 
@@ -190,6 +197,8 @@ flowchart TB
 | E_STF_S4 | Storefront resilience | [#192](https://github.com/DevAgassi/flower-network/issues/192) |
 | E_AI_S4 | Assistant | [#111](https://github.com/DevAgassi/flower-network/issues/111) |
 | E_STF_S5 | Storefront design | [#249](https://github.com/DevAgassi/flower-network/issues/249) |
+| E_STF_S6 | Storefront SEO | [#264](https://github.com/DevAgassi/flower-network/issues/264) |
+| E_CNT_S6 | Pages, articles, news | [#265](https://github.com/DevAgassi/flower-network/issues/265) |
 <!-- epics:end -->
 
 ---
@@ -330,3 +339,16 @@ The `Issue` column is filled in once the issue is created.
 | STF-09 | E_STF_S5 | Listing filters: apply at once, groups that fold, styled fields | STF-05 | done | [#257](https://github.com/DevAgassi/flower-network/issues/257) |
 | STF-10 | E_STF_S5 | Listing: price filter and sorting by price | STF-09 | done | [#259](https://github.com/DevAgassi/flower-network/issues/259) |
 | STF-11 | E_STF_S5 | Listing: filter by categories of several trees | STF-10 | done | [#261](https://github.com/DevAgassi/flower-network/issues/261) |
+
+### Stage 6 · Content & SEO
+
+| ID | Epic | Feature | Depends on | Status | Issue |
+|---|---|---|---|---|---|
+| STF-12 | E_STF_S6 | Structured data (JSON-LD): product, breadcrumbs, stores | STF-07 | todo | [#266](https://github.com/DevAgassi/flower-network/issues/266) |
+| CNT-01 | E_CNT_S6 | Content module: pages of blocks, drafts, scheduled publishing, translations | PLT-16, STF-06 | todo | [#267](https://github.com/DevAgassi/flower-network/issues/267) |
+| CNT-02 | E_CNT_S6 | Page editor in the admin | CNT-01, ADM-01 | todo | [#268](https://github.com/DevAgassi/flower-network/issues/268) |
+| CNT-03 | E_CNT_S6 | Information pages: delivery and payment, returns, contacts | CNT-02 | todo | [#269](https://github.com/DevAgassi/flower-network/issues/269) |
+| CNT-04 | E_CNT_S6 | Articles: rubrics, tags, links with categories and products | CNT-03 | todo | [#270](https://github.com/DevAgassi/flower-network/issues/270) |
+| CNT-05 | E_CNT_S6 | Holiday calendar: when flowers are given, by country | CNT-04 | todo | [#271](https://github.com/DevAgassi/flower-network/issues/271) |
+| CNT-06 | E_CNT_S6 | News | CNT-04 | todo | [#272](https://github.com/DevAgassi/flower-network/issues/272) |
+| CNT-07 | E_CNT_S6 | AI drafts of articles, published only by a person | CNT-04, AI-01 | todo | [#273](https://github.com/DevAgassi/flower-network/issues/273) |
