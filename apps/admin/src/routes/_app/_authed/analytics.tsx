@@ -28,6 +28,7 @@ import {
   isPreset,
   presetPeriod,
 } from '#/analytics/period';
+import { AnalyticsCharts } from '#/components/charts/analytics-charts';
 import { accessibleLocations } from '#/locations/accessible';
 import { requirePermission } from '#/lib/require-permission';
 import {
@@ -304,6 +305,8 @@ function Dashboard({
           {t('refresh')}
         </Button>
       </div>
+
+      <AnalyticsCharts dashboard={dashboard} names={names} />
 
       <Section title={t('sections.days')}>
         <Table>

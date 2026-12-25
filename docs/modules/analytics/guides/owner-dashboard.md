@@ -24,7 +24,17 @@ Open **Dashboard** in the menu, right after Home. It shows sales, margin and was
 - **Orders:** counter and online orders whose goods left the store in the period. A sale counts on the day the goods were handed over or dispatched, not on the day of the order.
 - **Waste:** the cost and the pieces that left the stock without a sale, for example wilted flowers, a count shortage or a transfer loss.
 
-Below the cards are tables by day, store and channel, waste by reason (with the average age of the pieces in hours), the top products by sales and the top products by waste. A day without sales is still shown with zeros.
+## Charts and tables
+
+Below the cards are charts, and below the charts are tables with the same figures. Both follow the chosen period and store.
+
+- **By day:** lines of net revenue, margin and waste cost. A margin below zero means the goods were sold for less than they cost.
+- **By store:** net revenue and margin of each store, the best-selling store first.
+- **By channel:** the share of the counter and of online orders.
+- **Top variants by sales** and **Top variants by waste:** the ten products with the largest amounts.
+- **Waste by reason:** what the waste of each reason cost. The table also shows the average age of the pieces in hours.
+
+Point at a line, a bar or a slice to see the exact amounts. A day without sales is shown with zeros.
 
 ## Custom bouquets
 
