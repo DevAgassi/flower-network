@@ -1,9 +1,15 @@
 import { createFileRoute, notFound, useNavigate } from '@tanstack/react-router';
 import { useRef } from 'react';
 import { useTranslations } from 'use-intl';
-import { getProduct, listProducts } from '#/catalog/catalog.functions';
-import { categorySplat, taxonTrail } from '#/catalog/catalog-paths';
 import {
+  type Product,
+  getProduct,
+  getVariantsInStock,
+  listProducts,
+} from '#/catalog/catalog.functions';
+import { categorySteps } from '#/catalog/catalog-paths';
+import {
+  type LocaleData,
   localeDataOf,
   localeRoute,
   siteOf,
@@ -30,6 +36,7 @@ import { PRODUCT_ROW_SIZE, ProductRow } from '#/sections/product-row';
 import { PageSections } from '#/sections/section-parts';
 import { TextBlock } from '#/sections/text-block';
 import { seoHead } from '#/seo/seo';
+import { breadcrumbData, productData } from '#/seo/structured-data';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -49,25 +56,44 @@ export const Route = createFileRoute('/$locale/p/$slug')({
     const product = await getProduct({ data: { locale, slug } });
     if (!product) throw notFound();
     const category = product.taxons[0];
-    // One more than the row holds: the product itself may be among them.
-    const page = category
-      ? await listProducts({
-          data: { locale, taxonId: category.id, limit: PRODUCT_ROW_SIZE + 1 },
-        })
-      : null;
-    return { product, similar: similarProducts(page?.items ?? [], product.id) };
+    const [page, inStock] = await Promise.all([
+      // One more than the row holds: the product itself may be among them.
+      category
+        ? listProducts({
+            data: { locale, taxonId: category.id, limit: PRODUCT_ROW_SIZE + 1 },
+          })
+        : null,
+      // Only for search engines: the page reads the stock after hydration.
+      getVariantsInStock({
+        data: { variantIds: product.variants.map((v) => v.id) },
+      }).catch(() => null),
+    ]);
+    return {
+      product,
+      inStock,
+      similar: similarProducts(page?.items ?? [], product.id),
+    };
   },
   head: ({ matches, loaderData }) => {
     const data = localeDataOf(matches);
     if (!data || !loaderData) return {};
-    const { product } = loaderData;
+    const { product, inStock } = loaderData;
     const t = translatorOf(data);
-    return seoHead(siteOf(data), {
+    const site = siteOf(data);
+    return seoHead(site, {
       path: `/p/${product.slug}`,
       title: `${product.name} · ${t('meta.title')}`,
       description: product.description,
       image: product.media[0]?.url,
       type: 'product',
+      structured: [
+        productData(site, product, data.currency, inStock),
+        breadcrumbData(
+          site,
+          { home: t('nav.home'), page: product.name },
+          productTrail(product, data),
+        ),
+      ],
     });
   },
   component: ProductPage,
@@ -174,22 +200,22 @@ function ProductView() {
   );
 }
 
+/** The way to the product's category. */
+function productTrail(
+  { taxons }: Product,
+  { taxonomies, locale }: Pick<LocaleData, 'taxonomies' | 'locale'>,
+) {
+  const placed = taxons[0];
+  const taxonomy = placed && taxonomies.find((x) => x.id === placed.taxonomyId);
+  return taxonomy ? categorySteps(taxonomy, placed.path, locale) : [];
+}
+
 /** The way to the product's category; a phone has the header instead. */
 function CategoryTrail() {
   const { product } = Route.useLoaderData();
-  const { locale, taxonomies } = localeRoute.useLoaderData();
-  const placed = product.taxons[0];
-  const taxonomy = placed && taxonomies.find((x) => x.id === placed.taxonomyId);
-  const trail = taxonomy ? taxonTrail(taxonomy, placed.path) : [];
   return (
     <Breadcrumbs
-      steps={trail.map(({ id, name, path }) => ({
-        id,
-        name,
-        link: {
-          path: `/${locale}/${categorySplat(taxonomy?.slug ?? '', path)}`,
-        },
-      }))}
+      steps={productTrail(product, localeRoute.useLoaderData())}
       className="mb-[18px] max-md:hidden"
     />
   );

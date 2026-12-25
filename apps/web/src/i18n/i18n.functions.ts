@@ -27,6 +27,8 @@ export interface I18nState {
   timeZone: string;
   /** Network currency, ISO 4217 (settings). */
   currency: string;
+  /** Country of the network, ISO 3166-1 alpha-2 (settings). */
+  country: string;
   /** Locale of the pages that name none (`x-default`), and of the `/` redirect without a preference. */
   defaultLocale: string;
   /** Public origin of the storefront, without a trailing slash (SITE_URL). */
@@ -91,6 +93,7 @@ export const getI18n = createServerFn({ method: 'GET' })
       messages: await loadMessages(locale),
       timeZone: settings.timeZone,
       currency: settings.currency,
+      country: settings.country,
       defaultLocale: await networkDefaultLocale(),
       siteUrl: env.SITE_URL,
       now: new Date().toISOString(),

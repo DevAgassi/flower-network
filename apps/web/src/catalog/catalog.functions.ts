@@ -182,6 +182,41 @@ export const getProduct = createServerFn({ method: 'GET' })
     };
   });
 
+/** The API answers for this many variants at once (`MAX_AVAILABILITY_VARIANTS`). */
+const AVAILABILITY_PAGE = 50;
+
+/**
+ * Which of the variants some store can sell now, for the structured data of
+ * the product page (STF-12); null when that cannot be read, because the page
+ * is complete without it.
+ */
+export const getVariantsInStock = createServerFn({ method: 'GET' })
+  .validator(z.object({ variantIds: z.array(z.uuid()).max(500) }))
+  .handler(async ({ data: { variantIds } }): Promise<string[] | null> => {
+    const pages = Array.from(
+      { length: Math.ceil(variantIds.length / AVAILABILITY_PAGE) },
+      (_, i) =>
+        variantIds.slice(i * AVAILABILITY_PAGE, (i + 1) * AVAILABILITY_PAGE),
+    );
+    try {
+      const answers = await Promise.all(
+        pages.map((page) =>
+          api().GET('/availability', {
+            params: { query: { variantIds: page.join(',') } },
+          }),
+        ),
+      );
+      if (answers.some(({ data }) => !data)) return null;
+      return answers.flatMap(({ data }) =>
+        (data?.items ?? [])
+          .filter((item) => item.locations.length > 0)
+          .map((item) => item.variantId),
+      );
+    } catch {
+      return null;
+    }
+  });
+
 /**
  * Active stores in the page locale, for the listing's store select. Unlike
  * the cart's `getStoreLocations` it sets no private headers, so catalog

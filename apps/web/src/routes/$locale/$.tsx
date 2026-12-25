@@ -1,21 +1,24 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { useTranslations } from 'use-intl';
 import {
+  type Taxonomy,
   getActiveStores,
   getOptionTypes,
   getUsableFilters,
   listProducts,
 } from '#/catalog/catalog.functions';
 import {
+  type CategoryStep,
   PAGE_SIZE,
+  type Taxon,
   activeStoreId,
   categorySplat,
+  categorySteps,
   childTaxons,
   filterTrees,
   findCategory,
   isListingView,
   shownCategories,
-  taxonTrail,
   validateListingSearch,
 } from '#/catalog/catalog-paths';
 import {
@@ -31,6 +34,7 @@ import { NotFoundPage } from '#/components/not-found-page';
 import { ProductListing } from '#/components/product-listing';
 import { SectionLink } from '#/sections/section-parts';
 import { seoHead } from '#/seo/seo';
+import { breadcrumbData } from '#/seo/structured-data';
 
 /**
  * A category: `/{locale}/{taxonomy}/{taxon path…}`, products of the taxon
@@ -71,7 +75,15 @@ export const Route = createFileRoute('/$locale/$')({
     if (!data || !loaderData) return {};
     const t = translatorOf(data);
     const { taxonomy, taxon } = loaderData;
-    return seoHead(siteOf(data), {
+    const site = siteOf(data);
+    return seoHead(site, {
+      structured: [
+        breadcrumbData(
+          site,
+          { home: t('nav.home') },
+          trailOf(loaderData, data.locale, t('nav.catalog')),
+        ),
+      ],
       path: `/${categorySplat(taxonomy.slug, taxon.path)}`,
       title: `${taxon.name} · ${t('meta.title')}`,
       noindex: isListingView({ ...match.search }),
@@ -81,6 +93,25 @@ export const Route = createFileRoute('/$locale/$')({
   notFoundComponent: NotFoundPage,
 });
 
+/** The breadcrumb steps of a category: the catalog, its parents, itself. */
+function trailOf(
+  { taxonomy, taxon }: { taxonomy: Taxonomy; taxon: Taxon },
+  locale: string,
+  catalog: string,
+  search?: Record<string, string>,
+): CategoryStep[] {
+  return [
+    {
+      id: 'catalog',
+      name: catalog,
+      link: { path: `/${locale}/products`, search },
+    },
+    ...categorySteps(taxonomy, taxon.path, locale, search).map((step) =>
+      step.id === taxon.id ? { id: step.id, name: step.name } : step,
+    ),
+  ];
+}
+
 function Category() {
   const t = useTranslations('listing');
   const tNav = useTranslations('nav');
@@ -88,7 +119,6 @@ function Category() {
     Route.useLoaderData();
   const search = Route.useSearch();
   const { locale, taxonomies } = localeRoute.useLoaderData();
-  const trail = taxonTrail(taxonomy, taxon.path);
   const children = childTaxons(taxonomy, taxon.id);
   const pathOf = (step: { path: string }) =>
     `/${locale}/${categorySplat(taxonomy.slug, step.path)}`;
@@ -98,21 +128,7 @@ function Category() {
   return (
     <div className="card-page">
       <Breadcrumbs
-        steps={[
-          {
-            id: 'catalog',
-            name: tNav('catalog'),
-            link: { path: `/${locale}/products`, search: store },
-          },
-          ...trail.map((step) => ({
-            id: step.id,
-            name: step.name,
-            link:
-              step.id === taxon.id
-                ? undefined
-                : { path: pathOf(step), search: store },
-          })),
-        ]}
+        steps={trailOf({ taxonomy, taxon }, locale, tNav('catalog'), store)}
       />
       <h1 className="page-title mt-3.5 mb-3.5 md:mt-[18px] md:mb-[18px]">
         {taxon.name}

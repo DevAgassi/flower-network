@@ -344,7 +344,7 @@ The `Issue` column is filled in once the issue is created.
 
 | ID | Epic | Feature | Depends on | Status | Issue |
 |---|---|---|---|---|---|
-| STF-12 | E_STF_S6 | Structured data (JSON-LD): product, breadcrumbs, stores | STF-07 | todo | [#266](https://github.com/DevAgassi/flower-network/issues/266) |
+| STF-12 | E_STF_S6 | Structured data (JSON-LD): product, breadcrumbs, stores | STF-07 | done | [#266](https://github.com/DevAgassi/flower-network/issues/266) |
 | CNT-01 | E_CNT_S6 | Content module: pages of blocks, drafts, scheduled publishing, translations | PLT-16, STF-06 | todo | [#267](https://github.com/DevAgassi/flower-network/issues/267) |
 | CNT-02 | E_CNT_S6 | Page editor in the admin | CNT-01, ADM-01 | todo | [#268](https://github.com/DevAgassi/flower-network/issues/268) |
 | CNT-03 | E_CNT_S6 | Information pages: delivery and payment, returns, contacts | CNT-02 | todo | [#269](https://github.com/DevAgassi/flower-network/issues/269) |

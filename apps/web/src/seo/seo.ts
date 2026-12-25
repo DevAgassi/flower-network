@@ -23,9 +23,17 @@ export interface PageSeo {
   /** Filtered, searched or later pages: followed but not indexed. */
   noindex?: boolean;
   type?: 'website' | 'product';
+  /** Facts of the page for search engines (`structured-data.ts`). */
+  structured?: readonly JsonLd[];
 }
 
-type MetaTag = Record<string, string>;
+/** A schema.org object. */
+export type JsonLd = { '@context': string; '@type': string } & Record<
+  string,
+  unknown
+>;
+
+type MetaTag = Record<string, unknown>;
 type LinkTag = Record<string, string>;
 
 /** Absolute URL of a page in a locale. */
@@ -48,7 +56,7 @@ export function excerpt(
   return `${cut.trimEnd()}…`;
 }
 
-/** Title, description, canonical, hreflang alternates and Open Graph tags. */
+/** Title, description, canonical, hreflang alternates, Open Graph tags, JSON-LD. */
 export function seoHead(
   site: SiteContext,
   page: PageSeo,
@@ -72,6 +80,10 @@ export function seoHead(
   }
   if (page.image) meta.push({ property: 'og:image', content: page.image });
   if (page.noindex) meta.push({ name: 'robots', content: 'noindex,follow' });
+  for (const data of page.structured ?? []) {
+    // The router writes it as a JSON-LD script and escapes `<`, `>` and `&`.
+    meta.push({ 'script:ld+json': data });
+  }
   const links: LinkTag[] =
     url === undefined || path === undefined
       ? []
