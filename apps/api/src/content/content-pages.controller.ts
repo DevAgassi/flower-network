@@ -34,6 +34,7 @@ import {
   type RevisionView,
 } from './content-pages.service.js';
 import {
+  contentKindSchema,
   type ContentMediaDto,
   contentMediaSchema,
   type ContentPageDto,
@@ -76,7 +77,10 @@ function summaryFields({ page, live, scheduled }: PageSummary) {
   const newest = scheduled ?? live;
   return {
     id: page.id,
+    // News is a kind of the database, not of this API yet (CNT-06).
+    kind: page.kind as ContentPageSummaryDto['kind'],
     slug: page.slug,
+    rubricId: page.rubricId,
     status: live ? 'published' : scheduled ? 'scheduled' : 'draft',
     live: toRevision(live),
     scheduled: toRevision(scheduled),
@@ -97,11 +101,17 @@ function toSummary(summary: PageSummary): ContentPageSummaryDto {
 }
 
 function toDto(view: PageView): ContentPageDto {
-  const { page, media, slugLocked } = view;
-  return { ...summaryFields(view), slugLocked, draft: page.draft, media };
+  const { page, media, slugLocked, links } = view;
+  return {
+    ...summaryFields(view),
+    slugLocked,
+    draft: page.draft,
+    media,
+    links,
+  };
 }
 
-/** Pages of the storefront that staff write (CNT-01): owner and admin. */
+/** Pages (CNT-01) and articles (CNT-04) that staff write: owner and admin. */
 @ApiTags('content')
 @Controller('content/pages')
 export class ContentPagesController {
@@ -113,7 +123,13 @@ export class ContentPagesController {
 
   @Get()
   @RequirePermission('content:manage')
-  @ApiOperation({ summary: 'Content pages, newest first' })
+  @ApiOperation({ summary: 'Content pages of one kind, newest first' })
+  @ApiQuery({
+    name: 'kind',
+    required: false,
+    enum: contentKindSchema.options,
+    description: 'Pages (default) or articles',
+  })
   @ApiQuery({
     name: 'limit',
     required: false,
@@ -140,11 +156,17 @@ export class ContentPagesController {
   @Post()
   @RequirePermission('content:manage')
   @ApiOperation({
-    summary: 'Create a page with an empty draft or the text of a template',
-    description: 'Visitors see nothing until the page is published.',
+    summary:
+      'Create a page or an article with an empty draft, a page also with the text of a template',
+    description: 'Visitors see nothing until it is published.',
   })
   @ApiResponse(page(HttpStatus.CREATED))
-  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(
+    error(
+      HttpStatus.BAD_REQUEST,
+      'Also `reserved_slug`, `rubric_required`, `unknown_rubric`, `wrong_kind`',
+    ),
+  )
   @ApiResponse(error(HttpStatus.CONFLICT, '`slug_taken`'))
   async create(
     @CurrentUser() user: AuthenticatedUser,
@@ -169,12 +191,18 @@ export class ContentPagesController {
   @Patch(':id')
   @RequirePermission('content:manage')
   @ApiOperation({
-    summary: 'Change the address of a page or its place in the footer',
+    summary:
+      'Change the address of a page, its place in the footer, or the rubric and links of an article',
     description:
-      'The address only until the page has been live, so links to it never break.',
+      'What is not a part of the draft: works at once. The address only until the page has been live, so links to it never break.',
   })
   @ApiResponse(page())
-  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  @ApiResponse(
+    error(
+      HttpStatus.BAD_REQUEST,
+      'Also `reserved_slug`, `wrong_kind`, `unknown_rubric`, `unknown_tag`, `unknown_category`, `unknown_product`, `unknown_link`',
+    ),
+  )
   @ApiResponse(error(HttpStatus.NOT_FOUND))
   @ApiResponse(error(HttpStatus.CONFLICT, '`slug_taken` or `slug_locked`'))
   async update(

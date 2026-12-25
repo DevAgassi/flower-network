@@ -229,18 +229,27 @@ describe('Seed generator (e2e)', () => {
     expect(rows).toEqual([{ locale: exactLocale('uk', locales) ?? null }]);
   });
 
-  it('writes content pages in every state (CNT-01)', async () => {
+  it('writes content pages and articles in every state (CNT-01, CNT-04)', async () => {
     const result = await db.execute<{ slug: string; state: string }>(sql`
       select p.slug, case when r.id is null then 'draft'
         when r.publish_at > now() then 'scheduled' else 'published' end as state
       from content_pages p left join content_revisions r on r.page_id = p.id
-      order by p.slug
+      order by p.kind, p.slug
     `);
     expect(result.rows).toEqual([
+      { slug: 'contacts', state: 'published' },
+      { slug: 'delivery', state: 'published' },
       { slug: 'flower-guide', state: 'published' },
+      { slug: 'returns', state: 'published' },
       { slug: 'wedding-flowers', state: 'draft' },
       { slug: 'winter-flowers', state: 'scheduled' },
       { slug: 'wrapping', state: 'published' },
+      { slug: 'bouquet-for-a-birthday', state: 'published' },
+      { slug: 'first-day-of-a-bouquet', state: 'published' },
+      { slug: 'how-many-flowers', state: 'published' },
+      { slug: 'how-to-keep-roses', state: 'published' },
+      { slug: 'spring-bulbs', state: 'draft' },
+      { slug: 'what-rose-colours-mean', state: 'published' },
     ]);
   });
 
@@ -565,6 +574,36 @@ describe('Seed generator (e2e)', () => {
       expect(await violatedBy(sql`delete from content_media`)).toContain(
         'content_photos_exist',
       );
+    });
+
+    it('a cover that is gone (CNT-04)', async () => {
+      expect(
+        await violatedBy(sql`
+          delete from content_media
+          where page_id = (select id from content_pages
+            where slug = 'spring-bulbs')
+        `),
+      ).toContain('content_photos_exist');
+    });
+
+    it('a rubric among the tags of an article (CNT-04)', async () => {
+      expect(
+        await violatedBy(sql`
+          insert into content_page_tags (page_id, topic_id)
+          select id, rubric_id from content_pages where slug = 'spring-bulbs'
+        `),
+      ).toContain('content_topics_match_kind');
+    });
+
+    it('a live article without a summary (CNT-04)', async () => {
+      expect(
+        await violatedBy(sql`
+          update content_revisions
+          set content = content #- '{base,summary}'
+          where page_id = (select id from content_pages
+            where slug = 'how-many-flowers')
+        `),
+      ).toContain('live_articles_are_complete');
     });
 
     it("an order under someone else's mobile number (IAM-05)", async () => {

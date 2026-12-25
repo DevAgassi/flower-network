@@ -2,7 +2,12 @@ import type { ApiSchemas } from '@flower/api-client';
 import { pickDefaultLocale } from '@flower/i18n';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { LIMITS, PAGE_TEMPLATES, type PageContent } from '#/content/blocks';
+import {
+  CONTENT_KINDS,
+  LIMITS,
+  PAGE_TEMPLATES,
+  type PageContent,
+} from '#/content/blocks';
 import { getServerEnv } from '#/env.server';
 import { onUnauthorized } from './api';
 import { authMiddleware } from './auth-middleware';
@@ -56,7 +61,9 @@ export const getContentLanguages = createServerFn({ method: 'GET' })
 
 export const listContentPages = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
-  .validator(z.object({ cursor: idSchema.optional() }))
+  .validator(
+    z.object({ kind: z.enum(CONTENT_KINDS), cursor: idSchema.optional() }),
+  )
   .handler(async ({ context, data: query }) => {
     const { data, response } = await context.api.GET('/content/pages', {
       params: { query },
@@ -84,6 +91,9 @@ export const createContentPage = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
   .validator(
     z.object({
+      kind: z.enum(CONTENT_KINDS),
+      /** Required for an article. */
+      rubricId: idSchema.optional(),
       slug: slugSchema,
       title: z.string().trim().min(1).max(LIMITS.title),
       template: z.enum(PAGE_TEMPLATES).optional(),
@@ -97,7 +107,9 @@ export const createContentPage = createServerFn({ method: 'POST' })
     return { ok: true, page: data };
   });
 
-/** Changes the address, or the place in the footer: what is not a part of the draft. */
+const linksSchema = z.array(idSchema).max(LIMITS.links);
+
+/** Changes the address, the place in the footer, the rubric or the links: what is not a part of the draft. */
 export const updateContentPage = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
   .validator(
@@ -110,6 +122,10 @@ export const updateContentPage = createServerFn({ method: 'POST' })
         .min(1)
         .max(LIMITS.footerPosition)
         .nullish(),
+      rubricId: idSchema.optional(),
+      tagIds: linksSchema.optional(),
+      taxonIds: linksSchema.optional(),
+      productIds: linksSchema.optional(),
     }),
   )
   .handler(async ({ context, data: { id, ...body } }): Promise<Saved> => {

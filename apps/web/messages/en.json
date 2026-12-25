@@ -24,7 +24,8 @@
     "cart": "Cart",
     "cartLabel": "Cart, {count, plural, one {# item} other {# items}}",
     "account": "Account",
-    "signIn": "Sign in"
+    "signIn": "Sign in",
+    "blog": "Blog"
   },
   "home": {
     "hero": {
@@ -84,6 +85,18 @@
       "minOrder": "for orders from {amount}",
       "free": "Free"
     }
+  },
+  "blog": {
+    "title": "Blog",
+    "description": "How to choose flowers and keep them longer.",
+    "rubrics": "Rubrics",
+    "all": "All articles",
+    "empty": "There are no articles yet.",
+    "tags": "Tags",
+    "categories": "About",
+    "products": "Products of the article",
+    "about": "Read about it",
+    "tag": "Articles: {name}"
   },
   "listing": {
     "title": "All products",

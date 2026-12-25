@@ -146,6 +146,23 @@ describe('pageProblems', () => {
     expect(paths(page({ title: '', blocks: [] }))).toEqual(['title', 'blocks']);
   });
 
+  it('wants a summary and a cover of an article only', () => {
+    const paths = (content: PageContent) =>
+      pageProblems(content, taxons, 'article').map(({ path }) => path);
+    // An article written before the fields existed has neither.
+    expect(paths(page())).toEqual(['summary', 'coverId']);
+    expect(paths(page({ summary: '', coverId: null }))).toEqual([
+      'summary',
+      'coverId',
+    ]);
+    const finished = page({ summary: 'Short', coverId: photoId });
+    expect(paths(finished)).toEqual([]);
+    expect(mediaIdsOf(finished)).toContain(photoId);
+    expect(mediaIdsOf(page({ blocks: [], coverId: photoId }))).toEqual([
+      photoId,
+    ]);
+  });
+
   it('names every empty field a visitor would miss, with its block', () => {
     const unfinished: ContentBlock[] = [
       { type: 'text', id: id(), title: null, body: '' },

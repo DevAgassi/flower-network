@@ -8,6 +8,7 @@ import type { Photo } from '#/sections/photo';
 import type { PhotoCards } from '#/sections/photo-cards';
 import type { Questions } from '#/sections/questions';
 import type { RichText } from '#/sections/rich-text';
+import type { SectionPhoto } from '#/sections/section-parts';
 
 /** A block of a content page: a section of `#/sections` with its props. */
 export type ContentSection = { id: string } & (
@@ -29,3 +30,21 @@ export type ContentSection = { id: string } & (
       products: ProductCard[];
     }
 );
+
+/** A page or an article of staff, ready to be drawn. */
+export interface ContentPage {
+  slug: string;
+  title: string;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  /** The summary and the cover are null for a page that is not an article. */
+  summary: string | null;
+  cover: SectionPhoto | null;
+  /** Address of the photo for social networks. */
+  image: string | null;
+  sections: ContentSection[];
+  /** Language of the content; null for the default version. */
+  locale: string | null;
+  /** Languages with a version of their own. */
+  locales: string[];
+}

@@ -32,10 +32,23 @@ describe('contentFailure', () => {
     );
   });
 
-  it('tells a bad time from other bad input', () => {
-    expect(contentFailure(status(400), { code: 'invalid_publish_at' })).toEqual(
-      { ok: false, error: 'invalidPublishAt' },
-    );
+  it.each([
+    ['invalid_publish_at', 'invalidPublishAt'],
+    ['reserved_slug', 'slugReserved'],
+    ['unknown_tag', 'linkGone'],
+  ])('maps the 400 code %s to %s', (code, error) => {
+    expect(contentFailure(status(400), { code })).toEqual({ ok: false, error });
+  });
+
+  it('calls any other 400 bad input', () => {
+    expect(contentFailure(status(409), { code: 'rubric_in_use' })).toEqual({
+      ok: false,
+      error: 'rubricInUse',
+    });
+    expect(contentFailure(status(400), { code: 'toString' })).toEqual({
+      ok: false,
+      error: 'invalid',
+    });
     expect(contentFailure(status(400), undefined)).toEqual({
       ok: false,
       error: 'invalid',

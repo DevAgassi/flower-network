@@ -51,7 +51,10 @@ export type ApiError =
   | 'pageIsPublic'
   | 'mediaInUse'
   | 'storefrontUrlMissing'
-  | 'invalidPublishAt';
+  | 'invalidPublishAt'
+  | 'slugReserved'
+  | 'linkGone'
+  | 'rubricInUse';
 
 /** Errors a 409 can map to. */
 export type ConflictError = Exclude<
@@ -68,6 +71,8 @@ export type ConflictError = Exclude<
   | 'noSaleRecord'
   | 'refundOutcomeUnknown'
   | 'invalidPublishAt'
+  | 'slugReserved'
+  | 'linkGone'
 >;
 
 /**
@@ -194,6 +199,18 @@ const CONTENT_CONFLICTS: Record<string, ConflictError> = {
   page_is_public: 'pageIsPublic',
   media_in_use: 'mediaInUse',
   storefront_url_missing: 'storefrontUrlMissing',
+  rubric_in_use: 'rubricInUse',
+};
+
+/** The same for the codes of a 400; any other one is `invalid`. */
+const CONTENT_REFUSALS: Record<string, ApiError> = {
+  invalid_publish_at: 'invalidPublishAt',
+  reserved_slug: 'slugReserved',
+  unknown_rubric: 'linkGone',
+  unknown_tag: 'linkGone',
+  unknown_category: 'linkGone',
+  unknown_product: 'linkGone',
+  unknown_link: 'linkGone',
 };
 
 /** A place of a page that has to be filled before publishing. */
@@ -209,17 +226,20 @@ export type PageProblem = {
 
 /**
  * Like `failure`, for the content calls: every 409 code above gets its own
- * message, `page_not_ready` with the places to fill, and a time that cannot
- * be scheduled is told apart from other bad input. A 409 with any other code
- * throws.
+ * message, `page_not_ready` with the places to fill, and so does a 400 with a
+ * known code. A 409 with any other code throws.
  */
 export function contentFailure(
   response: Response,
   error: { code?: string; problems?: PageProblem[] } | undefined,
 ): Failure {
   const code = error?.code;
-  if (response.status === 400 && code === 'invalid_publish_at') {
-    return { ok: false, error: 'invalidPublishAt' };
+  if (
+    response.status === 400 &&
+    code !== undefined &&
+    Object.hasOwn(CONTENT_REFUSALS, code)
+  ) {
+    return { ok: false, error: CONTENT_REFUSALS[code] };
   }
   if (
     response.status === 409 &&

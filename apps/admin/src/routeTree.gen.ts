@@ -16,6 +16,7 @@ import { Route as AppSetupRouteImport } from './routes/_app/setup'
 import { Route as AppAuthedIndexRouteImport } from './routes/_app/_authed/index'
 import { Route as AppAuthedSplatRouteImport } from './routes/_app/_authed/$'
 import { Route as AppAuthedAnalyticsRouteImport } from './routes/_app/_authed/analytics'
+import { Route as AppAuthedArticlesRouteImport } from './routes/_app/_authed/articles'
 import { Route as AppAuthedAssembliesRouteImport } from './routes/_app/_authed/assemblies'
 import { Route as AppAuthedCustomersRouteImport } from './routes/_app/_authed/customers'
 import { Route as AppAuthedDocsRouteImport } from './routes/_app/_authed/docs'
@@ -39,6 +40,10 @@ import { Route as AppAuthedSuppliersRouteImport } from './routes/_app/_authed/su
 import { Route as AppAuthedTaxonomiesRouteImport } from './routes/_app/_authed/taxonomies'
 import { Route as AppAuthedWriteOffsRouteImport } from './routes/_app/_authed/write-offs'
 import { Route as ApiPosFeedRouteImport } from './routes/api.pos.feed'
+import { Route as AppAuthedArticlesIndexRouteImport } from './routes/_app/_authed/articles/index'
+import { Route as AppAuthedArticlesIdRouteImport } from './routes/_app/_authed/articles/$id'
+import { Route as AppAuthedArticlesNewRouteImport } from './routes/_app/_authed/articles/new'
+import { Route as AppAuthedArticlesTopicsRouteImport } from './routes/_app/_authed/articles/topics'
 import { Route as AppAuthedAssembliesIndexRouteImport } from './routes/_app/_authed/assemblies/index'
 import { Route as AppAuthedAssembliesIdRouteImport } from './routes/_app/_authed/assemblies/$id'
 import { Route as AppAuthedAssembliesNewRouteImport } from './routes/_app/_authed/assemblies/new'
@@ -126,6 +131,11 @@ const AppAuthedSplatRoute = AppAuthedSplatRouteImport.update({
 const AppAuthedAnalyticsRoute = AppAuthedAnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
+  getParentRoute: () => AppAuthedRoute,
+} as any)
+const AppAuthedArticlesRoute = AppAuthedArticlesRouteImport.update({
+  id: '/articles',
+  path: '/articles',
   getParentRoute: () => AppAuthedRoute,
 } as any)
 const AppAuthedAssembliesRoute = AppAuthedAssembliesRouteImport.update({
@@ -242,6 +252,26 @@ const ApiPosFeedRoute = ApiPosFeedRouteImport.update({
   id: '/api/pos/feed',
   path: '/api/pos/feed',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppAuthedArticlesIndexRoute = AppAuthedArticlesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppAuthedArticlesRoute,
+} as any)
+const AppAuthedArticlesIdRoute = AppAuthedArticlesIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AppAuthedArticlesRoute,
+} as any)
+const AppAuthedArticlesNewRoute = AppAuthedArticlesNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppAuthedArticlesRoute,
+} as any)
+const AppAuthedArticlesTopicsRoute = AppAuthedArticlesTopicsRouteImport.update({
+  id: '/topics',
+  path: '/topics',
+  getParentRoute: () => AppAuthedArticlesRoute,
 } as any)
 const AppAuthedAssembliesIndexRoute =
   AppAuthedAssembliesIndexRouteImport.update({
@@ -535,6 +565,7 @@ export interface FileRoutesByFullPath {
   '/setup': typeof AppSetupRoute
   '/$': typeof AppAuthedSplatRoute
   '/analytics': typeof AppAuthedAnalyticsRoute
+  '/articles': typeof AppAuthedArticlesRouteWithChildren
   '/assemblies': typeof AppAuthedAssembliesRouteWithChildren
   '/customers': typeof AppAuthedCustomersRouteWithChildren
   '/docs': typeof AppAuthedDocsRouteWithChildren
@@ -558,6 +589,9 @@ export interface FileRoutesByFullPath {
   '/taxonomies': typeof AppAuthedTaxonomiesRouteWithChildren
   '/write-offs': typeof AppAuthedWriteOffsRouteWithChildren
   '/api/pos/feed': typeof ApiPosFeedRoute
+  '/articles/$id': typeof AppAuthedArticlesIdRoute
+  '/articles/new': typeof AppAuthedArticlesNewRoute
+  '/articles/topics': typeof AppAuthedArticlesTopicsRoute
   '/assemblies/$id': typeof AppAuthedAssembliesIdRoute
   '/assemblies/new': typeof AppAuthedAssembliesNewRoute
   '/customers/$id': typeof AppAuthedCustomersIdRoute
@@ -590,6 +624,7 @@ export interface FileRoutesByFullPath {
   '/taxonomies/$id': typeof AppAuthedTaxonomiesIdRoute
   '/write-offs/$id': typeof AppAuthedWriteOffsIdRoute
   '/write-offs/new': typeof AppAuthedWriteOffsNewRoute
+  '/articles/': typeof AppAuthedArticlesIndexRoute
   '/assemblies/': typeof AppAuthedAssembliesIndexRoute
   '/customers/': typeof AppAuthedCustomersIndexRoute
   '/docs/': typeof AppAuthedDocsIndexRoute
@@ -623,6 +658,9 @@ export interface FileRoutesByTo {
   '/option-types': typeof AppAuthedOptionTypesRoute
   '/settings': typeof AppAuthedSettingsRoute
   '/api/pos/feed': typeof ApiPosFeedRoute
+  '/articles/$id': typeof AppAuthedArticlesIdRoute
+  '/articles/new': typeof AppAuthedArticlesNewRoute
+  '/articles/topics': typeof AppAuthedArticlesTopicsRoute
   '/assemblies/$id': typeof AppAuthedAssembliesIdRoute
   '/assemblies/new': typeof AppAuthedAssembliesNewRoute
   '/customers/$id': typeof AppAuthedCustomersIdRoute
@@ -654,6 +692,7 @@ export interface FileRoutesByTo {
   '/taxonomies/$id': typeof AppAuthedTaxonomiesIdRoute
   '/write-offs/$id': typeof AppAuthedWriteOffsIdRoute
   '/write-offs/new': typeof AppAuthedWriteOffsNewRoute
+  '/articles': typeof AppAuthedArticlesIndexRoute
   '/assemblies': typeof AppAuthedAssembliesIndexRoute
   '/customers': typeof AppAuthedCustomersIndexRoute
   '/docs': typeof AppAuthedDocsIndexRoute
@@ -686,6 +725,7 @@ export interface FileRoutesById {
   '/_app/setup': typeof AppSetupRoute
   '/_app/_authed/$': typeof AppAuthedSplatRoute
   '/_app/_authed/analytics': typeof AppAuthedAnalyticsRoute
+  '/_app/_authed/articles': typeof AppAuthedArticlesRouteWithChildren
   '/_app/_authed/assemblies': typeof AppAuthedAssembliesRouteWithChildren
   '/_app/_authed/customers': typeof AppAuthedCustomersRouteWithChildren
   '/_app/_authed/docs': typeof AppAuthedDocsRouteWithChildren
@@ -710,6 +750,9 @@ export interface FileRoutesById {
   '/_app/_authed/write-offs': typeof AppAuthedWriteOffsRouteWithChildren
   '/api/pos/feed': typeof ApiPosFeedRoute
   '/_app/_authed/': typeof AppAuthedIndexRoute
+  '/_app/_authed/articles/$id': typeof AppAuthedArticlesIdRoute
+  '/_app/_authed/articles/new': typeof AppAuthedArticlesNewRoute
+  '/_app/_authed/articles/topics': typeof AppAuthedArticlesTopicsRoute
   '/_app/_authed/assemblies/$id': typeof AppAuthedAssembliesIdRoute
   '/_app/_authed/assemblies/new': typeof AppAuthedAssembliesNewRoute
   '/_app/_authed/customers/$id': typeof AppAuthedCustomersIdRoute
@@ -742,6 +785,7 @@ export interface FileRoutesById {
   '/_app/_authed/taxonomies/$id': typeof AppAuthedTaxonomiesIdRoute
   '/_app/_authed/write-offs/$id': typeof AppAuthedWriteOffsIdRoute
   '/_app/_authed/write-offs/new': typeof AppAuthedWriteOffsNewRoute
+  '/_app/_authed/articles/': typeof AppAuthedArticlesIndexRoute
   '/_app/_authed/assemblies/': typeof AppAuthedAssembliesIndexRoute
   '/_app/_authed/customers/': typeof AppAuthedCustomersIndexRoute
   '/_app/_authed/docs/': typeof AppAuthedDocsIndexRoute
@@ -774,6 +818,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/$'
     | '/analytics'
+    | '/articles'
     | '/assemblies'
     | '/customers'
     | '/docs'
@@ -797,6 +842,9 @@ export interface FileRouteTypes {
     | '/taxonomies'
     | '/write-offs'
     | '/api/pos/feed'
+    | '/articles/$id'
+    | '/articles/new'
+    | '/articles/topics'
     | '/assemblies/$id'
     | '/assemblies/new'
     | '/customers/$id'
@@ -829,6 +877,7 @@ export interface FileRouteTypes {
     | '/taxonomies/$id'
     | '/write-offs/$id'
     | '/write-offs/new'
+    | '/articles/'
     | '/assemblies/'
     | '/customers/'
     | '/docs/'
@@ -862,6 +911,9 @@ export interface FileRouteTypes {
     | '/option-types'
     | '/settings'
     | '/api/pos/feed'
+    | '/articles/$id'
+    | '/articles/new'
+    | '/articles/topics'
     | '/assemblies/$id'
     | '/assemblies/new'
     | '/customers/$id'
@@ -893,6 +945,7 @@ export interface FileRouteTypes {
     | '/taxonomies/$id'
     | '/write-offs/$id'
     | '/write-offs/new'
+    | '/articles'
     | '/assemblies'
     | '/customers'
     | '/docs'
@@ -924,6 +977,7 @@ export interface FileRouteTypes {
     | '/_app/setup'
     | '/_app/_authed/$'
     | '/_app/_authed/analytics'
+    | '/_app/_authed/articles'
     | '/_app/_authed/assemblies'
     | '/_app/_authed/customers'
     | '/_app/_authed/docs'
@@ -948,6 +1002,9 @@ export interface FileRouteTypes {
     | '/_app/_authed/write-offs'
     | '/api/pos/feed'
     | '/_app/_authed/'
+    | '/_app/_authed/articles/$id'
+    | '/_app/_authed/articles/new'
+    | '/_app/_authed/articles/topics'
     | '/_app/_authed/assemblies/$id'
     | '/_app/_authed/assemblies/new'
     | '/_app/_authed/customers/$id'
@@ -980,6 +1037,7 @@ export interface FileRouteTypes {
     | '/_app/_authed/taxonomies/$id'
     | '/_app/_authed/write-offs/$id'
     | '/_app/_authed/write-offs/new'
+    | '/_app/_authed/articles/'
     | '/_app/_authed/assemblies/'
     | '/_app/_authed/customers/'
     | '/_app/_authed/docs/'
@@ -1059,6 +1117,13 @@ declare module '@tanstack/react-router' {
       path: '/analytics'
       fullPath: '/analytics'
       preLoaderRoute: typeof AppAuthedAnalyticsRouteImport
+      parentRoute: typeof AppAuthedRoute
+    }
+    '/_app/_authed/articles': {
+      id: '/_app/_authed/articles'
+      path: '/articles'
+      fullPath: '/articles'
+      preLoaderRoute: typeof AppAuthedArticlesRouteImport
       parentRoute: typeof AppAuthedRoute
     }
     '/_app/_authed/assemblies': {
@@ -1221,6 +1286,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/pos/feed'
       preLoaderRoute: typeof ApiPosFeedRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/_authed/articles/': {
+      id: '/_app/_authed/articles/'
+      path: '/'
+      fullPath: '/articles/'
+      preLoaderRoute: typeof AppAuthedArticlesIndexRouteImport
+      parentRoute: typeof AppAuthedArticlesRoute
+    }
+    '/_app/_authed/articles/$id': {
+      id: '/_app/_authed/articles/$id'
+      path: '/$id'
+      fullPath: '/articles/$id'
+      preLoaderRoute: typeof AppAuthedArticlesIdRouteImport
+      parentRoute: typeof AppAuthedArticlesRoute
+    }
+    '/_app/_authed/articles/new': {
+      id: '/_app/_authed/articles/new'
+      path: '/new'
+      fullPath: '/articles/new'
+      preLoaderRoute: typeof AppAuthedArticlesNewRouteImport
+      parentRoute: typeof AppAuthedArticlesRoute
+    }
+    '/_app/_authed/articles/topics': {
+      id: '/_app/_authed/articles/topics'
+      path: '/topics'
+      fullPath: '/articles/topics'
+      preLoaderRoute: typeof AppAuthedArticlesTopicsRouteImport
+      parentRoute: typeof AppAuthedArticlesRoute
     }
     '/_app/_authed/assemblies/': {
       id: '/_app/_authed/assemblies/'
@@ -1610,6 +1703,23 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppAuthedArticlesRouteChildren {
+  AppAuthedArticlesIdRoute: typeof AppAuthedArticlesIdRoute
+  AppAuthedArticlesNewRoute: typeof AppAuthedArticlesNewRoute
+  AppAuthedArticlesTopicsRoute: typeof AppAuthedArticlesTopicsRoute
+  AppAuthedArticlesIndexRoute: typeof AppAuthedArticlesIndexRoute
+}
+
+const AppAuthedArticlesRouteChildren: AppAuthedArticlesRouteChildren = {
+  AppAuthedArticlesIdRoute: AppAuthedArticlesIdRoute,
+  AppAuthedArticlesNewRoute: AppAuthedArticlesNewRoute,
+  AppAuthedArticlesTopicsRoute: AppAuthedArticlesTopicsRoute,
+  AppAuthedArticlesIndexRoute: AppAuthedArticlesIndexRoute,
+}
+
+const AppAuthedArticlesRouteWithChildren =
+  AppAuthedArticlesRoute._addFileChildren(AppAuthedArticlesRouteChildren)
+
 interface AppAuthedAssembliesRouteChildren {
   AppAuthedAssembliesIdRoute: typeof AppAuthedAssembliesIdRoute
   AppAuthedAssembliesNewRoute: typeof AppAuthedAssembliesNewRoute
@@ -1925,6 +2035,7 @@ const AppAuthedWriteOffsRouteWithChildren =
 interface AppAuthedRouteChildren {
   AppAuthedSplatRoute: typeof AppAuthedSplatRoute
   AppAuthedAnalyticsRoute: typeof AppAuthedAnalyticsRoute
+  AppAuthedArticlesRoute: typeof AppAuthedArticlesRouteWithChildren
   AppAuthedAssembliesRoute: typeof AppAuthedAssembliesRouteWithChildren
   AppAuthedCustomersRoute: typeof AppAuthedCustomersRouteWithChildren
   AppAuthedDocsRoute: typeof AppAuthedDocsRouteWithChildren
@@ -1953,6 +2064,7 @@ interface AppAuthedRouteChildren {
 const AppAuthedRouteChildren: AppAuthedRouteChildren = {
   AppAuthedSplatRoute: AppAuthedSplatRoute,
   AppAuthedAnalyticsRoute: AppAuthedAnalyticsRoute,
+  AppAuthedArticlesRoute: AppAuthedArticlesRouteWithChildren,
   AppAuthedAssembliesRoute: AppAuthedAssembliesRouteWithChildren,
   AppAuthedCustomersRoute: AppAuthedCustomersRouteWithChildren,
   AppAuthedDocsRoute: AppAuthedDocsRouteWithChildren,

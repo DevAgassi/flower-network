@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { pickDefaultLocale } from '@flower/i18n';
 import { categorySplat } from '#/catalog/catalog-paths';
+import { INDEXED_TAG_ARTICLES } from '#/content/blog-search';
 import { getServerEnv } from '#/env.server';
 import { getNetworkSettings } from '#/i18n/network-settings';
 import { isApiUnavailable, RETRY_AFTER_SECONDS } from '#/lib/api.server';
@@ -9,9 +10,9 @@ import { buildSitemap, type SitemapPage } from '#/seo/seo';
 
 /**
  * Every page search engines should index, in every locale: home, all
- * products, stores, each category, each visible product (STF-01) and each
- * content page (CNT-01), that one only in the languages it is written in.
- * Slugs and paths are the same in every locale, so the base content is read.
+ * products, stores, each category, each visible product (STF-01), each
+ * content page (CNT-01) and the blog (CNT-04); a page and an article only in
+ * the languages it is written in. Slugs and paths are the same in every locale, so the base content is read.
  */
 async function sitemapPages(): Promise<SitemapPage[]> {
   const api = visitorApi();
@@ -55,7 +56,41 @@ async function sitemapPages(): Promise<SitemapPage[]> {
     }
     cursor = page.nextCursor ?? undefined;
   } while (cursor);
-  return pages;
+  return [...pages, ...(await blogPages(api))];
+}
+
+/** The blog, its rubrics, the tags worth indexing and every article; nothing while there are none. */
+async function blogPages(
+  api: ReturnType<typeof visitorApi>,
+): Promise<SitemapPage[]> {
+  const { data: topics, response } = await api.GET('/storefront/topics');
+  if (!topics)
+    throw new Error(`API /storefront/topics responded ${response.status}`);
+  const articles: SitemapPage[] = [];
+  let cursor: string | undefined;
+  do {
+    const { data: page, response: pageResponse } = await api.GET(
+      '/storefront/articles',
+      { params: { query: { limit: 200, cursor } } },
+    );
+    if (!page)
+      throw new Error(
+        `API /storefront/articles responded ${pageResponse.status}`,
+      );
+    for (const { slug, updatedAt, locales } of page.items) {
+      articles.push({ path: `/blog/${slug}`, lastmod: updatedAt, locales });
+    }
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  if (!articles.length) return [];
+  return [
+    { path: '/blog' },
+    ...topics.rubrics.map(({ slug }) => ({ path: `/blog/rubric/${slug}` })),
+    ...topics.tags
+      .filter((tag) => tag.articles >= INDEXED_TAG_ARTICLES)
+      .map(({ slug }) => ({ path: `/blog/tag/${slug}` })),
+    ...articles,
+  ];
 }
 
 export const Route = createFileRoute('/sitemap.xml')({

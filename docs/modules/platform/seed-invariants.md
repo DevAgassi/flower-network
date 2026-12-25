@@ -61,7 +61,9 @@ The time checks tolerate 60 seconds of clock skew: PostgreSQL's `now()` and Node
 - `contact_mobile_matches_phone` — the normalised mobile number of an order is its contact phone; it shows guest orders to the owner of the number (IAM-05)
 - `address_book_within_limit` — a customer has at most 20 saved addresses and 20 saved recipients (IAM-06)
 - `content_waiting_revision_is_last` — a content page has at most one revision that waits for its time, and nothing published after it that it would replace (CNT-01)
-- `content_photos_exist` — every photo named in the draft or a revision of a content page belongs to that page (CNT-01)
+- `content_photos_exist` — every photo named in the draft or a revision of a content page, covers included, belongs to that page (CNT-01, CNT-04)
+- `content_topics_match_kind` — the rubric of an article is a rubric, and its tags are tags (CNT-04)
+- `live_articles_are_complete` — every published version of an article has a summary and a cover, in every language (CNT-04)
 - `ordered_cart_is_gone` — the cart an order was placed from no longer exists: placing the order deletes it in the same transaction (IAM-07)
 - `payment_deadline_only_while_awaiting_payment` — `orders.payment_expires_at` is set exactly for online orders whose payment is `pending` or `failed`
 - `order_payment_method_fits_shipment` — a courier order is paid online, and an `in_store` order has no `online_card` payment

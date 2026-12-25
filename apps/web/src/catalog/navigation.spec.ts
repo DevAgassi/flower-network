@@ -118,19 +118,16 @@ describe('names of the pages', () => {
     expect([...PAGE_TABS.keys()].sort()).toEqual(pages);
   });
 
-  it('are refused by the API as the address of a tree or a content page', () => {
+  // A content page is refused them too, by the server (`reserved_slug`): an
+  // article may have any of these addresses.
+  it('are refused by the API as the address of a tree', () => {
     const { components } = JSON.parse(
       readFileSync(
         resolve(import.meta.dirname, '../../../api/openapi.json'),
         'utf8',
       ),
     );
-    for (const request of [
-      'CreateTaxonomyRequest',
-      'UpdateTaxonomyRequest',
-      'CreateContentPageRequest',
-      'UpdateContentPageRequest',
-    ]) {
+    for (const request of ['CreateTaxonomyRequest', 'UpdateTaxonomyRequest']) {
       const slug = new RegExp(
         components.schemas[request].properties.slug.pattern,
       );

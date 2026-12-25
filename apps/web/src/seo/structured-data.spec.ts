@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Product, StoreOption } from '#/catalog/catalog.functions';
 import { seoHead } from './seo';
-import { breadcrumbData, productData, storesData } from './structured-data';
+import {
+  articleData,
+  breadcrumbData,
+  productData,
+  storesData,
+} from './structured-data';
 
 const site = {
   siteUrl: 'https://shop.example.com',
@@ -50,6 +55,52 @@ const product = (fields: Partial<Product>): Product => ({
   taxons: [],
   updatedAt: '2026-01-01T00:00:00.000Z',
   ...fields,
+});
+
+describe('articleData', () => {
+  const article = {
+    slug: 'roses',
+    title: 'Roses',
+    summary: 'Short',
+    image: 'https://cdn.example.com/c.webp',
+    locale: 'en',
+    publishedAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-02T00:00:00.000Z',
+  };
+
+  it('names the article, its dates and the network as the author', () => {
+    const network = {
+      '@type': 'Organization',
+      name: 'Flowers',
+      url: 'https://shop.example.com/en',
+    };
+    expect(articleData({ ...site, locale: 'en' }, article, 'Flowers')).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'BlogPosting',
+      headline: 'Roses',
+      description: 'Short',
+      image: ['https://cdn.example.com/c.webp'],
+      url: 'https://shop.example.com/en/blog/roses',
+      inLanguage: 'en',
+      datePublished: article.publishedAt,
+      dateModified: article.updatedAt,
+      author: network,
+      publisher: network,
+    });
+  });
+
+  it('points to the default version where the article repeats it', () => {
+    expect(
+      articleData(
+        { ...site, locale: 'en' },
+        { ...article, locale: null },
+        'Flowers',
+      ),
+    ).toMatchObject({
+      url: 'https://shop.example.com/uk/blog/roses',
+      inLanguage: 'uk',
+    });
+  });
 });
 
 describe('productData', () => {

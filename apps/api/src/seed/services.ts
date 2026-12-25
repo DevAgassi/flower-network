@@ -9,6 +9,7 @@ import { TaxonPhotoService } from '../catalog/taxon-photo.service.js';
 import { TaxonomyService } from '../catalog/taxonomy.service.js';
 import { ContentMediaService } from '../content/content-media.service.js';
 import { ContentPagesService } from '../content/content-pages.service.js';
+import { ContentTopicsService } from '../content/content-topics.service.js';
 import { AddressBookService } from '../customers/address-book.service.js';
 import { DeliverySlotsService } from '../fulfillment/delivery-slots.service.js';
 import { DeliveryZonesService } from '../fulfillment/delivery-zones.service.js';
@@ -56,6 +57,7 @@ export interface SeedServices {
   contentLocales: ContentLocales;
   contentPages: ContentPagesService;
   contentMedia: ContentMediaService;
+  contentTopics: ContentTopicsService;
   promotions: PromotionsAdmin;
   posSales: PosSales;
   cashShifts: CashShifts;
@@ -98,6 +100,7 @@ export function resolveServices(app: INestApplicationContext): SeedServices {
     contentLocales: get(ContentLocales),
     contentPages: get(ContentPagesService),
     contentMedia: get(ContentMediaService),
+    contentTopics: get(ContentTopicsService),
     promotions: get(PromotionsAdmin),
     posSales: get(PosSales),
     cashShifts: get(CashShifts),

@@ -1,6 +1,7 @@
 import { currencyFractionDigits, minorToDecimal } from '@flower/i18n';
 import type { Product, StoreOption } from '#/catalog/catalog.functions';
 import type { CategoryStep } from '#/catalog/catalog-paths';
+import type { Article } from '#/content/articles.functions';
 import { type JsonLd, type SiteContext, pageUrl } from './seo';
 
 // Facts of the pages for search engines, by schema.org (STF-12). Pure: the
@@ -43,6 +44,42 @@ export function breadcrumbData(
       position: i + 1,
       ...step,
     })),
+  };
+}
+
+/** An article (CNT-04), written in the language it is shown in; the network is its author. */
+export function articleData(
+  site: SiteContext,
+  article: Pick<
+    Article,
+    | 'slug'
+    | 'title'
+    | 'summary'
+    | 'image'
+    | 'locale'
+    | 'publishedAt'
+    | 'updatedAt'
+  >,
+  brand: string,
+): JsonLd {
+  const language = article.locale ?? site.defaultLocale;
+  const network = {
+    '@type': 'Organization',
+    name: brand,
+    url: pageUrl(site.siteUrl, language, ''),
+  };
+  return {
+    '@context': CONTEXT,
+    '@type': 'BlogPosting',
+    headline: article.title,
+    ...(article.summary && { description: article.summary }),
+    ...(article.image && { image: [article.image] }),
+    url: pageUrl(site.siteUrl, language, `/blog/${article.slug}`),
+    inLanguage: language,
+    datePublished: article.publishedAt,
+    dateModified: article.updatedAt,
+    author: network,
+    publisher: network,
   };
 }
 

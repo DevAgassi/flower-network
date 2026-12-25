@@ -1,12 +1,5 @@
 import { pickDefaultLocale } from '@flower/i18n';
-import {
-  BadRequestException,
-  ConflictException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { and, desc, eq, inArray, isNull, lt, max, sql } from 'drizzle-orm';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { AppConfigService } from '../config/app-config.module.js';
@@ -20,6 +13,11 @@ import { ContentLocales } from '../i18n/content-locales.js';
 import { toPage } from '../openapi/pagination.contract.js';
 import { SettingsService } from '../settings/settings.service.js';
 import {
+  type ArticleLinks,
+  type ArticleLinksChange,
+  ArticleLinksService,
+} from './article-links.service.js';
+import {
   mediaIdsOf,
   type PageContent,
   pageProblems,
@@ -28,10 +26,19 @@ import {
   versionsOf,
 } from './content-blocks.js';
 import {
+  badRequest,
+  conflict,
+  isBrokenLink,
+  isDuplicate,
+} from './content-errors.js';
+import {
   ContentMediaService,
   type MediaView,
 } from './content-media.service.js';
+import { ContentTopicsService } from './content-topics.service.js';
+import { pageSlugSchema } from './content.contract.js';
 import {
+  type ContentKind,
   type ContentPage,
   contentMedia,
   contentPages,
@@ -63,27 +70,11 @@ export interface PageSummary {
 export interface PageView extends PageSummary {
   media: MediaView[];
   slugLocked: boolean;
+  /** Null for anything but an article. */
+  links: ArticleLinks | null;
 }
 
 type User = Pick<AuthenticatedUser, 'id'>;
-
-const conflict = (code: string, message: string, more: object = {}) =>
-  new ConflictException({
-    statusCode: 409,
-    error: 'Conflict',
-    message,
-    code,
-    ...more,
-  });
-
-/** A unique violation of the address, from the driver or wrapped by Drizzle. */
-function isDuplicate(error: unknown): boolean {
-  const { cause, code } = error as {
-    cause?: { code?: string };
-    code?: string;
-  };
-  return (cause?.code ?? code) === '23505';
-}
 
 const notWithdrawn = isNull(contentRevisions.withdrawnAt);
 
@@ -103,16 +94,24 @@ export class ContentPagesService {
     private readonly media: ContentMediaService,
     private readonly settings: SettingsService,
     private readonly config: AppConfigService,
+    private readonly topics: ContentTopicsService,
+    private readonly links: ArticleLinksService,
   ) {}
 
   async list(query: {
+    kind: ContentKind;
     limit: number;
     cursor?: string;
   }): Promise<{ items: PageSummary[]; nextCursor: string | null }> {
     const rows = await this.db
       .select()
       .from(contentPages)
-      .where(query.cursor ? lt(contentPages.id, query.cursor) : undefined)
+      .where(
+        and(
+          eq(contentPages.kind, query.kind),
+          query.cursor ? lt(contentPages.id, query.cursor) : undefined,
+        ),
+      )
       .orderBy(desc(contentPages.id))
       .limit(query.limit + 1);
     const { items, nextCursor } = toPage(rows, query.limit);
@@ -121,62 +120,111 @@ export class ContentPagesService {
 
   async get(id: string): Promise<PageView> {
     const page = await this.find(id);
-    const [[summary], media, slugLocked] = await Promise.all([
+    const [[summary], media, slugLocked, links] = await Promise.all([
       this.withRevisions([page]),
       this.media.ofPage(id),
       this.wasLive(this.db, id),
+      page.kind === 'article' ? this.links.of(id) : null,
     ]);
-    return { ...summary, media, slugLocked };
+    return { ...summary, media, slugLocked, links };
   }
 
   async create(
     user: User,
-    input: { slug: string; title: string; template?: PageTemplate },
+    input: {
+      kind?: ContentKind;
+      slug: string;
+      title: string;
+      /** Required for an article. */
+      rubricId?: string;
+      template?: PageTemplate;
+    },
   ): Promise<PageView> {
-    const { slug, title, template } = input;
+    const { kind = 'page', slug, title, rubricId, template } = input;
+    assertSlug(kind, slug);
+    if (template && kind !== 'page') {
+      throw badRequest('wrong_kind', 'Only a page starts from a template');
+    }
+    if (kind === 'article') await this.assertRubric(this.db, rubricId);
+    else if (rubricId) throw onlyArticles();
     const draft = template ? await this.draftOf(template) : EMPTY_DRAFT;
     const [page] = await this.db
       .insert(contentPages)
       .values({
+        kind,
         slug,
+        rubricId,
         draft: { ...draft, base: { ...draft.base, title } },
         createdBy: user.id,
         updatedBy: user.id,
       })
       .returning()
-      .catch(slugTaken);
-    this.logger.log(`Content page ${page.id} created`);
+      .catch(refused);
+    this.logger.log(`Content ${kind} ${page.id} created`);
     return this.get(page.id);
   }
 
   /**
    * What is not a part of the draft: the address, permanent once visitors
-   * could open it (links to it must keep working), and the place in the
-   * footer.
+   * could open it (links to it must keep working), the place in the footer,
+   * and what an article is linked with.
    */
   async update(
     user: User,
     id: string,
-    changes: { slug?: string; footerPosition?: number | null },
+    changes: {
+      slug?: string;
+      footerPosition?: number | null;
+      rubricId?: string;
+    } & ArticleLinksChange,
   ): Promise<PageView> {
+    const { tagIds, taxonIds, productIds } = changes;
     await this.db
       .transaction(async (tx) => {
         const page = await this.lock(tx, id);
-        const { slug = page.slug, footerPosition = page.footerPosition } =
-          changes;
-        if (page.slug !== slug && (await this.wasLive(tx, id))) {
-          throw conflict(
-            'slug_locked',
-            'The page has been published: its address cannot change',
-          );
+        const {
+          slug = page.slug,
+          footerPosition = page.footerPosition,
+          rubricId = page.rubricId,
+        } = changes;
+        if (page.slug !== slug) {
+          assertSlug(page.kind, slug);
+          if (await this.wasLive(tx, id)) {
+            throw conflict(
+              'slug_locked',
+              'The page has been published: its address cannot change',
+            );
+          }
+        }
+        if (footerPosition !== null && page.kind !== 'page') {
+          throw badRequest('wrong_kind', 'Only a page can be in the footer');
+        }
+        if (page.kind === 'article') {
+          if (changes.rubricId) await this.assertRubric(tx, changes.rubricId);
+          await this.links.replace(tx, id, { tagIds, taxonIds, productIds });
+        } else if (changes.rubricId || tagIds || taxonIds || productIds) {
+          throw onlyArticles();
         }
         await tx
           .update(contentPages)
-          .set({ slug, footerPosition, updatedBy: user.id })
+          .set({ slug, footerPosition, rubricId, updatedBy: user.id })
           .where(eq(contentPages.id, id));
       })
-      .catch(slugTaken);
+      .catch(refused);
     return this.get(id);
+  }
+
+  private async assertRubric(
+    db: Database | Transaction,
+    rubricId: string | undefined,
+  ): Promise<void> {
+    if (!rubricId) {
+      throw badRequest('rubric_required', 'An article needs a rubric');
+    }
+    const known = await this.topics.existing('rubric', [rubricId], db);
+    if (!known.has(rubricId)) {
+      throw badRequest('unknown_rubric', `Not a rubric: ${rubricId}`);
+    }
   }
 
   /** The text of a template in the main language of the network and the others it has. */
@@ -250,7 +298,7 @@ export class ContentPagesService {
     // it safe: the draft under the lock is this one or the call is refused.
     const page = await this.find(id);
     assertVersion(page, version);
-    await this.assertReady(page.draft);
+    await this.assertReady(page);
     const number = await this.db.transaction(async (tx) => {
       const locked = await this.lock(tx, id);
       assertVersion(locked, version);
@@ -391,20 +439,21 @@ export class ContentPagesService {
       );
     if (rows.length === ids.length) return;
     const known = new Set(rows.map((row) => row.id));
-    throw new BadRequestException({
-      statusCode: 400,
-      error: 'Bad Request',
-      message: `Not photos of this page: ${ids.filter((i) => !known.has(i)).join(', ')}`,
-      code: 'unknown_media',
-    });
+    throw badRequest(
+      'unknown_media',
+      `Not photos of this page: ${ids.filter((i) => !known.has(i)).join(', ')}`,
+    );
   }
 
-  private async assertReady(draft: PageVersions): Promise<void> {
+  private async assertReady({ draft, kind }: ContentPage): Promise<void> {
     const versions = versionsOf(draft);
     const taxonIds = versions.flatMap(({ content }) => taxonIdsOf(content));
     const taxons = await this.catalog.existingTaxonIds([...new Set(taxonIds)]);
     const problems = versions.flatMap(({ locale, content }) =>
-      pageProblems(content, taxons).map((problem) => ({ locale, ...problem })),
+      pageProblems(content, taxons, kind).map((problem) => ({
+        locale,
+        ...problem,
+      })),
     );
     if (problems.length) {
       throw conflict('page_not_ready', 'The page is not finished', {
@@ -505,11 +554,25 @@ export class ContentPagesService {
   }
 }
 
-function slugTaken(error: unknown): never {
+/** What the constraints of the database refuse, as an answer. */
+function refused(error: unknown): never {
   if (isDuplicate(error)) {
     throw conflict('slug_taken', 'Another page has this address');
   }
+  if (isBrokenLink(error)) {
+    throw badRequest('unknown_link', 'A rubric, tag or link was just deleted');
+  }
   throw error;
+}
+
+const onlyArticles = () =>
+  badRequest('wrong_kind', 'Only an article has a rubric and links');
+
+/** A page stands next to the pages of the storefront itself, so it cannot take their names. */
+function assertSlug(kind: ContentKind, slug: string): void {
+  if (kind === 'page' && !pageSlugSchema.safeParse(slug).success) {
+    throw badRequest('reserved_slug', 'A page of the storefront has this name');
+  }
 }
 
 function assertVersion(page: ContentPage, version: number): void {
@@ -524,12 +587,10 @@ function assertVersion(page: ContentPage, version: number): void {
 function assertFuture(publishAt: Date, now: Date): void {
   const wait = publishAt.getTime() - now.getTime();
   if (wait > 0 && wait <= MAX_WAIT_MS) return;
-  throw new BadRequestException({
-    statusCode: 400,
-    error: 'Bad Request',
-    message: 'publishAt must be in the future, at most a year ahead',
-    code: 'invalid_publish_at',
-  });
+  throw badRequest(
+    'invalid_publish_at',
+    'publishAt must be in the future, at most a year ahead',
+  );
 }
 
 /**

@@ -12,18 +12,21 @@ interface ProductPickerProps {
   ids: string[];
   /** Names known so far (saved products loaded by id, products found by search). */
   names: Record<string, string>;
+  /** Most products that can be chosen. */
+  max?: number;
   onNamesFound: (found: ProductName[]) => void;
   onChange: (ids: string[]) => void;
 }
 
 /**
- * Products of a rule: a search box over the catalog, the chosen products by
+ * Products of a rule or an article: a search box over the catalog, the chosen products by
  * name. A product that no longer exists has no name and shows as unknown; it
  * can be removed.
  */
 export function ProductPicker({
   ids,
   names,
+  max = MAX_RULE_IDS,
   onNamesFound,
   onChange,
 }: ProductPickerProps) {
@@ -52,7 +55,7 @@ export function ProductPicker({
     }
   }
 
-  const full = ids.length >= MAX_RULE_IDS;
+  const full = ids.length >= max;
 
   return (
     <div className="flex flex-col gap-3">
@@ -65,7 +68,7 @@ export function ProductPicker({
           aria-label={t('search')}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
-            // Enter must not submit the promotion form.
+            // Enter must not submit the form around.
             if (event.key === 'Enter') {
               event.preventDefault();
               void runSearch();
@@ -133,9 +136,7 @@ export function ProductPicker({
         </ul>
       )}
       {full && (
-        <p className="text-muted-foreground text-sm">
-          {t('limit', { max: MAX_RULE_IDS })}
-        </p>
+        <p className="text-muted-foreground text-sm">{t('limit', { max })}</p>
       )}
     </div>
   );

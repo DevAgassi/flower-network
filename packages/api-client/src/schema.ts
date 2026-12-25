@@ -652,12 +652,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Content pages, newest first */
+        /** Content pages of one kind, newest first */
         get: operations["ContentPages_list"];
         put?: never;
         /**
-         * Create a page with an empty draft or the text of a template
-         * @description Visitors see nothing until the page is published.
+         * Create a page or an article with an empty draft, a page also with the text of a template
+         * @description Visitors see nothing until it is published.
          */
         post: operations["ContentPages_create"];
         delete?: never;
@@ -685,8 +685,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change the address of a page or its place in the footer
-         * @description The address only until the page has been live, so links to it never break.
+         * Change the address of a page, its place in the footer, or the rubric and links of an article
+         * @description What is not a part of the draft: works at once. The address only until the page has been live, so links to it never break.
          */
         patch: operations["ContentPages_update"];
         trace?: never;
@@ -850,6 +850,51 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/content/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All rubrics and tags of articles
+         * @description Rubrics first; each kind by position, then by name.
+         */
+        get: operations["ContentTopics_list"];
+        put?: never;
+        /** Create a rubric or a tag */
+        post: operations["ContentTopics_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/content/topics/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a rubric or a tag
+         * @description A tag is taken off its articles. A rubric is deleted only when no article is in it, drafts included.
+         */
+        delete: operations["ContentTopics_remove"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename, translate or move a rubric or a tag
+         * @description `translations` adds, replaces or deletes translations by locale in the same transaction as the other fields; a locale not in LOCALES is `400` with `code: unsupported_locale` and changes nothing.
+         */
+        patch: operations["ContentTopics_update"];
         trace?: never;
     };
     "/storefront/taxonomies": {
@@ -1060,10 +1105,70 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Content pages linked in the footer
-         * @description Public. Only live pages, in the order staff gave them.
+         * Content pages and lists linked in the footer
+         * @description Public. Only live pages, in the order staff gave them, and lists that are not empty.
          */
         get: operations["StorefrontFooter_footer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storefront/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Published articles, the latest first
+         * @description Public. By the time an article first became live. The filters narrow together; an unknown rubric, tag, category or product finds nothing.
+         */
+        get: operations["StorefrontArticles_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storefront/articles/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One published article by its address
+         * @description Public. A draft, an article before its time and an unpublished one are 404.
+         */
+        get: operations["StorefrontArticles_article"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storefront/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rubrics and tags that have published articles
+         * @description Public. With the number of articles in each.
+         */
+        get: operations["StorefrontArticles_topics"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3579,7 +3684,7 @@ export interface components {
         CreateTaxonomyRequest: {
             name: string;
             /**
-             * @description First part of the category address on the storefront. Not a name of its pages: a, account, cart, checkout, orders, p, preview, products, s, stores
+             * @description First part of the category address on the storefront. Not a name of its pages: a, account, blog, cart, checkout, orders, p, preview, products, s, stores
              * @example categories
              */
             slug: string;
@@ -3589,7 +3694,7 @@ export interface components {
         UpdateTaxonomyRequest: {
             name?: string;
             /**
-             * @description First part of the category address on the storefront. Not a name of its pages: a, account, cart, checkout, orders, p, preview, products, s, stores
+             * @description First part of the category address on the storefront. Not a name of its pages: a, account, blog, cart, checkout, orders, p, preview, products, s, stores
              * @example categories
              */
             slug?: string;
@@ -3776,7 +3881,17 @@ export interface components {
         ContentPageSummary: {
             /** Format: uuid */
             id: string;
+            /**
+             * @description `page`: `/{slug}`; `article`: `/blog/{slug}`
+             * @enum {string}
+             */
+            kind: "page" | "article";
             slug: string;
+            /**
+             * Format: uuid
+             * @description Rubric of an article; null for any other kind
+             */
+            rubricId: string | null;
             /**
              * @description `published`: visitors see it now; `scheduled`: they will; a published page may have a newer revision in `scheduled` too
              * @enum {string}
@@ -3806,10 +3921,20 @@ export interface components {
         };
         CreateContentPageRequest: {
             /**
-             * @description Address of the page after the language. Not a name of a storefront page: a, account, cart, checkout, orders, p, preview, products, s, stores, blog, news
+             * @description `page`: `/{slug}`; `article`: `/blog/{slug}`
+             * @enum {string}
+             */
+            kind?: "page" | "article";
+            /**
+             * @description Last part of the address, unique among its kind. For a page not a name of a storefront page: a, account, blog, cart, checkout, orders, p, preview, products, s, stores, news
              * @example delivery
              */
             slug: string;
+            /**
+             * Format: uuid
+             * @description Rubric of an article: required for one, refused otherwise
+             */
+            rubricId?: string;
             /** @description Heading of the page */
             title: string;
             /**
@@ -3821,7 +3946,17 @@ export interface components {
         ContentPage: {
             /** Format: uuid */
             id: string;
+            /**
+             * @description `page`: `/{slug}`; `article`: `/blog/{slug}`
+             * @enum {string}
+             */
+            kind: "page" | "article";
             slug: string;
+            /**
+             * Format: uuid
+             * @description Rubric of an article; null for any other kind
+             */
+            rubricId: string | null;
             /**
              * @description `published`: visitors see it now; `scheduled`: they will; a published page may have a newer revision in `scheduled` too
              * @enum {string}
@@ -3848,6 +3983,17 @@ export interface components {
                 };
             };
             media: components["schemas"]["ContentMedia"][];
+            /** @description What an article is linked with, without the categories and products that are deleted; null for any other kind */
+            links: {
+                tagIds: string[];
+                taxonIds: string[];
+                /** @description In the order the storefront shows them */
+                products: {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                }[];
+            } | null;
         };
         PageContent: {
             /** @description Heading of the page */
@@ -3855,6 +4001,13 @@ export interface components {
             /** @description Title in search results; null for the heading */
             seoTitle: string | null;
             seoDescription: string | null;
+            /** @description What an article is about, shown in lists; not for a page */
+            summary?: string | null;
+            /**
+             * Format: uuid
+             * @description Photo of an article for lists and its top; one uploaded to it
+             */
+            coverId?: string | null;
             blocks: components["schemas"]["ContentBlock"][];
         };
         ContentBlock: {
@@ -4010,10 +4163,21 @@ export interface components {
         };
         UpdateContentPageRequest: {
             /**
-             * @description Address of the page after the language. Not a name of a storefront page: a, account, cart, checkout, orders, p, preview, products, s, stores, blog, news
+             * @description Last part of the address, unique among its kind. For a page not a name of a storefront page: a, account, blog, cart, checkout, orders, p, preview, products, s, stores, news
              * @example delivery
              */
             slug?: string;
+            /**
+             * Format: uuid
+             * @description Another rubric of an article. Works at once, as the links
+             */
+            rubricId?: string;
+            /** @description All tags of an article */
+            tagIds?: string[];
+            /** @description All categories an article is about: they are linked from it, and it from their pages */
+            taxonIds?: string[];
+            /** @description All products of an article, in the order to show them */
+            productIds?: string[];
             /** @description Place among the links of the footer, the smallest first; null takes the link away. Works at once, for a live page */
             footerPosition?: number | null;
         };
@@ -4026,6 +4190,13 @@ export interface components {
                 /** @description Title in search results; null for the heading */
                 seoTitle: string | null;
                 seoDescription: string | null;
+                /** @description What an article is about, shown in lists; not for a page */
+                summary?: string | null;
+                /**
+                 * Format: uuid
+                 * @description Photo of an article for lists and its top; one uploaded to it
+                 */
+                coverId?: string | null;
                 blocks: components["schemas"]["ContentBlock"][];
             } & WithRequired<components["schemas"]["PageContent"], "title" | "seoTitle" | "seoDescription" | "blocks">;
         };
@@ -4053,6 +4224,55 @@ export interface components {
              * @description When visitors see it, at most a year ahead; omit for now
              */
             publishAt?: string;
+        };
+        ContentTopicList: {
+            items: components["schemas"]["ContentTopic"][];
+        };
+        ContentTopic: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description `rubric`: the one section of the blog an article is in; `tag`: a subject that joins articles of different rubrics
+             * @enum {string}
+             */
+            kind: "rubric" | "tag";
+            slug: string;
+            name: string;
+            position: number;
+            /** @description Every stored translation by locale; a null field falls back to the base value */
+            translations: {
+                [key: string]: components["schemas"]["NameTranslation"];
+            };
+        };
+        CreateContentTopicRequest: {
+            /**
+             * @description `rubric`: the one section of the blog an article is in; `tag`: a subject that joins articles of different rubrics
+             * @enum {string}
+             */
+            kind: "rubric" | "tag";
+            /**
+             * @description Last part of the address; it cannot be changed later
+             * @example care
+             */
+            slug: string;
+            name: string;
+            /** @default 0 */
+            position: number;
+        };
+        UpdateContentTopicRequest: {
+            name?: string;
+            position?: number;
+            /**
+             * @description Translations by locale (one of LOCALES). An object replaces that locale (omitted or empty fields become null, so the base value shows); null or an object with every field empty deletes it; locales not named stay
+             * @example {
+             *       "en": {
+             *         "name": "Red rose"
+             *       }
+             *     }
+             */
+            translations?: {
+                [key: string]: components["schemas"]["NameTranslationInput"];
+            };
         };
         StorefrontTaxonomyList: {
             items: components["schemas"]["StorefrontTaxonomy"][];
@@ -4269,6 +4489,10 @@ export interface components {
             title: string;
             seoTitle: string | null;
             seoDescription: string | null;
+            /** @description What an article is about; null for a page */
+            summary: string | null;
+            /** @description Photo of an article; null for a page */
+            cover: components["schemas"]["ContentPhoto"] | null;
             blocks: components["schemas"]["StorefrontContentBlock"][];
             /** @description Language of this content; null for the default version, shown when the requested language has none */
             locale: string | null;
@@ -4276,6 +4500,15 @@ export interface components {
             locales: string[];
             /** Format: date-time */
             updatedAt: string;
+        };
+        ContentPhoto: {
+            /**
+             * Format: uri
+             * @description Anonymous public URL of the WebP image
+             */
+            url: string;
+            width: number;
+            height: number;
         };
         StorefrontContentBlock: {
             /** @enum {string} */
@@ -4405,23 +4638,81 @@ export interface components {
             id: string;
             title: string;
         };
-        ContentPhoto: {
-            /**
-             * Format: uri
-             * @description Anonymous public URL of the WebP image
-             */
-            url: string;
-            width: number;
-            height: number;
-        };
         StorefrontFooter: {
             items: components["schemas"]["StorefrontFooterLink"][];
+            /** @description Lists of the storefront that have something to show */
+            sections: "blog"[];
         };
         StorefrontFooterLink: {
             slug: string;
             title: string;
             /** @description Language of the title; null for the default version of the page */
             locale: string | null;
+        };
+        StorefrontArticlePage: {
+            items: components["schemas"]["StorefrontArticleCard"][];
+            /** @description Pass as `cursor` to get the next page; null on the last */
+            nextCursor: string | null;
+        };
+        StorefrontArticleCard: {
+            slug: string;
+            title: string;
+            summary: string | null;
+            cover: components["schemas"]["ContentPhoto"] | null;
+            rubric: components["schemas"]["StorefrontTopicLink"];
+            /**
+             * Format: date-time
+             * @description When it first became live; a later edition does not change it
+             */
+            publishedAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description Language of this content; null for the default version, shown when the requested language has none */
+            locale: string | null;
+            /** @description Languages with a version of their own; any other shows the default one */
+            locales: string[];
+        };
+        StorefrontTopicLink: {
+            slug: string;
+            name: string;
+        };
+        StorefrontArticle: {
+            slug: string;
+            title: string;
+            seoTitle: string | null;
+            seoDescription: string | null;
+            /** @description What an article is about; null for a page */
+            summary: string | null;
+            /** @description Photo of an article; null for a page */
+            cover: components["schemas"]["ContentPhoto"] | null;
+            blocks: components["schemas"]["StorefrontContentBlock"][];
+            /** @description Language of this content; null for the default version, shown when the requested language has none */
+            locale: string | null;
+            /** @description Languages with a version of their own; any other shows the default one */
+            locales: string[];
+            /** Format: date-time */
+            updatedAt: string;
+            /**
+             * Format: date-time
+             * @description When it first became live; a later edition does not change it
+             */
+            publishedAt: string;
+            rubric: components["schemas"]["StorefrontTopicLink"];
+            tags: components["schemas"]["StorefrontTopicLink"][];
+            /** @description Categories the article is about */
+            taxonIds: string[];
+            /** @description Its products a visitor can buy, in the order of staff */
+            products: components["schemas"]["StorefrontProductCard"][];
+        };
+        StorefrontTopics: {
+            rubrics: components["schemas"]["StorefrontTopic"][];
+            tags: components["schemas"]["StorefrontTopic"][];
+        };
+        StorefrontTopic: {
+            slug: string;
+            name: string;
+            /** @description Live articles in it */
+            articles: number;
         };
         StockPage: {
             items: components["schemas"]["StockItem"][];
@@ -9996,6 +10287,8 @@ export interface operations {
                 limit?: number;
                 /** @description `nextCursor` of the previous page */
                 cursor?: string;
+                /** @description Pages (default) or articles */
+                kind?: "page" | "article";
             };
             header?: never;
             path?: never;
@@ -10059,6 +10352,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContentPage"];
                 };
             };
+            /** @description Also `reserved_slug`, `rubric_required`, `unknown_rubric`, `wrong_kind` */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -10234,6 +10528,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContentPage"];
                 };
             };
+            /** @description Also `reserved_slug`, `wrong_kind`, `unknown_rubric`, `unknown_tag`, `unknown_category`, `unknown_product`, `unknown_link` */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -10853,6 +11148,220 @@ export interface operations {
             };
         };
     };
+    ContentTopics_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentTopicList"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ContentTopics_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateContentTopicRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentTopic"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `slug_taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ContentTopics_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `rubric_in_use` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ContentTopics_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateContentTopicRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentTopic"];
+                };
+            };
+            /** @description Also `unsupported_locale` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `content:manage` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     Storefront_taxonomies: {
         parameters: {
             query?: {
@@ -11352,6 +11861,151 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StorefrontFooter"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: read); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    StorefrontArticles_list: {
+        parameters: {
+            query?: {
+                /** @description Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content */
+                locale?: string;
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+                /** @description Address of a rubric */
+                rubric?: string;
+                /** @description Address of a tag */
+                tag?: string;
+                /** @description Only articles about this category itself */
+                taxonId?: string;
+                /** @description Only articles about this product */
+                productId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorefrontArticlePage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: read); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    StorefrontArticles_article: {
+        parameters: {
+            query?: {
+                /** @description Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content */
+                locale?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorefrontArticle"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: read); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    StorefrontArticles_topics: {
+        parameters: {
+            query?: {
+                /** @description Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content */
+                locale?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorefrontTopics"];
                 };
             };
             400: {

@@ -4,12 +4,18 @@ import { DATABASE, type Database } from '../database/database.module.js';
 import { ContentLocales } from '../i18n/content-locales.js';
 import {
   blocksForVisitor,
+  type ContentPhoto,
   mediaIdsOf,
   type PageVersions,
+  photoFor,
   type StorefrontBlock,
 } from './content-blocks.js';
 import { ContentMediaService } from './content-media.service.js';
-import { contentPages, contentRevisions } from './content.schema.js';
+import {
+  type ContentKind,
+  contentPages,
+  contentRevisions,
+} from './content.schema.js';
 
 /** A page as visitors see it. */
 export interface LivePage {
@@ -17,11 +23,22 @@ export interface LivePage {
   title: string;
   seoTitle: string | null;
   seoDescription: string | null;
+  /** Null for a page: only articles and news have them. */
+  summary: string | null;
+  cover: ContentPhoto | null;
   blocks: StorefrontBlock[];
   /** Language of the content; null for the default version. */
   locale: string | null;
   /** Languages with a version of their own. */
   locales: string[];
+  updatedAt: Date;
+}
+
+/** The revision visitors see, in all its languages. */
+export interface LiveEdition {
+  pageId: string;
+  slug: string;
+  content: PageVersions;
   updatedAt: Date;
 }
 
@@ -31,7 +48,7 @@ export type LivePageEntry = Pick<LivePage, 'slug' | 'locales' | 'updatedAt'>;
 const MAX_FOOTER_LINKS = 20;
 
 /** The time of a revision has come and nobody withdrew it; the highest number of these is live. */
-const live = and(
+export const live = and(
   isNull(contentRevisions.withdrawnAt),
   lte(contentRevisions.publishAt, sql`now()`),
 );
@@ -49,40 +66,49 @@ export class LivePagesService {
   ) {}
 
   async get(slug: string, tag?: string): Promise<LivePage> {
+    return this.view(await this.edition('page', slug), tag);
+  }
+
+  /** What visitors see at an address of the kind; `404` when nothing is live there. */
+  async edition(kind: ContentKind, slug: string): Promise<LiveEdition> {
     const [row] = await this.db
       .select({
+        pageId: contentPages.id,
+        slug: contentPages.slug,
         content: contentRevisions.content,
-        publishAt: contentRevisions.publishAt,
+        updatedAt: contentRevisions.publishAt,
       })
       .from(contentPages)
       .innerJoin(contentRevisions, eq(contentRevisions.pageId, contentPages.id))
-      .where(and(eq(contentPages.slug, slug), live))
+      .where(
+        and(eq(contentPages.kind, kind), eq(contentPages.slug, slug), live),
+      )
       .orderBy(desc(contentRevisions.number))
       .limit(1);
     if (!row) throw new NotFoundException('Page not found');
-    return this.view(
-      { slug, content: row.content, updatedAt: row.publishAt },
-      tag,
-    );
+    return row;
   }
 
   /** One edition of a page in the language of `tag`, or its default version. */
   async view(
-    edition: { slug: string; content: PageVersions; updatedAt: Date },
+    edition: Omit<LiveEdition, 'pageId'>,
     tag?: string,
   ): Promise<LivePage> {
     const { slug, updatedAt } = edition;
     const { base, translations } = edition.content;
     const wanted = this.contentLocales.resolve(tag);
     const locale = wanted !== null && translations[wanted] ? wanted : null;
-    const { title, seoTitle, seoDescription, blocks } =
-      locale === null ? base : translations[locale];
-    const photos = await this.media.byIds(mediaIdsOf({ ...base, blocks }));
+    const content = locale === null ? base : translations[locale];
+    const { title, seoTitle, seoDescription, summary, coverId, blocks } =
+      content;
+    const photos = await this.media.byIds(mediaIdsOf(content));
     return {
       slug,
       title,
       seoTitle,
       seoDescription,
+      summary: summary ?? null,
+      cover: photoFor(photos, coverId),
       blocks: blocksForVisitor(blocks, photos),
       locale,
       locales: this.deployed(Object.keys(translations)),
@@ -136,6 +162,7 @@ export class LivePagesService {
       .innerJoin(contentPages, eq(contentPages.id, contentRevisions.pageId))
       .where(
         and(
+          eq(contentPages.kind, 'page'),
           live,
           query.cursor ? lt(contentRevisions.pageId, query.cursor) : undefined,
         ),
@@ -154,7 +181,7 @@ export class LivePagesService {
   }
 
   /** In the order of LOCALES; a stored language that is no longer deployed is left out. */
-  private deployed(stored: readonly string[]): string[] {
+  deployed(stored: readonly string[]): string[] {
     return this.contentLocales.locales.filter((tag) => stored.includes(tag));
   }
 }

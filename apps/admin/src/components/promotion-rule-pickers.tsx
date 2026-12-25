@@ -13,12 +13,14 @@ function toggled(ids: string[], id: string, checked: boolean): string[] {
 
 interface TaxonPickerProps {
   ids: string[];
-  trees: CategoryTree[];
+  trees: readonly CategoryTree[];
+  /** Most categories that can be chosen; no limit when absent. */
+  max?: number;
   onChange: (ids: string[]) => void;
 }
 
-/** Categories of a rule: a checkbox tree per taxonomy. Selected ids no tree holds show as unknown and can be removed. */
-export function TaxonPicker({ ids, trees, onChange }: TaxonPickerProps) {
+/** Categories of a rule or an article: a checkbox tree per taxonomy. Selected ids no tree holds show as unknown and can be removed. */
+export function TaxonPicker({ ids, trees, max, onChange }: TaxonPickerProps) {
   const t = useTranslations('promotions.form.taxons');
   const common = useTranslations('common');
   const known = new Set(trees.flatMap((tree) => tree.taxons.map((x) => x.id)));
@@ -34,6 +36,11 @@ export function TaxonPicker({ ids, trees, onChange }: TaxonPickerProps) {
               <Checkbox
                 id={`promo-taxon-${taxon.id}`}
                 checked={ids.includes(taxon.id)}
+                disabled={
+                  max !== undefined &&
+                  ids.length >= max &&
+                  !ids.includes(taxon.id)
+                }
                 onCheckedChange={(checked) =>
                   onChange(toggled(ids, taxon.id, checked === true))
                 }

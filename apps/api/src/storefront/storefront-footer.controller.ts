@@ -6,6 +6,7 @@ import {
   type StorefrontPageQuery,
   storefrontPageQuerySchema,
 } from '../content/content.contract.js';
+import { LiveArticlesService } from '../content/live-articles.service.js';
 import { LivePagesService } from '../content/live-pages.service.js';
 import { localeApiQuery } from '../i18n/translations.contract.js';
 import { Public } from '../identity/auth.decorators.js';
@@ -16,14 +17,18 @@ import { RateLimit } from '../rate-limit/rate-limit.decorators.js';
 @ApiTags('storefront')
 @Controller('storefront/footer')
 export class StorefrontFooterController {
-  constructor(private readonly pages: LivePagesService) {}
+  constructor(
+    private readonly pages: LivePagesService,
+    private readonly articles: LiveArticlesService,
+  ) {}
 
   @Get()
   @RateLimit(['read'])
   @Public()
   @ApiOperation({
-    summary: 'Content pages linked in the footer',
-    description: 'Public. Only live pages, in the order staff gave them.',
+    summary: 'Content pages and lists linked in the footer',
+    description:
+      'Public. Only live pages, in the order staff gave them, and lists that are not empty.',
   })
   @ApiQuery(localeApiQuery)
   @ApiResponse({
@@ -37,6 +42,10 @@ export class StorefrontFooterController {
   async footer(
     @Query({ schema: storefrontPageQuerySchema }) query: StorefrontPageQuery,
   ): Promise<StorefrontFooterDto> {
-    return { items: await this.pages.footer(query.locale) };
+    const [items, blog] = await Promise.all([
+      this.pages.footer(query.locale),
+      this.articles.any(),
+    ]);
+    return { items, sections: blog ? ['blog'] : [] };
   }
 }

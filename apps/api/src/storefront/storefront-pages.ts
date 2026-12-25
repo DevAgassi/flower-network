@@ -7,6 +7,7 @@
 export const STOREFRONT_PAGES = [
   'a',
   'account',
+  'blog',
   'cart',
   'checkout',
   'orders',

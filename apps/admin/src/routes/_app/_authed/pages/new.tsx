@@ -40,6 +40,7 @@ function NewPage() {
     try {
       const result = await create({
         data: {
+          kind: 'page',
           title: fields.name,
           slug: fields.slug,
           template: template === 'empty' ? undefined : template,
@@ -91,14 +92,7 @@ function NewPage() {
           disabled={pending}
           onChange={setFields}
         />
-        {/* The form itself lets only well-formed values through: what is left is a word the storefront uses. */}
-        {error === 'invalid' ? (
-          <p role="alert" className="text-destructive text-sm">
-            {t('reserved')}
-          </p>
-        ) : (
-          <FormError error={error} />
-        )}
+        <FormError error={error} />
         <Button type="submit" className="self-start" disabled={pending}>
           {t('submit')}
         </Button>

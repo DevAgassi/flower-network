@@ -33,6 +33,8 @@ import {
   unsavedTabs,
   withMedia,
 } from '#/content/editor';
+import { LIST_ROUTE } from '#/content/kinds';
+import { type ArticleLinks, linksOf, sameLinks } from '#/content/links';
 import { nativeName } from '#/i18n/native-name';
 import {
   cancelContentSchedule,
@@ -49,14 +51,16 @@ import {
   updateContentPage,
   uploadContentPhoto,
 } from '#/server/content.functions';
+import type { ContentTopic } from '#/server/content-topics.functions';
 import type { ApiError, Failure, PageProblem } from '#/server/failure';
 import type { CategoryTree } from '#/server/taxonomies.functions';
 import { AddressCard } from './address-card';
 import { BlockList, blockAnchor } from './block-list';
 import { OptionalTextField, TextField } from './fields';
 import { FooterCard } from './footer-card';
+import { LinksCard } from './links-card';
 import { PageProblems } from './page-problems';
-import { PagePhotosContext } from './photo-field';
+import { PagePhotosContext, PhotoField } from './photo-field';
 import { PublishCard } from './publish-card';
 
 type EditorError = ApiError | SaveProblem | 'signedOut' | 'unavailable';
@@ -73,17 +77,28 @@ interface Props {
   initial: ContentPage;
   languages: ContentLanguages;
   trees: readonly CategoryTree[];
+  /** Rubrics and tags; only an article needs them. */
+  topics: readonly ContentTopic[];
   /** Opens the page again as the API has it now. */
   onReload: () => Promise<unknown>;
 }
 
-/** Writes a content page: its versions, blocks and photos, and publishes it (CNT-02). */
-export function PageEditor({ initial, languages, trees, onReload }: Props) {
+/** Writes a page or an article: its versions, blocks and photos, and publishes it (CNT-02). */
+export function PageEditor({
+  initial,
+  languages,
+  trees,
+  topics,
+  onReload,
+}: Props) {
   const t = useTranslations('content.editor');
   const errors = useTranslations('errors');
   const router = useRouter();
   const queryClient = useQueryClient();
   const [state, setState] = useState<EditorState>(() => openPage(initial));
+  const [links, setLinks] = useState<ArticleLinks | null>(() =>
+    linksOf(initial),
+  );
   const [tab, setTab] = useState(MAIN);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<EditorError | null>(null);
@@ -95,7 +110,8 @@ export function PageEditor({ initial, languages, trees, onReload }: Props) {
   const { id } = page;
   const content = versions[tab] ?? versions[MAIN]!;
   const unsaved = unsavedTabs(state);
-  const dirty = unsaved.length > 0;
+  const linksChanged = !sameLinks(links, linksOf(page));
+  const dirty = unsaved.length > 0 || linksChanged;
   const blocker = useBlocker({
     shouldBlockFn: () => dirty,
     enableBeforeUnload: () => dirty,
@@ -134,9 +150,21 @@ export function PageEditor({ initial, languages, trees, onReload }: Props) {
     await queryClient.invalidateQueries({ queryKey: ['content', 'list'] });
   }
 
-  /** Saves every unsaved version; null when one was refused. */
+  /** Saves the links and every unsaved version; null when something was refused. */
   async function save(): Promise<EditorState | null> {
     let current = state;
+    if (links && linksChanged) {
+      const result = await answer(
+        updateContentPage({ data: { id, ...links } }),
+      );
+      if (!result.ok) {
+        refuse(result);
+        return null;
+      }
+      current = restated(current, result.page);
+      setLinks(linksOf(result.page));
+      await changed(current);
+    }
     for (const next of unsavedTabs(state)) {
       const version = current.versions[next]!;
       const problem = saveProblem(version);
@@ -255,7 +283,10 @@ export function PageEditor({ initial, languages, trees, onReload }: Props) {
           await queryClient.invalidateQueries({
             queryKey: ['content', 'list'],
           });
-          await router.navigate({ to: '/pages', ignoreBlocker: true });
+          await router.navigate({
+            to: LIST_ROUTE[page.kind],
+            ignoreBlocker: true,
+          });
           break;
         }
         case 'deleteVersion': {
@@ -440,6 +471,27 @@ export function PageEditor({ initial, languages, trees, onReload }: Props) {
                 max={LIMITS.title}
                 onChange={(title) => change((now) => ({ ...now, title }))}
               />
+              {page.kind !== 'page' && (
+                <>
+                  <OptionalTextField
+                    label={t('texts.summary')}
+                    hint={t('texts.summaryHint')}
+                    value={content.summary ?? null}
+                    max={LIMITS.summary}
+                    rows={3}
+                    onChange={(summary) =>
+                      change((now) => ({ ...now, summary }))
+                    }
+                  />
+                  <PhotoField
+                    label={t('texts.cover')}
+                    mediaId={content.coverId ?? null}
+                    onChange={(coverId) =>
+                      change((now) => ({ ...now, coverId }))
+                    }
+                  />
+                </>
+              )}
               <OptionalTextField
                 label={t('texts.seoTitle')}
                 hint={t('texts.seoTitleHint')}
@@ -491,15 +543,29 @@ export function PageEditor({ initial, languages, trees, onReload }: Props) {
                 void restate(updateContentPage({ data: { id, slug } }), 'saved')
               }
             />
-            <FooterCard
-              position={page.footerPosition}
-              onSave={(footerPosition) =>
-                void restate(
-                  updateContentPage({ data: { id, footerPosition } }),
-                  'saved',
-                )
-              }
-            />
+            {links && (
+              <LinksCard
+                links={links}
+                topics={topics}
+                trees={trees}
+                products={page.links?.products ?? []}
+                onChange={(next) => {
+                  setNotice(null);
+                  setLinks(next);
+                }}
+              />
+            )}
+            {page.kind === 'page' && (
+              <FooterCard
+                position={page.footerPosition}
+                onSave={(footerPosition) =>
+                  void restate(
+                    updateContentPage({ data: { id, footerPosition } }),
+                    'saved',
+                  )
+                }
+              />
+            )}
             <Section title={t('photos.title')} description={t('photos.hint')}>
               <ul className="flex flex-wrap gap-2">
                 {page.media.map((photo, index) => (

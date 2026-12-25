@@ -209,6 +209,22 @@ export function taxonPath(
   return undefined;
 }
 
+/** Links to categories by id, in the order of the trees; one that is gone has none. */
+export function taxonLinks(
+  taxonomies: readonly Taxonomy[],
+  ids: readonly string[],
+  locale: string,
+): { path: string; label: string }[] {
+  return taxonomies.flatMap(({ slug, taxons }) =>
+    taxons
+      .filter(({ id }) => ids.includes(id))
+      .map(({ name, path }) => ({
+        path: `/${locale}/${categorySplat(slug, path)}`,
+        label: name,
+      })),
+  );
+}
+
 /** The taxon's ancestors and itself, top first: the breadcrumbs. */
 export function taxonTrail(taxonomy: Taxonomy, path: string): Taxon[] {
   return taxonomy.taxons

@@ -1,5 +1,6 @@
 import { exactLocale } from '@flower/i18n';
 import { createCatalog } from './master-catalog.js';
+import { createArticles } from './master-articles.js';
 import { createContentPages } from './master-content.js';
 import { createPromotions } from './master-promotions.js';
 import { createNetwork } from './master-network.js';
@@ -40,5 +41,6 @@ export async function createMasterData(
   );
   await createPromotions(services, catalog.taxons);
   await createContentPages(services, network.admin, catalog.taxons, en);
+  await createArticles(services, network.admin, catalog, en);
   return { ...network, variants: catalog.variants, kits: catalog.kits };
 }

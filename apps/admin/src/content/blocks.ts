@@ -4,6 +4,10 @@ import type { ApiSchemas } from '@flower/api-client';
 // components hold the state. The limits mirror
 // apps/api/src/content/content-blocks.ts.
 
+/** What staff write: a page has its own address, an article is in the blog. */
+export const CONTENT_KINDS = ['page', 'article'] as const;
+export type ContentKind = (typeof CONTENT_KINDS)[number];
+
 export type PageContent = ApiSchemas['PageContent'];
 export type Block = PageContent['blocks'][number];
 export type BlockType = Block['type'];
@@ -15,12 +19,16 @@ export const LIMITS = {
   tables: 2,
   title: 200,
   seoDescription: 300,
+  summary: 300,
   line: 300,
   paragraph: 2_000,
   markdown: 30_000,
   href: 500,
   slug: 100,
   footerPosition: 99,
+  topicName: 100,
+  /** Tags, categories or products of one article. */
+  links: 12,
   bytes: 90_000,
 } as const;
 
@@ -50,6 +58,8 @@ export const emptyContent = (title = ''): PageContent => ({
   title,
   seoTitle: null,
   seoDescription: null,
+  summary: null,
+  coverId: null,
   blocks: [],
 });
 
@@ -150,6 +160,8 @@ export function saveProblem(content: PageContent): SaveProblem | null {
 /** Fields a problem can name, by the last word of its path. */
 export const PROBLEM_FIELDS = [
   'title',
+  'summary',
+  'coverId',
   'blocks',
   'body',
   'mediaId',

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ContentKind } from './content.schema.js';
 
 // What a content page is made of (CNT-01). A block is one section of the
 // storefront (apps/web/src/sections). Revisions keep this shape forever, so
@@ -202,6 +203,14 @@ export const pageContentSchema = z
       description: 'Title in search results; null for the heading',
     }),
     seoDescription: text(CONTENT_LIMITS.seoDescription).nullable(),
+    // Both came with articles (CNT-04): absent from the versions before them.
+    summary: text(CONTENT_LIMITS.line).nullish().meta({
+      description: 'What an article is about, shown in lists; not for a page',
+    }),
+    coverId: id.nullish().meta({
+      description:
+        'Photo of an article for lists and its top; one uploaded to it',
+    }),
     blocks: z.array(contentBlockSchema).max(CONTENT_LIMITS.blocks),
   })
   .meta({ id: 'PageContent' });
@@ -228,7 +237,7 @@ export function versionsOf(
 
 /** Ids of the photos a version shows. */
 export function mediaIdsOf(content: PageContent): string[] {
-  return content.blocks.flatMap((block) => {
+  const inBlocks = content.blocks.flatMap((block) => {
     const places =
       block.type === 'cards'
         ? block.items
@@ -237,6 +246,7 @@ export function mediaIdsOf(content: PageContent): string[] {
           : [];
     return places.flatMap(({ mediaId }) => mediaId ?? []);
   });
+  return content.coverId ? [content.coverId, ...inBlocks] : inBlocks;
 }
 
 /** Ids of the categories whose products a version shows. */
@@ -327,6 +337,7 @@ const isEmpty = (value: unknown) =>
 export function pageProblems(
   content: PageContent,
   taxons: ReadonlySet<string>,
+  kind: ContentKind = 'page',
 ): PageProblem[] {
   const problems: PageProblem[] = [];
   const need = (
@@ -350,7 +361,14 @@ export function pageProblems(
     }
   };
   const { blocks, ...texts } = content;
-  need({ title: content.title, blocks });
+  need({ title: content.title });
+  if (kind === 'article') {
+    need({
+      summary: content.summary ?? null,
+      coverId: content.coverId ?? null,
+    });
+  }
+  need({ blocks });
   check(texts);
   for (const [i, block] of blocks.entries()) {
     check(block, `blocks.${i}.`, block.id);
@@ -373,21 +391,26 @@ export function pageProblems(
   return problems;
 }
 
+/** A photo for a visitor by its id; null when there is none. */
+export function photoFor(
+  photos: ReadonlyMap<string, ContentPhoto>,
+  mediaId: string | null | undefined,
+): ContentPhoto | null {
+  const photo = mediaId ? photos.get(mediaId) : undefined;
+  if (!photo) return null;
+  const { url, width, height } = photo;
+  return { url, width, height };
+}
+
 /** The blocks for a visitor: ids of photos become the photos. */
 export function blocksForVisitor(
   blocks: readonly ContentBlock[],
   photos: ReadonlyMap<string, ContentPhoto>,
 ): StorefrontBlock[] {
-  const photoOf = (mediaId: string | null): ContentPhoto | null => {
-    const photo = mediaId === null ? undefined : photos.get(mediaId);
-    if (!photo) return null;
-    const { url, width, height } = photo;
-    return { url, width, height };
-  };
   const shown = <T extends { mediaId: string | null }>({
     mediaId,
     ...rest
-  }: T) => ({ ...rest, photo: photoOf(mediaId) });
+  }: T) => ({ ...rest, photo: photoFor(photos, mediaId) });
   return blocks.map((block): StorefrontBlock => {
     // Two cases, not one: a union would lose which photo belongs to which block.
     switch (block.type) {

@@ -2,8 +2,8 @@ import { Controller, Get, HttpStatus, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { storefrontSlugSchema } from '../catalog/storefront.contract.js';
 import {
-  type ListContentPagesQuery,
-  listContentPagesQuerySchema,
+  type ListStorefrontPagesQuery,
+  listStorefrontPagesQuerySchema,
   type StorefrontContentPageDto,
   type StorefrontContentPageListDto,
   storefrontContentPageListSchema,
@@ -53,8 +53,8 @@ export class StorefrontContentController {
   })
   @ApiResponse(error(HttpStatus.BAD_REQUEST))
   async list(
-    @Query({ schema: listContentPagesQuerySchema })
-    query: ListContentPagesQuery,
+    @Query({ schema: listStorefrontPagesQuerySchema })
+    query: ListStorefrontPagesQuery,
   ): Promise<StorefrontContentPageListDto> {
     const { items, nextCursor } = await this.pages.list(query);
     return {

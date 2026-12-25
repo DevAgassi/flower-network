@@ -414,6 +414,13 @@
       "when": 1798194234256,
       "tag": "0058_furry_galactus",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798195329412,
+      "tag": "0059_loud_mikhail_rasputin",
+      "breakpoints": true
     }
   ]
 }

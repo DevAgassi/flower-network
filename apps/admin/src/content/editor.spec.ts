@@ -20,7 +20,10 @@ const page = (
   translations: Record<string, string> = {},
 ): Page => ({
   id: 'p',
+  kind: 'page',
   slug: 'delivery',
+  rubricId: null,
+  links: null,
   status: 'draft',
   live: null,
   scheduled: null,

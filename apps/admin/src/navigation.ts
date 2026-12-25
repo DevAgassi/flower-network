@@ -12,6 +12,7 @@ import {
   Flower2,
   FolderTree,
   House,
+  Newspaper,
   SlidersHorizontal,
   Package,
   ReceiptText,
@@ -43,6 +44,7 @@ export interface NavItem {
     | '/option-types'
     | '/promotions'
     | '/pages'
+    | '/articles'
     | '/locations'
     | '/stock'
     | '/stock-transfers'
@@ -70,6 +72,7 @@ export interface NavItem {
     | 'options'
     | 'promotions'
     | 'pages'
+    | 'articles'
     | 'locations'
     | 'stock'
     | 'stockTransfers'
@@ -96,6 +99,7 @@ export interface NavItem {
     | 'descriptions.options'
     | 'descriptions.promotions'
     | 'descriptions.pages'
+    | 'descriptions.articles'
     | 'descriptions.locations'
     | 'descriptions.stock'
     | 'descriptions.stockTransfers'
@@ -201,6 +205,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: FileText,
     permission: 'content:manage',
     guide: 'modules/content/guides/pages',
+  },
+  {
+    to: '/articles',
+    labelKey: 'articles',
+    descriptionKey: 'descriptions.articles',
+    icon: Newspaper,
+    permission: 'content:manage',
+    guide: 'modules/content/guides/articles',
   },
   {
     to: '/locations',

@@ -6,7 +6,7 @@ import { LanguageSwitcher } from './language-switcher';
 /** Footer of every page: links to the pages that exist, and the language. */
 export function SiteFooter() {
   const t = useTranslations('nav');
-  const { locale, defaultLocale, footerLinks } = localeRoute.useLoaderData();
+  const { locale, defaultLocale, footer } = localeRoute.useLoaderData();
   return (
     <footer className="mt-7 grow bg-ink text-[15px] text-ink-soft md:mt-12">
       <div className="page-column flex flex-wrap items-center gap-x-8 gap-y-3 py-7 md:py-10">
@@ -27,7 +27,16 @@ export function SiteFooter() {
         >
           {t('stores')}
         </Link>
-        {footerLinks.map(({ slug, title, locale: language }) => (
+        {footer.sections.includes('blog') && (
+          <Link
+            to="/$locale/blog"
+            params={{ locale }}
+            className="hover:text-white"
+          >
+            {t('blog')}
+          </Link>
+        )}
+        {footer.items.map(({ slug, title, locale: language }) => (
           <Link
             key={slug}
             to="/$locale/$page"
