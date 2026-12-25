@@ -10,6 +10,7 @@ import { buttonClass } from '#/components/button-class';
 import { PinIcon } from '#/components/icons';
 import { StoreHours } from '#/components/store-hours';
 import { seoHead } from '#/seo/seo';
+import { storesData } from '#/seo/structured-data';
 
 /** Shops of the network: address, phone, hours and the way to their products. */
 export const Route = createFileRoute('/$locale/stores')({
@@ -17,10 +18,12 @@ export const Route = createFileRoute('/$locale/stores')({
     const data = localeDataOf(matches);
     if (!data) return {};
     const t = translatorOf(data);
-    return seoHead(siteOf(data), {
+    const site = siteOf(data);
+    return seoHead(site, {
       path: '/stores',
       title: `${t('stores.title')} · ${t('meta.title')}`,
       description: t('stores.lead'),
+      structured: storesData(site, data.stores, data.country),
     });
   },
   component: Stores,

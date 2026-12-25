@@ -1,21 +1,14 @@
 import { useTranslations } from 'use-intl';
+import type { CategoryStep } from '#/catalog/catalog-paths';
 import { localeRoute } from '#/catalog/locale-data';
-import { type PageLink, SectionLink } from '#/sections/section-parts';
-
-export interface BreadcrumbStep {
-  /** Unique among the steps. */
-  id: string;
-  name: string;
-  /** Absent for the page itself. */
-  link?: PageLink;
-}
+import { SectionLink } from '#/sections/section-parts';
 
 /** The way from the home page to this one; the home page is added here. */
 export function Breadcrumbs({
   steps,
   className = '',
 }: {
-  steps: BreadcrumbStep[];
+  steps: CategoryStep[];
   className?: string;
 }) {
   const t = useTranslations('nav');

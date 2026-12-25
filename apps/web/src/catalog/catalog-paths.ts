@@ -203,6 +203,30 @@ export function taxonTrail(taxonomy: Taxonomy, path: string): Taxon[] {
     .sort((a, b) => a.depth - b.depth);
 }
 
+/** A step of the breadcrumbs; `link` is absent for the page itself. */
+export interface CategoryStep {
+  id: string;
+  name: string;
+  link?: { path: string; search?: Record<string, string> };
+}
+
+/** The breadcrumb steps down to a taxon, every one a link to its page. */
+export function categorySteps(
+  taxonomy: Taxonomy,
+  path: string,
+  locale: string,
+  search?: Record<string, string>,
+): Required<CategoryStep>[] {
+  return taxonTrail(taxonomy, path).map((taxon) => ({
+    id: taxon.id,
+    name: taxon.name,
+    link: {
+      path: `/${locale}/${categorySplat(taxonomy.slug, taxon.path)}`,
+      ...(search && { search }),
+    },
+  }));
+}
+
 /** Direct children of a taxon (top-level taxons for null), in tree order. */
 export function childTaxons(
   taxonomy: Taxonomy,

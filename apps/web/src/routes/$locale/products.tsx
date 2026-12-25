@@ -24,6 +24,7 @@ import { withChosenStore } from '#/catalog/chosen-store';
 import { Breadcrumbs } from '#/components/breadcrumbs';
 import { ProductListing } from '#/components/product-listing';
 import { seoHead } from '#/seo/seo';
+import { breadcrumbData } from '#/seo/structured-data';
 
 /** Every visible product; the header search lands here (`?q=`). */
 export const Route = createFileRoute('/$locale/products')({
@@ -55,8 +56,16 @@ export const Route = createFileRoute('/$locale/products')({
     if (!data) return {};
     const t = translatorOf(data);
     const search = match.search;
-    return seoHead(siteOf(data), {
+    const site = siteOf(data);
+    return seoHead(site, {
       path: '/products',
+      structured: [
+        breadcrumbData(
+          site,
+          { home: t('nav.home'), page: t('nav.catalog') },
+          [],
+        ),
+      ],
       title: `${search.q ? t('listing.searchTitle', { q: search.q }) : t('listing.title')} · ${t('meta.title')}`,
       noindex: isListingView({ ...search }),
     });
