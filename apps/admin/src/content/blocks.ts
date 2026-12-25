@@ -5,7 +5,7 @@ import type { ApiSchemas } from '@flower/api-client';
 // apps/api/src/content/content-blocks.ts.
 
 /** What staff write: a page has its own address, an article is in the blog. */
-export const CONTENT_KINDS = ['page', 'article'] as const;
+export const CONTENT_KINDS = ['page', 'article', 'news'] as const;
 export type ContentKind = (typeof CONTENT_KINDS)[number];
 
 export type PageContent = ApiSchemas['PageContent'];

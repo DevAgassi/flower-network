@@ -350,5 +350,5 @@ The `Issue` column is filled in once the issue is created.
 | CNT-03 | E_CNT_S6 | Information pages: delivery and payment, returns, contacts | CNT-02 | done | [#269](https://github.com/DevAgassi/flower-network/issues/269) |
 | CNT-04 | E_CNT_S6 | Articles: rubrics, tags, links with categories and products | CNT-03 | done | [#270](https://github.com/DevAgassi/flower-network/issues/270) |
 | CNT-05 | E_CNT_S6 | Holiday calendar: when flowers are given, by country | CNT-04 | done | [#271](https://github.com/DevAgassi/flower-network/issues/271) |
-| CNT-06 | E_CNT_S6 | News | CNT-04 | todo | [#272](https://github.com/DevAgassi/flower-network/issues/272) |
+| CNT-06 | E_CNT_S6 | News | CNT-04 | done | [#272](https://github.com/DevAgassi/flower-network/issues/272) |
 | CNT-07 | E_CNT_S6 | AI drafts of articles, published only by a person | CNT-04, AI-01 | todo | [#273](https://github.com/DevAgassi/flower-network/issues/273) |

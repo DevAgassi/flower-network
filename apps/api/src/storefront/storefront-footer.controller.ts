@@ -7,7 +7,7 @@ import {
   storefrontPageQuerySchema,
 } from '../content/content.contract.js';
 import { HolidaysService } from '../content/holidays.service.js';
-import { LiveArticlesService } from '../content/live-articles.service.js';
+import { LiveCardsService } from '../content/live-cards.service.js';
 import { LivePagesService } from '../content/live-pages.service.js';
 import { localeApiQuery } from '../i18n/translations.contract.js';
 import { Public } from '../identity/auth.decorators.js';
@@ -20,7 +20,7 @@ import { RateLimit } from '../rate-limit/rate-limit.decorators.js';
 export class StorefrontFooterController {
   constructor(
     private readonly pages: LivePagesService,
-    private readonly articles: LiveArticlesService,
+    private readonly cards: LiveCardsService,
     private readonly holidays: HolidaysService,
   ) {}
 
@@ -44,13 +44,15 @@ export class StorefrontFooterController {
   async footer(
     @Query({ schema: storefrontPageQuerySchema }) query: StorefrontPageQuery,
   ): Promise<StorefrontFooterDto> {
-    const [items, blog, holidays] = await Promise.all([
+    const [items, blog, news, holidays] = await Promise.all([
       this.pages.footer(query.locale),
-      this.articles.any(),
+      this.cards.any('article'),
+      this.cards.any('news'),
       this.holidays.any(),
     ]);
     const sections: StorefrontFooterDto['sections'] = [];
     if (blog) sections.push('blog');
+    if (news) sections.push('news');
     if (holidays) sections.push('holidays');
     return { items, sections };
   }

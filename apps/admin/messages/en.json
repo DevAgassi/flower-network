@@ -34,6 +34,7 @@
     "promotions": "Promotions",
     "pages": "Pages",
     "articles": "Articles",
+    "news": "News",
     "holidays": "Holidays",
     "stock": "Stock",
     "stockTransfers": "Transfers",
@@ -115,6 +116,7 @@
       "promotions": "Discounts and coupon codes: rules, rewards and codes for flyers and partners.",
       "pages": "Pages of the site: write, preview, publish now or later.",
       "articles": "Articles of the blog: write, sort into rubrics and tags, publish.",
+      "news": "News of the network: write, publish now or later.",
       "holidays": "When flowers are given: dates, texts, categories and articles.",
       "stock": "What each location holds: balances, batches and movements.",
       "stockTransfers": "Move goods between locations and review shortfalls.",
@@ -2593,6 +2595,12 @@
         "rubric": "Rubric",
         "topics": "Rubrics and tags"
       },
+      "news": {
+        "title": "News",
+        "column": "News item",
+        "add": "New item",
+        "empty": "There are no news yet."
+      },
       "loadFailed": "Could not load the list.",
       "changed": "has unpublished changes",
       "columns": {
@@ -2644,8 +2652,9 @@
         "description": "The heading visitors see, and the texts for search engines.",
         "heading": "Heading of the page",
         "summary": "Summary",
-        "summaryHint": "One to three sentences: visitors see them in the list of articles and above the text.",
+        "summaryHint": "One to three sentences: visitors see them in lists and above the text.",
         "cover": "Cover: the photo in lists and above the text",
+        "coverOptional": "Cover: the photo in lists and above the text (optional)",
         "seoTitle": "Title for search engines (optional)",
         "seoTitleHint": "Shown in the browser tab and in search results. When empty, the heading is used.",
         "seoDescription": "Description for search engines (optional)",
@@ -2698,6 +2707,11 @@
       "rubric": "Rubric",
       "noRubrics": "Every article is in a rubric, and there are none yet.",
       "addRubric": "Add a rubric"
+    },
+    "createNews": {
+      "title": "New news item",
+      "description": "It stays a draft that only staff see until you publish it.",
+      "submit": "Create"
     },
     "links": {
       "title": "Where the article is found",

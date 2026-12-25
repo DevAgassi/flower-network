@@ -1262,6 +1262,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/storefront/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Published news, the latest first
+         * @description Public. By the time each first became live.
+         */
+        get: operations["StorefrontNews_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storefront/news/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One published news item by its address
+         * @description Public. A draft, news before its time and unpublished news are 404.
+         */
+        get: operations["StorefrontNews_one"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/locations/{locationId}/stock": {
         parameters: {
             query?: never;
@@ -3769,7 +3809,7 @@ export interface components {
         CreateTaxonomyRequest: {
             name: string;
             /**
-             * @description First part of the category address on the storefront. Not a name of its pages: a, account, blog, cart, checkout, holidays, orders, p, preview, products, s, stores
+             * @description First part of the category address on the storefront. Not a name of its pages: a, account, blog, cart, checkout, holidays, news, orders, p, preview, products, s, stores
              * @example categories
              */
             slug: string;
@@ -3779,7 +3819,7 @@ export interface components {
         UpdateTaxonomyRequest: {
             name?: string;
             /**
-             * @description First part of the category address on the storefront. Not a name of its pages: a, account, blog, cart, checkout, holidays, orders, p, preview, products, s, stores
+             * @description First part of the category address on the storefront. Not a name of its pages: a, account, blog, cart, checkout, holidays, news, orders, p, preview, products, s, stores
              * @example categories
              */
             slug?: string;
@@ -3967,10 +4007,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description `page`: `/{slug}`; `article`: `/blog/{slug}`
+             * @description `page`: `/{slug}`; `article`: `/blog/{slug}`; `news`: `/news/{slug}`
              * @enum {string}
              */
-            kind: "page" | "article";
+            kind: "page" | "article" | "news";
             slug: string;
             /**
              * Format: uuid
@@ -4006,12 +4046,12 @@ export interface components {
         };
         CreateContentPageRequest: {
             /**
-             * @description `page`: `/{slug}`; `article`: `/blog/{slug}`
+             * @description `page`: `/{slug}`; `article`: `/blog/{slug}`; `news`: `/news/{slug}`
              * @enum {string}
              */
-            kind?: "page" | "article";
+            kind?: "page" | "article" | "news";
             /**
-             * @description Last part of the address, unique among its kind. For a page not a name of a storefront page: a, account, blog, cart, checkout, holidays, orders, p, preview, products, s, stores, news
+             * @description Last part of the address, unique among its kind. For a page not a name of a storefront page: a, account, blog, cart, checkout, holidays, news, orders, p, preview, products, s, stores
              * @example delivery
              */
             slug: string;
@@ -4032,10 +4072,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description `page`: `/{slug}`; `article`: `/blog/{slug}`
+             * @description `page`: `/{slug}`; `article`: `/blog/{slug}`; `news`: `/news/{slug}`
              * @enum {string}
              */
-            kind: "page" | "article";
+            kind: "page" | "article" | "news";
             slug: string;
             /**
              * Format: uuid
@@ -4086,11 +4126,11 @@ export interface components {
             /** @description Title in search results; null for the heading */
             seoTitle: string | null;
             seoDescription: string | null;
-            /** @description What an article is about, shown in lists; not for a page */
+            /** @description What an article or news is about, shown in lists; not for a page */
             summary?: string | null;
             /**
              * Format: uuid
-             * @description Photo of an article for lists and its top; one uploaded to it
+             * @description Photo of an article or news for lists and its top; one uploaded to it
              */
             coverId?: string | null;
             blocks: components["schemas"]["ContentBlock"][];
@@ -4248,7 +4288,7 @@ export interface components {
         };
         UpdateContentPageRequest: {
             /**
-             * @description Last part of the address, unique among its kind. For a page not a name of a storefront page: a, account, blog, cart, checkout, holidays, orders, p, preview, products, s, stores, news
+             * @description Last part of the address, unique among its kind. For a page not a name of a storefront page: a, account, blog, cart, checkout, holidays, news, orders, p, preview, products, s, stores
              * @example delivery
              */
             slug?: string;
@@ -4275,11 +4315,11 @@ export interface components {
                 /** @description Title in search results; null for the heading */
                 seoTitle: string | null;
                 seoDescription: string | null;
-                /** @description What an article is about, shown in lists; not for a page */
+                /** @description What an article or news is about, shown in lists; not for a page */
                 summary?: string | null;
                 /**
                  * Format: uuid
-                 * @description Photo of an article for lists and its top; one uploaded to it
+                 * @description Photo of an article or news for lists and its top; one uploaded to it
                  */
                 coverId?: string | null;
                 blocks: components["schemas"]["ContentBlock"][];
@@ -4845,7 +4885,7 @@ export interface components {
         StorefrontFooter: {
             items: components["schemas"]["StorefrontFooterLink"][];
             /** @description Lists of the storefront that have something to show */
-            sections: ("blog" | "holidays")[];
+            sections: ("blog" | "news" | "holidays")[];
         };
         StorefrontFooterLink: {
             slug: string;
@@ -4863,7 +4903,6 @@ export interface components {
             title: string;
             summary: string | null;
             cover: components["schemas"]["ContentPhoto"] | null;
-            rubric: components["schemas"]["StorefrontTopicLink"];
             /**
              * Format: date-time
              * @description When it first became live; a later edition does not change it
@@ -4875,6 +4914,7 @@ export interface components {
             locale: string | null;
             /** @description Languages with a version of their own; any other shows the default one */
             locales: string[];
+            rubric: components["schemas"]["StorefrontTopicLink"];
         };
         StorefrontTopicLink: {
             slug: string;
@@ -4942,6 +4982,50 @@ export interface components {
             slug: string;
             title: string;
         } | null;
+        StorefrontNewsPage: {
+            items: components["schemas"]["StorefrontNewsCard"][];
+            /** @description Pass as `cursor` to get the next page; null on the last */
+            nextCursor: string | null;
+        };
+        StorefrontNewsCard: {
+            slug: string;
+            title: string;
+            summary: string | null;
+            cover: components["schemas"]["ContentPhoto"] | null;
+            /**
+             * Format: date-time
+             * @description When it first became live; a later edition does not change it
+             */
+            publishedAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description Language of this content; null for the default version, shown when the requested language has none */
+            locale: string | null;
+            /** @description Languages with a version of their own; any other shows the default one */
+            locales: string[];
+        };
+        StorefrontNews: {
+            slug: string;
+            title: string;
+            seoTitle: string | null;
+            seoDescription: string | null;
+            /** @description What an article is about; null for a page */
+            summary: string | null;
+            /** @description Photo of an article; null for a page */
+            cover: components["schemas"]["ContentPhoto"] | null;
+            blocks: components["schemas"]["StorefrontContentBlock"][];
+            /** @description Language of this content; null for the default version, shown when the requested language has none */
+            locale: string | null;
+            /** @description Languages with a version of their own; any other shows the default one */
+            locales: string[];
+            /** Format: date-time */
+            updatedAt: string;
+            /**
+             * Format: date-time
+             * @description When it first became live; a later edition does not change it
+             */
+            publishedAt: string;
+        };
         StockPage: {
             items: components["schemas"]["StockItem"][];
             /**
@@ -10515,8 +10599,8 @@ export interface operations {
                 limit?: number;
                 /** @description `nextCursor` of the previous page */
                 cursor?: string;
-                /** @description Pages (default) or articles */
-                kind?: "page" | "article";
+                /** @description Pages (default), articles or news */
+                kind?: "page" | "article" | "news";
             };
             header?: never;
             path?: never;
@@ -12511,6 +12595,102 @@ export interface operations {
                 };
             };
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: read); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    StorefrontNews_list: {
+        parameters: {
+            query?: {
+                /** @description Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content */
+                locale?: string;
+                /** @description Page size, 1–200 (default 50) */
+                limit?: number;
+                /** @description `nextCursor` of the previous page */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorefrontNewsPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: read); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    StorefrontNews_one: {
+        parameters: {
+            query?: {
+                /** @description Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content */
+                locale?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorefrontNews"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -163,6 +163,13 @@ describe('pageProblems', () => {
     ]);
   });
 
+  it('wants a summary of news, and no cover', () => {
+    const paths = (content: PageContent) =>
+      pageProblems(content, taxons, 'news').map(({ path }) => path);
+    expect(paths(page())).toEqual(['summary']);
+    expect(paths(page({ summary: 'Short' }))).toEqual([]);
+  });
+
   it('names every empty field a visitor would miss, with its block', () => {
     const unfinished: ContentBlock[] = [
       { type: 'text', id: id(), title: null, body: '' },

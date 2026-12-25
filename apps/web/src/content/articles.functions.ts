@@ -3,8 +3,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import type { ProductCard } from '#/catalog/catalog.functions';
 import { moneyFormatter } from '#/i18n/money.server';
-import { getNetworkSettings } from '#/i18n/network-settings';
-import { contentLocale } from '#/i18n/units.server';
+import { dayFormatter } from '#/i18n/units.server';
 import { apiFailure } from '#/lib/api.server';
 import { visitorApi } from '#/lib/visitor-api.server';
 import { ARTICLE_CURSOR, ARTICLES_PAGE_SIZE } from './blog-search';
@@ -93,18 +92,15 @@ export const getArticle = createServerFn({ method: 'GET' })
     if (response.status === 404) return null;
     if (!data) throw apiFailure('/storefront/articles/{slug}', response.status);
     const { publishedAt, rubric, tags, taxonIds, products, ...content } = data;
-    const [page, money, { timeZone }] = await Promise.all([
+    const [page, money, day] = await Promise.all([
       withSections(content, locale),
       moneyFormatter(locale),
-      getNetworkSettings(),
+      dayFormatter(locale),
     ]);
     return {
       ...page,
       publishedAt,
-      publishedText: new Intl.DateTimeFormat(contentLocale(locale), {
-        dateStyle: 'long',
-        timeZone,
-      }).format(new Date(publishedAt)),
+      publishedText: day(publishedAt),
       updatedAt: content.updatedAt,
       rubric,
       tags,

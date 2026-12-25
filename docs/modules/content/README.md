@@ -7,11 +7,11 @@ audience: [developer]
 
 # Content
 
-Pages and articles that staff write themselves, made of blocks: `/uk/flower-guide`, `/uk/blog/how-to-keep-roses`. A page is prepared as a draft, published now or at a chosen time, and read by visitors without a release of the storefront.
+Pages, articles and news that staff write themselves, made of blocks: `/uk/flower-guide`, `/uk/blog/how-to-keep-roses`. A page is prepared as a draft, published now or at a chosen time, and read by visitors without a release of the storefront.
 
-Roadmap: CNT-01 ([#267](https://github.com/DevAgassi/flower-network/issues/267)), the editor CNT-02 ([#268](https://github.com/DevAgassi/flower-network/issues/268)), information pages CNT-03 ([#269](https://github.com/DevAgassi/flower-network/issues/269)), articles CNT-04 ([#270](https://github.com/DevAgassi/flower-network/issues/270)), holidays CNT-05 ([#271](https://github.com/DevAgassi/flower-network/issues/271)) in [ROADMAP.md](../../../ROADMAP.md) · Guide for staff: [pages of the site](guides/pages.md), [articles](guides/articles.md), [holidays](guides/holidays.md) · Decision: [ADR-19](../../decisions/ADR-019-content-page-languages.md)
+Roadmap: CNT-01 ([#267](https://github.com/DevAgassi/flower-network/issues/267)), the editor CNT-02 ([#268](https://github.com/DevAgassi/flower-network/issues/268)), information pages CNT-03 ([#269](https://github.com/DevAgassi/flower-network/issues/269)), articles CNT-04 ([#270](https://github.com/DevAgassi/flower-network/issues/270)), holidays CNT-05 ([#271](https://github.com/DevAgassi/flower-network/issues/271)), news CNT-06 ([#272](https://github.com/DevAgassi/flower-network/issues/272)) in [ROADMAP.md](../../../ROADMAP.md) · Guide for staff: [pages of the site](guides/pages.md), [articles](guides/articles.md), [news](guides/news.md), [holidays](guides/holidays.md) · Decision: [ADR-19](../../decisions/ADR-019-content-page-languages.md)
 
-Code: [`apps/api/src/content/`](../../../apps/api/src/content/), the public controllers [`storefront-content.controller.ts`](../../../apps/api/src/storefront/storefront-content.controller.ts) and [`storefront-articles.controller.ts`](../../../apps/api/src/storefront/storefront-articles.controller.ts), the page in [`apps/web/src/content/`](../../../apps/web/src/content/) and [`$page.tsx`](../../../apps/web/src/routes/$locale/$page.tsx) · Tests: [`content-blocks.spec.ts`](../../../apps/api/src/content/content-blocks.spec.ts), [`content-pages.e2e-spec.ts`](../../../apps/api/test/content-pages.e2e-spec.ts), [`content-articles.e2e-spec.ts`](../../../apps/api/test/content-articles.e2e-spec.ts), [`holiday-dates.spec.ts`](../../../apps/api/src/content/holiday-dates.spec.ts), [`content-holidays.e2e-spec.ts`](../../../apps/api/test/content-holidays.e2e-spec.ts), [`markdown.server.spec.ts`](../../../apps/web/src/content/markdown.server.spec.ts), [`page-sections.server.spec.ts`](../../../apps/web/src/content/page-sections.server.spec.ts)
+Code: [`apps/api/src/content/`](../../../apps/api/src/content/), the public controllers [`storefront-content.controller.ts`](../../../apps/api/src/storefront/storefront-content.controller.ts) and [`storefront-articles.controller.ts`](../../../apps/api/src/storefront/storefront-articles.controller.ts), the page in [`apps/web/src/content/`](../../../apps/web/src/content/) and [`$page.tsx`](../../../apps/web/src/routes/$locale/$page.tsx) · Tests: [`content-blocks.spec.ts`](../../../apps/api/src/content/content-blocks.spec.ts), [`content-pages.e2e-spec.ts`](../../../apps/api/test/content-pages.e2e-spec.ts), [`content-articles.e2e-spec.ts`](../../../apps/api/test/content-articles.e2e-spec.ts), [`holiday-dates.spec.ts`](../../../apps/api/src/content/holiday-dates.spec.ts), [`content-news.e2e-spec.ts`](../../../apps/api/test/content-news.e2e-spec.ts), [`content-holidays.e2e-spec.ts`](../../../apps/api/test/content-holidays.e2e-spec.ts), [`markdown.server.spec.ts`](../../../apps/web/src/content/markdown.server.spec.ts), [`page-sections.server.spec.ts`](../../../apps/web/src/content/page-sections.server.spec.ts)
 
 ## Draft and revisions
 
@@ -39,7 +39,7 @@ stateDiagram-v2
 
 ## Address
 
-One segment after the language: lowercase letters, digits and hyphens. It is not a name of a storefront page (`cart`, `products`, `preview`; the list is [`storefront-pages.ts`](../../../apps/api/src/storefront/storefront-pages.ts)), nor `news`, which is kept for CNT-06. An article is one step deeper, `/blog/<slug>`, so any word is free for it. A category always has at least two segments, so the two never meet.
+One segment after the language: lowercase letters, digits and hyphens. It is not a name of a storefront page (`cart`, `products`, `news`; the list is [`storefront-pages.ts`](../../../apps/api/src/storefront/storefront-pages.ts)). Articles and news are one step deeper, `/blog/<slug>` and `/news/<slug>`, so any word is free for them. A category always has at least two segments, so the two never meet.
 
 The address can change until visitors could open the page, then it is permanent (`409 slug_locked`): links to it must keep working. A schedule cancelled in time does not lock it.
 
@@ -93,6 +93,16 @@ An article (CNT-04) is a content page of the kind `article`: `content_pages.kind
 - **Links work both ways.** The article shows its categories and the products that can be bought now; the pages of exactly these categories and products show the article. A failed request for articles hides the row, never the page.
 - **On the site:** `/blog`, `/blog/<slug>`, `/blog/rubric/<rubric>`, `/blog/tag/<tag>`. A tag page is `noindex` until it has 5 articles. The footer links the blog while there is an article to read.
 
+## News
+
+A news item (CNT-06) is a content page of the kind `news`: a dated text about the network, such as opening hours on a holiday. It works like an article, with these differences:
+
+- **`summary` is needed** in every language to publish, **the cover is not**: news about opening hours have no photo.
+- **No rubric, tags or links.** Everything it leads to is in its blocks.
+- **On the site:** `/news` and `/news/<slug>`, the newest first; the footer links the list while there is an item to read. An item stays until staff take it off the site.
+
+Lists of articles and of news share one reader for the order, the cursor and the cards ([`live-cards.service.ts`](../../../apps/api/src/content/live-cards.service.ts)).
+
 ## Holidays
 
 The calendar at `/holidays` (CNT-05) says when flowers are given and leads to a category and an article. A holiday is not a page of blocks: it has a name, one text, a rule and two links, and a change works at once.
@@ -142,6 +152,8 @@ Staff routes need [`content:manage`](../identity/roles.md#permission-matrix) (ow
 | `GET /storefront/pages`                      | public: everything live, with its `kind`, for the sitemap                                           |
 | `GET /storefront/articles`                   | public: live articles, filters `rubric`, `tag`, `taxonId`, `productId`                              |
 | `GET /storefront/articles/{slug}`            | public: a live article with its rubric, tags, categories and products                               |
+| `GET /storefront/news`                       | public: live news, the newest first, cursor page                                                    |
+| `GET /storefront/news/{slug}`                | public: a live news item                                                                            |
 | `GET /storefront/topics`                     | public: rubrics and tags with the number of live articles                                           |
 | `GET /storefront/holidays`                   | public: shown holidays by their next date, with the category and the live article                   |
 | `GET /storefront/footer`                     | public: the pages linked in the footer, and the sections that have something to read                |
@@ -154,12 +166,12 @@ A preview link is `/uk/preview/<token>` on the storefront. The token is random, 
 
 ## Editor
 
-Admin, `/pages` and `/articles` (`content:manage`): routes [`pages*`, `articles*`](../../../apps/admin/src/routes/_app/_authed/), components in [`components/content/`](../../../apps/admin/src/components/content/), pure state with tests in [`content/`](../../../apps/admin/src/content/), [`server/content.functions.ts`](../../../apps/admin/src/server/content.functions.ts).
+Admin, `/pages`, `/articles` and `/news` (`content:manage`): routes [`pages*`, `articles*`, `news*`](../../../apps/admin/src/routes/_app/_authed/), components in [`components/content/`](../../../apps/admin/src/components/content/), pure state with tests in [`content/`](../../../apps/admin/src/content/), [`server/content.functions.ts`](../../../apps/admin/src/server/content.functions.ts).
 
 - **The text of the person is never lost silently.** The draft is loaded once and not refreshed in the background. A failed save, an ended session or someone else's save leaves the text on the screen; leaving the page with unsaved changes asks first.
 - **Saving sends only the changed languages**, one after another, each with the version the previous answer gave. Preview and publishing save first.
 - **After a call that does not name a version** (unpublish, cancel, a new address) the editor keeps its own draft version, so a draft saved meanwhile by someone else is refused at the next save, not overwritten ([`editor.ts`](../../../apps/admin/src/content/editor.ts)).
-- **One editor for every kind.** The kind decides the list to go back to and the cards: the footer for a page; summary, cover and links for an article. Links are saved with the draft, before it ([`links.ts`](../../../apps/admin/src/content/links.ts)).
+- **One editor for every kind.** The kind decides the list to go back to and the cards: the footer for a page; summary and cover for an article and news; links for an article. Links are saved with the draft, before it ([`links.ts`](../../../apps/admin/src/content/links.ts)).
 - A new block type needs: its fields in `block-fields.tsx`, an empty one in `newBlock`, and messages `content.types` and `content.typeHints`.
 
 The holidays have a screen of their own, `/holidays`: a table and a dialog ([`holiday-dialog.tsx`](../../../apps/admin/src/components/content/holiday-dialog.tsx), the rule in [`holiday-rule.ts`](../../../apps/admin/src/content/holiday-rule.ts)).
@@ -172,4 +184,4 @@ The holidays have a screen of their own, `/holidays`: a table and a dialog ([`ho
 
 ## Seed and checks
 
-The [seed](../platform/seed-data.md) writes seven pages: `flower-guide` (most kinds of block, an English version in `demo`), `wrapping` (default language only), `winter-flowers` (scheduled 30 days ahead), `wedding-flowers` (an unfinished draft), and `delivery`, `returns`, `contacts` from the templates, linked in the footer. It also writes three rubrics, four tags and six articles ([`master-articles.ts`](../../../apps/api/src/seed/master-articles.ts)); one stays a draft. The holiday calendar ([`master-holidays.ts`](../../../apps/api/src/seed/master-holidays.ts)) has the ready list, one of it hidden and three linked, and a day of the network itself. `db:verify` has [five rules](../platform/seed-invariants.md): `content_waiting_revision_is_last`, `content_photos_exist`, `content_topics_match_kind`, `live_articles_are_complete`, `holiday_links_are_articles`.
+The [seed](../platform/seed-data.md) writes seven pages: `flower-guide` (most kinds of block, an English version in `demo`), `wrapping` (default language only), `winter-flowers` (scheduled 30 days ahead), `wedding-flowers` (an unfinished draft), and `delivery`, `returns`, `contacts` from the templates, linked in the footer. It also writes three rubrics, four tags and six articles ([`master-articles.ts`](../../../apps/api/src/seed/master-articles.ts)); one stays a draft. News ([`master-news.ts`](../../../apps/api/src/seed/master-news.ts)) are three: one without a cover, one with it and a draft. The holiday calendar ([`master-holidays.ts`](../../../apps/api/src/seed/master-holidays.ts)) has the ready list, one of it hidden and three linked, and a day of the network itself. `db:verify` has [five rules](../platform/seed-invariants.md): `content_waiting_revision_is_last`, `content_photos_exist`, `content_topics_match_kind`, `live_articles_are_complete`, `holiday_links_are_articles`.

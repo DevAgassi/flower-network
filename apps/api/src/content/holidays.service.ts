@@ -26,7 +26,7 @@ import {
   holidayTranslations,
 } from './content.schema.js';
 import { type HolidayRule, nextHolidayDate } from './holiday-dates.js';
-import { LiveArticlesService } from './live-articles.service.js';
+import { LiveCardsService } from './live-cards.service.js';
 import { readyHolidays } from './ready-holidays.js';
 import { inLanguages, NetworkLanguages } from './ready-texts.js';
 
@@ -78,7 +78,7 @@ export class HolidaysService {
     private readonly catalog: CatalogService,
     private readonly settings: SettingsService,
     private readonly languages: NetworkLanguages,
-    private readonly articles: LiveArticlesService,
+    private readonly cards: LiveCardsService,
   ) {}
 
   /** For staff: hidden ones too, the nearest first. */
@@ -123,7 +123,7 @@ export class HolidaysService {
       .where(and(eq(holidays.country, country), holidays.shown));
     const [taxons, articles] = await Promise.all([
       this.catalog.existingTaxonIds(rows.flatMap((row) => row.taxonId ?? [])),
-      this.articles.titles(
+      this.cards.titles(
         rows.flatMap((row) => row.articleId ?? []),
         locale,
       ),

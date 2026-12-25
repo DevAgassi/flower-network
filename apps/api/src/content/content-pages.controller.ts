@@ -77,8 +77,7 @@ function summaryFields({ page, live, scheduled }: PageSummary) {
   const newest = scheduled ?? live;
   return {
     id: page.id,
-    // News is a kind of the database, not of this API yet (CNT-06).
-    kind: page.kind as ContentPageSummaryDto['kind'],
+    kind: page.kind,
     slug: page.slug,
     rubricId: page.rubricId,
     status: live ? 'published' : scheduled ? 'scheduled' : 'draft',
@@ -111,7 +110,7 @@ function toDto(view: PageView): ContentPageDto {
   };
 }
 
-/** Pages (CNT-01) and articles (CNT-04) that staff write: owner and admin. */
+/** Pages (CNT-01), articles (CNT-04) and news (CNT-06) that staff write: owner and admin. */
 @ApiTags('content')
 @Controller('content/pages')
 export class ContentPagesController {
@@ -128,7 +127,7 @@ export class ContentPagesController {
     name: 'kind',
     required: false,
     enum: contentKindSchema.options,
-    description: 'Pages (default) or articles',
+    description: 'Pages (default), articles or news',
   })
   @ApiQuery({
     name: 'limit',

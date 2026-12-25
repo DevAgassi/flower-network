@@ -68,6 +68,13 @@ describe('articleData', () => {
     updatedAt: '2026-01-02T00:00:00.000Z',
   };
 
+  it('has a type and an address of its own for news', () => {
+    expect(articleData(site, article, 'Flowers', 'news')).toMatchObject({
+      '@type': 'NewsArticle',
+      url: 'https://shop.example.com/en/news/roses',
+    });
+  });
+
   it('names the article, its dates and the network as the author', () => {
     const network = {
       '@type': 'Organization',

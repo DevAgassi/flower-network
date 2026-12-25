@@ -3968,11 +3968,12 @@
             "name": "kind",
             "required": false,
             "in": "query",
-            "description": "Pages (default) or articles",
+            "description": "Pages (default), articles or news",
             "schema": {
               "enum": [
                 "page",
-                "article"
+                "article",
+                "news"
               ],
               "type": "string"
             }
@@ -7263,6 +7264,188 @@
           }
         },
         "summary": "Holidays of the next twelve months",
+        "tags": [
+          "storefront"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
+      }
+    },
+    "/storefront/news": {
+      "get": {
+        "description": "Public. By the time each first became live.",
+        "operationId": "StorefrontNews_list",
+        "parameters": [
+          {
+            "name": "locale",
+            "required": false,
+            "in": "query",
+            "description": "Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content",
+            "schema": {
+              "description": "Language of the content; missing or unsupported returns the default content",
+              "type": "string",
+              "maxLength": 35
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size, 1–200 (default 50)",
+            "schema": {
+              "default": 50,
+              "description": "Page size, 1–200",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,14}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "description": "`nextCursor` of the previous page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontNewsPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Published news, the latest first",
+        "tags": [
+          "storefront"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
+      }
+    },
+    "/storefront/news/{slug}": {
+      "get": {
+        "description": "Public. A draft, news before its time and unpublished news are 404.",
+        "operationId": "StorefrontNews_one",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^\\P{Cc}*$"
+            }
+          },
+          {
+            "name": "locale",
+            "required": false,
+            "in": "query",
+            "description": "Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content",
+            "schema": {
+              "description": "Language of the content; missing or unsupported returns the default content",
+              "type": "string",
+              "maxLength": 35
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontNews"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "One published news item by its address",
         "tags": [
           "storefront"
         ],
@@ -21089,9 +21272,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^(?!(?:a|account|blog|cart|checkout|holidays|orders|p|preview|products|s|stores)$)[a-z0-9]+(-[a-z0-9]+)*$",
+            "pattern": "^(?!(?:a|account|blog|cart|checkout|holidays|news|orders|p|preview|products|s|stores)$)[a-z0-9]+(-[a-z0-9]+)*$",
             "example": "categories",
-            "description": "First part of the category address on the storefront. Not a name of its pages: a, account, blog, cart, checkout, holidays, orders, p, preview, products, s, stores"
+            "description": "First part of the category address on the storefront. Not a name of its pages: a, account, blog, cart, checkout, holidays, news, orders, p, preview, products, s, stores"
           },
           "position": {
             "default": 0,
@@ -21117,9 +21300,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^(?!(?:a|account|blog|cart|checkout|holidays|orders|p|preview|products|s|stores)$)[a-z0-9]+(-[a-z0-9]+)*$",
+            "pattern": "^(?!(?:a|account|blog|cart|checkout|holidays|news|orders|p|preview|products|s|stores)$)[a-z0-9]+(-[a-z0-9]+)*$",
             "example": "categories",
-            "description": "First part of the category address on the storefront. Not a name of its pages: a, account, blog, cart, checkout, holidays, orders, p, preview, products, s, stores"
+            "description": "First part of the category address on the storefront. Not a name of its pages: a, account, blog, cart, checkout, holidays, news, orders, p, preview, products, s, stores"
           },
           "position": {
             "type": "integer",
@@ -21621,9 +21804,10 @@
             "type": "string",
             "enum": [
               "page",
-              "article"
+              "article",
+              "news"
             ],
-            "description": "`page`: `/{slug}`; `article`: `/blog/{slug}`"
+            "description": "`page`: `/{slug}`; `article`: `/blog/{slug}`; `news`: `/news/{slug}`"
           },
           "slug": {
             "type": "string"
@@ -21745,9 +21929,10 @@
             "type": "string",
             "enum": [
               "page",
-              "article"
+              "article",
+              "news"
             ],
-            "description": "`page`: `/{slug}`; `article`: `/blog/{slug}`"
+            "description": "`page`: `/{slug}`; `article`: `/blog/{slug}`; `news`: `/news/{slug}`"
           },
           "slug": {
             "type": "string",
@@ -21755,7 +21940,7 @@
             "maxLength": 100,
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
             "example": "delivery",
-            "description": "Last part of the address, unique among its kind. For a page not a name of a storefront page: a, account, blog, cart, checkout, holidays, orders, p, preview, products, s, stores, news"
+            "description": "Last part of the address, unique among its kind. For a page not a name of a storefront page: a, account, blog, cart, checkout, holidays, news, orders, p, preview, products, s, stores"
           },
           "rubricId": {
             "description": "Rubric of an article: required for one, refused otherwise",
@@ -21796,9 +21981,10 @@
             "type": "string",
             "enum": [
               "page",
-              "article"
+              "article",
+              "news"
             ],
-            "description": "`page`: `/{slug}`; `article`: `/blog/{slug}`"
+            "description": "`page`: `/{slug}`; `article`: `/blog/{slug}`; `news`: `/news/{slug}`"
           },
           "slug": {
             "type": "string"
@@ -21979,13 +22165,13 @@
             "maxLength": 300
           },
           "summary": {
-            "description": "What an article is about, shown in lists; not for a page",
+            "description": "What an article or news is about, shown in lists; not for a page",
             "nullable": true,
             "type": "string",
             "maxLength": 300
           },
           "coverId": {
-            "description": "Photo of an article for lists and its top; one uploaded to it",
+            "description": "Photo of an article or news for lists and its top; one uploaded to it",
             "nullable": true,
             "type": "string",
             "format": "uuid",
@@ -22561,7 +22747,7 @@
             "maxLength": 100,
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
             "example": "delivery",
-            "description": "Last part of the address, unique among its kind. For a page not a name of a storefront page: a, account, blog, cart, checkout, holidays, orders, p, preview, products, s, stores, news"
+            "description": "Last part of the address, unique among its kind. For a page not a name of a storefront page: a, account, blog, cart, checkout, holidays, news, orders, p, preview, products, s, stores"
           },
           "rubricId": {
             "type": "string",
@@ -22637,13 +22823,13 @@
                 "maxLength": 300
               },
               "summary": {
-                "description": "What an article is about, shown in lists; not for a page",
+                "description": "What an article or news is about, shown in lists; not for a page",
                 "nullable": true,
                 "type": "string",
                 "maxLength": 300
               },
               "coverId": {
-                "description": "Photo of an article for lists and its top; one uploaded to it",
+                "description": "Photo of an article or news for lists and its top; one uploaded to it",
                 "nullable": true,
                 "type": "string",
                 "format": "uuid",
@@ -24594,6 +24780,7 @@
               "type": "string",
               "enum": [
                 "blog",
+                "news",
                 "holidays"
               ]
             },
@@ -24671,9 +24858,6 @@
               }
             ]
           },
-          "rubric": {
-            "$ref": "#/components/schemas/StorefrontTopicLink"
-          },
           "publishedAt": {
             "type": "string",
             "format": "date-time",
@@ -24696,6 +24880,9 @@
               "type": "string"
             },
             "description": "Languages with a version of their own; any other shows the default one"
+          },
+          "rubric": {
+            "$ref": "#/components/schemas/StorefrontTopicLink"
           }
         },
         "required": [
@@ -24703,11 +24890,11 @@
           "title",
           "summary",
           "cover",
-          "rubric",
           "publishedAt",
           "updatedAt",
           "locale",
-          "locales"
+          "locales",
+          "rubric"
         ],
         "additionalProperties": false
       },
@@ -24950,6 +25137,161 @@
         "required": [
           "slug",
           "title"
+        ],
+        "additionalProperties": false
+      },
+      "StorefrontNewsPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorefrontNewsCard"
+            }
+          },
+          "nextCursor": {
+            "nullable": true,
+            "description": "Pass as `cursor` to get the next page; null on the last",
+            "type": "string",
+            "pattern": "^\\d{1,14}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "StorefrontNewsCard": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "nullable": true,
+            "type": "string"
+          },
+          "cover": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ContentPhoto"
+              }
+            ]
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "When it first became live; a later edition does not change it"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "locale": {
+            "nullable": true,
+            "description": "Language of this content; null for the default version, shown when the requested language has none",
+            "type": "string"
+          },
+          "locales": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Languages with a version of their own; any other shows the default one"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "summary",
+          "cover",
+          "publishedAt",
+          "updatedAt",
+          "locale",
+          "locales"
+        ],
+        "additionalProperties": false
+      },
+      "StorefrontNews": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "seoTitle": {
+            "nullable": true,
+            "type": "string"
+          },
+          "seoDescription": {
+            "nullable": true,
+            "type": "string"
+          },
+          "summary": {
+            "nullable": true,
+            "description": "What an article is about; null for a page",
+            "type": "string"
+          },
+          "cover": {
+            "nullable": true,
+            "description": "Photo of an article; null for a page",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ContentPhoto"
+              }
+            ]
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorefrontContentBlock"
+            }
+          },
+          "locale": {
+            "nullable": true,
+            "description": "Language of this content; null for the default version, shown when the requested language has none",
+            "type": "string"
+          },
+          "locales": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Languages with a version of their own; any other shows the default one"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "When it first became live; a later edition does not change it"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "seoTitle",
+          "seoDescription",
+          "summary",
+          "cover",
+          "blocks",
+          "locale",
+          "locales",
+          "updatedAt",
+          "publishedAt"
         ],
         "additionalProperties": false
       },

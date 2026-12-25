@@ -11,16 +11,14 @@ import {
   pageContentSchema,
   storefrontBlockSchema,
 } from './content-blocks.js';
+import { contentKind } from './content.schema.js';
 import { PAGE_TEMPLATES } from './page-templates.js';
-
-/** Names no page can take: the storefront's own pages and the coming list of news. */
-const RESERVED = [...STOREFRONT_PAGES, 'news'];
 
 const segment = z.string().trim().min(1).max(100);
 
 /** Address of a page: `/uk/<slug>`. */
 export const pageSlugSchema = segment.regex(
-  segmentPattern(RESERVED),
+  segmentPattern(STOREFRONT_PAGES),
   'Lowercase a-z, 0-9 and single hyphens; not the name of a storefront page',
 );
 
@@ -32,12 +30,13 @@ export const contentSlugSchema = segment
   )
   .meta({
     example: 'delivery',
-    description: `Last part of the address, unique among its kind. For a page not a name of a storefront page: ${RESERVED.join(', ')}`,
+    description: `Last part of the address, unique among its kind. For a page not a name of a storefront page: ${STOREFRONT_PAGES.join(', ')}`,
   });
 
 /** What staff can write; the storefront has a place for each (`content.schema.ts`). */
-export const contentKindSchema = z.enum(['page', 'article']).meta({
-  description: '`page`: `/{slug}`; `article`: `/blog/{slug}`',
+export const contentKindSchema = z.enum(contentKind.enumValues).meta({
+  description:
+    '`page`: `/{slug}`; `article`: `/blog/{slug}`; `news`: `/news/{slug}`',
 });
 
 export const pageIdSchema = z.uuid().toLowerCase();
@@ -307,7 +306,7 @@ export const storefrontFooterSchema = z
         })
         .meta({ id: 'StorefrontFooterLink' }),
     ),
-    sections: z.array(z.enum(['blog', 'holidays'])).meta({
+    sections: z.array(z.enum(['blog', 'news', 'holidays'])).meta({
       description: 'Lists of the storefront that have something to show',
     }),
   })

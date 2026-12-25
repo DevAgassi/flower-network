@@ -69,7 +69,7 @@ apps/api/src/
   pos/                    counter sales: PosSales, POST /pos/sales, product search
   analytics/              materialized views of sales, returns, waste; AnalyticsRefresher; GET /analytics/dashboard
   fiscal/                 PRRO: FiscalProvider (stub, Checkbox), fiscal_documents, FiscalRegistrar (ordered per store)
-  content/                pages and articles of blocks written by staff: drafts, revisions, schedule, a version per language (ADR-19), rubrics and tags, the holiday calendar
+  content/                pages, articles and news of blocks written by staff: drafts, revisions, schedule, a version per language (ADR-19), rubrics and tags, the holiday calendar
   storefront/             public storefront read API: composition of catalog + inventory + locations + content
   observability/          OpenTelemetry tracing, pino logging, Prometheus metrics (GET /metrics)
   openapi/                OpenAPI builder, /docs (dev only), generator

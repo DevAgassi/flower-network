@@ -14,7 +14,7 @@ TanStack Start 1 on Vite with Nitro 3 as the server: the storefront. The admin p
 ```
 src/
   routes/                 file-based routes; routeTree.gen.ts is generated — do not edit
-                          $locale/ (home, products, $ (categories), $page (content pages), blog/ (articles), holidays, p/$slug, stores, cart, checkout, orders/$token), sitemap[.]xml.ts, robots[.]txt.ts
+                          $locale/ (home, products, $ (categories), $page (content pages), blog/ (articles), news/, holidays, p/$slug, stores, cart, checkout, orders/$token), sitemap[.]xml.ts, robots[.]txt.ts
   integrations/           TanStack Query provider and devtools
   lib/                    helpers (cn() for class names); api.server.ts: the API client of the web server; visitor-api.server.ts: `visitorApi()`; forwarded-for.ts
   components/             site-header, site-menu, site-tab-bar, site-footer, product-card, product-listing, store-hours, icons, button-class (the three buttons)
@@ -22,7 +22,7 @@ src/
   catalog/                server functions over the API (catalog.functions.ts), path and search helpers (catalog-paths.ts), locale-data.ts, navigation.ts (menu and tabs), store-hours.ts
   cart/                   cart cookie, which cart a visitor has (guest or account), cart server functions, pure cart logic, header badge hook
   checkout/               checkout server functions, pure form and slot logic, Leaflet delivery map
-  content/                pages, articles and holidays staff write: server functions, Markdown and blocks turned into sections
+  content/                pages, articles, news and holidays staff write: server functions, Markdown and blocks turned into sections
   seo/                    seoHead and buildSitemap
   i18n/                   server functions getI18n/getPreferredLocale/setLocale, catalog loading, key types, catalog tests; money.server.ts (money formatter for server functions)
   env.server.ts           server-only environment schema

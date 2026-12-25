@@ -484,7 +484,11 @@ export function PageEditor({
                     }
                   />
                   <PhotoField
-                    label={t('texts.cover')}
+                    label={t(
+                      page.kind === 'news'
+                        ? 'texts.coverOptional'
+                        : 'texts.cover',
+                    )}
                     mediaId={content.coverId ?? null}
                     onChange={(coverId) =>
                       change((now) => ({ ...now, coverId }))

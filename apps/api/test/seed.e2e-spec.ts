@@ -229,7 +229,7 @@ describe('Seed generator (e2e)', () => {
     expect(rows).toEqual([{ locale: exactLocale('uk', locales) ?? null }]);
   });
 
-  it('writes content pages and articles in every state (CNT-01, CNT-04)', async () => {
+  it('writes content pages, articles and news in every state (CNT-01, CNT-04, CNT-06)', async () => {
     const result = await db.execute<{ slug: string; state: string }>(sql`
       select p.slug, case when r.id is null then 'draft'
         when r.publish_at > now() then 'scheduled' else 'published' end as state
@@ -250,6 +250,9 @@ describe('Seed generator (e2e)', () => {
       { slug: 'how-to-keep-roses', state: 'published' },
       { slug: 'spring-bulbs', state: 'draft' },
       { slug: 'what-rose-colours-mean', state: 'published' },
+      { slug: 'courier-on-sundays', state: 'published' },
+      { slug: 'first-peonies', state: 'draft' },
+      { slug: 'holiday-hours', state: 'published' },
     ]);
   });
 
@@ -607,6 +610,17 @@ describe('Seed generator (e2e)', () => {
           select id, rubric_id from content_pages where slug = 'spring-bulbs'
         `),
       ).toContain('content_topics_match_kind');
+    });
+
+    it('live news without a summary (CNT-06)', async () => {
+      expect(
+        await violatedBy(sql`
+          update content_revisions
+          set content = content #- '{base,summary}'
+          where page_id = (select id from content_pages
+            where slug = 'holiday-hours')
+        `),
+      ).toContain('live_articles_are_complete');
     });
 
     it('a holiday that leads to a page (CNT-05)', async () => {

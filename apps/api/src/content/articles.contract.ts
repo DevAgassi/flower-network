@@ -90,13 +90,14 @@ export const storefrontTopicsSchema = z
   .meta({ id: 'StorefrontTopics' });
 export type StorefrontTopicsDto = z.infer<typeof storefrontTopicsSchema>;
 
-const articleCursor = z.string().regex(ARTICLE_CURSOR);
+/** Position in a list of articles or of news. */
+export const articleCursorSchema = z.string().regex(ARTICLE_CURSOR);
 const topicSlug = z.string().trim().min(1).max(100);
 
 export const storefrontArticlesQuerySchema = z.object({
   ...localeQuery,
   limit: paginationQuery.limit,
-  cursor: articleCursor.optional(),
+  cursor: articleCursorSchema.optional(),
   rubric: topicSlug.optional(),
   tag: topicSlug.optional(),
   taxonId: z.uuid().optional(),
@@ -110,24 +111,26 @@ const publishedAt = z.iso.datetime().meta({
   description: 'When it first became live; a later edition does not change it',
 });
 
+/** What a list shows of an article or of news. */
+export const liveCardFields = {
+  slug: z.string(),
+  title: z.string(),
+  summary: z.string().nullable(),
+  cover: contentPhotoSchema.nullable(),
+  publishedAt,
+  updatedAt: z.iso.datetime(),
+  locale: shownLocale,
+  locales: ownLocales,
+};
+
 export const storefrontArticleCardSchema = z
-  .object({
-    slug: z.string(),
-    title: z.string(),
-    summary: z.string().nullable(),
-    cover: contentPhotoSchema.nullable(),
-    rubric: topicLink,
-    publishedAt,
-    updatedAt: z.iso.datetime(),
-    locale: shownLocale,
-    locales: ownLocales,
-  })
+  .object({ ...liveCardFields, rubric: topicLink })
   .meta({ id: 'StorefrontArticleCard' });
 
 export const storefrontArticlePageSchema = pageSchema(
   storefrontArticleCardSchema,
   'StorefrontArticlePage',
-  articleCursor,
+  articleCursorSchema,
 );
 export type StorefrontArticlePageDto = z.infer<
   typeof storefrontArticlePageSchema

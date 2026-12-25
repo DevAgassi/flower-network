@@ -11,8 +11,9 @@ import { buildSitemap, type SitemapPage } from '#/seo/seo';
 /**
  * Every page search engines should index, in every locale: home, all
  * products, stores, each category, each visible product (STF-01), each
- * content page (CNT-01), the blog (CNT-04) and the holidays (CNT-05); a page and an article only in
- * the languages it is written in. Slugs and paths are the same in every locale, so the base content is read.
+ * content page (CNT-01), the blog (CNT-04), the holidays (CNT-05) and the news
+ * (CNT-06); what staff wrote only in the languages it is written in. Slugs and
+ * paths are the same in every locale, so the base content is read.
  */
 async function sitemapPages(): Promise<SitemapPage[]> {
   const api = visitorApi();
@@ -56,7 +57,12 @@ async function sitemapPages(): Promise<SitemapPage[]> {
     }
     cursor = page.nextCursor ?? undefined;
   } while (cursor);
-  return [...pages, ...(await blogPages(api)), ...(await holidayPages(api))];
+  return [
+    ...pages,
+    ...(await blogPages(api)),
+    ...(await newsPages(api)),
+    ...(await holidayPages(api)),
+  ];
 }
 
 /** The blog, its rubrics, the tags worth indexing and every article; nothing while there are none. */
@@ -91,6 +97,26 @@ async function blogPages(
       .map(({ slug }) => ({ path: `/blog/tag/${slug}` })),
     ...articles,
   ];
+}
+
+/** The list of news and every item of it (CNT-06); nothing while there is none. */
+async function newsPages(
+  api: ReturnType<typeof visitorApi>,
+): Promise<SitemapPage[]> {
+  const news: SitemapPage[] = [];
+  let cursor: string | undefined;
+  do {
+    const { data: page, response } = await api.GET('/storefront/news', {
+      params: { query: { limit: 200, cursor } },
+    });
+    if (!page)
+      throw new Error(`API /storefront/news responded ${response.status}`);
+    for (const { slug, updatedAt, locales } of page.items) {
+      news.push({ path: `/news/${slug}`, lastmod: updatedAt, locales });
+    }
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return news.length ? [{ path: '/news' }, ...news] : [];
 }
 
 /** The holiday calendar (CNT-05); nothing while it is empty. */

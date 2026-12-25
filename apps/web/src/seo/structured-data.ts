@@ -47,7 +47,9 @@ export function breadcrumbData(
   };
 }
 
-/** An article (CNT-04), written in the language it is shown in; the network is its author. */
+const ARTICLE_TYPES = { blog: 'BlogPosting', news: 'NewsArticle' } as const;
+
+/** An article (CNT-04) or news (CNT-06), written in the language it is shown in; the network is its author. */
 export function articleData(
   site: SiteContext,
   article: Pick<
@@ -61,6 +63,7 @@ export function articleData(
     | 'updatedAt'
   >,
   brand: string,
+  section: keyof typeof ARTICLE_TYPES = 'blog',
 ): JsonLd {
   const language = article.locale ?? site.defaultLocale;
   const network = {
@@ -70,11 +73,11 @@ export function articleData(
   };
   return {
     '@context': CONTEXT,
-    '@type': 'BlogPosting',
+    '@type': ARTICLE_TYPES[section],
     headline: article.title,
     ...(article.summary && { description: article.summary }),
     ...(article.image && { image: [article.image] }),
-    url: pageUrl(site.siteUrl, language, `/blog/${article.slug}`),
+    url: pageUrl(site.siteUrl, language, `/${section}/${article.slug}`),
     inLanguage: language,
     datePublished: article.publishedAt,
     dateModified: article.updatedAt,

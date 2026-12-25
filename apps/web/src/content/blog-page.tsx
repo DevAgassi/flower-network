@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router';
 import { useTranslations } from 'use-intl';
 import { localeRoute } from '#/catalog/locale-data';
 import { Breadcrumbs } from '#/components/breadcrumbs';
@@ -7,6 +6,7 @@ import { SectionLink } from '#/sections/section-parts';
 import { ArticleCards } from './article-cards';
 import type { ArticlePage, Topics } from './articles.functions';
 import type { BlogSearch } from './blog-search';
+import { ListPaging } from './list-paging';
 
 /** A list of articles: all of them, or those of a rubric or a tag. */
 export function BlogPage({
@@ -77,36 +77,7 @@ export function BlogPage({
       ) : (
         <p className="text-stone">{t('empty')}</p>
       )}
-      <Paging nextCursor={page.nextCursor} search={search} />
+      <ListPaging nextCursor={page.nextCursor} search={search} />
     </div>
-  );
-}
-
-function Paging({
-  nextCursor,
-  search,
-}: {
-  nextCursor: string | null;
-  search: BlogSearch;
-}) {
-  const t = useTranslations('listing');
-  if (!search.cursor && !nextCursor) return null;
-  const className = `${buttonClass.plain} h-11 md:min-w-60`;
-  return (
-    <nav
-      aria-label={t('paging')}
-      className="mt-6 flex flex-col justify-center gap-2.5 md:mt-8 md:flex-row"
-    >
-      {search.cursor && (
-        <Link to="." search={{}} className={className}>
-          {t('first')}
-        </Link>
-      )}
-      {nextCursor && (
-        <Link to="." search={{ cursor: nextCursor }} className={className}>
-          {t('next')}
-        </Link>
-      )}
-    </nav>
   );
 }

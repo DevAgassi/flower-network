@@ -1653,18 +1653,18 @@ export const INVARIANTS: readonly Invariant[] = [
   {
     name: 'live_articles_are_complete',
     description:
-      'every published version of an article has a summary and a cover (CNT-04)',
+      'every published version of an article has a summary and a cover (CNT-04), of news a summary (CNT-06)',
     query: sql`
       select r.page_id, r.number
       from content_revisions r
-      join content_pages p on p.id = r.page_id and p.kind = 'article'
+      join content_pages p on p.id = r.page_id and p.kind <> 'page'
       cross join lateral (
         select r.content->'base' as version
         union all
         select value from jsonb_each(r.content->'translations')
       ) v
       where coalesce(btrim(v.version->>'summary'), '') = ''
-        or v.version->>'coverId' is null
+        or (p.kind = 'article' and v.version->>'coverId' is null)
     `,
   },
 ];

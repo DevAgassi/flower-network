@@ -412,7 +412,7 @@ describe('Articles (e2e)', () => {
     };
     expect(await idsOf('article')).toContain(article.id);
     expect(await idsOf('page')).not.toContain(article.id);
-    await admin().get('/content/pages?kind=news').expect(400);
+    await admin().get('/content/pages?kind=blog').expect(400);
   });
 
   it('orders by the first time live, whatever is published later', async () => {

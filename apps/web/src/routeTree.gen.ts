@@ -27,6 +27,8 @@ import { Route as LocaleAccountIndexRouteImport } from './routes/$locale/account
 import { Route as LocaleAccountSignInRouteImport } from './routes/$locale/account/sign-in'
 import { Route as LocaleBlogIndexRouteImport } from './routes/$locale/blog/index'
 import { Route as LocaleBlogSlugRouteImport } from './routes/$locale/blog/$slug'
+import { Route as LocaleNewsIndexRouteImport } from './routes/$locale/news/index'
+import { Route as LocaleNewsSlugRouteImport } from './routes/$locale/news/$slug'
 import { Route as LocaleOrdersTokenRouteImport } from './routes/$locale/orders/$token'
 import { Route as LocalePSlugRouteImport } from './routes/$locale/p/$slug'
 import { Route as LocalePreviewTokenRouteImport } from './routes/$locale/preview.$token'
@@ -125,6 +127,16 @@ const LocaleBlogSlugRoute = LocaleBlogSlugRouteImport.update({
   path: '/blog/$slug',
   getParentRoute: () => LocaleRouteRoute,
 } as any)
+const LocaleNewsIndexRoute = LocaleNewsIndexRouteImport.update({
+  id: '/news/',
+  path: '/news/',
+  getParentRoute: () => LocaleRouteRoute,
+} as any)
+const LocaleNewsSlugRoute = LocaleNewsSlugRouteImport.update({
+  id: '/news/$slug',
+  path: '/news/$slug',
+  getParentRoute: () => LocaleRouteRoute,
+} as any)
 const LocaleOrdersTokenRoute = LocaleOrdersTokenRouteImport.update({
   id: '/orders/$token',
   path: '/orders/$token',
@@ -180,11 +192,13 @@ export interface FileRoutesByFullPath {
   '/$locale/': typeof LocaleIndexRoute
   '/$locale/account/sign-in': typeof LocaleAccountSignInRoute
   '/$locale/blog/$slug': typeof LocaleBlogSlugRoute
+  '/$locale/news/$slug': typeof LocaleNewsSlugRoute
   '/$locale/orders/$token': typeof LocaleOrdersTokenRoute
   '/$locale/p/$slug': typeof LocalePSlugRoute
   '/$locale/preview/$token': typeof LocalePreviewTokenRoute
   '/$locale/account/': typeof LocaleAccountIndexRoute
   '/$locale/blog/': typeof LocaleBlogIndexRoute
+  '/$locale/news/': typeof LocaleNewsIndexRoute
   '/$locale/account/contact/confirm': typeof LocaleAccountContactConfirmRoute
   '/$locale/account/sign-in/confirm': typeof LocaleAccountSignInConfirmRoute
   '/$locale/blog/rubric/$rubric': typeof LocaleBlogRubricRubricRoute
@@ -206,11 +220,13 @@ export interface FileRoutesByTo {
   '/$locale': typeof LocaleIndexRoute
   '/$locale/account/sign-in': typeof LocaleAccountSignInRoute
   '/$locale/blog/$slug': typeof LocaleBlogSlugRoute
+  '/$locale/news/$slug': typeof LocaleNewsSlugRoute
   '/$locale/orders/$token': typeof LocaleOrdersTokenRoute
   '/$locale/p/$slug': typeof LocalePSlugRoute
   '/$locale/preview/$token': typeof LocalePreviewTokenRoute
   '/$locale/account': typeof LocaleAccountIndexRoute
   '/$locale/blog': typeof LocaleBlogIndexRoute
+  '/$locale/news': typeof LocaleNewsIndexRoute
   '/$locale/account/contact/confirm': typeof LocaleAccountContactConfirmRoute
   '/$locale/account/sign-in/confirm': typeof LocaleAccountSignInConfirmRoute
   '/$locale/blog/rubric/$rubric': typeof LocaleBlogRubricRubricRoute
@@ -234,11 +250,13 @@ export interface FileRoutesById {
   '/$locale/': typeof LocaleIndexRoute
   '/$locale/account/sign-in': typeof LocaleAccountSignInRoute
   '/$locale/blog/$slug': typeof LocaleBlogSlugRoute
+  '/$locale/news/$slug': typeof LocaleNewsSlugRoute
   '/$locale/orders/$token': typeof LocaleOrdersTokenRoute
   '/$locale/p/$slug': typeof LocalePSlugRoute
   '/$locale/preview/$token': typeof LocalePreviewTokenRoute
   '/$locale/account/': typeof LocaleAccountIndexRoute
   '/$locale/blog/': typeof LocaleBlogIndexRoute
+  '/$locale/news/': typeof LocaleNewsIndexRoute
   '/$locale/account/contact/confirm': typeof LocaleAccountContactConfirmRoute
   '/$locale/account/sign-in_/confirm': typeof LocaleAccountSignInConfirmRoute
   '/$locale/blog/rubric/$rubric': typeof LocaleBlogRubricRubricRoute
@@ -263,11 +281,13 @@ export interface FileRouteTypes {
     | '/$locale/'
     | '/$locale/account/sign-in'
     | '/$locale/blog/$slug'
+    | '/$locale/news/$slug'
     | '/$locale/orders/$token'
     | '/$locale/p/$slug'
     | '/$locale/preview/$token'
     | '/$locale/account/'
     | '/$locale/blog/'
+    | '/$locale/news/'
     | '/$locale/account/contact/confirm'
     | '/$locale/account/sign-in/confirm'
     | '/$locale/blog/rubric/$rubric'
@@ -289,11 +309,13 @@ export interface FileRouteTypes {
     | '/$locale'
     | '/$locale/account/sign-in'
     | '/$locale/blog/$slug'
+    | '/$locale/news/$slug'
     | '/$locale/orders/$token'
     | '/$locale/p/$slug'
     | '/$locale/preview/$token'
     | '/$locale/account'
     | '/$locale/blog'
+    | '/$locale/news'
     | '/$locale/account/contact/confirm'
     | '/$locale/account/sign-in/confirm'
     | '/$locale/blog/rubric/$rubric'
@@ -316,11 +338,13 @@ export interface FileRouteTypes {
     | '/$locale/'
     | '/$locale/account/sign-in'
     | '/$locale/blog/$slug'
+    | '/$locale/news/$slug'
     | '/$locale/orders/$token'
     | '/$locale/p/$slug'
     | '/$locale/preview/$token'
     | '/$locale/account/'
     | '/$locale/blog/'
+    | '/$locale/news/'
     | '/$locale/account/contact/confirm'
     | '/$locale/account/sign-in_/confirm'
     | '/$locale/blog/rubric/$rubric'
@@ -462,6 +486,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LocaleBlogSlugRouteImport
       parentRoute: typeof LocaleRouteRoute
     }
+    '/$locale/news/': {
+      id: '/$locale/news/'
+      path: '/news'
+      fullPath: '/$locale/news/'
+      preLoaderRoute: typeof LocaleNewsIndexRouteImport
+      parentRoute: typeof LocaleRouteRoute
+    }
+    '/$locale/news/$slug': {
+      id: '/$locale/news/$slug'
+      path: '/news/$slug'
+      fullPath: '/$locale/news/$slug'
+      preLoaderRoute: typeof LocaleNewsSlugRouteImport
+      parentRoute: typeof LocaleRouteRoute
+    }
     '/$locale/orders/$token': {
       id: '/$locale/orders/$token'
       path: '/orders/$token'
@@ -527,11 +565,13 @@ interface LocaleRouteRouteChildren {
   LocaleIndexRoute: typeof LocaleIndexRoute
   LocaleAccountSignInRoute: typeof LocaleAccountSignInRoute
   LocaleBlogSlugRoute: typeof LocaleBlogSlugRoute
+  LocaleNewsSlugRoute: typeof LocaleNewsSlugRoute
   LocaleOrdersTokenRoute: typeof LocaleOrdersTokenRoute
   LocalePSlugRoute: typeof LocalePSlugRoute
   LocalePreviewTokenRoute: typeof LocalePreviewTokenRoute
   LocaleAccountIndexRoute: typeof LocaleAccountIndexRoute
   LocaleBlogIndexRoute: typeof LocaleBlogIndexRoute
+  LocaleNewsIndexRoute: typeof LocaleNewsIndexRoute
   LocaleAccountContactConfirmRoute: typeof LocaleAccountContactConfirmRoute
   LocaleAccountSignInConfirmRoute: typeof LocaleAccountSignInConfirmRoute
   LocaleBlogRubricRubricRoute: typeof LocaleBlogRubricRubricRoute
@@ -551,11 +591,13 @@ const LocaleRouteRouteChildren: LocaleRouteRouteChildren = {
   LocaleIndexRoute: LocaleIndexRoute,
   LocaleAccountSignInRoute: LocaleAccountSignInRoute,
   LocaleBlogSlugRoute: LocaleBlogSlugRoute,
+  LocaleNewsSlugRoute: LocaleNewsSlugRoute,
   LocaleOrdersTokenRoute: LocaleOrdersTokenRoute,
   LocalePSlugRoute: LocalePSlugRoute,
   LocalePreviewTokenRoute: LocalePreviewTokenRoute,
   LocaleAccountIndexRoute: LocaleAccountIndexRoute,
   LocaleBlogIndexRoute: LocaleBlogIndexRoute,
+  LocaleNewsIndexRoute: LocaleNewsIndexRoute,
   LocaleAccountContactConfirmRoute: LocaleAccountContactConfirmRoute,
   LocaleAccountSignInConfirmRoute: LocaleAccountSignInConfirmRoute,
   LocaleBlogRubricRubricRoute: LocaleBlogRubricRubricRoute,

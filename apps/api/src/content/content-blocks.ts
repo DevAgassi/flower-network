@@ -205,11 +205,12 @@ export const pageContentSchema = z
     seoDescription: text(CONTENT_LIMITS.seoDescription).nullable(),
     // Both came with articles (CNT-04): absent from the versions before them.
     summary: text(CONTENT_LIMITS.line).nullish().meta({
-      description: 'What an article is about, shown in lists; not for a page',
+      description:
+        'What an article or news is about, shown in lists; not for a page',
     }),
     coverId: id.nullish().meta({
       description:
-        'Photo of an article for lists and its top; one uploaded to it',
+        'Photo of an article or news for lists and its top; one uploaded to it',
     }),
     blocks: z.array(contentBlockSchema).max(CONTENT_LIMITS.blocks),
   })
@@ -362,12 +363,8 @@ export function pageProblems(
   };
   const { blocks, ...texts } = content;
   need({ title: content.title });
-  if (kind === 'article') {
-    need({
-      summary: content.summary ?? null,
-      coverId: content.coverId ?? null,
-    });
-  }
+  if (kind !== 'page') need({ summary: content.summary ?? null });
+  if (kind === 'article') need({ coverId: content.coverId ?? null });
   need({ blocks });
   check(texts);
   for (const [i, block] of blocks.entries()) {
