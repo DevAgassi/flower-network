@@ -51,6 +51,7 @@
     "goodsReceipts": "Goods receipts",
     "suppliers": "Suppliers",
     "settings": "Settings",
+    "monitoring": "Monitoring",
     "docs": "Documentation",
     "help": "Help"
   },
@@ -133,6 +134,7 @@
       "goodsReceipts": "Record deliveries from suppliers and put them on the shelf.",
       "suppliers": "The companies the network buys from.",
       "settings": "Currency, country, time zone and default language of the network.",
+      "monitoring": "Whether the services work: state, load, alerts and the local mail.",
       "docs": "Guides for your work and how the system is built."
     }
   },
@@ -2900,6 +2902,123 @@
       "descriptionIn": "What is given: {language} (empty: the main text is shown)",
       "createHint": "Texts in other languages are added after creating.",
       "shownField": "Show on the site"
+    }
+  },
+  "monitoring": {
+    "title": "Monitoring",
+    "description": "The state of the server and its services. The page updates itself.",
+    "refresh": "Refresh",
+    "loading": "Loading...",
+    "open": "Open",
+    "apiUnavailable": "The API does not answer. The page keeps trying.",
+    "ranges": {
+      "1h": "1 hour",
+      "6h": "6 hours",
+      "24h": "24 hours",
+      "7d": "7 days"
+    },
+    "units": {
+      "perSecond": "{value}/s"
+    },
+    "services": {
+      "title": "Services",
+      "checkedAt": "Checked at {time}",
+      "status": {
+        "up": "Works",
+        "down": "Down"
+      },
+      "noAnswer": "No answer",
+      "responseTime": "Answered in {ms} ms",
+      "noLinks": "On the production server these services are closed from the internet, so there are no links here. They open through an SSH tunnel.",
+      "names": {
+        "database": "PostgreSQL",
+        "redis": "Redis",
+        "outbox": "Event queue",
+        "storage": "File storage",
+        "prometheus": "Prometheus",
+        "grafana": "Grafana",
+        "jaeger": "Jaeger",
+        "mailpit": "Mailpit",
+        "pgadmin": "pgAdmin"
+      },
+      "about": {
+        "database": "The database: orders, stock, customers.",
+        "redis": "Carts, request limits and background jobs.",
+        "outbox": "Events between the parts of the system.",
+        "storage": "Product photos and other files.",
+        "prometheus": "Collects metrics and checks the alert rules.",
+        "grafana": "Detailed charts of the metrics.",
+        "jaeger": "The path of a single request, step by step.",
+        "mailpit": "Catches the mail the system sends locally.",
+        "pgadmin": "Tables and queries of the database."
+      }
+    },
+    "metrics": {
+      "title": "Load",
+      "empty": "No data for this period.",
+      "unavailable": "Prometheus does not answer, so there are no charts and alerts.",
+      "notConfigured": "Prometheus is not configured, so there are no charts and alerts."
+    },
+    "charts": {
+      "requests": "Requests per second",
+      "errors": "Share of server errors",
+      "latency": "Response time",
+      "outbox": "Event queue",
+      "memory": "Memory",
+      "event_loop": "Event loop lag"
+    },
+    "series": {
+      "total": "All requests",
+      "failed": "Failed requests",
+      "p50": "Half of the requests are faster",
+      "p95": "95% of the requests are faster",
+      "pending": "Waiting",
+      "dead_letters": "Failed for good",
+      "api": "API",
+      "worker": "Worker"
+    },
+    "targets": {
+      "title": "Metrics sources",
+      "description": "Processes Prometheus collects metrics from. In development the worker is usually off: the API does its work.",
+      "empty": "Prometheus has no sources.",
+      "columns": {
+        "job": "Process",
+        "status": "State",
+        "lastScrape": "Last collected"
+      },
+      "status": {
+        "up": "Works",
+        "down": "Down",
+        "unknown": "Not checked yet"
+      }
+    },
+    "alerts": {
+      "title": "Alerts",
+      "noneTitle": "No alert rule is loaded",
+      "noneDescription": "Prometheus will not warn about any problem. Locally, recreate its container: docker compose up -d prometheus",
+      "columns": {
+        "name": "Rule",
+        "state": "State",
+        "since": "Since",
+        "summary": "What it means"
+      },
+      "state": {
+        "inactive": "Quiet",
+        "pending": "Checking",
+        "firing": "Problem"
+      }
+    },
+    "mail": {
+      "title": "Local mail",
+      "unavailable": "Mailpit does not answer, so the mail cannot be shown.",
+      "empty": "No mail yet.",
+      "shown": "Latest messages: {shown} of {total}",
+      "noSubject": "(no subject)",
+      "columns": {
+        "time": "Sent",
+        "to": "To",
+        "subject": "Subject"
+      }
     }
   }
 }

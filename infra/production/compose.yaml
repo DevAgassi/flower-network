@@ -43,6 +43,9 @@ x-api-environment: &api-environment
   TRUST_PROXY: ${EDGE_SUBNET:-172.30.80.0/24},${EDGE_SUBNET_V6:-fd30:f10e:80::/64}
   # The worker publishes the outbox messages, not the API.
   OUTBOX_RELAY: 'off'
+  # The monitoring page of the admin reads these two.
+  PROMETHEUS_URL: http://prometheus:9090
+  GRAFANA_URL: http://grafana:3000
 
 x-backup-environment: &backup-environment
   PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_S3_BUCKET:?}

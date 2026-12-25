@@ -8,8 +8,15 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import type { ChartRow, ChartSeries } from './chart';
+import { type ChartRow, type ChartSeries, isLonePoint } from './chart';
 import { ChartLegend, ChartTooltip } from './chart-tooltip';
+
+/** What Recharts passes to a dot. */
+interface DotProps {
+  cx?: number;
+  cy?: number;
+  index: number;
+}
 
 /** Lines over time; a null value breaks the line. */
 export function LineChart({
@@ -17,12 +24,15 @@ export function LineChart({
   series,
   formatAxis,
   height = 260,
+  axisTop,
 }: {
   rows: ChartRow[];
   series: readonly ChartSeries[];
   /** Short text of a value on the vertical axis. */
   formatAxis: (value: number) => string;
   height?: number;
+  /** The axis starts at 0 and reaches at least this value. */
+  axisTop?: number;
 }) {
   const labels = new Map(rows.map((row) => [row.id, row.label]));
   return (
@@ -43,7 +53,12 @@ export function LineChart({
           />
           <YAxis
             tickFormatter={formatAxis}
-            width={64}
+            domain={
+              axisTop === undefined
+                ? undefined
+                : [0, (max: number) => Math.max(max, axisTop)]
+            }
+            width={72}
             tickLine={false}
             axisLine={false}
             stroke="var(--muted-foreground)"
@@ -58,8 +73,13 @@ export function LineChart({
               dataKey={(row: ChartRow) => row.values[key] ?? null}
               stroke={color}
               strokeWidth={2}
-              // One point has no line to show.
-              dot={rows.length === 1}
+              dot={({ cx, cy, index }: DotProps) =>
+                isLonePoint(rows, key, index) ? (
+                  <circle key={index} cx={cx} cy={cy} r={3} fill={color} />
+                ) : (
+                  <g key={index} />
+                )
+              }
               connectNulls={false}
               isAnimationActive={false}
             />

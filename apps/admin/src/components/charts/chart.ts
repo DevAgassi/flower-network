@@ -38,6 +38,19 @@ export function shortenLabel(label: string, max = 34): string {
   return `${label.slice(0, max - 1 - tail)}…${label.slice(-tail)}`;
 }
 
+/**
+ * Whether a point has a value and no neighbour with one: no line passes
+ * through it, so without a dot it would be invisible.
+ */
+export function isLonePoint(
+  rows: readonly ChartRow[],
+  key: string,
+  index: number,
+): boolean {
+  const has = (at: number) => (rows[at]?.values[key] ?? null) !== null;
+  return has(index) && !has(index - 1) && !has(index + 1);
+}
+
 /** Whether there is anything to draw: a value that is neither a gap nor 0. */
 export function hasFigures(
   rows: readonly ChartRow[],

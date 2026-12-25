@@ -24,6 +24,16 @@ export const DEVELOPMENT_S3 = {
   secretKey: 'flower-secret',
 } as const;
 
+/** Helper services of compose.yaml on the monitoring page (development and tests only). */
+export const DEVELOPMENT_MONITORING = {
+  PROMETHEUS_URL: 'http://localhost:9090',
+  GRAFANA_URL: 'http://localhost:3030',
+  JAEGER_URL: 'http://localhost:16686',
+  MAILPIT_URL: 'http://localhost:8025',
+  PGADMIN_URL: 'http://localhost:5051',
+  S3_CONSOLE_URL: 'http://localhost:9001/rustfs/console/',
+} as const;
+
 export const LOG_LEVELS = [
   'fatal',
   'error',
@@ -451,6 +461,16 @@ export const envSchema = z
     S3_FORCE_PATH_STYLE: optional(z.enum(['true', 'false'])),
     // Base URL that serves media objects anonymously (bucket URL or a CDN).
     S3_PUBLIC_URL: optional(z.url({ protocol: /^https?$/ })),
+    // Services of the monitoring page (PLT-23), as the API reaches them.
+    // Default outside production: compose.yaml. Not set in production = the
+    // service is not shown.
+    PROMETHEUS_URL: optional(z.url({ protocol: /^https?$/ })),
+    GRAFANA_URL: optional(z.url({ protocol: /^https?$/ })),
+    JAEGER_URL: optional(z.url({ protocol: /^https?$/ })),
+    MAILPIT_URL: optional(z.url({ protocol: /^https?$/ })),
+    PGADMIN_URL: optional(z.url({ protocol: /^https?$/ })),
+    // Web console of the object storage: a link only, never called.
+    S3_CONSOLE_URL: optional(z.url({ protocol: /^https?$/ })),
   })
   .superRefine((env, ctx) => {
     if (!exactLocale(env.DEFAULT_LOCALE, env.LOCALES)) {
@@ -672,6 +692,11 @@ export const envSchema = z
     const s3Endpoint =
       env.S3_ENDPOINT ?? (dev ? DEVELOPMENT_S3.endpoint : undefined);
     const s3Bucket = env.S3_BUCKET ?? DEVELOPMENT_S3.bucket;
+    const monitoringUrl = (key: keyof typeof DEVELOPMENT_MONITORING) =>
+      (env[key] ?? (dev ? DEVELOPMENT_MONITORING[key] : undefined))?.replace(
+        /\/+$/,
+        '',
+      );
     return {
       ...env,
       DEFAULT_LOCALE:
@@ -738,6 +763,15 @@ export const envSchema = z
         env.S3_PUBLIC_URL ??
         `${s3Endpoint ?? DEVELOPMENT_S3.endpoint}/${s3Bucket}`
       ).replace(/\/+$/, ''),
+      PROMETHEUS_URL: monitoringUrl('PROMETHEUS_URL'),
+      GRAFANA_URL: monitoringUrl('GRAFANA_URL'),
+      JAEGER_URL: monitoringUrl('JAEGER_URL'),
+      MAILPIT_URL: monitoringUrl('MAILPIT_URL'),
+      PGADMIN_URL: monitoringUrl('PGADMIN_URL'),
+      // A page address: its trailing slash matters.
+      S3_CONSOLE_URL:
+        env.S3_CONSOLE_URL ??
+        (dev ? DEVELOPMENT_MONITORING.S3_CONSOLE_URL : undefined),
     };
   });
 

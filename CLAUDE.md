@@ -74,6 +74,7 @@ apps/api/src/
   observability/          OpenTelemetry tracing, pino logging, Prometheus metrics (GET /metrics)
   openapi/                OpenAPI builder, /docs (dev only), generator
   health/                 GET /health (database, outbox)
+  monitoring/             monitoring page of the owner: state of the services, charts and alerts of Prometheus, mail of Mailpit
   captcha/                Captcha over CaptchaProvider (Turnstile): check of the customer sign-in form
   geocoding/              address search of the delivery forms over Geocoder (Photon): suggestions, the address of a pin
   rate-limit/             public route limits: @RateLimit groups, Redis counters, global RateLimitGuard

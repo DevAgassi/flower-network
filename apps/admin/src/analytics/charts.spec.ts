@@ -3,9 +3,31 @@ import {
   type ChartSeries,
   chartColor,
   hasFigures,
+  isLonePoint,
   shortenLabel,
 } from '#/components/charts/chart';
 import { moneyCoordinate, moneyRow } from './charts';
+
+describe('isLonePoint', () => {
+  const rows = (values: (number | null)[]) =>
+    values.map((value, index) => ({
+      id: String(index),
+      label: '',
+      values: { a: value },
+      texts: {},
+    }));
+
+  it('finds a value between gaps, also a zero and an only point', () => {
+    expect(isLonePoint(rows([null, 0, null]), 'a', 1)).toBe(true);
+    expect(isLonePoint(rows([5]), 'a', 0)).toBe(true);
+  });
+
+  it('leaves out gaps and points on a line', () => {
+    expect(isLonePoint(rows([null, 1, 2]), 'a', 0)).toBe(false);
+    expect(isLonePoint(rows([null, 1, 2]), 'a', 1)).toBe(false);
+    expect(isLonePoint(rows([null, 1, 2]), 'a', 2)).toBe(false);
+  });
+});
 
 describe('moneyCoordinate', () => {
   it('turns minor units into major units of the currency', () => {

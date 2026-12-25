@@ -21,6 +21,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitoring/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * State of the services the shop runs on
+         * @description A service without a configured address is left out.
+         */
+        get: operations["Monitoring_services"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitoring/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Charts, scrape targets and alert rules of Prometheus
+         * @description 200 also when Prometheus does not answer: `status` says so and the lists are empty.
+         */
+        get: operations["Monitoring_metrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitoring/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latest mail caught by Mailpit
+         * @description Only where Mailpit runs (development); never the text of a message.
+         */
+        get: operations["Monitoring_mail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -3333,46 +3393,21 @@ export interface components {
                 [key: string]: "up" | "down";
             };
         };
-        LoginRequest: {
-            /**
-             * Format: email
-             * @example florist@example.com
-             */
-            email: string;
-            password: string;
+        MonitoringServices: {
+            /** Format: date-time */
+            checkedAt: string;
+            services: components["schemas"]["MonitoredService"][];
         };
-        LoginResponse: {
-            /** @description Send as `Authorization: Bearer <token>`; keep it secret */
-            token: string;
-            /**
-             * Format: date-time
-             * @description When the session ends without further requests; every request extends it
-             */
-            expiresAt: string;
-            user: components["schemas"]["StaffUser"];
+        MonitoredService: {
+            /** @enum {string} */
+            id: "database" | "redis" | "outbox" | "storage" | "prometheus" | "grafana" | "jaeger" | "mailpit" | "pgadmin";
+            /** @enum {string} */
+            status: "up" | "down";
+            /** @description Null when the service is down */
+            responseMs: number | null;
+            /** @description Its web page. Null when it has none, and always in production, where the services open only through an SSH tunnel */
+            url: string | null;
         };
-        /** @description The signed-in staff user */
-        StaffUser: {
-            /** Format: uuid */
-            id: string;
-            /** Format: email */
-            email: string;
-            name: string;
-            role: components["schemas"]["StaffRole"];
-            /** @description What the role allows; build navigation from it */
-            permissions: components["schemas"]["Permission"][];
-            /** @description `all` for owner and admin; a florist's or courier's location ids */
-            locations: "all" | string[];
-            /** @description The UI language the user chose (one of the configured locales); null when not chosen */
-            locale: string | null;
-        };
-        /**
-         * @description What a staff member does
-         * @enum {string}
-         */
-        StaffRole: "owner" | "admin" | "florist" | "courier";
-        /** @enum {string} */
-        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "orders:fulfil" | "orders:cancel" | "orders:return" | "pos:sell" | "pos:discount_any" | "pos:shifts" | "fiscal:read" | "analytics:read" | "customers:read" | "payments:refund" | "settings:manage" | "promotions:manage" | "content:manage" | "docs:edit";
         ApiError: {
             /** @example 401 */
             statusCode: number;
@@ -3440,6 +3475,105 @@ export interface components {
                 problem: string;
             }[];
         };
+        MonitoringMetrics: {
+            /**
+             * @description `not_configured`: the service has no address; `unavailable`: it did not answer in time or answered with an error
+             * @enum {string}
+             */
+            status: "ok" | "unavailable" | "not_configured";
+            /** @description Moments of the values of every series */
+            times: string[];
+            charts: components["schemas"]["MonitoringChart"][];
+            /** @description Processes whose metrics Prometheus collects */
+            targets: {
+                job: string;
+                /** @enum {string} */
+                status: "up" | "down" | "unknown";
+                /** Format: date-time */
+                lastScrapeAt: string | null;
+            }[];
+            /** @description Every loaded alert rule, firing ones first; empty = no rule is loaded */
+            alerts: {
+                name: string;
+                /** @enum {string} */
+                state: "inactive" | "pending" | "firing";
+                severity: string | null;
+                summary: string | null;
+                /** Format: date-time */
+                activeAt: string | null;
+            }[];
+        };
+        MonitoringChart: {
+            /** @enum {string} */
+            id: "requests" | "errors" | "latency" | "outbox" | "memory" | "event_loop";
+            /** @enum {string} */
+            unit: "per_second" | "ratio" | "seconds" | "count" | "bytes";
+            series: {
+                /** @enum {string} */
+                id: "total" | "p50" | "p95" | "pending" | "dead_letters" | "api" | "worker";
+                /** @description One per moment of `times`; null = no data, not zero */
+                values: (number | null)[];
+            }[];
+        };
+        MonitoringMail: {
+            /**
+             * @description `not_configured`: the service has no address; `unavailable`: it did not answer in time or answered with an error
+             * @enum {string}
+             */
+            status: "ok" | "unavailable" | "not_configured";
+            /** @description Messages Mailpit holds */
+            total: number;
+            /** @description The latest ones. Without the text: it holds sign-in links */
+            messages: {
+                id: string;
+                subject: string;
+                to: string[];
+                /** Format: date-time */
+                createdAt: string;
+                /** @description The message in Mailpit */
+                url: string | null;
+            }[];
+        };
+        LoginRequest: {
+            /**
+             * Format: email
+             * @example florist@example.com
+             */
+            email: string;
+            password: string;
+        };
+        LoginResponse: {
+            /** @description Send as `Authorization: Bearer <token>`; keep it secret */
+            token: string;
+            /**
+             * Format: date-time
+             * @description When the session ends without further requests; every request extends it
+             */
+            expiresAt: string;
+            user: components["schemas"]["StaffUser"];
+        };
+        /** @description The signed-in staff user */
+        StaffUser: {
+            /** Format: uuid */
+            id: string;
+            /** Format: email */
+            email: string;
+            name: string;
+            role: components["schemas"]["StaffRole"];
+            /** @description What the role allows; build navigation from it */
+            permissions: components["schemas"]["Permission"][];
+            /** @description `all` for owner and admin; a florist's or courier's location ids */
+            locations: "all" | string[];
+            /** @description The UI language the user chose (one of the configured locales); null when not chosen */
+            locale: string | null;
+        };
+        /**
+         * @description What a staff member does
+         * @enum {string}
+         */
+        StaffRole: "owner" | "admin" | "florist" | "courier";
+        /** @enum {string} */
+        Permission: "staff:read" | "staff:manage" | "locations:manage" | "catalog:manage" | "inventory:read" | "inventory:costs" | "inventory:write_off" | "inventory:assemble" | "inventory:count" | "inventory:transfer" | "inventory:transfer_close" | "procurement:read" | "procurement:manage" | "orders:read" | "orders:fulfil" | "orders:cancel" | "orders:return" | "pos:sell" | "pos:discount_any" | "pos:shifts" | "fiscal:read" | "analytics:read" | "customers:read" | "payments:refund" | "settings:manage" | "promotions:manage" | "content:manage" | "docs:edit" | "monitoring:read";
         UpdateMeRequest: {
             /** @description One of the configured locales (LOCALES), compared case-insensitively; null clears the choice */
             locale: string | null;
@@ -8228,6 +8362,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    Monitoring_services: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitoringServices"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `monitoring:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Monitoring_metrics: {
+        parameters: {
+            query?: {
+                /** @description Period ending now (default 1h) */
+                range?: "1h" | "6h" | "24h" | "7d";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitoringMetrics"];
+                };
+            };
+            /** @description Unknown range */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `monitoring:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Monitoring_mail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitoringMail"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Requires the `monitoring:read` permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };

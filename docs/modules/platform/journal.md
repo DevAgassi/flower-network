@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### Prometheus ran for weeks without its alert rules
+
+- **When:** 2026-12-25 · PLT-23 (#281), found by the first answer of `GET /monitoring/metrics`
+- **Symptom:** the local Prometheus collected metrics, but its list of alert rules was empty.
+- **Cause:** the container was older than the line of `compose.yaml` that mounts `infra/prometheus/rules/`. A container keeps the mounts it was created with, and starting or restarting it does not add new ones. A `rule_files` pattern that matches no file is not an error for Prometheus.
+- **Fix:** `docker compose up -d prometheus` recreates the container. The monitoring page shows a red box when no rule is loaded.
+- **Lesson:** "no alerts" and "no alert rules" look the same until something tells them apart.
+
 ### `db:verify` stopped the running API
 
 - **When:** 2026-12-24 · STF-05 (#250)
