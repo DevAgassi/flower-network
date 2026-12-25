@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useTranslations } from 'use-intl';
+import florist from '#/assets/florist.webp';
 import {
   type StoreOption,
   getNetworkClock,
@@ -18,7 +19,8 @@ import {
   siteOf,
   translatorOf,
 } from '#/catalog/locale-data';
-import { type NetworkClock, nextOpening } from '#/catalog/store-hours';
+import type { NetworkClock } from '#/catalog/store-hours';
+import { useNextOpening } from '#/components/store-hours';
 import { Banner } from '#/sections/banner';
 import { Hero } from '#/sections/hero';
 import { PhotoCards } from '#/sections/photo-cards';
@@ -95,7 +97,11 @@ function Home() {
           taxonCards(taxonomies, OCCASIONS_TREE, locale, OCCASIONS),
         )}
       />
-      <Banner title={t('banner.title')} text={t('banner.text')} />
+      <Banner
+        title={t('banner.title')}
+        text={t('banner.text')}
+        photo={{ url: florist, width: 1500, height: 1000, place: 'right' }}
+      />
       <ShopCards
         title={t('shops.title')}
         text={t('shops.text')}
@@ -121,9 +127,8 @@ function Home() {
 
 /** Turns a store into a card: when it is open next, and the link to its products. */
 function useShopCard() {
-  const t = useTranslations('home.shops');
   const tStores = useTranslations('stores');
-  const tDay = useTranslations('weekday');
+  const nextOpening = useNextOpening();
 
   return (
     store: StoreOption,
@@ -134,15 +139,8 @@ function useShopCard() {
     return {
       id: store.id,
       name: store.name,
-      when:
-        opening &&
-        (opening.kind === 'weekday'
-          ? t('weekday', {
-              day: tDay(String(opening.weekday) as '1'),
-              time: opening.time,
-            })
-          : t(opening.kind, { time: opening.time })),
-      today: opening?.kind === 'openUntil' || opening?.kind === 'today',
+      when: opening?.text ?? null,
+      today: opening?.today ?? false,
       link: {
         label: tStores('choose'),
         ariaLabel: tStores('chooseLabel', { name: store.name }),

@@ -96,6 +96,25 @@ export function CatalogIcon() {
   );
 }
 
+export function MailIcon() {
+  return (
+    <Icon>
+      <path d="M4 6H20V18H4Z" />
+      <path d="M4 7L12 13L20 7" />
+    </Icon>
+  );
+}
+
+export function VanIcon() {
+  return (
+    <Icon>
+      <path d="M3 6.5H14V16.5H3ZM14 10H18L21 13V16.5H14Z" />
+      <circle cx="7" cy="17.5" r="2" />
+      <circle cx="17.5" cy="17.5" r="2" />
+    </Icon>
+  );
+}
+
 // The small icons of the design: 20 px, 1.8 px stroke.
 function SmallIcon({ d, className }: { d: string; className?: string }) {
   return (
@@ -132,8 +151,18 @@ export function NextIcon() {
   return <SmallIcon d="M7.5 4L13.5 10L7.5 16" />;
 }
 
-export function SmallCloseIcon() {
-  return <SmallIcon d="M4.5 4.5L15.5 15.5M15.5 4.5L4.5 15.5" />;
+export function SmallCloseIcon({ className }: { className?: string }) {
+  return (
+    <SmallIcon d="M4.5 4.5L15.5 15.5M15.5 4.5L4.5 15.5" className={className} />
+  );
+}
+
+export function FilterIcon() {
+  return <SmallIcon d="M3 5.5H17M5.5 10H14.5M8.3 14.5H11.7" />;
+}
+
+export function CheckIcon({ className }: { className?: string }) {
+  return <SmallIcon d="M4 10.5L8.3 14.8L16 6" className={className} />;
 }
 
 export function ExpandIcon() {

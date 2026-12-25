@@ -1,12 +1,17 @@
 import { createFileRoute, notFound, useRouter } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { paymentReturnPath, safeRedirectUrl } from '#/checkout/checkout-logic';
 import { getGuestOrder, startPayment } from '#/checkout/checkout.functions';
+import { OrderProgress } from '#/checkout/order-progress';
+import { paymentMatters, paymentTone } from '#/checkout/order-steps';
 import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
 import { buttonClass } from '#/components/button-class';
 import { NotFoundPage } from '#/components/not-found-page';
+import { OrderLines } from '#/components/order-lines';
+import { StateBadge } from '#/components/state-badge';
+import { Totals } from '#/components/totals';
 import { seoHead } from '#/seo/seo';
 
 /**
@@ -54,6 +59,10 @@ export const Route = createFileRoute('/$locale/orders/$token')({
 const CONFIRM_POLL_MS = 3000;
 const CONFIRM_POLL_LIMIT_MS = 60_000;
 
+/** One column of cards; on a narrow screen the cards of both make one list. */
+const columnClass = 'contents xl:flex xl:min-w-0 xl:flex-col xl:gap-3.5';
+const cardClass = 'white-card flex flex-col gap-4';
+
 function OrderStatus() {
   const t = useTranslations('order');
   const order = Route.useLoaderData();
@@ -61,7 +70,8 @@ function OrderStatus() {
   const { payment } = Route.useSearch();
   const router = useRouter();
   const pay = useServerFn(startPayment);
-  const [paying, setPaying] = useState(false);
+  /** The provider a payment is being started with; empty for the only one. */
+  const [paying, setPaying] = useState<string | null>(null);
   const [payFailed, setPayFailed] = useState(false);
   const [confirmTimedOut, setConfirmTimedOut] = useState(false);
 
@@ -95,8 +105,8 @@ function OrderStatus() {
       : name;
 
   async function payNow(provider?: string) {
-    if (paying) return;
-    setPaying(true);
+    if (paying !== null) return;
+    setPaying(provider ?? '');
     setPayFailed(false);
     try {
       const result = await pay({ data: { token, provider, locale } });
@@ -110,157 +120,155 @@ function OrderStatus() {
     } catch {
       setPayFailed(true);
     } finally {
-      setPaying(false);
+      setPaying(null);
     }
   }
 
+  // The default provider first; the only one needs no name.
+  const payButtons =
+    providers.length > 1
+      ? providers.map((name) => ({
+          provider: name,
+          text: t('payWith', { provider: providerLabel(name) }),
+        }))
+      : [{ provider: undefined, text: t('payNow') }];
+
   return (
-    <article>
-      <h1 className="section-title">{t('title')}</h1>
-      <p className="mt-2 text-xl">{t('number', { number: order.number })}</p>
-      <dl className="mt-4 space-y-2">
-        <div>
-          <dt className="text-sm text-neutral-600">{t('state')}</dt>
-          <dd>{t(`states.${order.state}`)}</dd>
-        </div>
-        {order.store && (
-          <div>
-            <dt className="text-sm text-neutral-600">{t('store')}</dt>
-            <dd>
-              {order.store.name}
-              <span className="block text-sm text-neutral-600">
-                {order.store.address}
-              </span>
-            </dd>
-          </div>
-        )}
-        <div>
-          <dt className="text-sm text-neutral-600">{t('method')}</dt>
-          <dd>{t(`methods.${order.method}`)}</dd>
-        </div>
-        <div>
-          <dt className="text-sm text-neutral-600">{t('paymentMethod')}</dt>
-          <dd>{t(`paymentMethods.${order.paymentMethod}`)}</dd>
-        </div>
-        <div>
-          <dt className="text-sm text-neutral-600">{t('paymentState')}</dt>
-          <dd>{t(`paymentStates.${order.paymentState}`)}</dd>
-        </div>
-        {order.slotText && (
-          <div>
-            <dt className="text-sm text-neutral-600">{t('slot')}</dt>
-            <dd>{order.slotText}</dd>
-          </div>
-        )}
-      </dl>
+    <article className="card-page">
+      <h1 className="page-title">{t('title')}</h1>
+      <p className="mt-1.5 text-stone">
+        {t('number', { number: order.number })}
+      </p>
+      <div className="mt-[18px] flex flex-col gap-3.5 md:mt-6 xl:grid xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start xl:gap-6">
+        <div className={columnClass}>
+          <section className={cardClass}>
+            <h2 className="card-title">{t('state')}</h2>
+            <OrderProgress steps={order.steps} />
+          </section>
 
-      {order.awaitingPayment && (
-        <section className="mt-4 rounded border p-3">
-          {order.paymentState === 'failed' && (
-            <p role="alert" className="text-red-700">
-              {t('paymentFailed')}
-            </p>
-          )}
-          {payFailed && order.paymentState !== 'failed' && (
-            <p role="alert" className="text-red-700">
-              {t('paymentFailed')}
-            </p>
-          )}
-          {order.paymentDeadlineText && (
-            <p className="font-semibold">
-              {t('payBy', { date: order.paymentDeadlineText })}
-            </p>
-          )}
-          {confirming && (
-            <p role="status" className="font-semibold">
-              {confirmTimedOut
-                ? t('confirmingPaymentSlow')
-                : t('confirmingPayment')}
-            </p>
-          )}
-          {providers.length > 1 ? (
-            providers.map((name) => (
-              <button
-                key={name}
-                type="button"
-                onClick={() => void payNow(name)}
-                disabled={paying}
-                className={`${buttonClass.buy} mt-2 mr-2 h-12`}
-              >
-                {paying
-                  ? t('paying')
-                  : t('payWith', { provider: providerLabel(name) })}
-              </button>
-            ))
-          ) : (
-            <button
-              type="button"
-              onClick={() => void payNow()}
-              disabled={paying}
-              className={`${buttonClass.buy} mt-2 h-12`}
-            >
-              {paying ? t('paying') : t('payNow')}
-            </button>
-          )}
-        </section>
-      )}
+          <section className={cardClass}>
+            <h2 className="card-title">{t('receiving')}</h2>
+            <dl className="grid gap-x-6 gap-y-4 md:grid-cols-2">
+              <Fact name={t('method')}>{t(`methods.${order.method}`)}</Fact>
+              {order.slotText && <Fact name={t('slot')}>{order.slotText}</Fact>}
+              {order.store && (
+                <Fact name={t('store')}>
+                  {order.store.name}
+                  <span className="block text-sm text-stone">
+                    {order.store.address}
+                  </span>
+                </Fact>
+              )}
+              {order.pickupByText && (
+                <Fact name={t('pickupBy')}>{order.pickupByText}</Fact>
+              )}
+            </dl>
+          </section>
 
-      {order.pickupByText && (
-        <p className="mt-4 font-semibold">
-          {t('pickupBy', { date: order.pickupByText })}
-        </p>
-      )}
+          <section className={cardClass}>
+            <h2 className="card-title">{t('items')}</h2>
+            <OrderLines lines={order.items} />
+          </section>
+        </div>
 
-      <h2 className="mt-6 text-xl font-semibold">{t('items')}</h2>
-      <ul className="mt-2 divide-y">
-        {order.items.map((item) => (
-          <li
-            key={item.id}
-            className="flex flex-wrap justify-between gap-2 py-2"
+        <div className={columnClass}>
+          <section
+            className={`${cardClass} ${order.awaitingPayment ? 'max-xl:order-first' : ''}`}
           >
-            <span>
-              {item.productName} × {item.qty}
-              <span className="block text-xs text-neutral-500">
-                {t('sku', { sku: item.sku })}
-              </span>
-            </span>
-            <span>{item.totalText}</span>
-          </li>
-        ))}
-      </ul>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <h2 className="card-title">{t('paymentState')}</h2>
+              {paymentMatters(order) && (
+                <StateBadge tone={paymentTone(order.paymentState)}>
+                  {t(`paymentStates.${order.paymentState}`)}
+                </StateBadge>
+              )}
+            </div>
+            {order.awaitingPayment ? (
+              <>
+                {(payFailed || order.paymentState === 'failed') && (
+                  <p role="alert" className="text-sm text-berry">
+                    {t('paymentFailed')}
+                  </p>
+                )}
+                {order.paymentDeadlineText && (
+                  <p>
+                    {t.rich('payBy', {
+                      date: order.paymentDeadlineText,
+                      b: (text) => (
+                        <strong className="font-semibold">{text}</strong>
+                      ),
+                    })}
+                  </p>
+                )}
+                {confirming && (
+                  <p role="status" className="font-medium">
+                    {confirmTimedOut
+                      ? t('confirmingPaymentSlow')
+                      : t('confirmingPayment')}
+                  </p>
+                )}
+                {payButtons.map(({ provider, text }, i) => (
+                  <button
+                    key={provider ?? ''}
+                    type="button"
+                    onClick={() => void payNow(provider)}
+                    disabled={paying !== null}
+                    className={
+                      i === 0
+                        ? `${buttonClass.buy} h-[54px]`
+                        : `${buttonClass.soft} h-11`
+                    }
+                  >
+                    {paying === (provider ?? '') ? t('paying') : text}
+                  </button>
+                ))}
+              </>
+            ) : (
+              <p className="text-[15px] text-stone">
+                {t(`paymentMethods.${order.paymentMethod}`)}
+              </p>
+            )}
+          </section>
 
-      {order.adjustments.length > 0 && (
-        <>
-          <h2 className="mt-6 text-xl font-semibold">{t('adjustments')}</h2>
-          <ul className="mt-2">
-            {order.adjustments.map((a, i) => (
-              <li key={i} className="flex justify-between">
-                <span>
-                  {a.sourceType === 'promotion'
-                    ? t('promoLabel', { label: a.label })
-                    : a.label}
-                </span>
-                <span>{a.amountText}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-
-      <dl className="mt-6 max-w-sm space-y-1">
-        <div className="flex justify-between">
-          <dt>{t('itemTotal')}</dt>
-          <dd>{order.itemTotalText}</dd>
+          <section className={cardClass}>
+            <h2 className="card-title">{t('summary')}</h2>
+            <Totals
+              rows={[
+                {
+                  id: 'items',
+                  label: t('itemTotal'),
+                  value: order.itemTotalText,
+                },
+                ...order.adjustments.map((a, i) => ({
+                  id: `adjustment-${i}`,
+                  label:
+                    a.sourceType === 'promotion'
+                      ? t('promoLabel', { label: a.label })
+                      : a.label,
+                  value: a.amountText,
+                  discount: a.discount,
+                })),
+                {
+                  id: 'delivery',
+                  label: t('delivery'),
+                  value: order.shipmentTotalText ?? t('free'),
+                },
+              ]}
+              label={t('total')}
+              total={order.totalText}
+            />
+          </section>
         </div>
-        <div className="flex justify-between">
-          <dt>{t('delivery')}</dt>
-          <dd>{order.shipmentTotalText}</dd>
-        </div>
-        <div className="flex justify-between text-lg font-bold">
-          <dt>{t('total')}</dt>
-          <dd>{order.totalText}</dd>
-        </div>
-      </dl>
+      </div>
     </article>
+  );
+}
+
+function Fact({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-sm text-stone">{name}</dt>
+      <dd className="mt-0.5 break-words">{children}</dd>
+    </div>
   );
 }

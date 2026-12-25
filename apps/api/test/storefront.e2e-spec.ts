@@ -175,6 +175,23 @@ describe('Storefront catalog (e2e)', () => {
   const link = (productId: string, taxonIds: string[]) =>
     admin.put(`/products/${productId}/taxons`, { taxonIds }).expect(200);
 
+  const idsOf = (values: { id: string }[]) => values.map((v) => v.id).sort();
+
+  const addPhoto = async (
+    productId: string,
+    photo: { variantId?: string; position: number; alt: string },
+  ): Promise<void> => {
+    await db.insert(productMedia).values({
+      ...photo,
+      productId,
+      storageKey: `media/products/${productId}/${randomUUID()}.webp`,
+      contentType: 'image/webp',
+      width: 800,
+      height: 600,
+      byteSize: 1000,
+    });
+  };
+
   const slugsIn = async (query: string): Promise<string[]> => {
     const { body } = await get(`/storefront/products?${query}`).expect(200);
     return (body as Page<Card>).items.map((i) => i.slug).sort();
@@ -430,7 +447,7 @@ describe('Storefront catalog (e2e)', () => {
         const { body } = await get(`/storefront/filters?${query}`).expect(200);
         return {
           trees: [...body.taxonomyIds].sort(),
-          taxons: [...body.taxonIds].sort(),
+          taxons: idsOf(body.taxons),
         };
       };
       expect(await usable(`taxonId=${flowers.child}`)).toMatchObject({
@@ -455,10 +472,11 @@ describe('Storefront catalog (e2e)', () => {
       const { body: lost } = await get(
         `/storefront/filters?taxonId=${flowers.child}&taxonIds=${randomUUID()}`,
       ).expect(200);
+      expect(idsOf(lost.taxons)).toContain(flowers.child);
       expect(lost).toMatchObject({
-        taxonIds: expect.arrayContaining([flowers.child]) as string[],
-        optionValueIds: [],
-        locationIds: [],
+        total: 0,
+        optionValues: [],
+        locations: [],
         priceMin: null,
         priceMax: null,
       });
@@ -761,6 +779,88 @@ describe('Storefront catalog (e2e)', () => {
       expect((await read(rose.slug)).variants[0].components).toEqual([]);
     });
 
+    it('describes the variants of cart and order lines, sold or not', async () => {
+      const colour = await newOptionType(['Red', 'White']);
+      const length = await newOptionType(['60 cm']);
+      const [red, white] = colour.values;
+      const rose = await newProduct();
+      await admin
+        .put(`/products/${rose.id}/option-types`, {
+          optionTypeIds: [length.id, colour.id],
+        })
+        .expect(200);
+      const redRose = await addVariant(rose.id, [red, length.values[0]], '100');
+      const whiteRose = await addVariant(
+        rose.id,
+        [white, length.values[0]],
+        '100',
+      );
+      await admin
+        .patch(`/products/${rose.id}`, {
+          translations: { [locale]: { name: 'Translated rose' } },
+        })
+        .expect(200);
+      await admin
+        .patch(`/option-values/${red}`, {
+          translations: { [locale]: { name: 'Translated red' } },
+        })
+        .expect(200);
+      await addPhoto(rose.id, {
+        variantId: redRose,
+        position: 0,
+        alt: 'Red one',
+      });
+      await addPhoto(rose.id, { position: 1, alt: 'Any' });
+      const cards = async (query: string) => {
+        const { body } = await get(`/storefront/variants?${query}`).expect(200);
+        return new Map(
+          (body.items as { id: string }[]).map((item) => [item.id, item]),
+        );
+      };
+
+      const sold = await cards(
+        `ids=${redRose},${whiteRose},${randomUUID()}&locale=${locale}`,
+      );
+      expect(sold.size).toBe(2);
+      expect(sold.get(redRose)).toEqual({
+        id: redRose,
+        productSlug: rose.slug,
+        productName: 'Translated rose',
+        options: ['60 cm', 'Translated red'],
+        image: {
+          url: expect.stringContaining(rose.id) as string,
+          width: 800,
+          height: 600,
+          alt: 'Red one',
+        },
+      });
+      // Not the photo of the red one.
+      expect(sold.get(whiteRose)).toMatchObject({
+        options: ['60 cm', 'White'],
+        image: { alt: 'Any' },
+      });
+
+      // Withdrawn from sale: the line keeps its look, the page is gone.
+      await admin
+        .patch(`/products/${rose.id}`, { status: 'draft' })
+        .expect(200);
+      expect((await cards(`ids=${redRose}`)).get(redRose)).toMatchObject({
+        productSlug: null,
+        productName: `Rose ${rose.slug}`,
+        image: { alt: 'Red one' },
+      });
+
+      const bare = await newProduct({ price: '100' });
+      expect(
+        (await cards(`ids=${bare.masterId}`)).get(bare.masterId),
+      ).toMatchObject({ productSlug: bare.slug, options: [], image: null });
+
+      await get('/storefront/variants').expect(400);
+      await get('/storefront/variants?ids=nope').expect(400);
+      const many = Array.from({ length: 101 }, () => randomUUID()).join(',');
+      await get(`/storefront/variants?ids=${many}`).expect(400);
+    });
+
     it('returns taxonomies depth-first and option types with translated names', async () => {
       const tree = await newTree();
       const type = await newOptionType(['Red']);
@@ -939,7 +1039,7 @@ describe('Storefront catalog (e2e)', () => {
         expect([...body.optionTypeIds].sort()).toEqual(
           [color.id, length.id].sort(),
         );
-        const ids = [...body.optionValueIds, ...body.locationIds] as string[];
+        const ids = idsOf([...body.optionValues, ...body.locations]);
         // Nothing of another category is offered.
         expect(ids.filter((id) => !mine.includes(id))).toEqual([]);
         return ids.sort();
@@ -972,6 +1072,54 @@ describe('Storefront catalog (e2e)', () => {
       expect(await usable('&priceFrom=101')).toEqual(
         [white, cm60, SHOP_B].sort(),
       );
+
+      // One more red variant of the same product is not one more product.
+      await addVariant(a.id, [red, cm60], '100');
+      const counts = async (query = '') => {
+        const { body } = await get(
+          `/storefront/filters?taxonId=${tree.parent}${query}`,
+        ).expect(200);
+        const listed = await slugsIn(`taxonId=${tree.parent}${query}`);
+        expect(body.total).toBe(listed.length);
+        return Object.fromEntries(
+          [...body.optionValues, ...body.taxons, ...body.locations].map(
+            (v: { id: string; products: number }) => [v.id, v.products],
+          ),
+        ) as Record<string, number>;
+      };
+      expect(await counts()).toEqual({
+        [red]: 1,
+        [white]: 1,
+        [cm50]: 1,
+        [cm60]: 2,
+        [tree.parent]: 2,
+        [tree.child]: 2,
+        [SHOP_A]: 1,
+        [SHOP_B]: 1,
+      });
+      expect(await counts(`&optionValueIds=${red}`)).toMatchObject({
+        [red]: 1,
+        [white]: 1,
+        [cm60]: 1,
+        [tree.child]: 1,
+      });
+      expect(await counts(`&locationId=${SHOP_B}`)).toMatchObject({
+        [white]: 1,
+        [SHOP_A]: 1,
+        [SHOP_B]: 1,
+      });
+      const totals = async (query: string) => {
+        const { body } = await get(
+          `/storefront/filters?taxonId=${tree.parent}${query}`,
+        ).expect(200);
+        return [body.total, body.totalInAllStores];
+      };
+      expect(await totals('')).toEqual([2, 2]);
+      expect(await totals(`&locationId=${SHOP_B}`)).toEqual([1, 2]);
+      // The red ones are not in the shop, but the network has one.
+      expect(
+        await totals(`&locationId=${SHOP_B}&optionValueIds=${red}`),
+      ).toEqual([0, 1]);
 
       const range = async (query = '') => {
         const { body } = await get(

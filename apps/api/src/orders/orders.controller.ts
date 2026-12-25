@@ -44,7 +44,8 @@ import {
   type CustomerOrdersQuery,
   customerOrdersQuerySchema,
   type GuestOrderDto,
-  guestOrderSchema,
+  type GuestOrderStatusDto,
+  guestOrderStatusSchema,
   type ListOrdersQuery,
   listOrdersQuerySchema,
   ORDER_TOKEN_HEADER,
@@ -177,11 +178,18 @@ export class OrdersController {
     summary: 'The order behind a guest token',
     description: 'Public. No contact data: links get forwarded.',
   })
-  @ApiResponse({ status: HttpStatus.OK, standardSchema: guestOrderSchema })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    standardSchema: guestOrderStatusSchema,
+  })
   @ApiResponse(error(HttpStatus.BAD_REQUEST))
   @ApiResponse(error(HttpStatus.NOT_FOUND))
-  async guest(@OrderToken() token: string): Promise<GuestOrderDto> {
-    return toGuestDto(await this.orders.byToken(token));
+  async guest(@OrderToken() token: string): Promise<GuestOrderStatusDto> {
+    const { view, steps } = await this.orders.byToken(token);
+    return {
+      ...toGuestDto(view),
+      history: steps.map(({ state, at }) => ({ state, at: at.toISOString() })),
+    };
   }
 
   // Before `:number`, so `mine` is not read as an order number.

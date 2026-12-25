@@ -4,6 +4,7 @@ import { MAX_FILTER_IDS, parseListingSearch } from './catalog-paths';
 import {
   type ListingFilters,
   NO_FILTERS,
+  chosenFilters,
   filtersKey,
   filtersOf,
   priceDigits,
@@ -48,6 +49,25 @@ const empty: ListingFilters = {
   store: undefined,
   sort: undefined,
 };
+
+describe('chosenFilters', () => {
+  it('counts every tick, a price range once, and no text too short to search', () => {
+    expect(chosenFilters(empty)).toBe(0);
+    expect(chosenFilters({ ...empty, q: 'r', sort: 'price_asc' })).toBe(0);
+    expect(
+      chosenFilters({
+        ...empty,
+        q: 'rose',
+        categories: [FLOWERS],
+        options: [id(1), id(2)],
+        store: STORE,
+        from: '100',
+        to: '900',
+      }),
+    ).toBe(6);
+    expect(chosenFilters({ ...empty, to: '900' })).toBe(1);
+  });
+});
 
 describe('filtersOf', () => {
   it('reads the choice from the URL', () => {

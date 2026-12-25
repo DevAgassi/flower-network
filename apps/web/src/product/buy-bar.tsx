@@ -1,6 +1,7 @@
 import { type RefObject, useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { buttonClass } from '#/components/button-class';
+import { PhoneBar } from '#/components/phone-bar';
 import { BuyResult } from './buy-card';
 import type { Buy } from './use-buy';
 
@@ -29,9 +30,8 @@ function useScrolledAway(target: RefObject<HTMLElement | null>): boolean {
 }
 
 /**
- * The price and the buy button of a phone, above the tab bar, once the button
- * of the card is out of sight. The last child of the page: it lies over the
- * content and stops at its end.
+ * The price and the buy button of a phone, once the button of the card is out
+ * of sight.
  */
 export function BuyBar({
   buy,
@@ -50,7 +50,7 @@ export function BuyBar({
   const away = useScrolledAway(cardButton);
   if (!away || soldOut) return null;
   return (
-    <div className="sticky bottom-[calc(64px+env(safe-area-inset-bottom))] z-10 -mx-4 border-t border-line bg-white px-4 py-2.5 shadow-bar md:hidden">
+    <PhoneBar>
       <div className="mb-2 text-[15px] empty:hidden">
         <BuyResult buy={buy} locale={locale} />
       </div>
@@ -72,6 +72,6 @@ export function BuyBar({
           {t('addToCart')}
         </button>
       </div>
-    </div>
+    </PhoneBar>
   );
 }

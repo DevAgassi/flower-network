@@ -9,6 +9,8 @@ import { PRODUCT_CURSOR } from './product-cursor.js';
 export const MAX_FILTER_OPTION_VALUES = 20;
 /** Most taxons one product filter may name, besides the one of the page. */
 export const MAX_FILTER_TAXONS = 20;
+/** Most variants one `GET /storefront/variants` may name. */
+export const MAX_VARIANT_CARDS = 100;
 /** Largest page of `GET /storefront/sitemap`. */
 export const MAX_SITEMAP_PAGE = 1000;
 
@@ -75,13 +77,32 @@ export type StorefrontFiltersQuery = z.infer<
   typeof storefrontFiltersQuerySchema
 >;
 
+const usableValues = z.array(
+  z
+    .object({
+      id: z.uuid(),
+      products: z.number().int().min(1).meta({
+        description:
+          'Products found with this value and the filters of the other groups; every product counts once',
+      }),
+    })
+    .meta({ id: 'StorefrontFilterValue' }),
+);
+
 export const storefrontFiltersSchema = z
   .object({
+    total: z.number().int().min(0).meta({
+      description:
+        'Products that match all the filters: the length of the whole list of `GET /storefront/products`',
+    }),
+    totalInAllStores: z.number().int().min(0).meta({
+      description: '`total` as it would be without `locationId`',
+    }),
     optionTypeIds: z.array(z.uuid()).meta({
       description:
         'Option types the products of `taxonId` and the search have at all; the other filters do not narrow them',
     }),
-    optionValueIds: z.array(z.uuid()).meta({
+    optionValues: usableValues.meta({
       description:
         'Option values that find a product together with the store, the price, the chosen taxons and the chosen values of the other option types',
     }),
@@ -89,11 +110,11 @@ export const storefrontFiltersSchema = z
       description:
         'Taxonomies the products of `taxonId` and the search belong to at all, like `optionTypeIds`',
     }),
-    taxonIds: z.array(z.uuid()).meta({
+    taxons: usableValues.meta({
       description:
         'Taxons that find a product, in them or below, together with the store, the price, the chosen option values and the chosen taxons of the other taxonomies',
     }),
-    locationIds: z.array(z.uuid()).meta({
+    locations: usableValues.meta({
       description:
         'Active stores with a product for the chosen option values, taxons and price; the chosen store does not narrow them',
     }),
@@ -151,6 +172,44 @@ export const storefrontProductCardSchema = z
     }),
   })
   .meta({ id: 'StorefrontProductCard' });
+
+export const storefrontVariantsQuerySchema = z.object({
+  ...localeQuery,
+  ids: idList(MAX_VARIANT_CARDS).unwrap(),
+});
+export type StorefrontVariantsQuery = z.infer<
+  typeof storefrontVariantsQuerySchema
+>;
+
+export const storefrontVariantListSchema = z
+  .object({
+    items: z
+      .array(
+        z
+          .object({
+            id: z.uuid(),
+            productSlug: z.string().nullable().meta({
+              description:
+                'The page of the product; null when the storefront has none (withdrawn from sale, deleted)',
+            }),
+            productName: z.string(),
+            options: z.array(z.string()).meta({
+              description:
+                'Names of its option values, in the order of the option types of the product',
+            }),
+            image: storefrontImageSchema.nullable().meta({
+              description:
+                'The first photo of the variant, else of the whole product; never of another variant',
+            }),
+          })
+          .meta({ id: 'StorefrontVariantCard' }),
+      )
+      .meta({ description: 'In no particular order; unknown ids are absent' }),
+  })
+  .meta({ id: 'StorefrontVariantList' });
+export type StorefrontVariantListDto = z.infer<
+  typeof storefrontVariantListSchema
+>;
 
 export const storefrontProductPageSchema = pageSchema(
   storefrontProductCardSchema,

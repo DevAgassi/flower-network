@@ -11,6 +11,8 @@ import {
   dropCartToken,
   sessionEnded,
 } from '#/cart/cart-access.server';
+import { variantCards } from '#/catalog/variant-cards.server';
+import type { OrderLine } from '#/components/order-lines';
 import { getServerEnv } from '#/env.server';
 import { moneyFormatter } from '#/i18n/money.server';
 import { getNetworkSettings } from '#/i18n/network-settings';
@@ -18,12 +20,15 @@ import {
   type CheckoutErrorCode,
   type SlotGroup,
   checkoutErrorCode,
+  deadlineText,
   deliveryTotals,
   groupSlots,
-  pickupByText,
+  momentText,
   safeRedirectUrl,
   slotText,
+  timelineTexts,
 } from './checkout-logic';
+import { type OrderStep, orderSteps } from './order-steps';
 
 // Server functions of the checkout and the order status page (STF-03).
 // Money and dates are formatted here only (hydration lesson of STF-01). The
@@ -174,7 +179,12 @@ export const getDeliverySlots = createServerFn({ method: 'GET' })
     const { timeZone } = await getNetworkSettings();
     return {
       status: 'ok',
-      groups: groupSlots(body.slots, timeZone, contentLocale(data.locale)),
+      groups: groupSlots(
+        body.slots,
+        timeZone,
+        contentLocale(data.locale),
+        new Date(),
+      ),
     };
   });
 
@@ -356,28 +366,27 @@ export type GuestOrderView = {
    * awaiting a payment. One button per provider when there are several.
    */
   paymentProviders: string[];
-  placedAt: string;
+  steps: (Pick<OrderStep, 'state' | 'phase'> & {
+    /** When, in the network time zone; null for a step ahead. */
+    timeText: string | null;
+  })[];
   store: { name: string; address: string } | null;
   method: ApiGuestOrder['shipment']['method'];
   /** Delivery slot in the network time zone; null without one. */
   slotText: string | null;
   /** Pickup deadline while the order is ready for pickup; null otherwise. */
   pickupByText: string | null;
-  items: {
-    id: string;
-    productName: string;
-    sku: string;
-    qty: number;
-    unitPriceText: string;
-    totalText: string;
-  }[];
+  items: OrderLine[];
   adjustments: {
     label: string;
     sourceType: ApiGuestOrder['adjustments'][number]['sourceType'];
     amountText: string;
+    /** Takes money off. */
+    discount: boolean;
   }[];
   itemTotalText: string;
-  shipmentTotalText: string;
+  /** Null when the delivery costs nothing. */
+  shipmentTotalText: string | null;
   totalText: string;
 };
 
@@ -397,16 +406,29 @@ export const getGuestOrder = createServerFn({ method: 'GET' })
       (order.paymentState === 'pending' || order.paymentState === 'failed') &&
       order.paymentExpiresAt !== null &&
       new Date(order.paymentExpiresAt) > new Date();
-    const [format, settings, stores, methods] = await Promise.all([
+    const [format, settings, stores, methods, cards] = await Promise.all([
       moneyFormatter(data.locale),
       getNetworkSettings(),
       api().GET('/storefront/locations', {
         params: { query: { locale: data.locale } },
       }),
       awaitingPayment ? api().GET('/payments/methods') : undefined,
+      variantCards(
+        order.items.flatMap((item) => item.variantId ?? []),
+        data.locale,
+      ),
     ]);
     const store = stores.data?.items.find((s) => s.id === order.locationId);
-    const { shipment } = order;
+    const { shipment, history } = order;
+    const when = [
+      settings.timeZone,
+      contentLocale(data.locale),
+      new Date(),
+    ] as const;
+    const times = timelineTexts(
+      history.map((step) => step.at),
+      ...when,
+    );
     return {
       number: order.number,
       state: order.state,
@@ -416,49 +438,48 @@ export const getGuestOrder = createServerFn({ method: 'GET' })
       awaitingPayment,
       paymentDeadlineText:
         awaitingPayment && order.paymentExpiresAt
-          ? pickupByText(
-              order.paymentExpiresAt,
-              settings.timeZone,
-              contentLocale(data.locale),
-            )
+          ? deadlineText(order.paymentExpiresAt, ...when)
           : null,
       paymentProviders: awaitingPayment ? (methods?.data?.providers ?? []) : [],
-      placedAt: order.placedAt,
+      steps: orderSteps(
+        // An order without a history still shows where it is.
+        history.length ? history : [{ state: order.state, at: order.placedAt }],
+        shipment.method,
+      ).map(({ state, phase }, i) => ({
+        state,
+        phase,
+        timeText: times[i] ?? null,
+      })),
       store: store ? { name: store.name, address: store.address } : null,
       method: shipment.method,
       slotText:
         shipment.slotStart && shipment.slotEnd
-          ? slotText(
-              shipment.slotStart,
-              shipment.slotEnd,
-              settings.timeZone,
-              contentLocale(data.locale),
-            )
+          ? slotText(shipment.slotStart, shipment.slotEnd, ...when)
           : null,
       pickupByText:
         order.state === 'ready_for_pickup' && order.pickupExpiresAt
-          ? pickupByText(
-              order.pickupExpiresAt,
-              settings.timeZone,
-              contentLocale(data.locale),
-            )
+          ? momentText(order.pickupExpiresAt, ...when)
           : null,
       items: order.items.map((item) => ({
         id: item.id,
-        productName: item.productName,
-        // Online orders have catalog lines only; a bouquet has no SKU.
-        sku: item.sku ?? '',
+        // As it was sold, not as the product is called today.
+        name: item.productName,
         qty: item.qty,
-        unitPriceText: format(item.unitPrice),
         totalText: format(item.total),
+        card: (item.variantId && cards.get(item.variantId)) || null,
       })),
-      adjustments: order.adjustments.map((a) => ({
-        label: a.label,
-        sourceType: a.sourceType,
-        amountText: format(a.amount),
-      })),
+      adjustments: order.adjustments
+        // The delivery cost is a line of its own.
+        .filter((a) => a.sourceType !== 'shipping')
+        .map((a) => ({
+          label: a.label,
+          sourceType: a.sourceType,
+          amountText: format(a.amount),
+          discount: BigInt(a.amount) < 0n,
+        })),
       itemTotalText: format(order.itemTotal),
-      shipmentTotalText: format(shipment.cost),
+      shipmentTotalText:
+        BigInt(shipment.cost) === 0n ? null : format(shipment.cost),
       totalText: format(order.total),
     };
   });

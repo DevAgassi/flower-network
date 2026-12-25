@@ -1,9 +1,4 @@
-import {
-  Link,
-  createFileRoute,
-  notFound,
-  useNavigate,
-} from '@tanstack/react-router';
+import { createFileRoute, notFound, useNavigate } from '@tanstack/react-router';
 import { useRef } from 'react';
 import { useTranslations } from 'use-intl';
 import { getProduct, listProducts } from '#/catalog/catalog.functions';
@@ -14,6 +9,7 @@ import {
   siteOf,
   translatorOf,
 } from '#/catalog/locale-data';
+import { Breadcrumbs } from '#/components/breadcrumbs';
 import { NotFoundPage } from '#/components/not-found-page';
 import { BuyBar } from '#/product/buy-bar';
 import { BuyCard, PICKUP_ID } from '#/product/buy-card';
@@ -104,7 +100,7 @@ function ProductView() {
 
   return (
     <article className="-mt-3 md:-mt-[30px]">
-      <Breadcrumbs />
+      <CategoryTrail />
       <PageSections>
         <ProductStage
           photos={galleryPhotos(product.media, variant.id)}
@@ -178,42 +174,23 @@ function ProductView() {
   );
 }
 
-/** The way from the home page to the product's category; a phone has the header instead. */
-function Breadcrumbs() {
-  const t = useTranslations('product');
-  const tNav = useTranslations('nav');
+/** The way to the product's category; a phone has the header instead. */
+function CategoryTrail() {
   const { product } = Route.useLoaderData();
   const { locale, taxonomies } = localeRoute.useLoaderData();
   const placed = product.taxons[0];
   const taxonomy = placed && taxonomies.find((x) => x.id === placed.taxonomyId);
   const trail = taxonomy ? taxonTrail(taxonomy, placed.path) : [];
   return (
-    <nav
-      aria-label={t('breadcrumbs')}
-      className="mb-[18px] text-sm text-stone max-md:hidden"
-    >
-      <ol className="flex flex-wrap gap-x-2">
-        <li>
-          <Link to="/$locale" params={{ locale }}>
-            {tNav('home')}
-          </Link>
-        </li>
-        {taxonomy &&
-          trail.map((step) => (
-            <li key={step.id} className="flex gap-x-2">
-              <span aria-hidden="true">/</span>
-              <Link
-                to="/$locale/$"
-                params={{
-                  locale,
-                  _splat: categorySplat(taxonomy.slug, step.path),
-                }}
-              >
-                {step.name}
-              </Link>
-            </li>
-          ))}
-      </ol>
-    </nav>
+    <Breadcrumbs
+      steps={trail.map(({ id, name, path }) => ({
+        id,
+        name,
+        link: {
+          path: `/${locale}/${categorySplat(taxonomy?.slug ?? '', path)}`,
+        },
+      }))}
+      className="mb-[18px] max-md:hidden"
+    />
   );
 }

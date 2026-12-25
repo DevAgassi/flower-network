@@ -4,6 +4,8 @@ import { visitorApi } from '#/lib/visitor-api.server';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { z } from 'zod';
+import type { VariantCard } from '#/catalog/catalog.functions';
+import { variantCards } from '#/catalog/variant-cards.server';
 import { moneyFormatter } from '#/i18n/money.server';
 import {
   type CartAccess,
@@ -13,6 +15,7 @@ import {
   openCart,
 } from './cart-access.server';
 import {
+  type CartLineView,
   type CartView,
   type CartWriteResult,
   type CouponWriteResult,
@@ -37,6 +40,8 @@ export type {
   CouponWriteResult,
 } from './cart-logic';
 export type StoreLocation = ApiSchemas['StorefrontLocation'];
+export type CartCardLine = CartLineView & { card: VariantCard | null };
+export type CartWithCards = Omit<CartView, 'items'> & { items: CartCardLine[] };
 
 const api = () => visitorApi();
 
@@ -55,18 +60,39 @@ async function view(
 }
 
 /** The visitor's cart; null when there is none, or the API forgot it. */
+async function readCart(locale: string): Promise<CartView | null> {
+  privateResponse();
+  const access = await cartAccess();
+  if (!access) return null;
+  const { data: cart, response } = await api().GET('/cart', {
+    params: { header: cartHeaders(access) },
+  });
+  if (cart) return view(cart, locale);
+  if (cartGone(access, response.status)) return null;
+  throw apiFailure('/cart', response.status);
+}
+
 export const getCart = createServerFn({ method: 'GET' })
   .validator(localeInput)
-  .handler(async ({ data }): Promise<CartView | null> => {
-    privateResponse();
-    const access = await cartAccess();
-    if (!access) return null;
-    const { data: cart, response } = await api().GET('/cart', {
-      params: { header: cartHeaders(access) },
-    });
-    if (cart) return view(cart, data.locale);
-    if (cartGone(access, response.status)) return null;
-    throw apiFailure('/cart', response.status);
+  .handler(({ data }) => readCart(data.locale));
+
+/** The cart for a page that shows its lines: with their options and photos. */
+export const getCartWithCards = createServerFn({ method: 'GET' })
+  .validator(localeInput)
+  .handler(async ({ data }): Promise<CartWithCards | null> => {
+    const cart = await readCart(data.locale);
+    if (!cart) return null;
+    const cards = await variantCards(
+      cart.items.map((item) => item.variantId),
+      data.locale,
+    );
+    return {
+      ...cart,
+      items: cart.items.map((item) => ({
+        ...item,
+        card: cards.get(item.variantId) ?? null,
+      })),
+    };
   });
 
 /**

@@ -12,6 +12,7 @@ import {
   MAX_FILTER_OPTION_VALUES,
   MAX_FILTER_TAXONS,
   MAX_SITEMAP_PAGE,
+  MAX_VARIANT_CARDS,
   PRODUCT_SORTS,
   type SitemapPageDto,
   type SitemapQuery,
@@ -25,6 +26,8 @@ import {
   type StorefrontProductPageDto,
   type StorefrontProductsQuery,
   type StorefrontTaxonomyListDto,
+  type StorefrontVariantListDto,
+  type StorefrontVariantsQuery,
   storefrontFiltersQuerySchema,
   storefrontFiltersSchema,
   storefrontLocaleQuerySchema,
@@ -34,6 +37,8 @@ import {
   storefrontProductsQuerySchema,
   storefrontSlugSchema,
   storefrontTaxonomyListSchema,
+  storefrontVariantListSchema,
+  storefrontVariantsQuerySchema,
 } from '../catalog/storefront.contract.js';
 import { StorefrontCatalogService } from '../catalog/storefront.service.js';
 import { localeApiQuery } from '../i18n/translations.contract.js';
@@ -254,6 +259,35 @@ export class StorefrontController {
       ...usable,
       priceMin: priceMin === null ? null : toMoney(priceMin),
       priceMax: priceMax === null ? null : toMoney(priceMax),
+    };
+  }
+
+  @Get('variants')
+  @RateLimit(['read'])
+  @Public()
+  @ApiOperation({
+    summary: 'Name, options and photo of the given variants',
+    description:
+      'Public. What a line of a cart or an order shows next to its own numbers. A variant that is no longer sold is answered too, because such a line may still hold it; no price or stock is given.',
+  })
+  @ApiQuery(localeApiQuery)
+  @ApiQuery({
+    name: 'ids',
+    required: true,
+    type: String,
+    description: `Comma-separated variant uuids, 1–${MAX_VARIANT_CARDS}; unknown ones are ignored`,
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    standardSchema: storefrontVariantListSchema,
+  })
+  @ApiResponse(error(HttpStatus.BAD_REQUEST))
+  async variants(
+    @Query({ schema: storefrontVariantsQuerySchema })
+    query: StorefrontVariantsQuery,
+  ): Promise<StorefrontVariantListDto> {
+    return {
+      items: await this.storefront.variantCards(query.ids, query.locale),
     };
   }
 

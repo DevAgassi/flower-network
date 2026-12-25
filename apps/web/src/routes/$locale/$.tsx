@@ -1,4 +1,5 @@
-import { Link, createFileRoute, notFound } from '@tanstack/react-router';
+import { createFileRoute, notFound } from '@tanstack/react-router';
+import { useTranslations } from 'use-intl';
 import {
   getActiveStores,
   getOptionTypes,
@@ -24,8 +25,11 @@ import {
   translatorOf,
 } from '#/catalog/locale-data';
 import { withChosenStore } from '#/catalog/chosen-store';
-import { ProductListing } from '#/components/product-listing';
+import { Breadcrumbs } from '#/components/breadcrumbs';
+import { buttonClass } from '#/components/button-class';
 import { NotFoundPage } from '#/components/not-found-page';
+import { ProductListing } from '#/components/product-listing';
+import { SectionLink } from '#/sections/section-parts';
 import { seoHead } from '#/seo/seo';
 
 /**
@@ -78,57 +82,59 @@ export const Route = createFileRoute('/$locale/$')({
 });
 
 function Category() {
+  const t = useTranslations('listing');
+  const tNav = useTranslations('nav');
   const { taxonomy, taxon, page, optionTypes, stores, usable } =
     Route.useLoaderData();
   const search = Route.useSearch();
   const { locale, taxonomies } = localeRoute.useLoaderData();
   const trail = taxonTrail(taxonomy, taxon.path);
   const children = childTaxons(taxonomy, taxon.id);
+  const pathOf = (step: { path: string }) =>
+    `/${locale}/${categorySplat(taxonomy.slug, step.path)}`;
+  // Only the store goes with the visitor to another list.
+  const store = search.store ? { store: search.store } : undefined;
 
   return (
-    <>
-      <nav aria-label={taxonomy.name} className="text-sm text-neutral-600">
-        <ol className="flex flex-wrap gap-1">
-          <li>{taxonomy.name}</li>
-          {trail.map((step) => (
-            <li key={step.id}>
-              {'/ '}
-              <Link
-                to="/$locale/$"
-                params={{
-                  locale,
-                  _splat: categorySplat(taxonomy.slug, step.path),
-                }}
-                search={{ store: search.store }}
-                className="hover:underline"
-              >
-                {step.name}
-              </Link>
-            </li>
-          ))}
-        </ol>
-      </nav>
-      <h1 className="section-title mt-2 mb-4">{taxon.name}</h1>
+    <div className="card-page">
+      <Breadcrumbs
+        steps={[
+          {
+            id: 'catalog',
+            name: tNav('catalog'),
+            link: { path: `/${locale}/products`, search: store },
+          },
+          ...trail.map((step) => ({
+            id: step.id,
+            name: step.name,
+            link:
+              step.id === taxon.id
+                ? undefined
+                : { path: pathOf(step), search: store },
+          })),
+        ]}
+      />
+      <h1 className="page-title mt-3.5 mb-3.5 md:mt-[18px] md:mb-[18px]">
+        {taxon.name}
+      </h1>
       {children.length > 0 && (
-        <ul className="mb-6 flex flex-wrap gap-2">
-          {children.map((child) => (
-            <li key={child.id}>
-              <Link
-                to="/$locale/$"
-                params={{
-                  locale,
-                  _splat: categorySplat(taxonomy.slug, child.path),
-                }}
-                search={{ store: search.store }}
-                className="flex min-h-11 items-center rounded-full bg-white px-3.5 text-[15px] shadow-sm"
-              >
-                {child.name}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <nav aria-label={t('subcategories')} className="mb-3.5 md:mb-6">
+          <ul className="swipe-row -mx-4 gap-2 px-4 py-1 md:mx-0 md:flex-wrap md:px-0">
+            {children.map((child) => (
+              <li key={child.id} className="flex-none">
+                <SectionLink
+                  link={{ path: pathOf(child), search: store }}
+                  className={`${buttonClass.plain} h-11`}
+                >
+                  {child.name}
+                </SectionLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
       )}
       <ProductListing
+        inCategory
         page={page}
         trees={filterTrees(taxonomies, taxonomy.id)}
         optionTypes={optionTypes}
@@ -136,6 +142,6 @@ function Category() {
         usable={usable}
         search={search}
       />
-    </>
+    </div>
   );
 }

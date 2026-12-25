@@ -108,18 +108,3 @@ export function ProductCard({ product }: { product: Card }) {
     </li>
   );
 }
-
-/** Two cards in a row on a phone; five on the full page width. */
-export function ProductGrid({ products }: { products: Card[] }) {
-  const t = useTranslations('listing');
-  if (!products.length) {
-    return <p className="py-8 text-stone">{t('empty')}</p>;
-  }
-  return (
-    <ul className="grid grid-cols-2 gap-2.5 md:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] md:gap-3.5">
-      {products.map((product) => (
-        <ProductCard key={product.id} product={product} />
-      ))}
-    </ul>
-  );
-}

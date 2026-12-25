@@ -5,7 +5,7 @@ import { localeRoute } from '#/catalog/locale-data';
 import { setLocale } from '#/i18n/i18n.functions';
 
 /** A language's own name, e.g. "English", "Українська". */
-function nativeName(tag: string): string {
+export function nativeName(tag: string): string {
   const name =
     new Intl.DisplayNames([tag], { type: 'language' }).of(tag) ?? tag;
   return name.charAt(0).toLocaleUpperCase(tag) + name.slice(1);

@@ -313,6 +313,26 @@ export const guestOrderSchema = z
   });
 export type GuestOrderDto = z.infer<typeof guestOrderSchema>;
 
+export const guestOrderStatusSchema = guestOrderSchema
+  .extend({
+    history: z
+      .array(
+        z
+          .object({ state: orderStateSchema, at: z.iso.datetime() })
+          .meta({ id: 'GuestOrderStep' }),
+      )
+      .meta({
+        description:
+          'States the order has been in, oldest first, from its placement on',
+      }),
+  })
+  .meta({
+    id: 'GuestOrderStatus',
+    description:
+      'What the status page of an order shows; no contact data, address or staff',
+  });
+export type GuestOrderStatusDto = z.infer<typeof guestOrderStatusSchema>;
+
 export const placedOrderSchema = z
   .object({
     token: orderTokenSchema.meta({

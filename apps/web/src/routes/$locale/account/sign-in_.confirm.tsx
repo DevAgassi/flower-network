@@ -8,6 +8,8 @@ import { useInvalidateCustomer } from '#/account/use-customer';
 import { useLinkToken } from '#/account/use-link-token';
 import { useInvalidateCart } from '#/cart/use-cart';
 import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
+import { buttonClass } from '#/components/button-class';
+import { SmallCard } from '#/components/small-card';
 import { seoHead } from '#/seo/seo';
 
 /**
@@ -77,29 +79,27 @@ function Confirm() {
 
   if (invalid) {
     return (
-      <section>
-        <h1 className="section-title">{t('confirm.invalidTitle')}</h1>
-        <p role="alert" className="mt-3">
+      <SmallCard title={t('confirm.invalidTitle')}>
+        <p role="alert" className="text-stone">
           {t('confirm.invalidHint')}
         </p>
         <Link
           to="/$locale/account/sign-in"
           params={{ locale }}
           search={{ redirect: undefined }}
-          className="mt-4 inline-block underline"
+          className={`${buttonClass.buy} h-[54px]`}
         >
           {t('confirm.requestNew')}
         </Link>
-      </section>
+      </SmallCard>
     );
   }
 
   return (
-    <section>
-      <h1 className="section-title">{t('confirm.title')}</h1>
-      <p className="mt-3">{t('confirm.hint')}</p>
+    <SmallCard title={t('confirm.title')}>
+      <p className="text-stone">{t('confirm.hint')}</p>
       {error && (
-        <p role="alert" className="mt-3 text-red-700">
+        <p role="alert" className="text-berry">
           {t(`errors.${error}`)}
         </p>
       )}
@@ -107,10 +107,10 @@ function Confirm() {
         type="button"
         disabled={busy}
         onClick={() => void submit()}
-        className="mt-4 rounded bg-neutral-900 px-5 py-2 text-white disabled:opacity-40"
+        className={`${buttonClass.buy} h-[54px]`}
       >
         {t('confirm.button')}
       </button>
-    </section>
+    </SmallCard>
   );
 }

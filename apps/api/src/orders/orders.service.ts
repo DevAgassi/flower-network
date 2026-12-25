@@ -875,14 +875,29 @@ export class OrdersService implements OnModuleInit {
     };
   }
 
-  /** The order behind a guest token; `404` for an unknown one. */
-  async byToken(token: string): Promise<OrderView> {
+  /**
+   * The order behind a guest token with the states it has been in, oldest
+   * first; `404` for an unknown token.
+   */
+  async byToken(token: string): Promise<{
+    view: OrderView;
+    steps: { state: OrderRow['state']; at: Date }[];
+  }> {
     const [order] = await this.db
       .select()
       .from(orders)
       .where(eq(orders.token, token));
     if (!order) throw orderNotFound();
-    return this.view(this.db, order);
+    const changes = await this.stateChanges.forOrder(this.db, order.id);
+    return {
+      view: await this.view(this.db, order),
+      steps: changes
+        .filter((c) => c.entityType === 'order' && c.field === 'state')
+        .map((c) => ({
+          state: c.nextState as OrderRow['state'],
+          at: c.createdAt,
+        })),
+    };
   }
 
   /** Staff read by number; `403` outside the user's locations. */

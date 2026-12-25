@@ -9,34 +9,34 @@ import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { getCustomer } from '#/account/account.functions';
-import { SaveToAccount } from '#/account/address-book';
 import {
   getAddressBook,
   saveAddress,
   saveRecipient,
 } from '#/account/address-book.functions';
 import {
+  MAX_SAVED_ENTRIES,
   addressText,
   findSavedAddress,
   findSavedRecipient,
-  withEntry,
 } from '#/account/address-book-logic';
 import { useInvalidateCustomer } from '#/account/use-customer';
-import { getCart, getStoreLocations } from '#/cart/cart.functions';
+import { getCartWithCards, getStoreLocations } from '#/cart/cart.functions';
 import { useInvalidateCart } from '#/cart/use-cart';
+import { getNetworkClock } from '#/catalog/catalog.functions';
 import { localeDataOf, siteOf, translatorOf } from '#/catalog/locale-data';
 import {
   type CheckoutErrorCode,
   type CheckoutField,
-  type FieldError,
+  type FieldError as FieldErrorCode,
+  MAX_ADDRESS,
   MAX_CARD_MESSAGE,
+  MAX_NAME,
   type PaymentMethod,
   defaultPaymentMethod,
   paymentOptions,
   safeRedirectUrl,
-  validateAddress,
   validateCheckout,
-  validateRecipient,
 } from '#/checkout/checkout-logic';
 import {
   type ShippingOptionView,
@@ -47,9 +47,25 @@ import {
   placeOrder,
   startPayment,
 } from '#/checkout/checkout.functions';
-import { DeliveryMap, type MapPoint } from '#/checkout/delivery-map';
+import type { MapPoint } from '#/checkout/delivery-map';
+import { KeepInAccount } from '#/checkout/keep-in-account';
+import { PointField } from '#/checkout/point-field';
+import { SlotPicker } from '#/checkout/slot-picker';
+import { Alarm } from '#/components/alarm';
 import { buttonClass } from '#/components/button-class';
-import { StoreHours } from '#/components/store-hours';
+import { ChoiceBox } from '#/components/choice';
+import {
+  FieldError,
+  SelectField,
+  TextAreaField,
+  TextField,
+  Tick,
+} from '#/components/form-field';
+import { PinIcon, VanIcon } from '#/components/icons';
+import { OrderLines } from '#/components/order-lines';
+import { PhoneTotalBar } from '#/components/phone-bar';
+import { StoreHoursTable, useNextOpening } from '#/components/store-hours';
+import { Totals } from '#/components/totals';
 import { seoHead } from '#/seo/seo';
 
 /** Checkout: `/{locale}/checkout`; back to the cart when it cannot be ordered. */
@@ -63,11 +79,12 @@ export const Route = createFileRoute('/$locale/checkout')({
       const toCart = () =>
         redirect({ to: '/$locale/cart', params: { locale } });
       const data = { locale };
-      const cart = await getCart({ data });
+      const cart = await getCartWithCards({ data });
       if (!cart || !cart.checkoutReady) throw toCart();
-      const [stores, options, slots, map, payments, customer, book] =
+      const [stores, clock, options, slots, map, payments, customer, book] =
         await Promise.all([
           getStoreLocations({ data }),
+          getNetworkClock(),
           getShippingOptions({ data }),
           getDeliverySlots({ data }),
           getMapConfig(),
@@ -83,6 +100,7 @@ export const Route = createFileRoute('/$locale/checkout')({
       return {
         cart,
         store,
+        clock,
         options: options.options,
         groups: slots.groups,
         map,
@@ -104,15 +122,19 @@ export const Route = createFileRoute('/$locale/checkout')({
   component: Checkout,
 });
 
-const inputClass = 'mt-1 w-full rounded border px-3 py-2';
+/** Two fields next to each other, one under the other on a phone. */
+const pairClass = 'grid gap-3.5 md:grid-cols-2';
+const cardClass = 'white-card flex flex-col gap-3.5';
 
 function Checkout() {
   const t = useTranslations('checkout');
+  const tb = useTranslations('account.book');
   const { locale } = Route.useParams();
   const initial = Route.useLoaderData();
-  const { cart, store, map } = initial;
+  const { cart, store, map, book } = initial;
   const router = useRouter();
   const navigate = useNavigate();
+  const nextOpening = useNextOpening();
   const invalidateBadge = useInvalidateCart();
   const invalidateCustomer = useInvalidateCustomer();
   const readOptions = useServerFn(getShippingOptions);
@@ -121,13 +143,27 @@ function Checkout() {
   const pay = useServerFn(startPayment);
   const keepAddress = useServerFn(saveAddress);
   const keepRecipient = useServerFn(saveRecipient);
-  const tb = useTranslations('account.book');
+
+  const [options, setOptions] = useState<ShippingOptionView[]>(initial.options);
+  const [groups, setGroups] = useState(initial.groups);
+  const pickup = options.find((o) => o.method === 'pickup');
+  const courier = options.find((o) => o.method === 'courier');
+  const noDelivery = courier?.reason === 'no_delivery';
+  const slotsRequired = groups.some((g) => g.slots.length > 0);
 
   // A signed-in customer's profile prefills the empty contact fields; all stay editable.
   const [name, setName] = useState(initial.customer?.name ?? '');
   const [phone, setPhone] = useState(initial.customer?.phone ?? '');
   const [email, setEmail] = useState(initial.customer?.email ?? '');
-  const [method, setMethod] = useState<'pickup' | 'courier'>('pickup');
+  // Delivery is the first choice, when it can be ordered at all.
+  const [method, setMethod] = useState<'pickup' | 'courier'>(() =>
+    courier &&
+    !noDelivery &&
+    initial.payments.includes('online') &&
+    (!slotsRequired || groups.some((g) => g.slots.some((s) => s.available)))
+      ? 'courier'
+      : 'pickup',
+  );
   const [address, setAddress] = useState('');
   const [point, setPoint] = useState<MapPoint | null>(null);
   const [slotStart, setSlotStart] = useState<string | null>(null);
@@ -139,97 +175,20 @@ function Checkout() {
   const [chosenPayment, setChosenPayment] = useState<PaymentMethod | null>(
     null,
   );
+  const [keep, setKeep] = useState({ address: false, recipient: false });
 
-  const [options, setOptions] = useState<ShippingOptionView[]>(initial.options);
-  const [groups, setGroups] = useState(initial.groups);
   const [fieldErrors, setFieldErrors] = useState<
-    Partial<Record<CheckoutField, FieldError>>
+    Partial<Record<CheckoutField, FieldErrorCode>>
   >({});
   const [failure, setFailure] = useState<CheckoutErrorCode | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   // The address book of a signed-in customer (IAM-06); null for a guest. An
   // entry only fills the fields: the order is placed with what they hold.
-  const [book, setBook] = useState(initial.book);
   const savedAddress = book && findSavedAddress(book.addresses, address, point);
   const savedRecipient =
     book && findSavedRecipient(book.recipients, recipientName, recipientPhone);
 
-  function pickAddress(id: string) {
-    const entry = book?.addresses.find((a) => a.id === id);
-    setAddress(entry?.address ?? '');
-    setPoint(
-      entry ? { latitude: entry.latitude, longitude: entry.longitude } : null,
-    );
-    setFieldErrors((e) => ({ ...e, address: undefined, point: undefined }));
-  }
-
-  function pickRecipient(id: string) {
-    const entry = book?.recipients.find((r) => r.id === id);
-    setRecipientName(entry?.name ?? '');
-    setRecipientPhone(entry?.phone ?? '');
-    setFieldErrors((e) => ({
-      ...e,
-      recipientName: undefined,
-      recipientPhone: undefined,
-    }));
-  }
-
-  /** Saves the typed address; null when it is not complete yet. */
-  async function addAddress() {
-    const errors = validateAddress({ address, point });
-    setFieldErrors((e) => ({
-      ...e,
-      address: errors.address,
-      point: errors.point,
-    }));
-    if (errors.address || !point) return null;
-    const result = await keepAddress({
-      data: { label: '', address, ...point },
-    });
-    if (result.ok) {
-      const { entry } = result;
-      setBook((b) => b && { ...b, addresses: withEntry(b.addresses, entry) });
-      // An equal entry may be written differently: show it as it is saved.
-      setAddress((typed) => (typed === address ? entry.address : typed));
-    }
-    return result;
-  }
-
-  /** Saves the typed recipient; null when it is not complete yet. */
-  async function addRecipient() {
-    const errors = validateRecipient({
-      name: recipientName,
-      phone: recipientPhone,
-    });
-    setFieldErrors((e) => ({
-      ...e,
-      recipientName: errors.name,
-      recipientPhone: errors.phone,
-    }));
-    if (errors.name || errors.phone) return null;
-    const result = await keepRecipient({
-      data: { name: recipientName, phone: recipientPhone },
-    });
-    if (result.ok) {
-      const { entry } = result;
-      setBook((b) => b && { ...b, recipients: withEntry(b.recipients, entry) });
-      setRecipientName((typed) =>
-        typed === recipientName ? entry.name : typed,
-      );
-      setRecipientPhone((typed) =>
-        typed === recipientPhone ? entry.phone : typed,
-      );
-    }
-    return result;
-  }
-
-  const pickup = options.find((o) => o.method === 'pickup');
-  const courier = options.find((o) => o.method === 'courier');
-  const noDelivery = courier?.reason === 'no_delivery';
-  const slotsRequired = groups.some((g) => g.slots.length > 0);
-  const noFreeSlots =
-    slotsRequired && !groups.some((g) => g.slots.some((s) => s.available));
   const selected = method === 'courier' ? courier : pickup;
   const payOptions = paymentOptions(method, initial.payments);
   const payment =
@@ -238,6 +197,57 @@ function Checkout() {
       : defaultPaymentMethod(payOptions);
   // Delivery is paid online; without a provider a courier order cannot be placed.
   const onlineMissing = method === 'courier' && payOptions.length === 0;
+
+  /** The customer is putting these fields right: they are not wrong any more. */
+  function touch(...fields: CheckoutField[]) {
+    setFieldErrors((errors) =>
+      Object.fromEntries(
+        Object.entries(errors).filter(
+          ([field]) => !fields.includes(field as CheckoutField),
+        ),
+      ),
+    );
+    // Only the cart page helps against this one.
+    setFailure((code) => (code === 'cart_not_ready' ? code : null));
+  }
+
+  /** What a text field needs besides its label. */
+  const text = (
+    field: CheckoutField,
+    value: string,
+    set: (value: string) => void,
+  ) => {
+    const code = fieldErrors[field];
+    return {
+      value,
+      error: code && t(`fieldErrors.${code}`),
+      onChange: (event: { target: { value: string } }) => {
+        set(event.target.value);
+        touch(field);
+      },
+    };
+  };
+
+  function pickAddress(id: string) {
+    const entry = book?.addresses.find((a) => a.id === id);
+    setAddress(entry?.address ?? '');
+    setPoint(
+      entry ? { latitude: entry.latitude, longitude: entry.longitude } : null,
+    );
+    touch('address', 'point');
+  }
+
+  function pickRecipient(id: string) {
+    const entry = book?.recipients.find((r) => r.id === id);
+    setRecipientName(entry?.name ?? '');
+    setRecipientPhone(entry?.phone ?? '');
+    touch('recipientName', 'recipientPhone');
+  }
+
+  function chooseMethod(next: 'pickup' | 'courier') {
+    setMethod(next);
+    touch('address', 'point', 'slot', 'payment');
+  }
 
   // Only the latest rates request may update the options.
   const latest = useRef(0);
@@ -305,6 +315,47 @@ function Checkout() {
     };
   }, [point, locale, readOptions, navigate]);
 
+  // A form that was not accepted leads to the first place to put right.
+  const form = useRef<HTMLFormElement>(null);
+  const alarm = useRef<HTMLDivElement>(null);
+  const [refusals, setRefusals] = useState(0);
+  useEffect(() => {
+    if (refusals === 0) return;
+    const wrong = form.current?.querySelector<HTMLElement>(
+      '[aria-invalid="true"], [data-invalid]',
+    );
+    (wrong ?? alarm.current)?.focus();
+  }, [refusals]);
+
+  /**
+   * Saves what the customer ticked. The order is placed already, so a failed
+   * save changes nothing for it.
+   */
+  function saveToAccount(): Promise<unknown>[] {
+    if (!book) return [];
+    const saves: Promise<unknown>[] = [];
+    if (
+      method === 'courier' &&
+      keep.address &&
+      point &&
+      !savedAddress &&
+      book.addresses.length < MAX_SAVED_ENTRIES
+    ) {
+      saves.push(keepAddress({ data: { label: '', address, ...point } }));
+    }
+    if (
+      hasRecipient &&
+      keep.recipient &&
+      !savedRecipient &&
+      book.recipients.length < MAX_SAVED_ENTRIES
+    ) {
+      saves.push(
+        keepRecipient({ data: { name: recipientName, phone: recipientPhone } }),
+      );
+    }
+    return saves.map((save) => save.catch(() => null));
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (submitting) return;
@@ -326,7 +377,10 @@ function Checkout() {
     });
     setFieldErrors(errors);
     setFailure(null);
-    if (Object.keys(errors).length > 0 || !payment) return;
+    if (Object.keys(errors).length > 0 || !payment) {
+      setRefusals((n) => n + 1);
+      return;
+    }
 
     const recipient = hasRecipient
       ? { name: recipientName.trim(), phone: recipientPhone.trim() }
@@ -362,17 +416,20 @@ function Checkout() {
         },
       });
       if (result.ok) {
-        await invalidateBadge();
-        if (result.paymentMethod === 'online') {
+        const [started] = await Promise.all([
           // A failed start is not fatal: the status page offers "Pay now".
-          const started = await pay({
-            data: { token: result.orderToken, locale },
-          }).catch(() => null);
-          const url = safeRedirectUrl(started?.redirectUrl ?? null);
-          if (url) {
-            window.location.assign(url);
-            return;
-          }
+          result.paymentMethod === 'online'
+            ? pay({ data: { token: result.orderToken, locale } }).catch(
+                () => null,
+              )
+            : null,
+          invalidateBadge(),
+          ...saveToAccount(),
+        ]);
+        const url = safeRedirectUrl(started?.redirectUrl ?? null);
+        if (url) {
+          window.location.assign(url);
+          return;
         }
         await navigate({
           to: '/$locale/orders/$token',
@@ -395,400 +452,426 @@ function Checkout() {
         // no longer be ordered.
         await Promise.all([router.invalidate(), invalidateBadge()]);
       }
-      setFailure(result.error);
       if (result.error !== 'cart_not_ready') await refresh(point);
+      setFailure(result.error);
+      setRefusals((n) => n + 1);
     } catch {
       setFailure('unknown');
+      setRefusals((n) => n + 1);
     } finally {
       setSubmitting(false);
     }
   }
 
-  const errorText = (field: CheckoutField) => {
-    const code = fieldErrors[field];
-    if (!code) return null;
-    const text =
-      field === 'point'
-        ? t('pointRequired')
-        : field === 'slot'
-          ? t('slotRequired')
-          : t(`fieldErrors.${code}`);
-    return (
-      <span role="alert" className="text-sm text-red-700">
-        {text}
-      </span>
-    );
-  };
-
-  const courierNote = () => {
-    if (!courier) return null;
-    if (courier.available && courier.costText) {
-      return t('deliveryCost', { cost: courier.costText });
-    }
-    if (!courier.reason) return null;
-    return t(`courierReasons.${courier.reason}`, {
+  const courierReason =
+    courier?.reason &&
+    t(`courierReasons.${courier.reason}`, {
       distance: courier.distanceText ?? '',
       minimum: courier.minOrderTotalText ?? '',
     });
-  };
+  const cost = (option: ShippingOptionView | undefined) =>
+    option?.cost && BigInt(option.cost) === 0n ? t('free') : option?.costText;
+  const courierCost = courier?.available ? cost(courier) : null;
+  const pointMissing =
+    fieldErrors.point !== undefined || failure === 'address_required';
+  const slotError =
+    failure === 'slot_unavailable' || failure === 'slot_required'
+      ? t(`errors.${failure}`)
+      : fieldErrors.slot
+        ? t('slotRequired')
+        : null;
+  const opening = nextOpening(store.hours, initial.clock);
+  const total = selected?.totalWithDeliveryText ?? cart.totalText;
+  const submitButton = (className: string) => (
+    <button
+      type="submit"
+      disabled={submitting}
+      className={`${buttonClass.buy} h-[54px] ${className}`}
+    >
+      {submitting ? t('placing') : t('place')}
+    </button>
+  );
 
   return (
     <form
+      ref={form}
       onSubmit={(event) => void submit(event)}
       noValidate
-      className="max-w-3xl"
+      className="card-page"
     >
-      <h1 className="section-title">{t('title')}</h1>
-      {failure && (
-        <div
-          role="alert"
-          className="mt-4 rounded border border-red-300 p-3 text-red-700"
-        >
-          {t(`errors.${failure}`)}{' '}
-          {failure === 'cart_not_ready' && (
-            <Link
-              to="/$locale/cart"
-              params={{ locale }}
-              className="font-medium underline"
+      <h1 className="page-title mb-3.5 md:mb-6">{t('title')}</h1>
+      <div className="grid items-start gap-3.5 xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-6">
+        <div className="flex min-w-0 flex-col gap-3.5">
+          {(failure || Object.keys(fieldErrors).length > 0) && (
+            <div
+              ref={alarm}
+              tabIndex={-1}
+              className="scroll-my-24 outline-none"
             >
-              {t('backToCart')}
-            </Link>
-          )}
-        </div>
-      )}
-
-      <fieldset className="mt-6 space-y-3">
-        <legend className="text-xl font-semibold">{t('contact')}</legend>
-        <label className="block">
-          {t('name')}
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            autoComplete="name"
-            maxLength={200}
-            className={inputClass}
-          />
-          {errorText('name')}
-        </label>
-        <label className="block">
-          {t('phone')}
-          <input
-            type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            autoComplete="tel"
-            maxLength={31}
-            className={inputClass}
-          />
-          {errorText('phone')}
-        </label>
-        <label className="block">
-          {t('email')}
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
-            maxLength={254}
-            className={inputClass}
-          />
-          {errorText('email')}
-        </label>
-      </fieldset>
-
-      <fieldset className="mt-6 space-y-3">
-        <legend className="text-xl font-semibold">{t('method')}</legend>
-        <label className="flex items-start gap-2">
-          <input
-            type="radio"
-            name="method"
-            checked={method === 'pickup'}
-            onChange={() => setMethod('pickup')}
-            className="mt-1"
-          />
-          <span>
-            {t('pickup')} · {pickup?.costText ?? t('free')}
-            <span className="block text-sm text-neutral-600">
-              {store.name}, {store.address}
-            </span>
-            <StoreHours
-              hours={store.hours}
-              className="mt-1 block text-xs text-neutral-600"
-            />
-          </span>
-        </label>
-        <label className="flex items-start gap-2">
-          <input
-            type="radio"
-            name="method"
-            checked={method === 'courier'}
-            disabled={noDelivery}
-            onChange={() => setMethod('courier')}
-            className="mt-1"
-          />
-          <span>
-            {t('courier')}
-            <span className="block text-sm text-neutral-600">
-              {courierNote()}
-            </span>
-          </span>
-        </label>
-      </fieldset>
-
-      {method === 'courier' && (
-        <section className="mt-6 space-y-4">
-          {book && book.addresses.length > 0 && (
-            <label className="block">
-              {tb('savedAddress')}
-              <select
-                value={savedAddress?.id ?? ''}
-                onChange={(e) => pickAddress(e.target.value)}
-                className={inputClass}
+              <Alarm
+                action={
+                  failure === 'cart_not_ready' && (
+                    <Link
+                      to="/$locale/cart"
+                      params={{ locale }}
+                      className="font-medium text-blue"
+                    >
+                      {t('backToCart')}
+                    </Link>
+                  )
+                }
               >
-                <option value="">{tb('newAddress')}</option>
-                {book.addresses.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {addressText(entry)}
-                  </option>
-                ))}
-              </select>
-            </label>
+                {failure ? t(`errors.${failure}`) : t('fixFields')}
+              </Alarm>
+            </div>
           )}
-          <label className="block">
-            {t('address')}
-            <textarea
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              maxLength={500}
-              rows={2}
-              autoComplete="street-address"
-              className={inputClass}
-            />
-            {errorText('address')}
-          </label>
-          <div>
-            <p className="mb-2 text-sm text-neutral-600">{t('mapHint')}</p>
-            <DeliveryMap
-              center={{ latitude: store.latitude, longitude: store.longitude }}
-              storeName={store.name}
-              point={point}
-              onPointChange={setPoint}
-              tileUrl={map.tileUrl}
-              attribution={map.attribution}
-              label={t('mapLabel')}
-            />
-            {errorText('point')}
-          </div>
-          {book &&
-            (savedAddress ? (
-              <p role="status" className="text-sm text-neutral-600">
-                {tb('inAccount')}
-              </p>
-            ) : (
-              <SaveToAccount onSave={addAddress} />
-            ))}
-          {slotsRequired && (
-            <fieldset>
-              <legend className="font-semibold">{t('slot')}</legend>
-              {groups.map((group) => (
-                <div key={group.dateKey} className="mt-2">
-                  <p className="text-sm font-medium">{group.dateText}</p>
-                  <div className="mt-1 flex flex-wrap gap-2">
-                    {group.slots.map((slot) => (
-                      <button
-                        key={slot.startsAt}
-                        type="button"
-                        disabled={!slot.available}
-                        aria-pressed={slotStart === slot.startsAt}
-                        onClick={() => setSlotStart(slot.startsAt)}
-                        className="rounded border px-3 py-1 disabled:line-through disabled:opacity-40 aria-pressed:bg-neutral-900 aria-pressed:text-white"
-                      >
-                        {slot.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-              {noFreeSlots && (
-                <p role="alert" className="mt-2 text-sm text-red-700">
-                  {t('noFreeSlots')}
-                </p>
-              )}
-              {errorText('slot')}
-            </fieldset>
-          )}
-        </section>
-      )}
 
-      <fieldset className="mt-6 space-y-3">
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={hasRecipient}
-            onChange={(e) => {
-              setHasRecipient(e.target.checked);
-              if (!e.target.checked) setIsAnonymous(false);
-            }}
-          />
-          {t('someoneElse')}
-        </label>
-        {hasRecipient && (
-          <>
-            {book && book.recipients.length > 0 && (
-              <label className="block">
-                {tb('savedRecipient')}
-                <select
-                  value={savedRecipient?.id ?? ''}
-                  onChange={(e) => pickRecipient(e.target.value)}
-                  className={inputClass}
-                >
-                  <option value="">{tb('newRecipient')}</option>
-                  {book.recipients.map((entry) => (
-                    <option key={entry.id} value={entry.id}>
-                      {entry.name}, {entry.phone}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <label className="block">
-              {t('recipientName')}
-              <input
-                value={recipientName}
-                onChange={(e) => setRecipientName(e.target.value)}
-                maxLength={200}
-                className={inputClass}
+          <section className={cardClass}>
+            <h2 className="card-title">{t('contact')}</h2>
+            <div className={pairClass}>
+              <TextField
+                label={t('name')}
+                {...text('name', name, setName)}
+                name="name"
+                autoComplete="name"
+                maxLength={MAX_NAME}
               />
-              {errorText('recipientName')}
-            </label>
-            <label className="block">
-              {t('recipientPhone')}
-              <input
+              <TextField
+                label={t('phone')}
+                {...text('phone', phone, setPhone)}
                 type="tel"
-                value={recipientPhone}
-                onChange={(e) => setRecipientPhone(e.target.value)}
+                name="phone"
+                autoComplete="tel"
                 maxLength={31}
-                className={inputClass}
               />
-              {errorText('recipientPhone')}
-            </label>
-            {book &&
-              (savedRecipient ? (
-                <p role="status" className="text-sm text-neutral-600">
-                  {tb('inAccount')}
-                </p>
-              ) : (
-                <SaveToAccount onSave={addRecipient} />
-              ))}
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={isAnonymous}
-                onChange={(e) => setIsAnonymous(e.target.checked)}
+            </div>
+            <TextField
+              label={t('email')}
+              hint={t('emailHint')}
+              {...text('email', email, setEmail)}
+              type="email"
+              name="email"
+              autoComplete="email"
+              maxLength={254}
+            />
+          </section>
+
+          <section className={cardClass}>
+            <h2 id="checkout-method" className="card-title">
+              {t('method')}
+            </h2>
+            <div
+              role="radiogroup"
+              aria-labelledby="checkout-method"
+              className={pairClass}
+            >
+              <ChoiceBox
+                name="method"
+                title={t('courier')}
+                icon={<VanIcon />}
+                note={
+                  noDelivery
+                    ? courierReason
+                    : slotsRequired
+                      ? t('courierNote')
+                      : t('courierNoteNoTime')
+                }
+                right={courierCost}
+                disabled={!courier || noDelivery}
+                checked={method === 'courier'}
+                onChange={() => chooseMethod('courier')}
               />
-              {t('anonymous')}
-            </label>
-          </>
-        )}
-        <label className="block">
-          {t('cardMessage')}
-          <textarea
-            value={cardMessage}
-            onChange={(e) => setCardMessage(e.target.value)}
-            maxLength={MAX_CARD_MESSAGE}
-            rows={3}
-            className={inputClass}
+              <ChoiceBox
+                name="method"
+                title={t('pickup')}
+                icon={<PinIcon />}
+                note={[store.name, opening?.text].filter(Boolean).join(' · ')}
+                right={cost(pickup) ?? t('free')}
+                checked={method === 'pickup'}
+                onChange={() => chooseMethod('pickup')}
+              />
+            </div>
+            {method === 'courier' ? (
+              <>
+                {book && book.addresses.length > 0 && (
+                  <SelectField
+                    label={tb('savedAddress')}
+                    value={savedAddress?.id ?? ''}
+                    onChange={(event) => pickAddress(event.target.value)}
+                    autoComplete="off"
+                  >
+                    <option value="">{tb('newAddress')}</option>
+                    {book.addresses.map((entry) => (
+                      <option key={entry.id} value={entry.id}>
+                        {addressText(entry)}
+                      </option>
+                    ))}
+                  </SelectField>
+                )}
+                <TextField
+                  label={t('address')}
+                  {...text('address', address, setAddress)}
+                  name="address"
+                  autoComplete="street-address"
+                  maxLength={MAX_ADDRESS}
+                />
+                <PointField
+                  center={{
+                    latitude: store.latitude,
+                    longitude: store.longitude,
+                  }}
+                  storeName={store.name}
+                  point={point}
+                  onChange={(next) => {
+                    setPoint(next);
+                    touch('point');
+                  }}
+                  map={map}
+                  missing={pointMissing}
+                >
+                  <p
+                    role="status"
+                    className={`mt-1.5 empty:hidden ${courierCost ? 'font-medium' : point ? 'text-berry' : 'text-sm text-stone'}`}
+                  >
+                    {courierCost
+                      ? t('deliveryCost', { cost: courierCost })
+                      : !pointMissing && courierReason}
+                  </p>
+                </PointField>
+                {book && (
+                  <KeepInAccount
+                    saved={Boolean(savedAddress)}
+                    count={book.addresses.length}
+                    checked={keep.address}
+                    onChange={(checked) =>
+                      setKeep((k) => ({ ...k, address: checked }))
+                    }
+                  />
+                )}
+                {slotsRequired && (
+                  <SlotPicker
+                    groups={groups}
+                    chosen={slotStart}
+                    onChoose={(startsAt) => {
+                      setSlotStart(startsAt);
+                      touch('slot');
+                    }}
+                    error={slotError}
+                  />
+                )}
+              </>
+            ) : (
+              <div className="flex gap-3.5 rounded-control bg-sky p-4">
+                <span className="flex flex-none text-blue *:size-6">
+                  <PinIcon />
+                </span>
+                <div className="flex min-w-0 flex-col gap-2">
+                  <p>
+                    <span className="font-medium">{store.name}</span>
+                    <span className="block text-stone">{store.address}</span>
+                  </p>
+                  <StoreHoursTable hours={store.hours} />
+                  <Link
+                    to="/$locale/cart"
+                    params={{ locale }}
+                    className="self-start py-1 text-blue"
+                  >
+                    {t('changeStore')}
+                  </Link>
+                </div>
+              </div>
+            )}
+          </section>
+
+          <section className={cardClass}>
+            <h2 className="card-title">{t('gift')}</h2>
+            <Tick
+              label={t('someoneElse')}
+              checked={hasRecipient}
+              onChange={(event) => {
+                setHasRecipient(event.target.checked);
+                if (!event.target.checked) setIsAnonymous(false);
+                touch('recipientName', 'recipientPhone');
+              }}
+            />
+            {hasRecipient && (
+              <>
+                {book && book.recipients.length > 0 && (
+                  <SelectField
+                    label={tb('savedRecipient')}
+                    value={savedRecipient?.id ?? ''}
+                    onChange={(event) => pickRecipient(event.target.value)}
+                    autoComplete="off"
+                  >
+                    <option value="">{tb('newRecipient')}</option>
+                    {book.recipients.map((entry) => (
+                      <option key={entry.id} value={entry.id}>
+                        {entry.name}, {entry.phone}
+                      </option>
+                    ))}
+                  </SelectField>
+                )}
+                <div className={pairClass}>
+                  <TextField
+                    label={t('recipientName')}
+                    {...text('recipientName', recipientName, setRecipientName)}
+                    autoComplete="off"
+                    maxLength={MAX_NAME}
+                  />
+                  <TextField
+                    label={t('recipientPhone')}
+                    {...text(
+                      'recipientPhone',
+                      recipientPhone,
+                      setRecipientPhone,
+                    )}
+                    type="tel"
+                    autoComplete="off"
+                    maxLength={31}
+                  />
+                </div>
+                {book && (
+                  <KeepInAccount
+                    saved={Boolean(savedRecipient)}
+                    count={book.recipients.length}
+                    checked={keep.recipient}
+                    onChange={(checked) =>
+                      setKeep((k) => ({ ...k, recipient: checked }))
+                    }
+                  />
+                )}
+                <Tick
+                  label={t('anonymous')}
+                  checked={isAnonymous}
+                  onChange={(event) => setIsAnonymous(event.target.checked)}
+                />
+              </>
+            )}
+            <TextAreaField
+              label={t('cardMessage')}
+              {...text('cardMessage', cardMessage, setCardMessage)}
+              hint={
+                <span className="block text-right">
+                  {t('cardCounter', {
+                    count: cardMessage.length,
+                    max: MAX_CARD_MESSAGE,
+                  })}
+                </span>
+              }
+              maxLength={MAX_CARD_MESSAGE}
+              rows={3}
+            />
+          </section>
+
+          <section
+            aria-labelledby="checkout-payment"
+            tabIndex={-1}
+            data-invalid={fieldErrors.payment ? true : undefined}
+            className={`${cardClass} scroll-my-24 outline-none`}
+          >
+            <h2 id="checkout-payment" className="card-title">
+              {t('payment')}
+            </h2>
+            {payOptions.length > 0 && (
+              <div
+                role="radiogroup"
+                aria-labelledby="checkout-payment"
+                className="grid gap-3.5"
+              >
+                {payOptions.includes('online') && (
+                  <ChoiceBox
+                    name="payment"
+                    title={t('payOnline')}
+                    note={t('payOnlineNote')}
+                    checked={payment === 'online'}
+                    onChange={() => setChosenPayment('online')}
+                  />
+                )}
+                {payOptions.includes('in_store') && (
+                  <ChoiceBox
+                    name="payment"
+                    title={t('payInStore')}
+                    note={t('payInStoreNote')}
+                    checked={payment === 'in_store'}
+                    onChange={() => setChosenPayment('in_store')}
+                  />
+                )}
+              </div>
+            )}
+            {onlineMissing ? (
+              <FieldError>{t('deliveryNeedsOnline')}</FieldError>
+            ) : (
+              method === 'courier' &&
+              initial.payments.includes('in_store') && (
+                <p className="text-sm text-stone">{t('payInStorePickup')}</p>
+              )
+            )}
+          </section>
+        </div>
+
+        <section className="white-card flex flex-col gap-[18px] xl:sticky xl:top-6">
+          <h2 className="card-title">{t('summary')}</h2>
+          <OrderLines
+            lines={cart.items.map((item) => ({
+              id: item.variantId,
+              name: item.card?.productName ?? item.productName,
+              qty: item.qty,
+              totalText: item.totalText,
+              card: item.card,
+            }))}
           />
-          <span className="block text-right text-xs text-neutral-500">
-            {t('cardCounter', {
-              count: cardMessage.length,
-              max: MAX_CARD_MESSAGE,
-            })}
-          </span>
-        </label>
-      </fieldset>
-
-      <fieldset className="mt-6 space-y-3">
-        <legend className="text-xl font-semibold">{t('payment')}</legend>
-        {payOptions.includes('online') && (
-          <label className="flex items-start gap-2">
-            <input
-              type="radio"
-              name="payment"
-              checked={payment === 'online'}
-              onChange={() => setChosenPayment('online')}
-              className="mt-1"
+          <div className="border-t border-line pt-4">
+            <Totals
+              rows={[
+                {
+                  id: 'items',
+                  label: t('itemTotal'),
+                  value: cart.itemTotalText,
+                },
+                ...(cart.coupon?.status === 'applied' && cart.hasDiscount
+                  ? [
+                      {
+                        id: 'promo',
+                        label: t('promo', { code: cart.coupon.code }),
+                        value: cart.promoTotalText,
+                        discount: true,
+                      },
+                    ]
+                  : []),
+                {
+                  id: 'delivery',
+                  label: t('delivery'),
+                  value: cost(selected) ?? '—',
+                },
+                ...(selected?.freeDeliveryText && cart.coupon
+                  ? [
+                      {
+                        id: 'free-delivery',
+                        label: t('freeDelivery', { code: cart.coupon.code }),
+                        value: selected.freeDeliveryText,
+                        discount: true,
+                      },
+                    ]
+                  : []),
+              ]}
+              label={t('total')}
+              total={total}
             />
-            <span>{t('payOnline')}</span>
-          </label>
-        )}
-        {payOptions.includes('in_store') && (
-          <label className="flex items-start gap-2">
-            <input
-              type="radio"
-              name="payment"
-              checked={payment === 'in_store'}
-              onChange={() => setChosenPayment('in_store')}
-              className="mt-1"
-            />
-            <span>{t('payInStore')}</span>
-          </label>
-        )}
-        {onlineMissing && (
-          <p role="alert" className="text-sm text-red-700">
-            {t('deliveryNeedsOnline')}
-          </p>
-        )}
-      </fieldset>
-
-      <section className="mt-6 max-w-sm">
-        <h2 className="text-xl font-semibold">{t('summary')}</h2>
-        <dl className="mt-2 space-y-1">
-          <div className="flex justify-between">
-            <dt>{t('itemTotal')}</dt>
-            <dd>{cart.itemTotalText}</dd>
           </div>
-          {cart.coupon?.status === 'applied' && (
-            <div className="flex justify-between">
-              <dt>{t('promo', { code: cart.coupon.code })}</dt>
-              <dd>{cart.hasDiscount ? cart.promoTotalText : '—'}</dd>
-            </div>
-          )}
-          <div className="flex justify-between">
-            <dt>{t('delivery')}</dt>
-            <dd>{selected?.costText ?? '—'}</dd>
-          </div>
-          {selected?.freeDeliveryText && cart.coupon && (
-            <div className="flex justify-between">
-              <dt>{t('freeDelivery', { code: cart.coupon.code })}</dt>
-              <dd>{selected.freeDeliveryText}</dd>
-            </div>
-          )}
-          <div className="flex justify-between text-lg font-bold">
-            <dt>{t('total')}</dt>
-            <dd>{selected?.totalWithDeliveryText ?? cart.totalText}</dd>
-          </div>
-        </dl>
-      </section>
-
-      <button
-        type="submit"
-        disabled={
-          submitting || onlineMissing || (method === 'courier' && noFreeSlots)
-        }
-        className={`${buttonClass.buy} mt-6 h-12`}
-      >
-        {submitting ? t('placing') : t('place')}
-      </button>
-      <button
-        type="button"
-        onClick={() =>
-          void router.navigate({ to: '/$locale/cart', params: { locale } })
-        }
-        className="ml-3 underline"
-      >
-        {t('backToCart')}
-      </button>
+          {submitButton('max-md:hidden')}
+          <Link
+            to="/$locale/cart"
+            params={{ locale }}
+            className="self-center py-2.5 text-blue"
+          >
+            {t('backToCart')}
+          </Link>
+        </section>
+      </div>
+      <div className="h-3.5 md:hidden" />
+      <PhoneTotalBar label={t('total')} total={total}>
+        {submitButton('px-2 text-base')}
+      </PhoneTotalBar>
     </form>
   );
 }

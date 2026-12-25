@@ -73,7 +73,11 @@ import {
   type TaxonPhotoView,
 } from './taxon-photo.service.js';
 import { depthFirst } from './taxonomy.service.js';
-import { type FilterValue, usableFilters } from './usable-filters.js';
+import {
+  type FilterValue,
+  type UsableValue,
+  usableFilters,
+} from './usable-filters.js';
 
 export interface StorefrontImage {
   url: string;
@@ -118,6 +122,17 @@ export interface StorefrontVariant {
   /** In the order of the product's option types. */
   optionValueIds: string[];
   price: bigint;
+}
+
+/** A variant as a line of a cart or an order shows it. */
+export interface StorefrontVariantCard {
+  id: string;
+  /** Null when the storefront has no page for it (withdrawn, deleted). */
+  productSlug: string | null;
+  productName: string;
+  /** Names of its option values, in the order of the product's option types. */
+  options: string[];
+  image: StorefrontImage | null;
 }
 
 /** A line of a bouquet's composition as the customer sees it. */
@@ -188,11 +203,13 @@ export interface StorefrontProductsQuery {
 
 /** What is worth offering next to the filters of a query (`usableFilters`). */
 export interface StorefrontFilters {
+  total: number;
+  totalInAllStores: number;
   optionTypeIds: string[];
-  optionValueIds: string[];
+  optionValues: UsableValue[];
   taxonomyIds: string[];
-  taxonIds: string[];
-  locationIds: string[];
+  taxons: UsableValue[];
+  locations: UsableValue[];
   priceMin: bigint | null;
   priceMax: bigint | null;
 }
@@ -362,7 +379,8 @@ export class StorefrontCatalogService {
 
   /**
    * Which option values, taxons and stores still find a product of
-   * `listProducts` for the same query. `available` holds the variants every
+   * `listProducts` for the same query, how many each, and the length of that
+   * list. `available` holds the variants every
    * active store can sell, the chosen one included. Reads the variants of all
    * matching products at once: a few thousand rows at most in a flower catalog.
    */
@@ -435,11 +453,12 @@ export class StorefrontCatalogService {
     ]);
     const candidates = new Map<
       string,
-      { id: string; price: bigint; values: FilterValue[] }
+      { id: string; productId: string; price: bigint; values: FilterValue[] }
     >();
     for (const row of rows) {
       const candidate = candidates.get(row.variantId) ?? {
         id: row.variantId,
+        productId: row.productId,
         price: row.price,
         values: [...(taxonsOf.get(row.productId) ?? [])],
       };
@@ -448,7 +467,7 @@ export class StorefrontCatalogService {
       }
       candidates.set(row.variantId, candidate);
     }
-    const { groupIds, valueIds, ...rest } = usableFilters(
+    const { groupIds, values, ...rest } = usableFilters(
       [...candidates.values()],
       {
         values: [
@@ -466,9 +485,9 @@ export class StorefrontCatalogService {
     const taxonSet = new Set(inTrees.map((taxon) => taxon.id));
     const usable: StorefrontFilters = {
       optionTypeIds: groupIds.filter((id) => !trees.has(id)),
-      optionValueIds: valueIds.filter((id) => !taxonSet.has(id)),
+      optionValues: values.filter(({ id }) => !taxonSet.has(id)),
       taxonomyIds: groupIds.filter((id) => trees.has(id)),
-      taxonIds: valueIds.filter((id) => taxonSet.has(id)),
+      taxons: values.filter(({ id }) => taxonSet.has(id)),
       ...rest,
     };
     // Only unknown ids of a kind: the list is empty until one of them is
@@ -478,12 +497,62 @@ export class StorefrontCatalogService {
     if (!noOptions && !noTaxons) return usable;
     return {
       ...usable,
-      optionValueIds: noTaxons ? [] : usable.optionValueIds,
-      taxonIds: noOptions ? [] : usable.taxonIds,
-      locationIds: [],
+      total: 0,
+      totalInAllStores: 0,
+      optionValues: noTaxons ? [] : usable.optionValues,
+      taxons: noOptions ? [] : usable.taxons,
+      locations: [],
       priceMin: null,
       priceMax: null,
     };
+  }
+
+  /**
+   * Variants as the lines of a cart or an order show them, in no order;
+   * unknown ids are absent. Deleted and withdrawn ones are answered too: the
+   * line is still there, only without a page to open.
+   */
+  async variantCards(
+    ids: readonly string[],
+    localeTag?: string,
+  ): Promise<StorefrontVariantCard[]> {
+    if (!ids.length) return [];
+    const locale = this.contentLocales.resolve(localeTag);
+    const rows = await this.db
+      .select({
+        id: productVariants.id,
+        productId: products.id,
+        productSlug: products.slug,
+        productName: localizedColumn<string>(
+          productTranslations.name,
+          products.name,
+        ),
+      })
+      .from(productVariants)
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .leftJoin(
+        productTranslations,
+        translationJoin(PRODUCT_TRANSLATIONS, products.id, locale),
+      )
+      .where(inArray(productVariants.id, [...ids]));
+    if (!rows.length) return [];
+    const productIds = [...new Set(rows.map((row) => row.productId))];
+    const visible = await this.db
+      .select({ id: products.id })
+      .from(products)
+      .where(and(inArray(products.id, productIds), this.visibleProduct([])));
+    const withPage = new Set(visible.map((product) => product.id));
+    const options = await this.optionNames(
+      rows.map((row) => row.id),
+      locale,
+    );
+    const images = await this.variantImages(rows, locale);
+    return rows.map(({ productId, productSlug, ...row }) => ({
+      ...row,
+      productSlug: withPage.has(productId) ? productSlug : null,
+      options: options.get(row.id) ?? [],
+      image: images.get(row.id) ?? null,
+    }));
   }
 
   /** One visible product by slug; `404` for an unknown, draft, deleted or unpriced one. */
@@ -1031,7 +1100,31 @@ export class StorefrontCatalogService {
     const result = new Map<string, StorefrontComponent[]>();
     if (!rows.length) return result;
 
-    const values = await this.db
+    const options = await this.optionNames(
+      [...new Set(rows.map((r) => r.componentVariantId))],
+      locale,
+    );
+    for (const row of rows) {
+      const list = result.get(row.kitVariantId) ?? [];
+      list.push({
+        name: row.name,
+        options: options.get(row.componentVariantId) ?? [],
+        qty: row.qty,
+      });
+      result.set(row.kitVariantId, list);
+    }
+    return result;
+  }
+
+  /**
+   * Names of the option values of each variant, in the order of the option
+   * types of its product; variants without any are absent.
+   */
+  private async optionNames(
+    variantIds: readonly string[],
+    locale: string | null,
+  ): Promise<Map<string, string[]>> {
+    const rows = await this.db
       .select({
         variantId: variantOptionValues.variantId,
         name: localizedColumn<string>(
@@ -1061,24 +1154,73 @@ export class StorefrontCatalogService {
       )
       .where(
         and(
-          inArray(variantOptionValues.variantId, [
-            ...new Set(rows.map((r) => r.componentVariantId)),
-          ]),
+          inArray(variantOptionValues.variantId, [...variantIds]),
           isNull(optionValues.deletedAt),
         ),
       )
       .orderBy(asc(productOptionTypes.position));
+    const result = new Map<string, string[]>();
+    for (const { variantId, name } of rows) {
+      result.set(variantId, [...(result.get(variantId) ?? []), name]);
+    }
+    return result;
+  }
 
-    for (const row of rows) {
-      const list = result.get(row.kitVariantId) ?? [];
-      list.push({
-        name: row.name,
-        options: values
-          .filter((v) => v.variantId === row.componentVariantId)
-          .map((v) => v.name),
-        qty: row.qty,
+  /**
+   * The photo of each variant: its own first one, else the first of the whole
+   * product. Never one of another variant: a red rose must not show for white.
+   */
+  private async variantImages(
+    variants: readonly { id: string; productId: string }[],
+    locale: string | null,
+  ): Promise<Map<string, StorefrontImage>> {
+    const rows = await this.db
+      .select({
+        productId: productMedia.productId,
+        variantId: productMedia.variantId,
+        storageKey: productMedia.storageKey,
+        width: productMedia.width,
+        height: productMedia.height,
+        alt: localizedColumn<string | null>(
+          productMediaTranslations.alt,
+          productMedia.alt,
+        ),
+      })
+      .from(productMedia)
+      .leftJoin(
+        productMediaTranslations,
+        translationJoin(MEDIA_TRANSLATIONS, productMedia.id, locale),
+      )
+      .where(
+        or(
+          inArray(
+            productMedia.variantId,
+            variants.map((v) => v.id),
+          ),
+          and(
+            isNull(productMedia.variantId),
+            inArray(productMedia.productId, [
+              ...new Set(variants.map((v) => v.productId)),
+            ]),
+          ),
+        ),
+      )
+      .orderBy(asc(productMedia.position), asc(productMedia.id));
+    const result = new Map<string, StorefrontImage>();
+    for (const { id, productId } of variants) {
+      const photo =
+        rows.find((row) => row.variantId === id) ??
+        rows.find(
+          (row) => row.variantId === null && row.productId === productId,
+        );
+      if (!photo) continue;
+      const { storageKey, width, height, alt } = photo;
+      result.set(id, {
+        url: this.storage.publicUrl(storageKey),
+        width,
+        height,
+        alt,
       });
-      result.set(row.kitVariantId, list);
     }
     return result;
   }
