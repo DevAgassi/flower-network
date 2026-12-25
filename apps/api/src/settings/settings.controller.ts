@@ -71,6 +71,7 @@ function toDto(s: SettingsView): SettingsDto {
     timeZone: s.timeZone,
     defaultLocale: s.defaultLocale,
     cashRoundingStep: s.cashRoundingStep,
+    posDiscountLimitPercent: s.posDiscountLimitPercent,
     configuredAt: s.configuredAt?.toISOString() ?? null,
     currencyLocked: s.currencyLocked,
   };

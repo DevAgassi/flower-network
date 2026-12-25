@@ -14,25 +14,36 @@ import { AvailabilityService } from '../inventory/availability.service.js';
 import { LocationsService } from '../locations/locations.service.js';
 import { toPage } from '../openapi/pagination.contract.js';
 import { OrderTransitions } from '../orders/order-transitions.service.js';
+import { type OrderView, OrdersService } from '../orders/orders.service.js';
 import {
-  type OrderView,
-  OrdersService,
-  type PosBouquetInput,
-} from '../orders/orders.service.js';
+  type PosTicket,
+  type PosTicketInput,
+  PosTickets,
+} from '../orders/pos-tickets.service.js';
 import type { PaymentRow } from '../payments/payments.schema.js';
 import { PaymentsService } from '../payments/payments.service.js';
+import type { ManualDiscount } from '../pricing/manual-adjustments.js';
+import { COUPON_NOT_APPLICABLE } from '../pricing/promotions.contract.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { CASH_ROUNDS_TO_ZERO, CashShifts } from './cash-shifts.service.js';
+import { DiscountApprovals } from './discount-approvals.service.js';
+import type { PosQuoteRequest } from './pos.contract.js';
 
 /** What the POS screen sends for a sale (validated by the contract). */
-export interface PosSaleInput {
-  locationId: string;
-  lines: readonly { variantId: string; qty: number }[];
-  /** Custom bouquets built at the counter (POS-04). */
-  bouquets: readonly PosBouquetInput[];
+export interface PosSaleInput extends PosQuoteRequest {
   paymentMethod: 'pos_cash' | 'pos_card';
   expectedTotal: bigint;
   /** The cash due the cashier showed; set exactly for `pos_cash` (the contract checks). */
   expectedCashDue?: bigint;
+  /** A manager's approval of a discount above the limit (POS-06). */
+  approvalId?: string;
+}
+
+/** A priced ticket and whether this cashier may sell it alone (POS-06). */
+export interface PosQuote {
+  ticket: PosTicket;
+  limitPercent: number;
+  approvalRequired: boolean;
 }
 
 /** A counter sale: the order as it ended and its counter payment. */
@@ -58,6 +69,9 @@ export interface PosProduct {
  */
 export const POS_TOTAL_CHANGED = 'pos_total_changed';
 
+/** The code of the `409` for a ticket discounted to nothing (POS-06). */
+export const POS_TOTAL_ZERO = 'pos_total_zero';
+
 /**
  * Counter sales (POS-01): composes `orders` (the order), `payments` (the
  * counter payment) and the order state machine (`sell`) in one transaction.
@@ -75,16 +89,45 @@ export class PosSales {
     private readonly availability: AvailabilityService,
     private readonly locations: LocationsService,
     private readonly shifts: CashShifts,
+    private readonly tickets: PosTickets,
+    private readonly approvals: DiscountApprovals,
+    private readonly settings: SettingsService,
   ) {}
+
+  /**
+   * The totals the sale of this ticket would have (POS-06); writes and locks
+   * nothing. `403` / `404` / `409` (not for sale) as for a sale; a code that
+   * gives nothing is reported, not refused.
+   */
+  async quote(
+    user: AuthenticatedUser,
+    body: PosQuoteRequest,
+  ): Promise<PosQuote> {
+    assertLocationAccess(user, body.locationId);
+    if (!(await this.locations.isActiveStore(body.locationId))) {
+      throw new NotFoundException('Store not found');
+    }
+    const ticket = await this.tickets.price(this.db, toTicketInput(body));
+    const limitPercent = (await this.settings.read()).posDiscountLimitPercent;
+    return {
+      ticket,
+      limitPercent,
+      approvalRequired:
+        ticket.discountPercent > limitPercent &&
+        !user.permissions.includes('pos:discount_any'),
+    };
+  }
 
   /**
    * One transaction: lock the idempotency key, return the sale already made
    * with it (`409` when it was made at another store), otherwise lock the
-   * store's open cash shift (`409 shift_not_open`), write the order, check
-   * the total against `expectedTotal` and, for cash, the total rounded to the
-   * shift's step against `expectedCashDue` (`409 pos_total_changed` with
-   * `total` and `cashDue`, nothing is kept; `409 cash_rounds_to_zero`),
-   * take the counter payment for the whole total (the rounding is stored
+   * store's open cash shift (`409 shift_not_open`), price the ticket (locks
+   * the promotion of its code), check the total against `expectedTotal` and,
+   * for cash, the total rounded to the shift's step against
+   * `expectedCashDue` (`409 pos_total_changed` with `total` and `cashDue`;
+   * `409 cash_rounds_to_zero`), authorize the discount (locks the approval,
+   * `403 discount_over_limit`), write the order (locks the stock), take the
+   * counter payment for the whole total (the rounding is stored
    * beside it), record it in the shift and `sell` the order. `403` outside the user's locations, `404`
    * not an active store, `409` for stock and items not for sale.
    */
@@ -119,27 +162,39 @@ export class PosSales {
       }
       // Shared lock for the rest of the transaction: a close waits for us.
       const shift = await this.shifts.lockOpenShift(tx, body.locationId);
-      const created = await this.orders.createPosSale(tx, {
-        locationId: body.locationId,
-        lines: body.lines,
-        bouquets: body.bouquets,
-        key,
+      const ticket = await this.tickets.price(tx, toTicketInput(body), {
+        lockPromotion: true,
       });
-      if (created.order.total !== body.expectedTotal) {
+      if (ticket.coupon && ticket.coupon.reason !== null) {
+        throw new ConflictException({
+          statusCode: 409,
+          error: 'Conflict',
+          code: COUPON_NOT_APPLICABLE,
+          reason: ticket.coupon.reason,
+          message: `The promo code cannot be used: ${ticket.coupon.reason}`,
+        });
+      }
+      const total = ticket.quote.total;
+      if (total === 0n) {
+        throw new ConflictException({
+          statusCode: 409,
+          error: 'Conflict',
+          code: POS_TOTAL_ZERO,
+          message:
+            'Nothing is left to pay: goods given away are a write-off, not a sale',
+        });
+      }
+      if (total !== body.expectedTotal) {
         throw new ConflictException({
           statusCode: 409,
           error: 'Conflict',
           code: POS_TOTAL_CHANGED,
           message: 'The total changed since the ticket was built',
-          total: created.order.total.toString(),
-          cashDue: roundCash(
-            created.order.total,
-            shift.cashRoundingStep,
-          ).toString(),
+          total: total.toString(),
+          cashDue: roundCash(total, shift.cashRoundingStep).toString(),
         });
       }
       const cash = body.paymentMethod === 'pos_cash';
-      const total = created.order.total;
       const due = cash ? roundCash(total, shift.cashRoundingStep) : total;
       if (cash && body.expectedCashDue !== due) {
         throw new ConflictException({
@@ -159,9 +214,24 @@ export class PosSales {
           message: 'The total rounds to 0 in cash: take the payment by card',
         });
       }
+      const limitPercent = (await this.settings.read(tx))
+        .posDiscountLimitPercent;
+      const { approvedBy, approvalId } = await this.approvals.authorize(tx, {
+        cashier: user,
+        locationId: body.locationId,
+        discountPercent: ticket.discountPercent,
+        limitPercent,
+        approvalId: body.approvalId,
+      });
+      const order = await this.orders.createPosSale(tx, {
+        ticket,
+        key,
+        discounts: { limitPercent, approvedBy },
+      });
+      if (approvalId) await this.approvals.use(tx, approvalId, order.id);
       const cashRounding = due - total;
       const payment = await this.payments.recordCounterPayment(tx, {
-        orderId: created.order.id,
+        orderId: order.id,
         method: body.paymentMethod,
         amount: total,
         cashRounding,
@@ -170,14 +240,14 @@ export class PosSales {
       await this.shifts.recordPayment(tx, {
         shiftId: shift.id,
         paymentId: payment.id,
-        orderId: created.order.id,
+        orderId: order.id,
         method: cash ? 'cash' : 'card',
         amount: payment.amount,
         cashRounding,
         cashRoundingStep: shift.cashRoundingStep,
         userId: user.id,
       });
-      await this.transitions.changeState(tx, created.order.id, 'sell', user.id);
+      await this.transitions.changeState(tx, order.id, 'sell', user.id);
       // Read again: the sale filled the costs of the lines.
       const sold = await this.orders.findPosSale(tx, key);
       return { view: sold!, payment };
@@ -220,4 +290,37 @@ export class PosSales {
       nextCursor: page.nextCursor,
     };
   }
+}
+
+/** The ticket in the words of pricing. */
+function toTicketInput(body: PosQuoteRequest): PosTicketInput {
+  return {
+    locationId: body.locationId,
+    lines: body.lines.map((l) => ({
+      variantId: l.variantId,
+      qty: l.qty,
+      discount: toManualDiscount(l.discount),
+    })),
+    bouquets: body.bouquets.map((b) => ({
+      ...b,
+      discount: toManualDiscount(b.discount),
+    })),
+    discount: toManualDiscount(body.discount),
+    couponCode: body.couponCode,
+  };
+}
+
+function toManualDiscount(
+  d: PosQuoteRequest['discount'],
+): ManualDiscount | null {
+  if (!d) return null;
+  return {
+    // The contract lets exactly one of the two through.
+    value:
+      d.percent !== undefined
+        ? { percent: d.percent }
+        : { amount: d.amount ?? 0n },
+    reason: d.reason,
+    note: d.note ?? null,
+  };
 }

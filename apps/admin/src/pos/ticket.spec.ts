@@ -9,11 +9,14 @@ import {
   changeDue,
   changeQty,
   demandByVariant,
+  needsQuote,
   overAvailable,
+  quotedLines,
   removeLine,
   replaceBouquet,
   saleBody,
   setAvailability,
+  setLineDiscount,
   shortVariantIds,
   ticketTotal,
 } from './ticket';
@@ -206,6 +209,66 @@ describe('bouquet lines', () => {
         },
       ],
     });
+  });
+});
+
+describe('discounts, fees and promo codes', () => {
+  const discount = {
+    value: { percent: 10 },
+    reason: 'quality',
+    note: null,
+  } as const;
+
+  it('sends the discounts, the fee and the code only where they are set', () => {
+    let lines = addBouquet(addToTicket([], rose), 'b1', draft({ fee: 5000n }));
+    expect(saleBody(lines).bouquets[0]).toMatchObject({ fee: '5000' });
+    lines = setLineDiscount(lines, 'v1', discount);
+    expect(saleBody(lines, { discount })).toMatchObject({
+      lines: [{ discount: { percent: 10, reason: 'quality' } }],
+      discount: { percent: 10 },
+    });
+    expect(saleBody(lines).bouquets[0]).not.toHaveProperty('discount');
+    lines = setLineDiscount(lines, 'v1', undefined);
+    const body = saleBody(lines, { couponCode: 'SPRING10' });
+    expect(body.lines[0]).toEqual({ variantId: 'v1', qty: 1 });
+    expect(body).toMatchObject({ couponCode: 'SPRING10' });
+  });
+
+  it('keeps the discount of a line when its quantity or bouquet changes', () => {
+    let lines = addBouquet(addToTicket([], rose), 'b1', draft());
+    lines = setLineDiscount(lines, 'v1', discount);
+    lines = setLineDiscount(lines, 'b1', discount);
+    lines = changeQty(lines, 'v1', 1);
+    lines = replaceBouquet(lines, 'b1', draft({ qty: 3 }));
+    expect(lines.map((l) => l.discount)).toEqual([discount, discount]);
+  });
+
+  it('asks the API for the total only when the price differs from the catalog', () => {
+    const lines = addToTicket([], rose);
+    expect(needsQuote(lines, {})).toBe(false);
+    expect(needsQuote([], { couponCode: 'X' })).toBe(false);
+    expect(needsQuote(lines, { couponCode: 'X' })).toBe(true);
+    expect(needsQuote(lines, { discount })).toBe(true);
+    expect(needsQuote(setLineDiscount(lines, 'v1', discount), {})).toBe(true);
+    expect(needsQuote(addBouquet([], 'b', draft()), {})).toBe(false);
+    expect(needsQuote(addBouquet([], 'b', draft({ fee: 1n })), {})).toBe(true);
+  });
+
+  it('finds the quoted line of each ticket line, whatever the order on the screen', () => {
+    let lines = addBouquet([], 'b1', draft());
+    lines = addToTicket(lines, rose);
+    lines = addBouquet(lines, 'b2', draft());
+    lines = addToTicket(lines, ribbon);
+    const quoted = quotedLines(lines, {
+      lines: ['rose', 'ribbon'],
+      bouquets: ['first', 'second'],
+    });
+    expect([...quoted]).toEqual([
+      ['b1', 'first'],
+      ['v1', 'rose'],
+      ['b2', 'second'],
+      ['v2', 'ribbon'],
+    ]);
   });
 });
 

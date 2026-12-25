@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { type SQL, sql } from 'drizzle-orm';
 import {
   runDataChecks,
   type DataCheck,
@@ -26,6 +26,35 @@ export type Invariant = DataCheck;
  */
 const CLOCK_SKEW_SECONDS = 60;
 const SKEW = sql.raw(`interval '${CLOCK_SKEW_SECONDS} seconds'`);
+
+/**
+ * CTEs `line_bases` (a line with its florist fee) and `discounts` (what the
+ * manual discounts of an order take off, and who allowed them), POS-06.
+ */
+const MANUAL_DISCOUNTS = sql`
+  line_bases as (
+    select i.order_id, i.id, i.amount + coalesce(sum(a.amount), 0)::bigint as base
+    from order_items i
+    left join order_adjustments a
+      on a.order_item_id = i.id and a.reason = 'florist_fee'
+    group by i.id
+  ),
+  discounts as (
+    select order_id, -sum(amount) as discount, min(limit_percent) as limit_percent,
+      min(approved_by::text)::uuid as approved_by
+    from order_adjustments
+    where reason <> 'florist_fee'
+    group by order_id
+  )`;
+
+/** The largest discount of order `d` that is `percent` of it: `discountShare` in SQL. */
+const allowedDiscount = (percent: SQL) => sql`(
+  select greatest(
+    (sum(b.base)::bigint * ${percent} + 50) / 100,
+    sum((b.base * ${percent} + 50) / 100)
+  )
+  from line_bases b where b.order_id = d.order_id
+)`;
 
 export const INVARIANTS: readonly Invariant[] = [
   ...LEDGER_CHECKS,
@@ -1059,6 +1088,36 @@ export const INVARIANTS: readonly Invariant[] = [
       join orders o on o.id = r.order_id
       where (r.released_at is not null)
         <> (o.state::text in ('cancelled', 'pickup_expired'))
+    `,
+  },
+  {
+    name: 'pos_discounts_within_limit',
+    description:
+      'a counter discount above the limit of its moment names who allowed it, and no order has both a promotion and a manual discount (POS-06)',
+    query: sql`
+      with ${MANUAL_DISCOUNTS}
+      select d.order_id, d.discount, d.limit_percent
+      from discounts d
+      where (d.approved_by is null and d.discount > ${allowedDiscount(sql`d.limit_percent`)})
+        or exists (
+          select 1 from order_adjustments a
+          where a.order_id = d.order_id and a.source_type = 'promotion'
+        )
+    `,
+  },
+  {
+    name: 'pos_discount_approvals_match_sale',
+    description:
+      'a used discount approval belongs to a sale at its store by its approver, of at most its percent (POS-06)',
+    query: sql`
+      with ${MANUAL_DISCOUNTS}
+      select p.id as approval_id, p.order_id
+      from pos_discount_approvals p
+      join orders o on o.id = p.order_id
+      left join discounts d on d.order_id = p.order_id
+      where o.location_id <> p.location_id
+        or d.approved_by is distinct from p.approver_id
+        or d.discount > ${allowedDiscount(sql`p.max_percent`)}
     `,
   },
   {

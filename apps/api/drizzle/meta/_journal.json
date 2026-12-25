@@ -428,6 +428,13 @@
       "when": 1798197552605,
       "tag": "0060_greedy_toad_men",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798206893747,
+      "tag": "0061_supreme_vargas",
+      "breakpoints": true
     }
   ]
 }

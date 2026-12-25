@@ -13,6 +13,7 @@ const ROW: Settings = {
   timeZone: 'Europe/Kyiv',
   defaultLocale: null,
   cashRoundingStep: null,
+  posDiscountLimitPercent: 10,
   configuredAt: null,
   updatedAt: new Date(0),
   updatedBy: null,

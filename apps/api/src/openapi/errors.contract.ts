@@ -23,6 +23,18 @@ export const apiErrorSchema = z
       description:
         'The total rounded to the cash rounding step of the shift, minor units; set by the pos_total_changed conflict (POS-07)',
     }),
+    reason: z.string().optional().meta({
+      description:
+        'Why a coupon code gives nothing: a `PromotionReason` or, at the counter, `no_discount`; set by the COUPON_NOT_APPLICABLE conflict',
+    }),
+    discountPercent: z.number().int().optional().meta({
+      description:
+        'The share of the ticket the manual discounts take off, whole percent; set by discount_over_limit (POS-06)',
+    }),
+    limitPercent: z.number().int().optional().meta({
+      description:
+        'The share the cashier may take off alone, whole percent; set by discount_over_limit (POS-06)',
+    }),
     shiftId: z.uuid().optional().meta({
       description: 'The open shift, set by the shift_already_open conflict',
     }),

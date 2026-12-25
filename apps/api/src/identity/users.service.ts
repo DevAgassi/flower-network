@@ -66,7 +66,7 @@ export class UsersService {
    */
   async namesByIds(
     ids: string[],
-    tx?: Transaction,
+    tx?: Database | Transaction,
   ): Promise<Map<string, string>> {
     if (!ids.length) return new Map();
     const rows = await (tx ?? this.db)

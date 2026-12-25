@@ -24,6 +24,11 @@ export const settingsSchema = z
         'Cash rounding step in minor units (50 = 50 kopecks); null means cash is not rounded. Applies from the next cash shift',
       example: 50,
     }),
+    posDiscountLimitPercent: z.number().int().min(0).max(100).meta({
+      description:
+        'The largest share of a counter ticket, whole percent, that staff without `pos:discount_any` may take off alone (POS-06)',
+      example: 10,
+    }),
     configuredAt: z.iso.datetime().nullable().meta({
       description: 'First confirmation of the settings; null until then',
     }),
@@ -58,6 +63,11 @@ export const updateSettingsRequestSchema = z
       description:
         'Cash rounding step in minor units, a divisor of one major unit above 1 (checked against the currency on save); null turns rounding off. Applies from the next cash shift',
       example: 50,
+    }),
+    posDiscountLimitPercent: z.number().int().min(0).max(100).meta({
+      description:
+        'The largest share of a counter ticket, whole percent, that staff without `pos:discount_any` may take off alone; 0 sends every discount to a manager. Applies from the next sale',
+      example: 10,
     }),
   })
   .partial()

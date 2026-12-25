@@ -4,6 +4,7 @@ import {
   drawQuantity,
   meanQuantity,
   meanQuantityCapped,
+  planPriceChange,
   planSale,
   QUANTITY_TABLES,
 } from './sales.js';
@@ -108,6 +109,44 @@ describe('planSale', () => {
     // About 1 in 8, so some but far from all.
     expect(withBouquet).toBeGreaterThan(10);
     expect(withBouquet).toBeLessThan(120);
+  });
+
+  it('changes the price of every sixth sale, the four kinds in turn', () => {
+    const sale = {
+      lines: [{ variantId: 'rose', qty: 3 }],
+      bouquets: [
+        { name: 'B', qty: 1, components: [{ variantId: 'rose', qty: 3 }] },
+      ],
+    };
+    const plan = (turn: number) =>
+      planPriceChange(sale, turn, new Random(turn));
+    const kinds = [0, 6, 12, 18].map((turn) => {
+      const p = plan(turn);
+      return [
+        p.lines?.[0]?.discount?.percent,
+        p.discount?.percent,
+        p.couponCode,
+      ];
+    });
+    expect(kinds).toEqual([
+      [50, undefined, undefined],
+      [undefined, 5, undefined],
+      [undefined, undefined, 'SPRING10'],
+      [undefined, 20, undefined],
+    ]);
+    const plain = [1, 2, 3, 4, 5].map(plan);
+    expect(
+      plain.every(
+        (p) => !p.discount && !p.couponCode && !p.lines![0]!.discount,
+      ),
+    ).toBe(true);
+    const fees = Array.from(
+      { length: 50 },
+      (_, i) => plan(i).bouquets![0]!.fee,
+    );
+    expect(fees.filter(Boolean).length).toBeGreaterThan(25);
+    expect(fees.filter((f) => !f).length).toBeGreaterThan(0);
+    expect(sale.bouquets[0]).not.toHaveProperty('fee');
   });
 
   it('plans nothing when no sellable variant is on the shelf', () => {

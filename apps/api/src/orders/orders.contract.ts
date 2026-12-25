@@ -19,6 +19,7 @@ import {
   orderShipmentState,
   orderState,
 } from './orders.schema.js';
+import { MANUAL_ADJUSTMENT_REASONS } from '../pricing/manual-adjustments.js';
 
 /** Header that carries the order token; never put the token in an API URL. */
 export const ORDER_TOKEN_HEADER = 'x-order-token';
@@ -215,6 +216,27 @@ export const orderAdjustmentSchema = z
   })
   .meta({ id: 'OrderAdjustment' });
 
+export const manualAdjustmentReasonSchema = z
+  .enum(MANUAL_ADJUSTMENT_REASONS)
+  .meta({
+    id: 'ManualAdjustmentReason',
+    description:
+      'Why a person changed the price at the counter (POS-06); `florist_fee` is a charge for the work on a bouquet, the others are discounts',
+  });
+
+const staffOrderAdjustmentSchema = orderAdjustmentSchema
+  .extend({
+    reason: manualAdjustmentReasonSchema.nullable().meta({
+      description: 'Set for a discount or a fee given at the counter',
+    }),
+    note: z.string().nullable().meta({ description: "The cashier's words" }),
+    approvedBy: z.string().nullable().meta({
+      description:
+        'Name of the manager who allowed a discount above the limit; null within the limit',
+    }),
+  })
+  .meta({ id: 'StaffOrderAdjustment' });
+
 const guestShipmentSchema = z
   .object({
     method: shipmentMethodSchema,
@@ -379,6 +401,7 @@ export const staffOrderSchema = z
     }),
     shipment: staffShipmentSchema,
     items: z.array(staffOrderItemSchema),
+    adjustments: z.array(staffOrderAdjustmentSchema),
   })
   .meta({ id: 'StaffOrder' });
 export type StaffOrderDto = z.infer<typeof staffOrderSchema>;

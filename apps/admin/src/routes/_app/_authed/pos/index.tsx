@@ -8,9 +8,16 @@ import {
 } from '@tanstack/react-query';
 import { useFormatMoney } from '@flower/i18n/react';
 import { useTranslations } from 'use-intl';
+import { useAdjustmentLabel } from '#/components/adjustment-label';
+import { ApprovalDialog } from '#/components/pos/approval-dialog';
 import { BouquetBuilder } from '#/components/pos/bouquet-builder';
+import { DiscountDialog } from '#/components/pos/discount-dialog';
 import { OrderQueue } from '#/components/pos/order-queue';
 import { PickupDesk } from '#/components/pos/pickup-desk';
+import {
+  LinePricing,
+  TicketPricingPanel,
+} from '#/components/pos/ticket-pricing';
 import { ShiftBar } from '#/components/shifts/shift-bar';
 import { DocumentError } from '#/components/documents/document-error';
 import { Alert, AlertDescription } from '#/components/ui/alert';
@@ -45,10 +52,12 @@ import {
 import { usePosCounts } from '#/pos/use-pos-counts';
 import { PICKUPS_COUNT_KEY, usePosFeed } from '#/pos/use-pos-feed';
 import { bouquetUnitPrice } from '#/pos/bouquet';
+import { type Approval, type Discount, pricingBlock } from '#/pos/discount';
 import {
   type BouquetLine,
   type Change,
   type TicketLine,
+  type TicketPricing,
   MAX_TICKET_LINES,
   addBouquet,
   addToTicket,
@@ -56,13 +65,17 @@ import {
   changeDue,
   changeQty,
   demandByVariant,
+  hasDiscount,
   lineTotal,
   namedVariants,
+  needsQuote,
   overAvailable,
+  quotedLines,
   removeLine,
   replaceBouquet,
   saleBody,
   setAvailability,
+  setLineDiscount,
   shortVariantIds,
   ticketTotal,
 } from '#/pos/ticket';
@@ -77,6 +90,7 @@ import {
   type PosProduct,
   type PosSale,
   completePosSale,
+  quotePosTicket,
   searchPosProducts,
 } from '#/server/pos.functions';
 
@@ -389,10 +403,20 @@ function Counter({
   const queryClient = useQueryClient();
   const searchProducts = useServerFn(searchPosProducts);
   const complete = useServerFn(completePosSale);
+  const quoteTicket = useServerFn(quotePosTicket);
 
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
   const [lines, setLines] = useState<readonly TicketLine[]>([]);
+  // The discount or the promo code of the whole ticket (POS-06).
+  const [pricing, setPricing] = useState<TicketPricing>({});
+  // What the open discount dialog is about: a line id, or the ticket.
+  const [discounting, setDiscounting] = useState<
+    { lineId: string } | 'ticket' | null
+  >(null);
+  // A manager's approval outlives an edit of the ticket while it covers the discount.
+  const [approval, setApproval] = useState<Approval | null>(null);
+  const [approving, setApproving] = useState(false);
   const [method, setMethod] = useState<PosPaymentMethod>('pos_cash');
   const [received, setReceived] = useState('');
   // One key per ticket: it survives retries of the same ticket (a lost answer, a
@@ -406,10 +430,11 @@ function Counter({
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<SaleError | null>(null);
-  // The new total after `pos_total_changed`, waiting for the cashier's confirmation, with the cash due of it (minor units).
+  // The new total after `pos_total_changed`, waiting for the cashier's confirmation, with the cash due of it (minor units) and the total shown before.
   const [confirmTotal, setConfirmTotal] = useState<{
     total: string;
     cashDue: string;
+    shown: bigint;
   } | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   // The bouquet builder: closed, a new bouquet, or an edit of a ticket line.
@@ -453,9 +478,44 @@ function Counter({
     return () => onLockedChange(false);
   }, [locked, onLockedChange]);
 
-  const total = ticketTotal(lines);
-  const cashDue = cashDueOf(total, method, cashRoundingStep);
+  // Discounts, fees and promo codes are never computed here: the API quotes the
+  // ticket with the same code that will sell it. A plain ticket needs no call.
+  const body = saleBody(lines, pricing);
+  const priced = needsQuote(lines, pricing);
+  const quoteKey = ['pos-quote', storeId, JSON.stringify(body)];
+  const quoted = useQuery({
+    queryKey: quoteKey,
+    queryFn: () => quoteTicket({ data: { locationId: storeId, ...body } }),
+    enabled: priced,
+    // Only a refused sale or an edit makes a new quote: the total the cashier
+    // named must not change by itself, least of all while the ticket is locked.
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: 1,
+  });
+  const quote =
+    priced && quoted.data?.ok && !quoted.isFetching ? quoted.data.quote : null;
+  const quoteError =
+    !priced || quoted.isFetching
+      ? null
+      : quoted.isError
+        ? 'failed'
+        : quoted.data && !quoted.data.ok
+          ? quoted.data.error
+          : null;
+  const quotedById = quote ? quotedLines(lines, quote) : null;
+  const block = quote ? pricingBlock(quote, approval) : null;
+
+  /** Null while the total of a priced ticket is not known. */
+  const total = priced
+    ? quote
+      ? BigInt(quote.total)
+      : null
+    : ticketTotal(lines);
+  const cashDue =
+    total === null ? null : cashDueOf(total, method, cashRoundingStep);
   const tooMany = overAvailable(lines);
+  const discounted = hasDiscount(lines, pricing);
 
   /** Every change of the ticket goes through here. */
   function edit(
@@ -469,7 +529,37 @@ function Counter({
     setConfirmTotal(null);
     setError(null);
     setLines(change);
+    // The discount or the code of an emptied ticket is not for the next goods.
+    if (change(lines).length === 0) setPricing({});
   }
+
+  function editPricing(next: TicketPricing) {
+    if (locked) return;
+    edit((current) => current);
+    setPricing(next);
+  }
+
+  function saveDiscount(discount: Discount | undefined) {
+    if (discounting === 'ticket') {
+      editPricing(discount ? { discount } : {});
+    } else if (discounting) {
+      const { lineId } = discounting;
+      edit((current) => setLineDiscount(current, lineId, discount));
+    }
+    setDiscounting(null);
+  }
+
+  /** What a line costs on the screen: the quoted total, or an ellipsis while it is being computed. */
+  function lineAmount(line: TicketLine): string {
+    if (!priced) return money(lineTotal(line));
+    const own = quotedById?.get(line.id);
+    return own ? money(own.total) : '…';
+  }
+
+  const discountLine =
+    discounting && discounting !== 'ticket'
+      ? lines.find((line) => line.id === discounting.lineId)
+      : undefined;
 
   function add(product: PosProduct) {
     edit((current) => addToTicket(current, product));
@@ -499,6 +589,11 @@ function Counter({
 
   function refreshProducts() {
     void queryClient.invalidateQueries({ queryKey: ['pos-products'] });
+  }
+
+  /** The sale was refused: the prices, the code or the limit may have changed. */
+  function refreshQuote() {
+    void queryClient.invalidateQueries({ queryKey: ['pos-quote', storeId] });
   }
 
   async function onSearchSubmit(event: React.FormEvent) {
@@ -534,7 +629,8 @@ function Counter({
     }
   }
 
-  async function submit(expected: bigint, expectedCashDue: bigint) {
+  async function submit(expected: bigint | null, due: bigint | null) {
+    if (expected === null || due === null) return;
     if (inFlight.current || lines.length === 0) return;
     inFlight.current = true;
     setPending(true);
@@ -544,12 +640,11 @@ function Counter({
         data: {
           idempotencyKey,
           locationId: storeId,
-          ...saleBody(lines),
+          ...body,
+          ...(approval && { approvalId: approval.id }),
           paymentMethod: method,
           expectedTotal: expected.toString(),
-          ...(method === 'pos_cash'
-            ? { expectedCashDue: expectedCashDue.toString() }
-            : {}),
+          ...(method === 'pos_cash' ? { expectedCashDue: due.toString() } : {}),
         },
       });
       if (result.ok) {
@@ -573,11 +668,27 @@ function Counter({
         onShiftNotOpen();
       } else if (result.error === 'totalChanged') {
         // Nothing was written: the same key stays valid for the confirmed total.
-        setConfirmTotal({ total: result.total, cashDue: result.cashDue });
+        setConfirmTotal({
+          total: result.total,
+          cashDue: result.cashDue,
+          shown: expected,
+        });
         refreshProducts();
+        refreshQuote();
       } else if (result.error === 'cashRoundsToZero') {
         // Nothing was written: the key stays; the cashier takes the card.
         setError({ error: result.error, shortages: [] });
+      } else if (
+        result.error === 'discountOverLimit' ||
+        result.error === 'couponNotApplicable' ||
+        result.error === 'saleTotalZero'
+      ) {
+        // Nothing was written: the key stays. The fresh quote shows what is wrong;
+        // an approval the API did not take is of no use any more.
+        if (result.error === 'discountOverLimit') setApproval(null);
+        setConfirmTotal(null);
+        setError({ error: result.error, shortages: [] });
+        refreshQuote();
       } else {
         renewKey.current = true;
         const shortages = result.shortages ?? [];
@@ -595,6 +706,7 @@ function Counter({
           );
         }
         refreshProducts();
+        refreshQuote();
       }
     } catch (caught) {
       if (isRedirect(caught)) throw caught;
@@ -608,6 +720,8 @@ function Counter({
 
   function newSale() {
     setLines([]);
+    setPricing({});
+    setApproval(null);
     setBuilder(null);
     setReceived('');
     setReceipt(null);
@@ -624,12 +738,39 @@ function Counter({
   }
 
   const change: Change =
-    method === 'pos_cash'
+    method === 'pos_cash' && cashDue !== null
       ? changeDue(cashDue, received, currency)
       : { status: 'empty' };
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
+      {(discounting === 'ticket' || discountLine) && (
+        <DiscountDialog
+          target={
+            discountLine
+              ? discountLine.kind === 'bouquet'
+                ? discountLine.name
+                : productTitle(discountLine.productName, discountLine.label)
+              : null
+          }
+          initial={discountLine ? discountLine.discount : pricing.discount}
+          onSave={saveDiscount}
+          onClose={() => setDiscounting(null)}
+        />
+      )}
+      {approving && quote && (
+        <ApprovalDialog
+          storeId={storeId}
+          percent={quote.discountPercent}
+          limitPercent={quote.limitPercent}
+          onApproved={(given) => {
+            setApproval(given);
+            setApproving(false);
+            setError(null);
+          }}
+          onClose={() => setApproving(false)}
+        />
+      )}
       {builder && (
         <BouquetBuilder
           // A fresh builder for every opened bouquet.
@@ -641,6 +782,7 @@ function Counter({
                   name: editing.name,
                   qty: editing.qty,
                   components: editing.components,
+                  fee: editing.fee,
                 }
               : null
           }
@@ -797,6 +939,12 @@ function Counter({
                         >
                           {t('bouquet.editButton')}
                         </Button>
+                        <LinePricing
+                          line={line}
+                          name={line.name}
+                          disabled={locked || pricing.couponCode !== undefined}
+                          onDiscount={() => setDiscounting({ lineId: line.id })}
+                        />
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">
@@ -825,7 +973,7 @@ function Counter({
                           </Button>
                         </div>
                       </TableCell>
-                      <TableCell>{money(lineTotal(line))}</TableCell>
+                      <TableCell>{lineAmount(line)}</TableCell>
                       <TableCell>
                         <Button
                           variant="ghost"
@@ -850,6 +998,12 @@ function Counter({
                       <div className="text-muted-foreground text-sm">
                         {line.sku} · {money(line.unitPrice)}
                       </div>
+                      <LinePricing
+                        line={line}
+                        name={name}
+                        disabled={locked || pricing.couponCode !== undefined}
+                        onDiscount={() => setDiscounting({ lineId: line.id })}
+                      />
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">
@@ -881,7 +1035,7 @@ function Counter({
                         </Button>
                       </div>
                     </TableCell>
-                    <TableCell>{money(lineTotal(line))}</TableCell>
+                    <TableCell>{lineAmount(line)}</TableCell>
                     <TableCell>
                       <Button
                         variant="ghost"
@@ -912,10 +1066,40 @@ function Counter({
             </AlertDescription>
           </Alert>
         ))}
+        {lines.length > 0 && (
+          <TicketPricingPanel
+            pricing={pricing}
+            discounted={discounted}
+            quote={quote}
+            locked={locked}
+            onDiscount={() => setDiscounting('ticket')}
+            onCoupon={(couponCode) =>
+              editPricing(couponCode === undefined ? {} : { couponCode })
+            }
+          />
+        )}
+        {quoteError && (
+          <Alert variant="destructive" role="alert">
+            <AlertDescription className="flex flex-col gap-2">
+              <p>
+                {quoteError === 'failed'
+                  ? t('totals.failed')
+                  : errors(quoteError)}
+              </p>
+              <Button
+                variant="outline"
+                className="self-start"
+                onClick={() => void quoted.refetch()}
+              >
+                {common('retry')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
         <p className="text-xl font-semibold" data-testid="pos-total">
-          {t('total')}: {money(total)}
+          {t('total')}: {total === null ? '…' : money(total)}
         </p>
-        {method === 'pos_cash' && cashDue !== total && (
+        {total !== null && cashDue !== null && cashDue !== total && (
           <p className="text-lg font-medium" data-testid="pos-cash-due">
             {t('cashDue', { amount: money(cashDue) })}{' '}
             <span className="text-muted-foreground text-sm">
@@ -955,6 +1139,34 @@ function Counter({
           </div>
         )}
 
+        {!locked && block === 'zero' && (
+          <Alert variant="destructive" role="alert">
+            <AlertDescription>{errors('saleTotalZero')}</AlertDescription>
+          </Alert>
+        )}
+        {!locked && quote && block === 'approval' && (
+          <Alert role="status" data-testid="pos-approval-needed">
+            <AlertDescription className="flex flex-col gap-2">
+              <p>
+                {t('approval.needed', {
+                  percent: quote.discountPercent,
+                  limit: quote.limitPercent,
+                })}
+              </p>
+              <Button className="self-start" onClick={() => setApproving(true)}>
+                {t('approval.open')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+        {quote?.approvalRequired && approval && block !== 'approval' && (
+          <p className="text-sm" role="status" data-testid="pos-approved">
+            {t('approval.given', {
+              name: approval.approvedBy,
+              percent: approval.maxPercent,
+            })}
+          </p>
+        )}
         {error === 'failed' && (
           <Alert variant="destructive" role="alert">
             <AlertDescription>{t('failed')}</AlertDescription>
@@ -971,7 +1183,7 @@ function Counter({
         {confirmTotal !== null ? (
           <Alert role="alert">
             <AlertDescription className="flex flex-col gap-2">
-              {BigInt(confirmTotal.total) === total ? (
+              {BigInt(confirmTotal.total) === confirmTotal.shown ? (
                 // Same price, another rounding: a new shift opened with another step.
                 <p>
                   {t('cashDueChanged', {
@@ -983,7 +1195,7 @@ function Counter({
                   <p>
                     {t('totalChanged', {
                       total: money(confirmTotal.total),
-                      shown: money(total),
+                      shown: money(confirmTotal.shown),
                     })}
                   </p>
                   {method === 'pos_cash' && (
@@ -1011,7 +1223,14 @@ function Counter({
           <Button
             size="lg"
             className="self-start"
-            disabled={pending || lines.length === 0 || tooMany.length > 0}
+            disabled={
+              pending ||
+              lines.length === 0 ||
+              tooMany.length > 0 ||
+              total === null ||
+              // A locked ticket was sent as it is: only its repeat tells whether it was sold.
+              (block !== null && !locked)
+            }
             onClick={() => void submit(total, cashDue)}
           >
             {pending ? t('submitting') : t('submit')}
@@ -1066,6 +1285,7 @@ function ReceiptPanel({
   const currency = useCurrency();
   const money = (amount: bigint | string) => formatMoney(amount, currency);
   const signedMoney = (amount: bigint) => signed(amount, money);
+  const adjustmentLabel = useAdjustmentLabel(sale.items);
   return (
     <section
       aria-labelledby="pos-receipt"
@@ -1099,9 +1319,21 @@ function ReceiptPanel({
                 </ul>
               )}
             </span>
-            <span>{money(item.total)}</span>
+            <span>{money(BigInt(item.unitPrice) * BigInt(item.qty))}</span>
           </li>
         ))}
+        {sale.adjustments
+          .filter((adjustment) => adjustment.amount !== '0')
+          .map((adjustment, index) => (
+            <li
+              key={`adjustment-${index}`}
+              className="text-muted-foreground flex justify-between gap-4"
+              data-testid="pos-receipt-adjustment"
+            >
+              <span>{adjustmentLabel(adjustment)}</span>
+              <span>{signedMoney(BigInt(adjustment.amount))}</span>
+            </li>
+          ))}
       </ul>
       <p className="text-xl font-semibold">
         {t('total')}: {money(sale.total)}

@@ -24,6 +24,7 @@ import { PaymentsService } from '../payments/payments.service.js';
 import { RefundsService } from '../payments/refunds.service.js';
 import { CashShifts } from '../pos/cash-shifts.service.js';
 import { PosHandovers } from '../pos/pos-handovers.service.js';
+import { DiscountApprovals } from '../pos/discount-approvals.service.js';
 import { PosSales } from '../pos/pos-sales.service.js';
 import { PromotionsAdmin } from '../pricing/promotions-admin.service.js';
 import { UsersService } from '../identity/users.service.js';
@@ -62,6 +63,7 @@ export interface SeedServices {
   holidays: HolidaysService;
   promotions: PromotionsAdmin;
   posSales: PosSales;
+  discountApprovals: DiscountApprovals;
   cashShifts: CashShifts;
   fiscalDocuments: FiscalDocuments;
   fiscalRegistrar: FiscalRegistrar;
@@ -106,6 +108,7 @@ export function resolveServices(app: INestApplicationContext): SeedServices {
     holidays: get(HolidaysService),
     promotions: get(PromotionsAdmin),
     posSales: get(PosSales),
+    discountApprovals: get(DiscountApprovals),
     cashShifts: get(CashShifts),
     fiscalDocuments: get(FiscalDocuments),
     fiscalRegistrar: get(FiscalRegistrar),

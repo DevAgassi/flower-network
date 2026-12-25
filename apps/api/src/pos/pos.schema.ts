@@ -179,3 +179,43 @@ export type CashOperationRow = typeof cashOperations.$inferSelect;
 export type CashOperationKind = (typeof cashOperationKind.enumValues)[number];
 export type CashOperationMethod =
   (typeof cashOperationMethod.enumValues)[number];
+
+/**
+ * A manager's permission for one discount above the limit (POS-06): given on
+ * the cashier's screen, for this cashier and store, used by at most one sale
+ * before `expires_at`. Rows stay as an audit record.
+ */
+export const posDiscountApprovals = pgTable(
+  'pos_discount_approvals',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => locations.id),
+    cashierId: uuid('cashier_id')
+      .notNull()
+      .references(() => users.id),
+    approverId: uuid('approver_id')
+      .notNull()
+      .references(() => users.id),
+    /** The largest share of the ticket the sale may take off, whole percent. */
+    maxPercent: integer('max_percent').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    /** The sale that used it; null while unused. */
+    orderId: uuid('order_id').references(() => orders.id),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('pos_discount_approvals_order_id_unique').on(t.orderId),
+    check(
+      'pos_discount_approvals_max_percent',
+      sql`${t.maxPercent} between 1 and 100`,
+    ),
+  ],
+);
+
+export type PosDiscountApprovalRow = typeof posDiscountApprovals.$inferSelect;

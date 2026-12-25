@@ -18096,9 +18096,193 @@
         "x-required-permission": "fiscal:read"
       }
     },
+    "/pos/quote": {
+      "post": {
+        "description": "The same calculation as `POST /pos/sales`, nothing written: totals per line, florist fees, discounts, the promo code and whether a manager must approve. The base of a line discount is the line with its florist fee, the base of the ticket discount is the lines after their own discounts; a percent rounds half up. Stock is not checked.",
+        "operationId": "Pos_quote",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PosQuoteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosQuote"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No access to the store\n\nRequires the `pos:sell` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not an active store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Items not for sale (the message names the variants)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Totals of a counter ticket before its sale",
+        "tags": [
+          "pos"
+        ],
+        "x-required-permission": "pos:sell"
+      }
+    },
+    "/pos/discount-approvals": {
+      "post": {
+        "description": "The manager types their own email and password on the screen of the cashier; no session is opened. The approval is for the signed-in cashier, this store and one sale of at most `percent`, and lives 10 minutes. The manager needs `pos:discount_any` and access to the store.",
+        "operationId": "Pos_approveDiscount",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscountApprovalRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscountApproval"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`approver_not_recognized` (wrong email or password), `approver_not_allowed` (this colleague may not approve discounts at this store), or the cashier has no access to the store\n\nRequires the `pos:sell` permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not an active store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many failed attempts for this email or address, counted together with failed sign-ins",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A manager approves a discount above the limit",
+        "tags": [
+          "pos"
+        ],
+        "x-required-permission": "pos:sell"
+      }
+    },
     "/pos/sales": {
       "post": {
-        "description": "One transaction: an order of channel `pos` with its lines, stock consumed (FIFO cost), a pickup shipment at the store, the counter payment for the whole total, the order `completed` and `paid`, and the payment written to the cash ledger of the open shift of the store (a store without an open shift cannot sell: `409` with code `shift_not_open`; a repeat of an earlier sale is still returned). Sells what the storefront sells (storefront-visible variants with a price). `expectedTotal` is what the customer was shown; a different computed total is `409` with code `pos_total_changed` and the new `total` and `cashDue`, nothing written. A cash sale is rounded to the cash rounding step of the open shift: `expectedCashDue` is the cash due the customer was shown (required for `pos_cash`, forbidden for `pos_card`); the payment keeps the exact total and carries the signed `cashRounding`; a cash total that rounds to 0 is `409 cash_rounds_to_zero`. The store must be an active store the user may access.",
+        "description": "One transaction: an order of channel `pos` with its lines, stock consumed (FIFO cost), a pickup shipment at the store, the counter payment for the whole total, the order `completed` and `paid`, and the payment written to the cash ledger of the open shift of the store (a store without an open shift cannot sell: `409` with code `shift_not_open`; a repeat of an earlier sale is still returned). Sells what the storefront sells (storefront-visible variants with a price). `expectedTotal` is what the customer was shown; a different computed total is `409` with code `pos_total_changed` and the new `total` and `cashDue`, nothing written. A cash sale is rounded to the cash rounding step of the open shift: `expectedCashDue` is the cash due the customer was shown (required for `pos_cash`, forbidden for `pos_card`); the payment keeps the exact total and carries the signed `cashRounding`; a cash total that rounds to 0 is `409 cash_rounds_to_zero`. Discounts, florist fees and the promo code (POS-06) are priced as in `POST /pos/quote`; a discount above the limit needs `approvalId` or the permission `pos:discount_any`. The store must be an active store the user may access.",
         "operationId": "Pos_sell",
         "parameters": [
           {
@@ -18153,7 +18337,7 @@
             }
           },
           "403": {
-            "description": "No access to the store\n\nRequires the `pos:sell` permission",
+            "description": "No access to the store, or `discount_over_limit` (with `discountPercent` and `limitPercent`): no approval, or one that is used, expired, for less, for another cashier or store\n\nRequires the `pos:sell` permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -18173,7 +18357,7 @@
             }
           },
           "409": {
-            "description": "`shift_not_open` (the store has no open cash shift), `insufficient_stock` (the ledger body), items not for sale (the message names the variants), `pos_total_changed` (with `total` and `cashDue`), `cash_rounds_to_zero` (a cash total that rounds to 0: take the payment by card), or the key was used at another store",
+            "description": "`COUPON_NOT_APPLICABLE` (with `reason`), `pos_total_zero` (discounted to nothing), `shift_not_open` (the store has no open cash shift), `insufficient_stock` (the ledger body), items not for sale (the message names the variants), `pos_total_changed` (with `total` and `cashDue`), `cash_rounds_to_zero` (a cash total that rounds to 0: take the payment by card), or the key was used at another store",
             "content": {
               "application/json": {
                 "schema": {
@@ -19886,6 +20070,7 @@
           "orders:cancel",
           "orders:return",
           "pos:sell",
+          "pos:discount_any",
           "pos:shifts",
           "fiscal:read",
           "analytics:read",
@@ -19936,6 +20121,22 @@
           "cashDue": {
             "description": "The total rounded to the cash rounding step of the shift, minor units; set by the pos_total_changed conflict (POS-07)",
             "type": "string"
+          },
+          "reason": {
+            "description": "Why a coupon code gives nothing: a `PromotionReason` or, at the counter, `no_discount`; set by the COUPON_NOT_APPLICABLE conflict",
+            "type": "string"
+          },
+          "discountPercent": {
+            "description": "The share of the ticket the manual discounts take off, whole percent; set by discount_over_limit (POS-06)",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "limitPercent": {
+            "description": "The share the cashier may take off alone, whole percent; set by discount_over_limit (POS-06)",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           },
           "shiftId": {
             "description": "The open shift, set by the shift_already_open conflict",
@@ -29981,6 +30182,13 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "posDiscountLimitPercent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "The largest share of a counter ticket, whole percent, that staff without `pos:discount_any` may take off alone (POS-06)",
+            "example": 10
+          },
           "configuredAt": {
             "nullable": true,
             "description": "First confirmation of the settings; null until then",
@@ -29999,6 +30207,7 @@
           "timeZone",
           "defaultLocale",
           "cashRoundingStep",
+          "posDiscountLimitPercent",
           "configuredAt",
           "currencyLocked"
         ],
@@ -30032,6 +30241,13 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "posDiscountLimitPercent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "The largest share of a counter ticket, whole percent, that staff without `pos:discount_any` may take off alone; 0 sends every discount to a manager. Applies from the next sale",
+            "example": 10
           }
         }
       },
@@ -31306,7 +31522,7 @@
           "adjustments": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OrderAdjustment"
+              "$ref": "#/components/schemas/StaffOrderAdjustment"
             }
           },
           "itemTotal": {
@@ -31390,6 +31606,85 @@
           "items"
         ],
         "additionalProperties": false
+      },
+      "StaffOrderAdjustment": {
+        "type": "object",
+        "properties": {
+          "orderItemId": {
+            "nullable": true,
+            "description": "The line it applies to; null for the whole order",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "shipmentId": {
+            "nullable": true,
+            "description": "The shipment it applies to (the delivery cost); null otherwise",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "sourceType": {
+            "type": "string",
+            "enum": [
+              "promotion",
+              "shipping",
+              "manual"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "amount": {
+            "description": "Applied amount: negative is a discount, positive a charge; may be less than asked after clamping",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "reason": {
+            "nullable": true,
+            "description": "Set for a discount or a fee given at the counter",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ManualAdjustmentReason"
+              }
+            ]
+          },
+          "note": {
+            "nullable": true,
+            "description": "The cashier's words",
+            "type": "string"
+          },
+          "approvedBy": {
+            "nullable": true,
+            "description": "Name of the manager who allowed a discount above the limit; null within the limit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderItemId",
+          "shipmentId",
+          "sourceType",
+          "label",
+          "amount",
+          "reason",
+          "note",
+          "approvedBy"
+        ],
+        "additionalProperties": false
+      },
+      "ManualAdjustmentReason": {
+        "type": "string",
+        "enum": [
+          "regular_customer",
+          "quality",
+          "apology",
+          "other",
+          "florist_fee"
+        ],
+        "description": "Why a person changed the price at the counter (POS-06); `florist_fee` is a charge for the work on a bouquet, the others are discounts"
       },
       "OrderContact": {
         "type": "object",
@@ -33330,7 +33625,7 @@
         ],
         "additionalProperties": false
       },
-      "PosSaleRequest": {
+      "PosQuoteRequest": {
         "type": "object",
         "properties": {
           "locationId": {
@@ -33340,7 +33635,6 @@
             "description": "The store the sale is made at; an active store, not a warehouse"
           },
           "lines": {
-            "default": [],
             "description": "Catalog lines of the ticket; no variant twice. The ticket needs at least one line or bouquet",
             "maxItems": 100,
             "type": "array",
@@ -33356,6 +33650,13 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 1000
+                },
+                "discount": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/PosDiscount"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -33365,7 +33666,6 @@
             }
           },
           "bouquets": {
-            "default": [],
             "description": "Custom bouquets built at the counter (POS-04); lines + bouquets are at most 100. A variant may be in a line and in a bouquet",
             "maxItems": 20,
             "type": "array",
@@ -33373,27 +33673,62 @@
               "$ref": "#/components/schemas/PosBouquet"
             }
           },
-          "paymentMethod": {
-            "$ref": "#/components/schemas/PosPaymentMethod"
+          "discount": {
+            "description": "Off the whole ticket, after the discounts of the lines (POS-06)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PosDiscount"
+              }
+            ]
           },
-          "expectedTotal": {
-            "description": "The total the cashier showed the customer, minor units; the sale is refused (`pos_total_changed`) when the computed total differs",
-            "example": "12500",
+          "couponCode": {
+            "description": "A promo code (PRI-02), case does not matter; not together with a discount on a line or the ticket. It never discounts a florist fee",
+            "example": "SPRING10",
             "type": "string",
-            "pattern": "^\\d{1,11}$"
-          },
-          "expectedCashDue": {
-            "description": "The cash due the cashier showed: the total rounded to the open shift's cash rounding step (equal to the total without a step), minor units. Required for `pos_cash`, forbidden for `pos_card`; a different cash due is refused (`pos_total_changed`)",
-            "example": "12500",
-            "type": "string",
-            "pattern": "^\\d{1,11}$"
+            "minLength": 1,
+            "maxLength": 64
           }
         },
         "required": [
-          "locationId",
-          "paymentMethod",
-          "expectedTotal"
-        ]
+          "locationId"
+        ],
+        "description": "The ticket as the sale will send it, without the payment"
+      },
+      "PosDiscount": {
+        "type": "object",
+        "properties": {
+          "percent": {
+            "description": "Whole percent; give either `percent` or `amount`",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "amount": {
+            "description": "Minor units off the whole line or ticket, not per piece; more than its price takes it to 0",
+            "example": "12500",
+            "type": "string",
+            "pattern": "^\\d{1,11}$"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "regular_customer",
+              "quality",
+              "apology",
+              "other"
+            ]
+          },
+          "note": {
+            "description": "Required for the reason `other`, up to 200 characters",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "description": "A discount given by a person at the counter (POS-06)"
       },
       "PosBouquet": {
         "type": "object",
@@ -33434,12 +33769,350 @@
               ]
             },
             "description": "What the bouquet is made of; no variant twice; only variants that are not kits"
+          },
+          "fee": {
+            "description": "The florist's work on one bouquet, minor units (POS-06): a charge on the line, the unit price stays the sum of the components",
+            "example": "12500",
+            "type": "string",
+            "pattern": "^\\d{1,11}$"
+          },
+          "discount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PosDiscount"
+              }
+            ]
           }
         },
         "required": [
           "name",
           "qty",
           "components"
+        ]
+      },
+      "PosQuote": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PosQuoteLine"
+            },
+            "description": "In the order of the `lines` of the request"
+          },
+          "bouquets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PosQuoteLine"
+            },
+            "description": "In the order of the `bouquets` of the request"
+          },
+          "itemTotal": {
+            "description": "Goods at catalog prices",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "feeTotal": {
+            "description": "Florist fees",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "discountTotal": {
+            "description": "What the manual discounts take off, not negative",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "promoTotal": {
+            "description": "What the promo code takes off, not negative",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "total": {
+            "description": "What the customer pays: send it as `expectedTotal`. A ticket of 0 cannot be sold (`pos_total_zero`)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "coupon": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "reason": {
+                "nullable": true,
+                "description": "Null when the code gives a discount; otherwise the sale would be refused",
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PosCouponReason"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "discountPercent": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The share of the ticket the manual discounts take off, whole percent, rounded up"
+          },
+          "limitPercent": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The share staff may take off without a manager"
+          },
+          "approvalRequired": {
+            "type": "boolean",
+            "description": "The sale needs an `approvalId` for at least `discountPercent`"
+          }
+        },
+        "required": [
+          "lines",
+          "bouquets",
+          "itemTotal",
+          "feeTotal",
+          "discountTotal",
+          "promoTotal",
+          "total",
+          "coupon",
+          "discountPercent",
+          "limitPercent",
+          "approvalRequired"
+        ],
+        "additionalProperties": false
+      },
+      "PosQuoteLine": {
+        "type": "object",
+        "properties": {
+          "unitPrice": {
+            "description": "One piece; of a bouquet, the sum of its components",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "amount": {
+            "description": "`unitPrice` × quantity",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "adjustmentTotal": {
+            "description": "The florist fee and the discounts of this line, signed",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MoneyAmount"
+              }
+            ]
+          },
+          "total": {
+            "$ref": "#/components/schemas/MoneyAmount"
+          }
+        },
+        "required": [
+          "unitPrice",
+          "amount",
+          "adjustmentTotal",
+          "total"
+        ],
+        "additionalProperties": false
+      },
+      "PosCouponReason": {
+        "type": "string",
+        "enum": [
+          "not_found",
+          "inactive",
+          "not_started",
+          "expired",
+          "usage_limit_reached",
+          "code_usage_limit_reached",
+          "location_not_eligible",
+          "min_total_not_met",
+          "no_eligible_items",
+          "no_discount"
+        ],
+        "description": "Why a code gives nothing at the counter: a `PromotionReason`, or `no_discount` (it applies but takes nothing off the goods, e.g. free delivery)"
+      },
+      "DiscountApprovalRequest": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "example": "florist@example.com"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "percent": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "The largest share of the ticket the sale may take off: `discountPercent` of the quote"
+          }
+        },
+        "required": [
+          "locationId",
+          "email",
+          "password",
+          "percent"
+        ],
+        "description": "The manager's own email and password, typed on the cashier's screen"
+      },
+      "DiscountApproval": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Send it as `approvalId` of the sale"
+          },
+          "approvedBy": {
+            "type": "string",
+            "description": "Name of the manager"
+          },
+          "maxPercent": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "approvedBy",
+          "maxPercent",
+          "expiresAt"
+        ],
+        "additionalProperties": false
+      },
+      "PosSaleRequest": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The store the sale is made at; an active store, not a warehouse"
+          },
+          "lines": {
+            "description": "Catalog lines of the ticket; no variant twice. The ticket needs at least one line or bouquet",
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "variantId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "qty": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000
+                },
+                "discount": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/PosDiscount"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "variantId",
+                "qty"
+              ]
+            }
+          },
+          "bouquets": {
+            "description": "Custom bouquets built at the counter (POS-04); lines + bouquets are at most 100. A variant may be in a line and in a bouquet",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PosBouquet"
+            }
+          },
+          "discount": {
+            "description": "Off the whole ticket, after the discounts of the lines (POS-06)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PosDiscount"
+              }
+            ]
+          },
+          "couponCode": {
+            "description": "A promo code (PRI-02), case does not matter; not together with a discount on a line or the ticket. It never discounts a florist fee",
+            "example": "SPRING10",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "paymentMethod": {
+            "$ref": "#/components/schemas/PosPaymentMethod"
+          },
+          "expectedTotal": {
+            "description": "The total the cashier showed the customer, minor units; the sale is refused (`pos_total_changed`) when the computed total differs",
+            "example": "12500",
+            "type": "string",
+            "pattern": "^\\d{1,11}$"
+          },
+          "expectedCashDue": {
+            "description": "The cash due the cashier showed: the total rounded to the open shift's cash rounding step (equal to the total without a step), minor units. Required for `pos_cash`, forbidden for `pos_card`; a different cash due is refused (`pos_total_changed`)",
+            "example": "12500",
+            "type": "string",
+            "pattern": "^\\d{1,11}$"
+          },
+          "approvalId": {
+            "description": "The approval of a manager (`POST /pos/discount-approvals`); needed when the quote says `approvalRequired`, otherwise ignored and not used up",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "locationId",
+          "paymentMethod",
+          "expectedTotal"
         ]
       },
       "PosPaymentMethod": {
@@ -33503,7 +34176,7 @@
           "adjustments": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OrderAdjustment"
+              "$ref": "#/components/schemas/StaffOrderAdjustment"
             }
           },
           "itemTotal": {

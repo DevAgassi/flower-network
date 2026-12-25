@@ -20,6 +20,7 @@ import { phoneColumnDigits } from '../database/phone-search.js';
 import { shipments } from '../fulfillment/fulfillment.schema.js';
 import { users } from '../identity/identity.schema.js';
 import { locations } from '../locations/locations.schema.js';
+import { MANUAL_ADJUSTMENT_REASONS } from '../pricing/manual-adjustments.js';
 import { RETURN_DECISIONS } from './return-plan.js';
 
 /** Where the order was taken: the storefront or the shop's POS (POS-01). */
@@ -71,6 +72,12 @@ export const adjustmentSource = pgEnum('adjustment_source', [
   'shipping',
   'manual',
 ]);
+
+/** Why a person changed the price (POS-06); the values live with the pure pricing code. */
+export const manualAdjustmentReason = pgEnum(
+  'manual_adjustment_reason',
+  MANUAL_ADJUSTMENT_REASONS,
+);
 
 /**
  * How the customer pays (PAY-01): `online` before the shop starts work, or
@@ -413,6 +420,17 @@ export const orderAdjustments = pgTable(
     amount: money('amount'),
     /** What the source asked for; `OrderUpdater` recomputes `amount` from it. */
     requestedAmount: money('requested_amount'),
+    /** Set for a `manual` adjustment of a counter sale (POS-06). */
+    reason: manualAdjustmentReason('reason'),
+    /** The cashier's words; required for the reason `other`. */
+    note: varchar('note', { length: 200 }),
+    /** The manager who allowed a discount above the limit; null within it. */
+    approvedBy: uuid('approved_by').references(() => users.id),
+    /**
+     * The share of a ticket the cashier could take off alone when this
+     * discount was given (the setting at that moment); null for a fee.
+     */
+    limitPercent: integer('limit_percent'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -436,6 +454,20 @@ export const orderAdjustments = pgTable(
     check(
       'order_adjustments_requested_sign',
       sql`(${t.sourceType} <> 'promotion' or ${t.requestedAmount} < 0) and (${t.sourceType} <> 'shipping' or ${t.requestedAmount} >= 0) and (${t.sourceType} <> 'manual' or ${t.requestedAmount} <> 0)`,
+    ),
+    check(
+      'order_adjustments_manual_reason',
+      sql`(${t.reason} is null or ${t.sourceType} = 'manual')
+        and (${t.note} is null or ${t.reason} is not null)
+        and (${t.reason} is distinct from 'other' or ${t.note} is not null)
+        and (${t.approvedBy} is null or ${t.limitPercent} is not null)
+        and (${t.limitPercent} is not null) = (${t.reason} is not null and ${t.reason} <> 'florist_fee')
+        and (${t.limitPercent} is null or ${t.limitPercent} between 0 and 100)`,
+    ),
+    // A fee is a charge on a line; every other reason is a discount.
+    check(
+      'order_adjustments_reason_sign',
+      sql`${t.reason} is null or case when ${t.reason} = 'florist_fee' then ${t.requestedAmount} > 0 and ${t.orderItemId} is not null else ${t.requestedAmount} < 0 end`,
     ),
   ],
 );

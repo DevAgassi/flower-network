@@ -26,6 +26,8 @@ export interface BouquetDraft {
   /** Number of such bouquets. */
   qty: number;
   components: readonly BouquetComponent[];
+  /** The florist's work on one bouquet, minor units; absent = no fee (POS-06). */
+  fee?: bigint;
 }
 
 function maxComponentQty(availableQty: number): number {

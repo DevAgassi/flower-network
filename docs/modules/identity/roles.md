@@ -46,6 +46,7 @@ Defined in one place, [`permissions.ts`](../../../apps/api/src/identity/permissi
 | `orders:cancel`            | ✓     | ✓                              | –       | –       |
 | `orders:return`            | ✓     | ✓                              | ✓       | –       |
 | `pos:sell`                 | ✓     | ✓                              | ✓       | –       |
+| `pos:discount_any`         | ✓     | ✓                              | –       | –       |
 | `pos:shifts`               | ✓     | ✓                              | ✓       | –       |
 | `payments:refund`          | ✓     | ✓                              | –       | –       |
 | `fiscal:read`              | ✓     | ✓                              | ✓       | –       |

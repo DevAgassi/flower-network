@@ -10,6 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from '#/components/ui/table';
+import { useAdjustmentLabel } from '#/components/adjustment-label';
 import { useCurrency } from '#/documents/currency';
 import type { StaffOrder } from '#/server/orders.functions';
 
@@ -31,6 +32,7 @@ export function OrderView({
   const paymentStates = useTranslations('refunds.paymentStates');
   const shipmentStates = useTranslations('orders.shipmentStates');
   const channels = useTranslations('analytics.channels');
+  const adjustmentLabel = useAdjustmentLabel(order.items);
   const format = useFormatter();
   const formatMoney = useFormatMoney();
   const currency = useCurrency();
@@ -122,10 +124,7 @@ export function OrderView({
 
   const totals: [string, string][] = [[t('goods'), order.itemTotal]];
   for (const adjustment of order.adjustments) {
-    totals.push([
-      adjustment.sourceType === 'shipping' ? t('delivery') : adjustment.label,
-      adjustment.amount,
-    ]);
+    totals.push([adjustmentLabel(adjustment), adjustment.amount]);
   }
 
   return (

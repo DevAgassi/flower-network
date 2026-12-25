@@ -5,6 +5,8 @@ import { useLocale, useTranslations } from 'use-intl';
 import { FormError } from '#/components/form-error';
 import { SearchableSelect } from '#/components/searchable-select';
 import { Button } from '#/components/ui/button';
+import { Input } from '#/components/ui/input';
+import { Label } from '#/components/ui/label';
 import {
   countryOptions,
   currencyOptions,
@@ -37,7 +39,7 @@ interface SettingsFormProps {
   onSubmit: (changes: SettingsChanges) => void;
 }
 
-/** Currency, country, time zone and default language of the network; the API repeats every check. */
+/** Currency, country, time zone, language and counter rules of the network; the API repeats every check. */
 export function SettingsForm({
   settings,
   locales,
@@ -143,6 +145,31 @@ export function SettingsForm({
         value={fields.cashRoundingStep}
         onChange={set('cashRoundingStep')}
       />
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="settings-discount-limit">
+          {t('discountLimit.label')}
+        </Label>
+        <Input
+          id="settings-discount-limit"
+          type="number"
+          required
+          min={0}
+          max={100}
+          step={1}
+          className="w-24"
+          aria-describedby="settings-discount-limit-hint"
+          value={fields.posDiscountLimitPercent}
+          onChange={(event) =>
+            set('posDiscountLimitPercent')(event.target.value)
+          }
+        />
+        <p
+          id="settings-discount-limit-hint"
+          className="text-muted-foreground text-sm"
+        >
+          {t('discountLimit.hint')}
+        </p>
+      </div>
       <div>
         <Button type="submit" disabled={pending || pristine}>
           {confirmLabel ?? common('save')}

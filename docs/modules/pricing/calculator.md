@@ -27,6 +27,8 @@ How `PriceCalculator` and the pure `calculatePrice` turn lines and adjustments i
 | `shipping`  | amount `≥ 0` (the delivery cost) | `shipment` only |
 | `manual`    | amount `≠ 0`                     | any             |
 
+The counter produces `manual` adjustments (POS-06): [`manual-adjustments.ts`](../../../apps/api/src/pricing/manual-adjustments.ts) turns discounts and florist fees into them ([Discounts, fees and promo codes](../pos/discounts.md)). Fields a caller adds to an adjustment, such as its `reason`, come back with it.
+
 The sources match `order_adjustments.source_type` ([Orders](../orders/orders.md#tables)).
 
 ## Totals

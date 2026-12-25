@@ -24,6 +24,7 @@ interface SettingsBody {
   timeZone: string;
   defaultLocale: string | null;
   cashRoundingStep: number | null;
+  posDiscountLimitPercent: number;
   configuredAt: string | null;
   currencyLocked: boolean;
 }
@@ -85,6 +86,7 @@ describe('Network settings (e2e)', () => {
       timeZone: 'Europe/Kyiv',
       defaultLocale: null,
       cashRoundingStep: null,
+      posDiscountLimitPercent: 10,
       configuredAt: null,
       currencyLocked: false,
     });
