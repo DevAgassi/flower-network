@@ -20,6 +20,8 @@ import { CurrentUser, Public } from './auth.decorators.js';
 import { AuthService, type LoginResult } from './auth.service.js';
 import type { AuthenticatedUser } from './authenticated-user.js';
 import {
+  type ChangePasswordRequest,
+  changePasswordRequestSchema,
   type LoginRequest,
   loginRequestSchema,
   type LoginResponse,
@@ -114,6 +116,46 @@ export class AuthController {
     @Body({ schema: updateMeRequestSchema }) body: UpdateMeRequest,
   ): Promise<StaffUser> {
     return toStaffUser(await this.auth.updateLocale(user, body.locale));
+  }
+
+  @Post('me/password')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Change the own password',
+    description:
+      'Any signed-in user changes only their own password, so no permission is required. Ends every session of the user, also this one; go on with the token of the answer.',
+  })
+  @ApiResponse({ status: HttpStatus.OK, standardSchema: loginResponseSchema })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description:
+      'The new password is shorter than 12 characters or the same as the current one',
+    standardSchema: apiErrorSchema,
+  })
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    standardSchema: apiErrorSchema,
+  })
+  @ApiResponse({
+    status: HttpStatus.FORBIDDEN,
+    description: 'The current password is wrong (`wrong_password`)',
+    standardSchema: apiErrorSchema,
+  })
+  @ApiResponse({
+    status: HttpStatus.TOO_MANY_REQUESTS,
+    description:
+      'Too many wrong passwords for this user or IP, counted together with failed sign-ins',
+    standardSchema: apiErrorSchema,
+  })
+  async changePassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body({ schema: changePasswordRequestSchema }) body: ChangePasswordRequest,
+    @Req() request: Request,
+  ): Promise<LoginResponse> {
+    return toLoginResponse(
+      await this.auth.changePassword(user, body, request.ip ?? 'unknown'),
+    );
   }
 }
 

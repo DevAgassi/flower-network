@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronsUpDown, CircleHelp, LogOut } from 'lucide-react';
+import { ChevronsUpDown, CircleHelp, KeyRound, LogOut } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { LanguageSwitcher } from '#/components/language-switcher';
 import { RouteError } from '#/components/route-error';
@@ -118,6 +118,12 @@ function AuthedLayout() {
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/account">
+                    <KeyRound />
+                    {t('changePassword')}
+                  </Link>
+                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={onSignOut}>
                   <LogOut />
                   {t('signOut')}

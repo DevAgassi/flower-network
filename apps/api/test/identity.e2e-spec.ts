@@ -62,6 +62,12 @@ describe('Staff authentication (e2e)', () => {
     usersService = app.get(UsersService);
   });
 
+  // All tests come from one address: their wrong passwords together would
+  // reach its limit.
+  beforeEach(async () => {
+    await redis.del(...LOOPBACK.map((ip) => `login-fail:ip:${ip}`));
+  });
+
   afterAll(async () => {
     for (const id of createdIds) await app.get(SessionStore).revokeAll(id);
     if (createdIds.length)
@@ -136,6 +142,139 @@ describe('Staff authentication (e2e)', () => {
 
     await login(email, 'wrong-6').expect(429);
     await login(email).expect(429); // even the right password, until the window passes
+  });
+
+  it('checks only 5 of many simultaneous guesses', async () => {
+    const { email } = await createUser();
+    const answers = await Promise.all(
+      Array.from({ length: 12 }, (_, i) => login(email, `wrong-${i}`)),
+    );
+    const statuses = answers.map((response) => response.status).sort();
+    expect(statuses).toEqual([
+      ...Array<number>(5).fill(401),
+      ...Array<number>(7).fill(429),
+    ]);
+  });
+
+  it('gives no session for a password replaced while it was being checked', async () => {
+    const { id, email } = await createUser();
+    const recordLogin = vi
+      .spyOn(usersService, 'recordLogin')
+      .mockImplementationOnce(async () => {
+        // The change commits after the old password was found right.
+        await usersService.setPassword(id, 'Another-Horse-8');
+      });
+    try {
+      await login(email).expect(401);
+    } finally {
+      recordLogin.mockRestore();
+    }
+    await login(email, 'Another-Horse-8').expect(201);
+  });
+
+  describe('POST /auth/me/password (own password)', () => {
+    const NEW_PASSWORD = 'Battery-Staple-9';
+    const change = (token: string, body: object) =>
+      request(app.getHttpServer())
+        .post('/auth/me/password')
+        .set('Authorization', `Bearer ${token}`)
+        .send(body);
+    const me = (token: string) =>
+      request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${token}`);
+    const signIn = async (email: string) =>
+      ((await login(email).expect(201)).body as { token: string }).token;
+
+    it('replaces the password, ends every session and answers a new one', async () => {
+      const { id, email } = await createUser();
+      const token = await signIn(email);
+      const elsewhere = await signIn(email);
+
+      const { body } = await change(token, {
+        currentPassword: PASSWORD,
+        newPassword: NEW_PASSWORD,
+      }).expect(200);
+
+      expect(body).toMatchObject({ user: { id, email: email.toLowerCase() } });
+      await me(token).expect(401);
+      await me(elsewhere).expect(401);
+      await me((body as { token: string }).token).expect(200);
+      await login(email).expect(401);
+      await login(email, NEW_PASSWORD).expect(201);
+    });
+
+    it('refuses a wrong current password and keeps the session', async () => {
+      const { email } = await createUser();
+      const token = await signIn(email);
+      const { body } = await change(token, {
+        currentPassword: 'wrong',
+        newPassword: NEW_PASSWORD,
+      }).expect(403);
+      expect(body).toMatchObject({ code: 'wrong_password' });
+      await me(token).expect(200);
+      await login(email).expect(201);
+    });
+
+    it('allows as few guesses as the sign-in, counted together', async () => {
+      const { email } = await createUser();
+      const token = await signIn(email);
+      for (let i = 0; i < 3; i++) await login(email, 'wrong').expect(401);
+      const guess = () =>
+        change(token, {
+          currentPassword: 'wrong',
+          newPassword: NEW_PASSWORD,
+        });
+      await guess().expect(403);
+      await guess().expect(403);
+      await guess().expect(429);
+    });
+
+    it('does not undo a password reset that came first', async () => {
+      const { email } = await createUser();
+      const user = (await usersService.findByEmail(email))!;
+      await usersService.setPassword(user.id, 'Reset-By-Admin-1');
+      expect(
+        await usersService.replacePassword(user, NEW_PASSWORD),
+      ).toBeUndefined();
+      await login(email, 'Reset-By-Admin-1').expect(201);
+    });
+
+    it('gives no session when a password reset comes right after the change', async () => {
+      const { id, email } = await createUser();
+      const token = await signIn(email);
+      const recordLogin = vi
+        .spyOn(usersService, 'recordLogin')
+        .mockImplementationOnce(() =>
+          usersService.setPassword(id, 'Reset-By-Admin-1'),
+        );
+      try {
+        await change(token, {
+          currentPassword: PASSWORD,
+          newPassword: NEW_PASSWORD,
+        }).expect(401);
+      } finally {
+        recordLogin.mockRestore();
+      }
+      await login(email, 'Reset-By-Admin-1').expect(201);
+    });
+
+    it('rejects a short password, the same one, and a call without a session', async () => {
+      const { email } = await createUser();
+      const token = await signIn(email);
+      await change(token, {
+        currentPassword: PASSWORD,
+        newPassword: 'short',
+      }).expect(400);
+      await change(token, {
+        currentPassword: PASSWORD,
+        newPassword: PASSWORD,
+      }).expect(400);
+      await request(app.getHttpServer())
+        .post('/auth/me/password')
+        .send({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD })
+        .expect(401);
+    });
   });
 
   it('ends every session of a disabled user', async () => {

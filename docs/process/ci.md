@@ -14,7 +14,7 @@ flowchart LR
   pr[Pull request] --> checks
   pr --> db
   subgraph checks[Job: checks]
-    f[format] --> l[lint] --> t[typecheck] --> u[unit tests] --> b[build] --> d[docs] --> r[roadmap]
+    a[audit] --> f[format] --> l[lint] --> t[typecheck] --> u[unit tests] --> b[build] --> d[docs] --> r[roadmap]
   end
   subgraph db["Job: database (PostgreSQL 17 service)"]
     m[migrations on an empty DB] --> e[e2e tests] --> g[no missing migration] --> c[contract up to date]
@@ -25,7 +25,8 @@ flowchart LR
 
 | Job        | Step                                 | Local command                                                                                | Fails when                                                                                                                                                                                                                                                                |
 | ---------- | ------------------------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `checks`   | Format                               | `pnpm format:check`                                                                          | A file is not Prettier-formatted → `pnpm format`                                                                                                                                                                                                                          |
+| `checks`   | No known vulnerabilities             | `pnpm audit --prod --audit-level high`                                                       | A production package has a known high or critical vulnerability → update it, or an override in `pnpm-workspace.yaml`                                                                                                                                                      |
+|            | Format                               | `pnpm format:check`                                                                          | A file is not Prettier-formatted → `pnpm format`                                                                                                                                                                                                                          |
 |            | Lint                                 | `pnpm lint`                                                                                  | oxlint reports an error                                                                                                                                                                                                                                                   |
 |            | Typecheck                            | `pnpm typecheck`                                                                             | Any package has a type error                                                                                                                                                                                                                                              |
 |            | Unit tests                           | `pnpm test`                                                                                  | A unit test fails (incl. "openapi.json is up to date")                                                                                                                                                                                                                    |
@@ -63,12 +64,17 @@ pnpm api:generate && git status --short   # must print nothing new
 
 [`images.yml`](../../.github/workflows/images.yml) is a second workflow, not required for a merge:
 
-- **Pull request** that changes the `Dockerfile`, a `package.json`, the lockfile or `infra/`: builds the images and publishes nothing. Red means that `main` could not publish them: do not merge.
+- **Pull request** that changes the `Dockerfile`, a `package.json`, the lockfile or `infra/`: builds the images, looks for known high and critical vulnerabilities that already have a fix ([Trivy](https://trivy.dev)), and publishes nothing. Red means that `main` could not publish them: do not merge.
 - **By hand** (Actions → Images → Run workflow; the button is there once the workflow is on `main`): the [rehearsal](../modules/platform/deployment.md#rehearsal) installs production on the runner, recovers a deleted database and a deleted server, and releases a broken version. It does not run on pull requests while there is no production server: whoever changes `infra/` runs it on their computer.
 - **Merge to `main`**: builds the images and publishes them, tagged with the commit id. A [release](../modules/platform/runbook.md#release) needs them.
+
+## Security analysis
+
+- [`codeql.yml`](../../.github/workflows/codeql.yml) (CodeQL) reads our code on every pull request, after a merge and every Monday. Findings are in **Security → Code scanning**, visible to maintainers only. It is not required for a merge.
+- [`dependabot.yml`](../../.github/dependabot.yml): one pull request a month with new versions of the actions; packages get only security updates.
 
 ## Changing the workflow
 
 - Keep job names `checks` and `database`: the branch rule on `main` requires them by name. Renaming a job means updating the rule (repository **Settings → Branches**).
-- Actions are pinned to major tags (`actions/checkout@v7`, `pnpm/setup@v3`).
+- Actions are pinned by commit id with the version in a comment, the Trivy image by digest and the `gh roadmap` extension by commit: a tag can be moved to other code, a commit cannot. Dependabot moves the actions; the other two by hand.
 - A new required check is a new step in one of the jobs, or a new job added to the branch rule.

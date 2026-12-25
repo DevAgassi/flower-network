@@ -43,7 +43,8 @@ A production line:
 
 - **`request_id`** is on every line written during an HTTP request. It is taken from the incoming `x-request-id` header when it is safe (`[A-Za-z0-9._-]`, up to 128 characters), otherwise generated, and always returned in the `x-request-id` response header. Support can ask a user for it and find every line of that request.
 - **`trace_id` / `span_id`** are added when a trace is active, so a log line leads to its trace in Jaeger.
-- Each request ends with one `request completed` line: method, URL, status, `responseTime` in ms. `/health` and `/metrics` are not logged.
+- Each request ends with one `request completed` line: method, path, status, `responseTime` in ms. `/health` and `/metrics` are not logged.
+- The query of a URL is not logged, and a trace has `REDACTED` in its place: staff search by phone number and email, and that is personal data.
 - `authorization`, `cookie`, `x-api-key` and `set-cookie` are redacted; request and response headers are not logged at all.
 - The error of a failed query is logged with the SQL text and without its values, see [Query errors](database.md#how-it-works).
 - Level: `LOG_LEVEL` (`info` by default, `silent` under Vitest). Development output is colored single lines (`pino-pretty`).

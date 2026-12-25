@@ -117,8 +117,8 @@ describe('HTTP request logging', () => {
     lines.length = 0;
   });
 
-  it('logs request_id, method, url, status and duration as JSON', async () => {
-    const response = await fetch(`${baseUrl}/orders?page=2`, {
+  it('logs request_id, method, path, status and duration as JSON', async () => {
+    const response = await fetch(`${baseUrl}/customers?q=olena%40example.com`, {
       headers: { 'x-request-id': 'req-1' },
     });
 
@@ -132,12 +132,13 @@ describe('HTTP request logging', () => {
       expect.objectContaining({
         level: 'info',
         request_id: 'req-1',
-        req: { method: 'GET', url: '/orders?page=2' },
+        req: { method: 'GET', url: '/customers' },
         res: { statusCode: 200 },
         responseTime: expect.any(Number) as number,
         msg: 'request completed',
       }),
     ]);
+    expect(JSON.stringify(lines)).not.toContain('olena');
     expect(Number.isNaN(Date.parse(lines[0].time as string))).toBe(false);
   });
 

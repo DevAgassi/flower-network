@@ -84,8 +84,16 @@ export class FakeRedis {
   }
 
   async incr(key: string): Promise<number> {
+    return this.add(key, 1);
+  }
+
+  async decr(key: string): Promise<number> {
+    return this.add(key, -1);
+  }
+
+  private add(key: string, by: number): number {
     const found = this.entry(key);
-    const next = Number(found?.type === 'string' ? found.value : 0) + 1;
+    const next = Number(found?.type === 'string' ? found.value : 0) + by;
     this.data.set(key, {
       type: 'string',
       value: String(next),
@@ -196,6 +204,10 @@ class FakeMulti {
 
   incr(key: string): this {
     return this.add(() => this.redis.incr(key));
+  }
+
+  decr(key: string): this {
+    return this.add(() => this.redis.decr(key));
   }
 
   expire(key: string, seconds: number, mode?: 'NX'): this {

@@ -4,6 +4,7 @@ import { isSpanContextValid, trace } from '@opentelemetry/api';
 import type { Params } from 'nestjs-pino';
 import { stdTimeFunctions } from 'pino';
 import type { Env } from '../config/env.schema.js';
+import { pathOf } from './path-of.js';
 
 export const REQUEST_ID_HEADER = 'x-request-id';
 
@@ -73,14 +74,14 @@ export function loggerParams(env: Pick<Env, 'NODE_ENV' | 'LOG_LEVEL'>): Params {
       serializers: {
         req: (req: { method?: string; url?: string }) => ({
           method: req.method,
-          url: req.url,
+          url: pathOf(req.url),
         }),
         res: (res: { statusCode?: number }) => ({ statusCode: res.statusCode }),
       },
       mixin: traceFields,
       redact: { paths: REDACTED_PATHS, censor: '[redacted]' },
       autoLogging: {
-        ignore: (req) => QUIET_PATHS.has(req.url?.split('?')[0] ?? ''),
+        ignore: (req) => QUIET_PATHS.has(pathOf(req.url) ?? ''),
       },
     },
   };

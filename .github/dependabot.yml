@@ -1,0 +1,17 @@
+# Actions are pinned by commit id, so somebody has to move them forward.
+# Packages: only security updates (limit 0 turns the ordinary ones off).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0

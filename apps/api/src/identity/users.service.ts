@@ -261,6 +261,40 @@ export class UsersService {
     await this.sessions.revokeAll(id);
   }
 
+  /**
+   * Like `setPassword`, for a user who has just proven the password in `user`.
+   * Answers the changed user; undefined, and nothing changes, when the password
+   * was replaced or the user was disabled since then.
+   */
+  async replacePassword(
+    user: User,
+    password: string,
+  ): Promise<User | undefined> {
+    const passwordHash = await hashPassword(password);
+    const [updated] = await this.db
+      .update(users)
+      .set({ passwordHash })
+      .where(
+        and(
+          eq(users.id, user.id),
+          eq(users.passwordHash, user.passwordHash),
+          eq(users.status, 'active'),
+        ),
+      )
+      .returning();
+    if (updated) await this.sessions.revokeAll(user.id);
+    return updated;
+  }
+
+  /** Whether the user still has the password behind this hash. */
+  async hasPasswordHash(id: string, passwordHash: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ passwordHash: users.passwordHash })
+      .from(users)
+      .where(eq(users.id, id));
+    return row?.passwordHash === passwordHash;
+  }
+
   /** Sets or clears (null) the user's UI language; the caller validates it. */
   async setLocale(id: string, locale: string | null): Promise<void> {
     await this.db.update(users).set({ locale }).where(eq(users.id, id));

@@ -296,6 +296,7 @@ The `Issue` column is filled in once the issue is created.
 | FSC-03 | E_FSC_S4 | Real PRRO provider (Checkbox) | FSC-01 | done | [#210](https://github.com/DevAgassi/flower-network/issues/210) |
 | ORD-04 | E_ORD_S4 | Returns: authorizations, return items, reasons; restock or write-off | ORD-02, INV-03 | done | [#74](https://github.com/DevAgassi/flower-network/issues/74) |
 | ORD-07 | E_ORD_S4 | Trigram indexes (`pg_trgm`) for the staff order search | ADM-08 | done | [#228](https://github.com/DevAgassi/flower-network/issues/228) |
+| ORD-08 | E_ORD_S4 | Captcha at the checkout | IAM-04 | todo | [#289](https://github.com/DevAgassi/flower-network/issues/289) |
 | PAY-03 | E_PAY_S4 | Refunds | PAY-02, ORD-04 | done | [#75](https://github.com/DevAgassi/flower-network/issues/75) |
 | PAY-04 | E_PAY_S4 | monobank (Plata by mono) payment provider | PAY-02 | done | [#167](https://github.com/DevAgassi/flower-network/issues/167) |
 | PAY-05 | E_PAY_S4 | WayForPay payment provider | PAY-02 | done | [#168](https://github.com/DevAgassi/flower-network/issues/168) |
@@ -315,7 +316,8 @@ The `Issue` column is filled in once the issue is created.
 | PLT-21 | E_PLT_S4 | Seed: online orders through checkout | PLT-20, POS-05 | done | [#196](https://github.com/DevAgassi/flower-network/issues/196) |
 | PLT-22 | E_PLT_S4 | Rate limits on public API routes; private `/metrics` | PLT-05, IAM-03 | done | [#220](https://github.com/DevAgassi/flower-network/issues/220) |
 | PLT-23 | E_PLT_S4 | Monitoring page in the admin: services, metrics, alerts, local mail | PLT-05, ADM-01, ANL-04 | done | [#281](https://github.com/DevAgassi/flower-network/issues/281) |
-| PLT-24 | E_PLT_S4 | Security audit before launch | PLT-10, PLT-22, IAM-05 | todo | [#285](https://github.com/DevAgassi/flower-network/issues/285) |
+| PLT-24 | E_PLT_S4 | Security audit before launch | PLT-10, PLT-22, IAM-05 | done | [#285](https://github.com/DevAgassi/flower-network/issues/285) |
+| PLT-25 | E_PLT_S4 | Content Security Policy of the storefront and the admin | PLT-24 | todo | [#287](https://github.com/DevAgassi/flower-network/issues/287) |
 | ADM-05 | E_ADM_S4 | Edit documentation in the admin: saving a page opens a GitHub pull request with the change | ADM-04 | done | [#114](https://github.com/DevAgassi/flower-network/issues/114) |
 | ADM-08 | E_ADM_S4 | Orders screen in the admin: list, detail, transitions | ORD-02, ADM-01 | done | [#225](https://github.com/DevAgassi/flower-network/issues/225) |
 | AI-01 | E_AI_S4 | AI foundation: provider settings, assistant tools, MCP server | STF-01, INV-07, CAT-04 | todo | [#115](https://github.com/DevAgassi/flower-network/issues/115) |
@@ -330,6 +332,7 @@ The `Issue` column is filled in once the issue is created.
 | IAM-07 | E_IAM_S4 | Cart tied to the customer account (across devices) | IAM-03, CRT-01 | done | [#185](https://github.com/DevAgassi/flower-network/issues/185) |
 | IAM-08 | E_IAM_S4 | Customers screen in the admin: list, search, orders | IAM-03, ADM-01 | done | [#186](https://github.com/DevAgassi/flower-network/issues/186) |
 | IAM-09 | E_IAM_S4 | Second sign-in contact of an account (email and phone), joining two accounts of one person | IAM-05 | done | [#236](https://github.com/DevAgassi/flower-network/issues/236) |
+| IAM-10 | E_IAM_S4 | Two-factor sign-in for staff, owner and admin first | PLT-24 | todo | [#288](https://github.com/DevAgassi/flower-network/issues/288) |
 | STF-04 | E_STF_S4 | Storefront error page when the API is unreachable | STF-01 | done | [#193](https://github.com/DevAgassi/flower-network/issues/193) |
 
 ### Stage 5 · Storefront design

@@ -9,6 +9,14 @@ audience: [developer]
 
 Problems we hit, why they happened and how we solved them. Newest first. Entries are not rewritten when the code changes later.
 
+### Logs and traces kept what people searched for
+
+- **When:** 2026-12-25 · PLT-24 (#285), found by the security audit
+- **Symptom:** the `request completed` lines and the `http` spans held the whole URL, with the phone number or email that staff had typed into a search.
+- **Cause:** headers and bodies were kept out of the logs on purpose, the URL was not thought of. The HTTP instrumentation adds `url.query` on its own.
+- **Fix:** [`pathOf`](../../../apps/api/src/observability/path-of.ts) cuts the query in the logs, a hook replaces it in the spans.
+- **Lesson:** a `GET` carries personal data too. Check a new signal by looking at what it really stores, not at what we pass to it.
+
 ### Every e2e run left data in the development database
 
 - **When:** 2026-12-25 · PLT-23 (#281), reported by the owner: the dashboard showed 24 stores named by their id

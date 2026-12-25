@@ -61,7 +61,7 @@ About 330 MB of each is the shared Node.js base.
 
 - [`images.yml`](../../../.github/workflows/images.yml) builds them after every merge to `main` and publishes them as `ghcr.io/devagassi/flower-network/<image>:<commit id>`.
 - They hold no settings and no secrets: a container without its settings prints what is missing and stops.
-- Processes run as the user `node`, with a read-only file system and without Linux capabilities.
+- Processes run as the user `node`, with a read-only file system and without Linux capabilities. npm, yarn and corepack are removed: nothing installs packages in production.
 
 ## Network
 
