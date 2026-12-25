@@ -16,6 +16,7 @@ interface Props {
 }
 
 const START_ZOOM = 12;
+const PIN_ZOOM = 16;
 
 /** The pin; its point is at 20, 46. */
 const PIN =
@@ -127,7 +128,11 @@ export function DeliveryMap({
         if (shown?.lat === at.latitude && shown.lng === at.longitude) return;
         place(at);
         limit(at);
-        map.panTo([at.latitude, at.longitude]);
+        // An address found by its text: close enough to check the house.
+        map.setView(
+          [at.latitude, at.longitude],
+          Math.max(map.getZoom(), PIN_ZOOM),
+        );
       };
       if (current.current) place(current.current);
       map.on('click', (event) => {

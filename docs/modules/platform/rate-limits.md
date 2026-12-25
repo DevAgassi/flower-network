@@ -29,6 +29,7 @@ Limits are per client address ([`DEFAULT_GROUP_LIMITS`](../../../apps/api/src/ra
 
 - `read`: 600 per 1 min. `GET` of `/storefront/*`, `/settings`, `/setup`, `/payments/methods`, `/availability`, `/cart`, `/cart/shipping-rates`, `/cart/delivery-slots`, `/orders/guest`, `/orders/mine`, `/customer-auth/options`, `/customers/me`, `/customers/me/addresses`, `/customers/me/recipients`, `/customers/me/contacts`.
 - `search`: 120 per 1 min. `GET /storefront/products` and `GET /storefront/filters`, in addition to `read`, and only with a non-empty `q` (plain catalog pages are `read` only). One search on the storefront is two requests, so it is 60 searches.
+- `geocode`: 60 per 1 min. `POST /geocoding/search`, `POST /geocoding/reverse`: each can be a request to an outside service ([Address search](../fulfillment/address-search.md)).
 - `write`: 120 per 1 min. `POST /cart/merge`, `PUT /cart/location`, `PUT` and `DELETE /cart/items/{variantId}`, `DELETE /cart/coupon`, `PATCH` and `DELETE /customers/me`, `POST`, `PUT` and `DELETE` of `/customers/me/addresses` and `/customers/me/recipients`, `POST` and `DELETE` of `/customers/me/contacts`, `POST /customer-auth/verify`, `POST /customer-auth/logout`.
 - `cart-create`: 60 per 1 h. `POST /cart`.
 - `coupon`: 20 per 15 min. `PUT /cart/coupon`.

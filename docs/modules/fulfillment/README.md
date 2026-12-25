@@ -40,6 +40,7 @@ Details: [Shipments](shipments.md#table), [Zones](delivery-zones.md), [Slots](de
 | Slot calculator: windows, lead time, horizon                                                 | [`delivery-slots.ts`](../../../apps/api/src/fulfillment/delivery-slots.ts)                       | [Slots](delivery-slots.md#calculator)           |
 | `DeliverySlotsService`: schedule, book, release                                              | [`delivery-slots.service.ts`](../../../apps/api/src/fulfillment/delivery-slots.service.ts)       | [Slots](delivery-slots.md#deliveryslotsservice) |
 | Endpoints `/locations/{id}/delivery-schedule`, `/delivery-slots`, `GET /cart/delivery-slots` | [`delivery-slots.controller.ts`](../../../apps/api/src/fulfillment/delivery-slots.controller.ts) | [Slots](delivery-slots.md#endpoints)            |
+| Address search: suggestions while typing, the address of a pin                               | [`geocoding/`](../../../apps/api/src/geocoding/geocoding.service.ts)                             | [Address search](address-search.md)             |
 
 Guides for staff: [Set up delivery zones](guides/delivery-zones.md), [Set up delivery slots](guides/delivery-slots.md).
 
@@ -80,7 +81,6 @@ The dependency points one way: `OrdersModule` imports `FulfillmentModule`, never
 
 ## Not yet
 
-- Geocoding the address into coordinates: the storefront checkout (STF-03) takes the point from a map pin; address search is not done. The API takes latitude and longitude.
 - Polygon zones and road distance (would need PostGIS); free-delivery promotions.
 - Changing the method or address after placement.
 - Staff and courier screens, card printing, notifications that honour `isAnonymous`, editing after placement.

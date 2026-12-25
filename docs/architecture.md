@@ -104,7 +104,7 @@ Each module is a folder in `apps/api/src/` with its docs in `docs/modules/<modul
 | `fiscal`        | software cash register (PRRO): `FiscalProvider` (stub and Checkbox), fiscal documents of the counter and the online register registered in order per queue ([docs](modules/fiscal/README.md)) |
 | `analytics`     | materialized views, rollup tables, owner dashboard. ANL-01 to ANL-03 built ([docs](modules/analytics/README.md))                                                                              |
 
-Supporting folders in `apps/api/src/` that are not business modules: `captcha` ([docs](modules/customers/README.md#captcha)), `settings` ([docs](modules/platform/settings.md)), `i18n` ([docs](modules/platform/localization.md)), `state-changes` (history of order, payment, shipment and return transitions), `storage` (S3), `storefront` ([docs](modules/storefront/README.md)), `observability`, `openapi`, `health`, `database`, `outbox`, `redis` and `config`. Returns ([Returns](modules/orders/returns.md)) and refunds ([Refunds](modules/payments/refunds.md)) are built.
+Supporting folders in `apps/api/src/` that are not business modules: `captcha` ([docs](modules/customers/README.md#captcha)), `geocoding` ([docs](modules/fulfillment/address-search.md)), `settings` ([docs](modules/platform/settings.md)), `i18n` ([docs](modules/platform/localization.md)), `state-changes` (history of order, payment, shipment and return transitions), `storage` (S3), `storefront` ([docs](modules/storefront/README.md)), `observability`, `openapi`, `health`, `database`, `outbox`, `redis` and `config`. Returns ([Returns](modules/orders/returns.md)) and refunds ([Refunds](modules/payments/refunds.md)) are built.
 
 ## Analytics
 

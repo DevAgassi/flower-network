@@ -54,6 +54,12 @@ export type FiscalProviderName = (typeof FISCAL_PROVIDER_NAMES)[number];
 /** Captcha services of the customer sign-in (IAM-04); `none` = no captcha. */
 export const CAPTCHA_PROVIDER_NAMES = ['none', 'turnstile'] as const;
 
+/** Services of the address search in the delivery forms; `none` = no search. */
+export const GEOCODING_PROVIDER_NAMES = ['none', 'photon'] as const;
+
+/** The public server: fine for development, no promises for a shop. */
+const PUBLIC_PHOTON_URL = 'https://photon.komoot.io';
+
 /**
  * Cloudflare's public test keys (`1x000…`, `2x000…`, `3x000…`): their answer
  * is fixed, whatever the token.
@@ -402,6 +408,11 @@ export const envSchema = z
     CAPTCHA_PROVIDER: optional(z.enum(CAPTCHA_PROVIDER_NAMES)),
     TURNSTILE_SITE_KEY: optional(z.string().min(1)),
     TURNSTILE_SECRET_KEY: optional(z.string().min(1)),
+    // Address search of the delivery forms. Default 'photon' on its public
+    // server outside production and 'none' in production, where 'photon'
+    // needs PHOTON_URL: the public server gives no promises to a shop.
+    GEOCODING_PROVIDER: optional(z.enum(GEOCODING_PROVIDER_NAMES)),
+    PHOTON_URL: optional(z.url({ protocol: /^https?$/ })),
     // Public base URL of this API (webhook `server_url`) and of the storefront
     // (return page). Default outside production: the local dev servers.
     API_PUBLIC_URL: optional(z.url({ protocol: /^https?$/ })),
@@ -575,6 +586,13 @@ export const envSchema = z
       }
     }
     if (env.NODE_ENV !== 'production') return;
+    if (env.GEOCODING_PROVIDER === 'photon' && !env.PHOTON_URL) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PHOTON_URL'],
+        message: 'is required in production with GEOCODING_PROVIDER=photon',
+      });
+    }
     if (channels.length > 0 && !env.STOREFRONT_URL) {
       ctx.addIssue({
         code: 'custom',
@@ -673,6 +691,10 @@ export const envSchema = z
         env.NOTIFICATION_CHANNELS ?? (['email'] as NotificationChannelName[]),
       // Required in production (superRefine), so the fallbacks are development only.
       CAPTCHA_PROVIDER: env.CAPTCHA_PROVIDER ?? ('none' as const),
+      GEOCODING_PROVIDER:
+        env.GEOCODING_PROVIDER ??
+        (dev ? ('photon' as const) : ('none' as const)),
+      PHOTON_URL: (env.PHOTON_URL ?? PUBLIC_PHOTON_URL).replace(/\/+$/, ''),
       SMTP_URL: env.SMTP_URL ?? DEVELOPMENT_SMTP_URL,
       MAIL_FROM: env.MAIL_FROM ?? DEVELOPMENT_MAIL_FROM,
       // Required in production with a phone channel (superRefine).

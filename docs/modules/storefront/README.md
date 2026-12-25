@@ -153,7 +153,7 @@ STF-03. Code: [`cart/`](../../../apps/web/src/cart/), [`checkout/`](../../../app
 
 ### Checkout
 
-- The form takes the contact (name, phone, optional email), courier (first, and chosen when it can be ordered) or pickup, and for a courier the address and a pin on a Leaflet map. Tiles come from `MAP_TILE_URL` ([configuration](../platform/configuration.md#variables)). There is no geocoding: the customer types the address and places the pin. The map stays around the stores (and a saved point), and the wheel zooms it only after the customer has clicked it, otherwise it scrolls the page ([`map-area.ts`](../../../apps/web/src/checkout/map-area.ts)).
+- The form takes the contact (name, phone, optional email), courier (first, and chosen when it can be ordered) or pickup, and for a courier the address and a pin on a Leaflet map. Tiles come from `MAP_TILE_URL` ([configuration](../platform/configuration.md#variables)). Typing suggests addresses and a chosen one moves the pin; a pin set by hand finds its address ([Address search](../fulfillment/address-search.md)); without the search both are filled in by hand. The map stays around the stores (and a saved point), and the wheel zooms it only after the customer has clicked it, otherwise it scrolls the page ([`map-area.ts`](../../../apps/web/src/checkout/map-area.ts)).
 - **Address book** (IAM-06, [Customers](../customers/README.md#address-book)). A signed-in customer can pick a saved address (fills the text and moves the pin) and a saved recipient (fills name and phone); nothing is picked for them. The chosen entry is derived from the fields (`findSavedAddress`, `findSavedRecipient`), so any edit makes it a new one. A new entry has a tick **Save to my account** ([`keep-in-account.tsx`](../../../apps/web/src/checkout/keep-in-account.tsx)): it is saved after the order is placed, and a failed save never fails the order. With a full list (`MAX_SAVED_ENTRIES`) a text says so instead of the tick.
 - Shipping options are re-read from the API when the pin moves, debounced 300 ms; a latest-request guard drops answers of older requests.
 - The button is never off: pressed too early, it shows the errors at the fields and moves the focus to the first of them ([`checkout-logic.ts`](../../../apps/web/src/checkout/checkout-logic.ts), `validateCheckout`).
@@ -227,7 +227,6 @@ STF-04. Code: [`lib/api.server.ts`](../../../apps/web/src/lib/api.server.ts), [`
 - The remembered store is of the browser, not of the account, and the cart does not take it over; no geolocation or nearest store.
 - No availability on listing cards, no sorting by availability.
 - "{count} left" has no plural forms in the `en` and `uk` catalogs.
-- No geocoding or address search, at checkout or in the address book.
 - Add to cart can lose an increment on two quick clicks (no atomic increment endpoint).
 - The `409` mapping depends on the API's message text (only `CART_CHANGED` has a code), so a reworded message degrades to `unknown`.
 - The lowest price is computed per product on every request of a list by price, without an index or a stored column: fine for a few thousand products.

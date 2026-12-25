@@ -35,6 +35,8 @@ describe('parseEnv', () => {
       SMTP_URL: DEVELOPMENT_SMTP_URL,
       MAIL_FROM: DEVELOPMENT_MAIL_FROM,
       CAPTCHA_PROVIDER: 'none',
+      GEOCODING_PROVIDER: 'photon',
+      PHOTON_URL: 'https://photon.komoot.io',
       SMS_PROVIDER: 'fake',
       TURBOSMS_VIBER_TRANSACTIONAL: false,
       PHONE_LINKS_PER_HOUR: 200,
@@ -113,6 +115,8 @@ describe('parseEnv', () => {
       SMTP_URL: 'smtp://mail.example.com:587',
       MAIL_FROM: 'Shop <no-reply@example.com>',
       CAPTCHA_PROVIDER: 'none',
+      GEOCODING_PROVIDER: 'none',
+      PHOTON_URL: 'https://photon.komoot.io',
       SMS_PROVIDER: 'fake',
       TURBOSMS_VIBER_TRANSACTIONAL: false,
       PHONE_LINKS_PER_HOUR: 200,
@@ -325,6 +329,32 @@ describe('parseEnv', () => {
       expect(() => parseEnv({ FISCAL_PROVIDER: 'unknown' })).toThrow(
         /FISCAL_PROVIDER/,
       );
+    });
+  });
+
+  describe('GEOCODING_PROVIDER', () => {
+    const production = {
+      NODE_ENV: 'production',
+      DATABASE_URL: DEVELOPMENT_DATABASE_URL,
+      REDIS_URL: DEVELOPMENT_REDIS_URL,
+      ...PRODUCTION_S3,
+    };
+
+    it('is the public Photon in development and off in production', () => {
+      expect(parseEnv({})).toMatchObject({
+        GEOCODING_PROVIDER: 'photon',
+        PHOTON_URL: 'https://photon.komoot.io',
+      });
+      expect(parseEnv(production).GEOCODING_PROVIDER).toBe('none');
+    });
+
+    it('needs the address of the server in production', () => {
+      const photon = { ...production, GEOCODING_PROVIDER: 'photon' };
+      expect(() => parseEnv(photon)).toThrow(/PHOTON_URL: is required/);
+      expect(
+        parseEnv({ ...photon, PHOTON_URL: 'https://geo.example.com/' })
+          .PHOTON_URL,
+      ).toBe('https://geo.example.com');
     });
   });
 

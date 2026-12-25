@@ -71,6 +71,8 @@ describe('OpenAPI document', () => {
       'POST /payments/webhooks/{provider}',
       'GET /health',
       'GET /settings',
+      'POST /geocoding/search',
+      'POST /geocoding/reverse',
       'GET /storefront/locations',
       'GET /storefront/taxonomies',
       'GET /storefront/option-types',

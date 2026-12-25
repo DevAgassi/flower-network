@@ -29,7 +29,6 @@ import {
   type CheckoutErrorCode,
   type CheckoutField,
   type FieldError as FieldErrorCode,
-  MAX_ADDRESS,
   MAX_CARD_MESSAGE,
   MAX_NAME,
   type PaymentMethod,
@@ -49,7 +48,7 @@ import {
 } from '#/checkout/checkout.functions';
 import type { MapPoint } from '#/checkout/map-area';
 import { KeepInAccount } from '#/checkout/keep-in-account';
-import { PointField } from '#/checkout/point-field';
+import { AddressPicker } from '#/checkout/address-picker';
 import { SlotPicker } from '#/checkout/slot-picker';
 import { Alarm } from '#/components/alarm';
 import { buttonClass } from '#/components/button-class';
@@ -608,20 +607,20 @@ function Checkout() {
                     ))}
                   </SelectField>
                 )}
-                <TextField
-                  label={t('address')}
-                  {...text('address', address, setAddress)}
+                <AddressPicker
+                  address={address}
+                  onAddressChange={(next) => {
+                    setAddress(next);
+                    touch('address');
+                  }}
+                  error={text('address', address, setAddress).error}
                   name="address"
-                  autoComplete="street-address"
-                  maxLength={MAX_ADDRESS}
-                />
-                <PointField
                   stores={[
                     { latitude: store.latitude, longitude: store.longitude },
                   ]}
                   storeName={store.name}
                   point={point}
-                  onChange={(next) => {
+                  onPointChange={(next) => {
                     setPoint(next);
                     touch('point');
                   }}
@@ -636,7 +635,7 @@ function Checkout() {
                       ? t('deliveryCost', { cost: courierCost })
                       : !pointMissing && courierReason}
                   </p>
-                </PointField>
+                </AddressPicker>
                 {book && (
                   <KeepInAccount
                     saved={Boolean(savedAddress)}

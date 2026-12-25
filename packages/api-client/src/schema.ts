@@ -3205,6 +3205,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/geocoding/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest addresses for a text
+         * @description Public. Searches in the network's country.
+         */
+        post: operations["Geocoding_search"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/geocoding/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The address at a point
+         * @description Public.
+         */
+        post: operations["Geocoding_reverse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/analytics/dashboard": {
         parameters: {
             query?: never;
@@ -7746,6 +7786,45 @@ export interface components {
              * @description Pass as `cursor` to get the next page; null on the last
              */
             nextCursor: string | null;
+        };
+        SearchAddressInput: {
+            /**
+             * @description What the customer has typed so far
+             * @example Хрещатик 22
+             */
+            text: string;
+            /** @description Addresses close to this point come first */
+            near?: {
+                latitude: number;
+                longitude: number;
+            };
+        };
+        AddressSuggestions: {
+            /** @description False when the search is off or its service does not answer: the address is entered by hand */
+            available: boolean;
+            /** @description Best match first, at most 5 */
+            addresses: components["schemas"]["FoundAddress"][];
+        };
+        FoundAddress: {
+            /** @example Київ, вулиця Хрещатик, 22 */
+            address: string;
+            /**
+             * @description `street`: the point is only somewhere on the street, the house is not known
+             * @enum {string}
+             */
+            precision: "house" | "street";
+            latitude: number;
+            longitude: number;
+        };
+        ReverseAddressInput: {
+            latitude: number;
+            longitude: number;
+        };
+        AddressAtPoint: {
+            /** @description False when the search is off or its service does not answer: the address is entered by hand */
+            available: boolean;
+            /** @description Null when there is no address within 100 m */
+            address: components["schemas"]["FoundAddress"] | null;
         };
         AnalyticsDashboard: {
             /** Format: date */
@@ -20236,6 +20315,90 @@ export interface operations {
             /** @description No such shift */
             404: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Geocoding_search: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchAddressInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressSuggestions"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: geocode); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    Geocoding_reverse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseAddressInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressAtPoint"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: geocode); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {

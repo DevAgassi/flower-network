@@ -19450,6 +19450,140 @@
         "x-required-permission": "pos:shifts"
       }
     },
+    "/geocoding/search": {
+      "post": {
+        "description": "Public. Searches in the network's country.",
+        "operationId": "Geocoding_search",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchAddressInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressSuggestions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: geocode); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Suggest addresses for a text",
+        "tags": [
+          "geocoding"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "geocode"
+          ]
+        }
+      }
+    },
+    "/geocoding/reverse": {
+      "post": {
+        "description": "Public.",
+        "operationId": "Geocoding_reverse",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseAddressInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressAtPoint"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: geocode); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The address at a point",
+        "tags": [
+          "geocoding"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "geocode"
+          ]
+        }
+      }
+    },
     "/analytics/dashboard": {
       "get": {
         "description": "Business days in the network time zone, at most 366. Sales are live (real-time rollup); returns, waste and top lists come from the daily views and are as of `refreshedAt`. Limited to the stores the user works with.",
@@ -34231,6 +34365,134 @@
         "required": [
           "items",
           "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "SearchAddressInput": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200,
+            "description": "What the customer has typed so far",
+            "example": "Хрещатик 22"
+          },
+          "near": {
+            "description": "Addresses close to this point come first",
+            "type": "object",
+            "properties": {
+              "latitude": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "latitude",
+              "longitude"
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "AddressSuggestions": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "False when the search is off or its service does not answer: the address is entered by hand"
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FoundAddress"
+            },
+            "description": "Best match first, at most 5"
+          }
+        },
+        "required": [
+          "available",
+          "addresses"
+        ],
+        "additionalProperties": false
+      },
+      "FoundAddress": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "example": "Київ, вулиця Хрещатик, 22"
+          },
+          "precision": {
+            "type": "string",
+            "enum": [
+              "house",
+              "street"
+            ],
+            "description": "`street`: the point is only somewhere on the street, the house is not known"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "address",
+          "precision",
+          "latitude",
+          "longitude"
+        ],
+        "additionalProperties": false
+      },
+      "ReverseAddressInput": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ]
+      },
+      "AddressAtPoint": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "False when the search is off or its service does not answer: the address is entered by hand"
+          },
+          "address": {
+            "nullable": true,
+            "description": "Null when there is no address within 100 m",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FoundAddress"
+              }
+            ]
+          }
+        },
+        "required": [
+          "available",
+          "address"
         ],
         "additionalProperties": false
       },

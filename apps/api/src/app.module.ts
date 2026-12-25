@@ -9,6 +9,7 @@ import { ContentModule } from './content/content.module.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { FiscalModule } from './fiscal/fiscal.module.js';
+import { GeocodingModule } from './geocoding/geocoding.module.js';
 import { HealthModule } from './health/health.module.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
@@ -59,6 +60,7 @@ import { StorefrontModule } from './storefront/storefront.module.js';
     PaymentsModule,
     PosModule,
     FiscalModule,
+    GeocodingModule,
     NotificationsModule,
     SettingsModule,
     CustomersModule,

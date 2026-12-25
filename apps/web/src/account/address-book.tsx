@@ -1,15 +1,14 @@
 import { useServerFn } from '@tanstack/react-start';
 import { type ReactNode, useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
+import { AddressPicker } from '#/checkout/address-picker';
 import {
   type FieldError,
-  MAX_ADDRESS,
   MAX_NAME,
   validateAddress,
   validateRecipient,
 } from '#/checkout/checkout-logic';
 import type { MapPoint } from '#/checkout/map-area';
-import { PointField } from '#/checkout/point-field';
 import { buttonClass } from '#/components/button-class';
 import { TextField } from '#/components/form-field';
 import {
@@ -306,7 +305,6 @@ function AddressForm({
   onCancel: () => void;
 }) {
   const t = useTranslations('account.book');
-  const tc = useTranslations('checkout');
   const fieldError = useFieldError();
   const [label, setLabel] = useState(entry?.label ?? '');
   const [address, setAddress] = useState(entry?.address ?? '');
@@ -335,18 +333,13 @@ function AddressForm({
         onChange={(event) => setLabel(event.target.value)}
         maxLength={100}
       />
-      <TextField
-        label={tc('address')}
+      <AddressPicker
+        address={address}
+        onAddressChange={setAddress}
         error={fieldError(errors.address)}
-        value={address}
-        onChange={(event) => setAddress(event.target.value)}
-        maxLength={MAX_ADDRESS}
-        autoComplete="street-address"
-      />
-      <PointField
         stores={stores}
         point={point}
-        onChange={setPoint}
+        onPointChange={setPoint}
         map={map}
         missing={errors.point !== undefined && !point}
       />
