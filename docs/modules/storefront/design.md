@@ -89,8 +89,7 @@ A block the API cannot fill is not shown, and there is no link to a page that do
 - on the product page: "Notify me", delivery "today", the card and add-ons (02), sizes in centimetres (04), the photo before dispatch (06), the picture and the tone changing with the occasion;
 - on the order page: when the payment was made;
 - the promo picture of the menu, the promo line of the phone header;
-- the links "Today", "Up to 1000 ₴" and "Sale";
-- the information pages of the footer (delivery and payment, returns, contacts).
+- the links "Today", "Up to 1000 ₴" and "Sale".
 
 The backend each block needs is listed in the [brief](../../product/storefront-design-brief.md#what-the-api-cannot-fill-yet).
 

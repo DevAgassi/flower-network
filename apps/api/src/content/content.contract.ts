@@ -11,6 +11,7 @@ import {
   pageContentSchema,
   storefrontBlockSchema,
 } from './content-blocks.js';
+import { PAGE_TEMPLATES } from './page-templates.js';
 
 /** Names no page can take: the storefront's own pages and the coming lists of articles and news. */
 const RESERVED = [...STOREFRONT_PAGES, 'blog', 'news'];
@@ -63,6 +64,9 @@ const summaryFields = {
   changed: z.boolean().meta({
     description: 'The draft differs from the newest revision, or there is none',
   }),
+  footerPosition: z.number().int().nullable().meta({
+    description: 'Place among the links of the footer; null when not there',
+  }),
   updatedAt: z.iso.datetime(),
 };
 
@@ -111,6 +115,10 @@ export const createContentPageRequestSchema = z
   .object({
     slug: pageSlugSchema,
     title: pageContentSchema.shape.title.min(1),
+    template: z.enum(PAGE_TEMPLATES).optional().meta({
+      description:
+        'Text to start from, in every language it has; omit for an empty draft. `title` replaces the title of the default version. A page with `[[examples]]` left cannot be published',
+    }),
   })
   .meta({ id: 'CreateContentPageRequest' });
 export type CreateContentPageRequest = z.infer<
@@ -118,7 +126,15 @@ export type CreateContentPageRequest = z.infer<
 >;
 
 export const updateContentPageRequestSchema = z
-  .object({ slug: pageSlugSchema })
+  .object({
+    slug: pageSlugSchema,
+    footerPosition: z.number().int().min(1).max(99).nullable().meta({
+      description:
+        'Place among the links of the footer, the smallest first; null takes the link away. Works at once, for a live page',
+    }),
+  })
+  .partial()
+  .refine((body) => Object.keys(body).length > 0, 'Nothing to change')
   .meta({ id: 'UpdateContentPageRequest' });
 export type UpdateContentPageRequest = z.infer<
   typeof updateContentPageRequestSchema
@@ -211,6 +227,24 @@ export const storefrontContentPageSchema = z
 export type StorefrontContentPageDto = z.infer<
   typeof storefrontContentPageSchema
 >;
+
+export const storefrontFooterSchema = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          slug: z.string(),
+          title: z.string(),
+          locale: z.string().nullable().meta({
+            description:
+              'Language of the title; null for the default version of the page',
+          }),
+        })
+        .meta({ id: 'StorefrontFooterLink' }),
+    ),
+  })
+  .meta({ id: 'StorefrontFooter' });
+export type StorefrontFooterDto = z.infer<typeof storefrontFooterSchema>;
 
 export const storefrontContentPageListSchema = pageSchema(
   z

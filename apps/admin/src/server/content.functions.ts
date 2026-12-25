@@ -2,7 +2,7 @@ import type { ApiSchemas } from '@flower/api-client';
 import { pickDefaultLocale } from '@flower/i18n';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import type { PageContent } from '#/content/blocks';
+import { LIMITS, PAGE_TEMPLATES, type PageContent } from '#/content/blocks';
 import { getServerEnv } from '#/env.server';
 import { onUnauthorized } from './api';
 import { authMiddleware } from './auth-middleware';
@@ -83,7 +83,11 @@ export const getContentPage = createServerFn({ method: 'GET' })
 export const createContentPage = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
   .validator(
-    z.object({ slug: slugSchema, title: z.string().trim().min(1).max(200) }),
+    z.object({
+      slug: slugSchema,
+      title: z.string().trim().min(1).max(LIMITS.title),
+      template: z.enum(PAGE_TEMPLATES).optional(),
+    }),
   )
   .handler(async ({ context, data: body }): Promise<Saved> => {
     const { data, error, response } = await context.api.POST('/content/pages', {
@@ -93,13 +97,25 @@ export const createContentPage = createServerFn({ method: 'POST' })
     return { ok: true, page: data };
   });
 
-export const changeContentSlug = createServerFn({ method: 'POST' })
+/** Changes the address, or the place in the footer: what is not a part of the draft. */
+export const updateContentPage = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
-  .validator(z.object({ id: idSchema, slug: slugSchema }))
-  .handler(async ({ context, data: { id, slug } }): Promise<Saved> => {
+  .validator(
+    z.object({
+      id: idSchema,
+      slug: slugSchema.optional(),
+      footerPosition: z
+        .number()
+        .int()
+        .min(1)
+        .max(LIMITS.footerPosition)
+        .nullish(),
+    }),
+  )
+  .handler(async ({ context, data: { id, ...body } }): Promise<Saved> => {
     const { data, error, response } = await context.api.PATCH(
       '/content/pages/{id}',
-      { params: { path: { id } }, body: { slug } },
+      { params: { path: { id } }, body },
     );
     if (!data) return contentFailure(response, error);
     return { ok: true, page: data };

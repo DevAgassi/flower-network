@@ -5,7 +5,7 @@ import {
   NotFoundException,
   type OnModuleInit,
 } from '@nestjs/common';
-import { asc, eq, gt, or, sql } from 'drizzle-orm';
+import { asc, eq, gt, inArray, or, sql } from 'drizzle-orm';
 import {
   DATABASE,
   type Database,
@@ -61,6 +61,25 @@ export class DeliveryZonesService implements OnModuleInit {
   async list(locationId: string): Promise<DeliveryZoneRow[]> {
     if (!(await this.locations.geo(locationId))) throw locationNotFound();
     return this.zonesOf(this.db, locationId);
+  }
+
+  /** Zones of several stores, smallest radius first, for the public price list (CNT-03). */
+  async ofStores(
+    locationIds: readonly string[],
+  ): Promise<Map<string, DeliveryZoneRow[]>> {
+    if (!locationIds.length) return new Map();
+    const rows = await this.db
+      .select()
+      .from(deliveryZones)
+      .where(inArray(deliveryZones.locationId, [...locationIds]))
+      .orderBy(asc(deliveryZones.radiusM));
+    const byStore = new Map<string, DeliveryZoneRow[]>();
+    for (const zone of rows) {
+      const own = byStore.get(zone.locationId);
+      if (own) own.push(zone);
+      else byStore.set(zone.locationId, [zone]);
+    }
+    return byStore;
   }
 
   /**

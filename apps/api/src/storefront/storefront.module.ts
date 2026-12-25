@@ -4,6 +4,7 @@ import { ContentModule } from '../content/content.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { LocationsModule } from '../locations/locations.module.js';
 import { StorefrontContentController } from './storefront-content.controller.js';
+import { StorefrontFooterController } from './storefront-footer.controller.js';
 import { StorefrontPreviewsController } from './storefront-previews.controller.js';
 import { StorefrontController } from './storefront.controller.js';
 
@@ -19,6 +20,7 @@ import { StorefrontController } from './storefront.controller.js';
     StorefrontController,
     StorefrontContentController,
     StorefrontPreviewsController,
+    StorefrontFooterController,
   ],
 })
 export class StorefrontModule {}

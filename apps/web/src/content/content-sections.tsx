@@ -1,8 +1,10 @@
 import { useTranslations } from 'use-intl';
 import { taxonPath } from '#/catalog/catalog-paths';
 import { localeRoute } from '#/catalog/locale-data';
+import { StoreList } from '#/components/store-list';
 import { Banner } from '#/sections/banner';
 import { BouquetLife } from '#/sections/bouquet-life';
+import { DeliveryPrices } from '#/sections/delivery-prices';
 import { Facts } from '#/sections/facts';
 import { Photo } from '#/sections/photo';
 import { PhotoCards } from '#/sections/photo-cards';
@@ -41,7 +43,23 @@ function Section({ section }: { section: ContentSection }) {
       return <BouquetLife {...section} />;
     case 'products':
       return <TaxonProducts {...section} />;
+    case 'delivery':
+      return <DeliveryPrices {...section} />;
+    case 'stores':
+      return <Stores title={section.title} />;
   }
+}
+
+/** Every active store of the network. */
+function Stores({ title }: { title: string }) {
+  const { locale, stores } = localeRoute.useLoaderData();
+  if (!stores.length) return null;
+  return (
+    <section>
+      <h2 className="section-title">{title}</h2>
+      <StoreList stores={stores} locale={locale} heading="h3" />
+    </section>
+  );
 }
 
 /** Products of a category with a link to all of them. */

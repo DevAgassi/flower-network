@@ -155,6 +155,12 @@ function blocksWith<P extends z.ZodRawShape>(photo: P, name: string) {
           description: 'The newest products of this category are shown',
         }),
       }),
+      z
+        .object({ type: z.literal('stores'), id, title: text(TITLE) })
+        .meta({ description: 'Active stores: address, phone, hours' }),
+      z
+        .object({ type: z.literal('delivery'), id, title: text(TITLE) })
+        .meta({ description: 'Delivery prices: the zones of every store' }),
     ])
     .meta({ id: name });
 }
@@ -244,7 +250,7 @@ export interface PageProblem {
   /** Field of the content: `blocks.2.items.0.answer`. */
   path: string;
   blockId: string | null;
-  problem: 'empty' | 'unknown_category';
+  problem: 'empty' | 'unknown_category' | 'placeholder';
 }
 
 /** Fields a visitor would miss, by block type; a list is checked item by item. */
@@ -280,6 +286,8 @@ const REQUIRED: {
     ...eachOf('items', items, ['title', 'text']),
   }),
   products: ({ title, taxonId }) => ({ title, taxonId }),
+  stores: ({ title }) => ({ title }),
+  delivery: ({ title }) => ({ title }),
 };
 
 /** The list itself and the named fields of every item, by path. */
@@ -294,6 +302,19 @@ function eachOf<T extends object>(
       fields.map((field) => [`${path}.${i}.${field}`, item[field]]),
     ),
   ]);
+}
+
+/** Starts a value a template leaves to check: `[[24 hours]]`. */
+const PLACEHOLDER = '[[';
+
+/** Paths of the texts under `value` that still have a placeholder. */
+function placeholdersIn(value: unknown, path = ''): string[] {
+  if (typeof value === 'string')
+    return value.includes(PLACEHOLDER) ? [path] : [];
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value).flatMap(([key, inner]) =>
+    placeholdersIn(inner, path ? `${path}.${key}` : key),
+  );
 }
 
 const isEmpty = (value: unknown) =>
@@ -319,8 +340,20 @@ export function pageProblems(
       }
     }
   };
-  need({ title: content.title, blocks: content.blocks });
-  for (const [i, block] of content.blocks.entries()) {
+  const check = (value: object, prefix = '', blockId: string | null = null) => {
+    for (const path of placeholdersIn(value)) {
+      problems.push({
+        path: `${prefix}${path}`,
+        blockId,
+        problem: 'placeholder',
+      });
+    }
+  };
+  const { blocks, ...texts } = content;
+  need({ title: content.title, blocks });
+  check(texts);
+  for (const [i, block] of blocks.entries()) {
+    check(block, `blocks.${i}.`, block.id);
     const required = REQUIRED[block.type] as (
       block: ContentBlock,
     ) => Record<string, unknown>;

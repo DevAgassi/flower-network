@@ -14,6 +14,7 @@ import { NotFoundPage } from '#/components/not-found-page';
 import { SiteFooter } from '#/components/site-footer';
 import { type HeaderPanel, SiteHeader } from '#/components/site-header';
 import { SiteTabBar } from '#/components/site-tab-bar';
+import { getFooterLinks } from '#/content/content.functions';
 import { getI18n } from '#/i18n/i18n.functions';
 
 /**
@@ -28,14 +29,15 @@ export const Route = createFileRoute('/$locale')({
     // page renders it, not this route's.
     if (!i18n) throw notFound({ routeId: rootRouteId });
     const data = { locale: i18n.locale };
-    const [taxonomies, stores] = await Promise.all([
+    const [taxonomies, stores, footerLinks] = await Promise.all([
       getTaxonomies({ data }),
       getActiveStores({ data }),
+      getFooterLinks({ data }),
     ]);
-    return { ...i18n, taxonomies, stores };
+    return { ...i18n, taxonomies, stores, footerLinks };
   },
-  // Category trees and stores change rarely; after 5 minutes a navigation
-  // reloads them so a renamed or new one reaches an open tab.
+  // All of it changes rarely; after 5 minutes a navigation reloads it, so a
+  // renamed or new category, store or link reaches an open tab.
   staleTime: 5 * 60_000,
   head: ({ loaderData }) =>
     loaderData

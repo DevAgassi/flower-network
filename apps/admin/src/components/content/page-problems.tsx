@@ -23,10 +23,13 @@ export function PageProblems({
     const type = versions[problem.locale ?? MAIN]?.blocks.find(
       (other) => other.id === problem.blockId,
     )?.type;
+    const named = { field: t(`fields.${field ?? 'other'}`) };
     const what =
       problem.problem === 'unknown_category'
         ? t('unknownCategory')
-        : t('empty', { field: t(`fields.${field ?? 'other'}`) });
+        : problem.problem === 'placeholder'
+          ? t('placeholder', named)
+          : t('empty', named);
     return [
       languageName(problem.locale),
       block !== null &&

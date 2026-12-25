@@ -15,6 +15,7 @@ import type {
   ContentPreviewDto,
   StorefrontContentPageDto,
   StorefrontContentPageListDto,
+  StorefrontFooterDto,
 } from '../src/content/content.contract.js';
 import type { ContentBlock } from '../src/content/content-blocks.js';
 import {
@@ -457,6 +458,91 @@ describe('Content pages (e2e)', () => {
     const locked = await admin().patch(url, { slug: unique() }).expect(409);
     expect(locked.body).toMatchObject({ code: 'slug_locked' });
     await admin().patch(url, { slug }).expect(200);
+  });
+
+  it('starts a page from a template and publishes it once the examples are checked', async () => {
+    const { body } = await admin()
+      .post('/content/pages', {
+        slug: unique(),
+        title: 'Our delivery',
+        template: 'delivery',
+      })
+      .expect(201);
+    const page = body as ContentPageDto;
+    expect(page.draft.base.title).toBe('Our delivery');
+    const { problems } = (await publish(page).expect(409)).body as {
+      problems: { problem: string }[];
+    };
+    expect(problems[0]).toMatchObject({ problem: 'placeholder' });
+
+    // What a person does: every example is read and its brackets removed.
+    const checked = (version: object): object =>
+      JSON.parse(JSON.stringify(version), (_key, value: unknown) =>
+        typeof value === 'string' ? value.replace(/\[\[|\]\]/g, '') : value,
+      ) as object;
+    let current = page;
+    const { base, translations } = page.draft;
+    for (const [language, version] of [
+      [undefined, base] as const,
+      ...Object.entries(translations),
+    ]) {
+      current = (await save(current, checked(version), language).expect(200))
+        .body as ContentPageDto;
+    }
+    await publish(current).expect(200);
+    const seen = (await visit(page).expect(200))
+      .body as StorefrontContentPageDto;
+    expect(seen.blocks.map(({ type }) => type)).toContain('delivery');
+
+    await admin()
+      .post('/content/pages', { slug: unique(), title: 'X', template: 'about' })
+      .expect(400);
+  });
+
+  it('links live pages in the footer, in the order staff gave them', async () => {
+    const footer = async (language?: string) => {
+      const { body } = await server()
+        .get('/storefront/footer')
+        .query(language ? { locale: language } : {})
+        .expect(200);
+      return (body as StorefrontFooterDto).items.filter(({ slug }) =>
+        slug.startsWith(TAG),
+      );
+    };
+    const place = (page: ContentPageDto, footerPosition: number | null) =>
+      admin().patch(`/content/pages/${page.id}`, { footerPosition });
+
+    const second = await createLive('Second');
+    const translated = (
+      await save(second, content('Translated'), locale).expect(200)
+    ).body as ContentPageDto;
+    await publish(translated).expect(200);
+    const first = await createLive('First');
+    const draft = await create('Draft');
+    const placed = await place(second, 2).expect(200);
+    expect(placed.body).toMatchObject({ footerPosition: 2, changed: false });
+    await place(first, 1).expect(200);
+    await place(draft, 1).expect(200);
+
+    expect(await footer()).toEqual([
+      { slug: first.slug, title: 'First', locale: null },
+      { slug: second.slug, title: 'Second', locale: null },
+    ]);
+    expect((await footer(locale))[1]).toEqual({
+      slug: second.slug,
+      title: 'Translated',
+      locale,
+    });
+
+    // The name is that of the version visitors see, not of the draft.
+    await save(first, content('Changed')).expect(200);
+    await admin().post(`/content/pages/${second.id}/unpublish`).expect(200);
+    expect((await footer()).map(({ title }) => title)).toEqual(['First']);
+    await place(first, null).expect(200);
+    expect(await footer()).toEqual([]);
+
+    await place(first, 0).expect(400);
+    await admin().patch(`/content/pages/${first.id}`, {}).expect(400);
   });
 
   it('shows only photos of the page and keeps the ones in use', async () => {

@@ -1,5 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, desc, eq, isNull, lt, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, lt, lte, sql } from 'drizzle-orm';
 import { DATABASE, type Database } from '../database/database.module.js';
 import { ContentLocales } from '../i18n/content-locales.js';
 import {
@@ -26,6 +26,9 @@ export interface LivePage {
 }
 
 export type LivePageEntry = Pick<LivePage, 'slug' | 'locales' | 'updatedAt'>;
+
+/** More links than this are not a footer; every page of the site has them. */
+const MAX_FOOTER_LINKS = 20;
 
 /** The time of a revision has come and nobody withdrew it; the highest number of these is live. */
 const live = and(
@@ -85,6 +88,34 @@ export class LivePagesService {
       locales: this.deployed(Object.keys(translations)),
       updatedAt,
     };
+  }
+
+  /** Links of the footer (CNT-03): the live pages staff put there, in their order. */
+  async footer(
+    tag?: string,
+  ): Promise<{ slug: string; title: string; locale: string | null }[]> {
+    const wanted = this.contentLocales.resolve(tag);
+    const rows = await this.db
+      .selectDistinctOn([contentRevisions.pageId], {
+        slug: contentPages.slug,
+        position: contentPages.footerPosition,
+        base: sql<string>`${contentRevisions.content}->'base'->>'title'`,
+        translated: sql<
+          string | null
+        >`${contentRevisions.content}->'translations'->${wanted}::text->>'title'`,
+      })
+      .from(contentRevisions)
+      .innerJoin(contentPages, eq(contentPages.id, contentRevisions.pageId))
+      .where(and(isNotNull(contentPages.footerPosition), live))
+      .orderBy(contentRevisions.pageId, desc(contentRevisions.number));
+    return rows
+      .sort((a, b) => a.position! - b.position! || (a.slug < b.slug ? -1 : 1))
+      .slice(0, MAX_FOOTER_LINKS)
+      .map(({ slug, base, translated }) => ({
+        slug,
+        title: translated ?? base,
+        locale: translated === null ? null : wanted,
+      }));
   }
 
   /** Every live page for the sitemap, newest page first. */

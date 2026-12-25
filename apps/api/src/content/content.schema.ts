@@ -31,6 +31,8 @@ export const contentPages = pgTable(
     draft: jsonb('draft').$type<PageVersions>().notNull(),
     /** Grows with every change of the draft; a write names the one it was made from. */
     draftVersion: integer('draft_version').notNull().default(1),
+    /** Place among the links of the footer (CNT-03); null when it is not there. Works without publishing. */
+    footerPosition: integer('footer_position'),
     createdBy: uuid('created_by')
       .notNull()
       .references(() => users.id),
@@ -52,6 +54,10 @@ export const contentPages = pgTable(
       sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`,
     ),
     check('content_pages_draft_version_positive', sql`${t.draftVersion} > 0`),
+    check(
+      'content_pages_footer_position_positive',
+      sql`${t.footerPosition} > 0`,
+    ),
   ],
 );
 export type ContentPage = typeof contentPages.$inferSelect;

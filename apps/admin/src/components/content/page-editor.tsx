@@ -36,7 +36,6 @@ import {
 import { nativeName } from '#/i18n/native-name';
 import {
   cancelContentSchedule,
-  changeContentSlug,
   type ContentLanguages,
   type ContentMedia,
   type ContentPage,
@@ -47,6 +46,7 @@ import {
   publishContentPage,
   saveContentDraft,
   unpublishContentPage,
+  updateContentPage,
   uploadContentPhoto,
 } from '#/server/content.functions';
 import type { ApiError, Failure, PageProblem } from '#/server/failure';
@@ -54,6 +54,7 @@ import type { CategoryTree } from '#/server/taxonomies.functions';
 import { AddressCard } from './address-card';
 import { BlockList, blockAnchor } from './block-list';
 import { OptionalTextField, TextField } from './fields';
+import { FooterCard } from './footer-card';
 import { PageProblems } from './page-problems';
 import { PagePhotosContext } from './photo-field';
 import { PublishCard } from './publish-card';
@@ -487,7 +488,16 @@ export function PageEditor({ initial, languages, trees, onReload }: Props) {
               slug={page.slug}
               locked={page.slugLocked}
               onSave={(slug) =>
-                void restate(changeContentSlug({ data: { id, slug } }), 'saved')
+                void restate(updateContentPage({ data: { id, slug } }), 'saved')
+              }
+            />
+            <FooterCard
+              position={page.footerPosition}
+              onSave={(footerPosition) =>
+                void restate(
+                  updateContentPage({ data: { id, footerPosition } }),
+                  'saved',
+                )
               }
             />
             <Section title={t('photos.title')} description={t('photos.hint')}>

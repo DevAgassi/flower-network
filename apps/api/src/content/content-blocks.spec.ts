@@ -60,6 +60,8 @@ const blocks: ContentBlock[] = [
     items: [{ drawing: 'water', title: 'Water', text: 'Every day' }],
   },
   { type: 'products', id: id(), title: 'Roses', taxonId },
+  { type: 'stores', id: id(), title: 'Our stores' },
+  { type: 'delivery', id: id(), title: 'Prices' },
 ];
 
 const page = (over: Partial<PageContent> = {}): PageContent => ({
@@ -176,6 +178,8 @@ describe('pageProblems', () => {
       { type: 'facts', id: id(), tables: [] },
       { type: 'steps', id: id(), title: 'Care', tone: 'sky', items: [] },
       { type: 'products', id: id(), title: 'Roses', taxonId: null },
+      { type: 'stores', id: id(), title: '' },
+      { type: 'delivery', id: id(), title: '' },
     ];
     expect(paths(page({ blocks: unfinished }))).toEqual([
       'blocks.0.body',
@@ -190,10 +194,34 @@ describe('pageProblems', () => {
       'blocks.6.tables',
       'blocks.7.items',
       'blocks.8.taxonId',
+      'blocks.9.title',
+      'blocks.10.title',
     ]);
     expect(pageProblems(page({ blocks: unfinished }), taxons)[0].blockId).toBe(
       unfinished[0].id,
     );
+  });
+
+  it('names every example of a template nobody has checked', () => {
+    const answer = 'Within [[24 hours]]';
+    const block: ContentBlock = {
+      type: 'questions',
+      id: id(),
+      title: 'Questions',
+      items: [
+        { ask: 'Why [1]?', answer: '[a link](/stores)' },
+        { ask: 'When?', answer },
+      ],
+    };
+    const content = page({ seoDescription: '[[Text]]', blocks: [block] });
+    expect(pageProblems(content, taxons)).toEqual([
+      { path: 'seoDescription', blockId: null, problem: 'placeholder' },
+      {
+        path: 'blocks.0.items.1.answer',
+        blockId: block.id,
+        problem: 'placeholder',
+      },
+    ]);
   });
 
   it('refuses a category that is gone', () => {

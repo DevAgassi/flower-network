@@ -26,6 +26,7 @@ const page = (
   scheduled: null,
   draftVersion,
   changed: true,
+  footerPosition: null,
   updatedAt: '2026-12-25T10:00:00.000Z',
   slugLocked: false,
   draft: {

@@ -203,6 +203,7 @@ export type PageProblem = {
   /** Field of the content: `blocks.2.items.0.answer`. */
   path: string;
   blockId: string | null;
+  /** `empty`, `unknown_category`, `placeholder`; the API may add others. */
   problem: string;
 };
 

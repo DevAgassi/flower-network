@@ -286,6 +286,23 @@ describe('Delivery zones and shipping rates (e2e)', () => {
       await putZones('owner', SHOP, ZONES).expect(200);
     });
 
+    it('shows visitors the prices of the stores that deliver', async () => {
+      await putZones('owner', SHOP, ZONES).expect(200);
+      const { body } = await http()
+        .get('/storefront/delivery-zones')
+        .expect(200);
+      const stores = body.items as { id: string }[];
+      expect(stores.find(({ id }) => id === SHOP)).toEqual({
+        id: SHOP,
+        name: `${TAG} shop`,
+        zones: [
+          { radiusM: 3000, cost: '10000', minOrderTotal: '0' },
+          { radiusM: 7000, cost: '20000', minOrderTotal: '50000' },
+        ],
+      });
+      expect(stores.some(({ id }) => id === NO_ZONES)).toBe(false);
+    });
+
     it('validates the set', async () => {
       const zone = { radiusM: 1000, cost: '100' };
       for (const zones of [

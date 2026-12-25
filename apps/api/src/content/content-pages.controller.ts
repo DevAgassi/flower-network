@@ -82,6 +82,7 @@ function summaryFields({ page, live, scheduled }: PageSummary) {
     scheduled: toRevision(scheduled),
     draftVersion: page.draftVersion,
     changed: newest?.draftVersion !== page.draftVersion,
+    footerPosition: page.footerPosition,
     updatedAt: page.updatedAt.toISOString(),
   } as const;
 }
@@ -139,7 +140,7 @@ export class ContentPagesController {
   @Post()
   @RequirePermission('content:manage')
   @ApiOperation({
-    summary: 'Create a page with an empty draft',
+    summary: 'Create a page with an empty draft or the text of a template',
     description: 'Visitors see nothing until the page is published.',
   })
   @ApiResponse(page(HttpStatus.CREATED))
@@ -168,9 +169,9 @@ export class ContentPagesController {
   @Patch(':id')
   @RequirePermission('content:manage')
   @ApiOperation({
-    summary: 'Change the address of a page',
+    summary: 'Change the address of a page or its place in the footer',
     description:
-      'Only until the page has been live, so links to it never break.',
+      'The address only until the page has been live, so links to it never break.',
   })
   @ApiResponse(page())
   @ApiResponse(error(HttpStatus.BAD_REQUEST))
@@ -182,7 +183,7 @@ export class ContentPagesController {
     @Body({ schema: updateContentPageRequestSchema })
     body: UpdateContentPageRequest,
   ): Promise<ContentPageDto> {
-    return toDto(await this.pages.changeSlug(user, id, body.slug));
+    return toDto(await this.pages.update(user, id, body));
   }
 
   @Delete(':id')

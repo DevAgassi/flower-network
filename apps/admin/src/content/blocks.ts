@@ -20,8 +20,13 @@ export const LIMITS = {
   markdown: 30_000,
   href: 500,
   slug: 100,
+  footerPosition: 99,
   bytes: 90_000,
 } as const;
+
+/** Texts a new page can start from; each name is also the address it suggests. */
+export const PAGE_TEMPLATES = ['delivery', 'returns', 'contacts'] as const;
+export type PageTemplate = (typeof PAGE_TEMPLATES)[number];
 
 /** In the order the editor offers them. */
 export const BLOCK_TYPES = [
@@ -33,6 +38,8 @@ export const BLOCK_TYPES = [
   'facts',
   'steps',
   'products',
+  'stores',
+  'delivery',
 ] as const satisfies readonly BlockType[];
 
 export const TONES = ['sky', 'love', 'birthday'] as const;
@@ -90,6 +97,9 @@ export function newBlock(type: BlockType, id: string): Block {
       return { type, id, title: '', tone: 'sky', items: [newStep()] };
     case 'products':
       return { type, id, title: '', taxonId: null };
+    case 'stores':
+    case 'delivery':
+      return { type, id, title: '' };
   }
 }
 
@@ -154,6 +164,11 @@ export const PROBLEM_FIELDS = [
   'value',
   'text',
   'taxonId',
+  'seoTitle',
+  'seoDescription',
+  'alt',
+  'caption',
+  'note',
 ] as const;
 export type ProblemField = (typeof PROBLEM_FIELDS)[number];
 

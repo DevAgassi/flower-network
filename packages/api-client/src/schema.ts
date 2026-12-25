@@ -656,7 +656,7 @@ export interface paths {
         get: operations["ContentPages_list"];
         put?: never;
         /**
-         * Create a page with an empty draft
+         * Create a page with an empty draft or the text of a template
          * @description Visitors see nothing until the page is published.
          */
         post: operations["ContentPages_create"];
@@ -685,8 +685,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change the address of a page
-         * @description Only until the page has been live, so links to it never break.
+         * Change the address of a page or its place in the footer
+         * @description The address only until the page has been live, so links to it never break.
          */
         patch: operations["ContentPages_update"];
         trace?: never;
@@ -1044,6 +1044,26 @@ export interface paths {
          * @description Public for whoever has the link. 404 when the link has expired or the page is deleted.
          */
         get: operations["StorefrontPreviews_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storefront/footer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Content pages linked in the footer
+         * @description Public. Only live pages, in the order staff gave them.
+         */
+        get: operations["StorefrontFooter_footer"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2256,6 +2276,26 @@ export interface paths {
          * @description Sets the capacity for one date's window (`0` closes it) or, with `null`, takes the schedule's again. `startsAt` must be the start of a schedule window. Existing bookings are kept; lowering below them just makes the slot full.
          */
         put: operations["DeliverySlots_override"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storefront/delivery-zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Delivery prices of the active stores
+         * @description Public. A store that does not deliver is left out.
+         */
+        get: operations["StorefrontDelivery_list"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3749,6 +3789,8 @@ export interface components {
             draftVersion: number;
             /** @description The draft differs from the newest revision, or there is none */
             changed: boolean;
+            /** @description Place among the links of the footer; null when not there */
+            footerPosition: number | null;
             /** Format: date-time */
             updatedAt: string;
             /** @description Heading of the default version */
@@ -3770,6 +3812,11 @@ export interface components {
             slug: string;
             /** @description Heading of the page */
             title: string;
+            /**
+             * @description Text to start from, in every language it has; omit for an empty draft. `title` replaces the title of the default version. A page with `[[examples]]` left cannot be published
+             * @enum {string}
+             */
+            template?: "delivery" | "returns" | "contacts";
         };
         ContentPage: {
             /** Format: uuid */
@@ -3787,6 +3834,8 @@ export interface components {
             draftVersion: number;
             /** @description The draft differs from the newest revision, or there is none */
             changed: boolean;
+            /** @description Place among the links of the footer; null when not there */
+            footerPosition: number | null;
             /** Format: date-time */
             updatedAt: string;
             /** @description The page has been live: its address cannot change */
@@ -3935,6 +3984,18 @@ export interface components {
              * @description The newest products of this category are shown
              */
             taxonId: string | null;
+        } | {
+            /** @enum {string} */
+            type: "stores";
+            /** Format: uuid */
+            id: string;
+            title: string;
+        } | {
+            /** @enum {string} */
+            type: "delivery";
+            /** Format: uuid */
+            id: string;
+            title: string;
         };
         ContentMedia: {
             /**
@@ -3952,7 +4013,9 @@ export interface components {
              * @description Address of the page after the language. Not a name of a storefront page: a, account, cart, checkout, orders, p, preview, products, s, stores, blog, news
              * @example delivery
              */
-            slug: string;
+            slug?: string;
+            /** @description Place among the links of the footer, the smallest first; null takes the link away. Works at once, for a live page */
+            footerPosition?: number | null;
         };
         SaveDraftRequest: {
             /** @description Version of the draft the change was made from; `409 draft_changed` when it is not the current one */
@@ -4329,6 +4392,18 @@ export interface components {
              * @description The newest products of this category are shown
              */
             taxonId: string | null;
+        } | {
+            /** @enum {string} */
+            type: "stores";
+            /** Format: uuid */
+            id: string;
+            title: string;
+        } | {
+            /** @enum {string} */
+            type: "delivery";
+            /** Format: uuid */
+            id: string;
+            title: string;
         };
         ContentPhoto: {
             /**
@@ -4338,6 +4413,15 @@ export interface components {
             url: string;
             width: number;
             height: number;
+        };
+        StorefrontFooter: {
+            items: components["schemas"]["StorefrontFooterLink"][];
+        };
+        StorefrontFooterLink: {
+            slug: string;
+            title: string;
+            /** @description Language of the title; null for the default version of the page */
+            locale: string | null;
         };
         StockPage: {
             items: components["schemas"]["StockItem"][];
@@ -5779,6 +5863,21 @@ export interface components {
         OverrideSlotCapacityRequest: {
             /** @description Capacity for this date: 0 closes the slot, null takes the schedule's again */
             capacity: number | null;
+        };
+        StorefrontDeliveryZones: {
+            items: components["schemas"]["StorefrontStoreDelivery"][];
+        };
+        StorefrontStoreDelivery: {
+            /** Format: uuid */
+            id: string;
+            /** @description Name of the store */
+            name: string;
+            /** @description Smallest radius first, at least one */
+            zones: {
+                radiusM: number;
+                cost: components["schemas"]["MoneyAmount"];
+                minOrderTotal: components["schemas"]["MoneyAmount"];
+            }[];
         };
         PlaceOrderRequest: {
             cart?: components["schemas"]["SeenCart"];
@@ -11235,6 +11334,47 @@ export interface operations {
             };
         };
     };
+    StorefrontFooter_footer: {
+        parameters: {
+            query?: {
+                /** @description Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content */
+                locale?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorefrontFooter"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: read); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     Inventory_list: {
         parameters: {
             query?: {
@@ -16306,6 +16446,47 @@ export interface operations {
             /** @description The location is a warehouse, or the slot is past */
             409: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    StorefrontDelivery_list: {
+        parameters: {
+            query?: {
+                /** @description Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content */
+                locale?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorefrontDeliveryZones"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Too many requests from this address (limit group: read); retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds until the limit window ends */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {

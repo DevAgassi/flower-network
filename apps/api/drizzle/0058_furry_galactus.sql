@@ -1,0 +1,2 @@
+ALTER TABLE "content_pages" ADD COLUMN "footer_position" integer;--> statement-breakpoint
+ALTER TABLE "content_pages" ADD CONSTRAINT "content_pages_footer_position_positive" CHECK ("content_pages"."footer_position" > 0);

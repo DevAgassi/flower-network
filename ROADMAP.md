@@ -347,7 +347,7 @@ The `Issue` column is filled in once the issue is created.
 | STF-12 | E_STF_S6 | Structured data (JSON-LD): product, breadcrumbs, stores | STF-07 | done | [#266](https://github.com/DevAgassi/flower-network/issues/266) |
 | CNT-01 | E_CNT_S6 | Content module: pages of blocks, drafts, scheduled publishing, translations | PLT-16, STF-06 | done | [#267](https://github.com/DevAgassi/flower-network/issues/267) |
 | CNT-02 | E_CNT_S6 | Page editor in the admin | CNT-01, ADM-01 | done | [#268](https://github.com/DevAgassi/flower-network/issues/268) |
-| CNT-03 | E_CNT_S6 | Information pages: delivery and payment, returns, contacts | CNT-02 | todo | [#269](https://github.com/DevAgassi/flower-network/issues/269) |
+| CNT-03 | E_CNT_S6 | Information pages: delivery and payment, returns, contacts | CNT-02 | done | [#269](https://github.com/DevAgassi/flower-network/issues/269) |
 | CNT-04 | E_CNT_S6 | Articles: rubrics, tags, links with categories and products | CNT-03 | todo | [#270](https://github.com/DevAgassi/flower-network/issues/270) |
 | CNT-05 | E_CNT_S6 | Holiday calendar: when flowers are given, by country | CNT-04 | todo | [#271](https://github.com/DevAgassi/flower-network/issues/271) |
 | CNT-06 | E_CNT_S6 | News | CNT-04 | todo | [#272](https://github.com/DevAgassi/flower-network/issues/272) |

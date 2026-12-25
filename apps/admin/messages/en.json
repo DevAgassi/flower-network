@@ -2425,7 +2425,9 @@
       "questions": "Questions and answers",
       "facts": "Tables of facts",
       "steps": "Steps",
-      "products": "Products"
+      "products": "Products",
+      "stores": "Stores",
+      "delivery": "Delivery prices"
     },
     "typeHints": {
       "text": "Paragraphs, headings, lists and links.",
@@ -2435,7 +2437,9 @@
       "questions": "Questions that open to show the answer.",
       "facts": "One or two tables: a name and a value in every row.",
       "steps": "Advice or an order of actions, with drawings.",
-      "products": "A row of products of a category that are on sale now."
+      "products": "A row of products of a category that are on sale now.",
+      "stores": "Every active store: address, phone and hours, always up to date.",
+      "delivery": "What every store takes for delivery, always up to date."
     },
     "tones": {
       "sky": "Blue",
@@ -2499,6 +2503,8 @@
       "drawing": "Drawing",
       "category": "Category",
       "categoryHint": "The page shows products of this category that can be bought now.",
+      "storesHint": "The addresses, phones and hours come from Locations: change them there.",
+      "deliveryHint": "The prices come from the delivery zones of every store in Locations: change them there.",
       "moveUp": "Move up: {name}",
       "moveDown": "Move down: {name}",
       "remove": "Remove: {name}"
@@ -2514,6 +2520,7 @@
       "item": "no. {number}",
       "empty": "empty: {field}",
       "unknownCategory": "the category no longer exists",
+      "placeholder": "check the example in [[ ]] and remove the brackets: {field}",
       "fields": {
         "title": "heading",
         "blocks": "the page has no blocks",
@@ -2530,6 +2537,11 @@
         "value": "value",
         "text": "text",
         "taxonId": "category",
+        "seoTitle": "title for search engines",
+        "seoDescription": "description for search engines",
+        "alt": "description of the photo",
+        "caption": "caption",
+        "note": "note",
         "other": "a field"
       }
     },
@@ -2551,6 +2563,12 @@
       "save": "Change the address",
       "locked": "The page has been on the site, so its address is permanent: links to it must keep working."
     },
+    "footer": {
+      "title": "Link in the footer",
+      "position": "Place among the links",
+      "hint": "A number from 1 to {max}, the smallest comes first. Empty: no link. It works at once, without publishing; visitors see the link while the page is on the site.",
+      "save": "Save the place"
+    },
     "list": {
       "title": "Pages",
       "add": "New page",
@@ -2569,7 +2587,15 @@
       "title": "New page",
       "description": "It stays a draft that only staff see until you publish it.",
       "submit": "Create",
-      "reserved": "This address is taken by a part of the site itself. Choose another one."
+      "reserved": "This address is taken by a part of the site itself. Choose another one.",
+      "from": "Start from",
+      "templateHint": "The text is ready. What you have to check yourself, such as terms, is an example in [[ ]]: the page cannot be published until the brackets are removed.",
+      "templates": {
+        "empty": "An empty page",
+        "delivery": "Delivery and payment",
+        "returns": "Returns",
+        "contacts": "Contacts"
+      }
     },
     "editor": {
       "save": "Save draft",

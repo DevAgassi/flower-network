@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import type { ProductCard } from '#/catalog/catalog.functions';
 import type { Banner } from '#/sections/banner';
 import type { BouquetLife } from '#/sections/bouquet-life';
+import type { DeliveryPrices } from '#/sections/delivery-prices';
 import type { Facts } from '#/sections/facts';
 import type { Photo } from '#/sections/photo';
 import type { PhotoCards } from '#/sections/photo-cards';
@@ -17,6 +18,9 @@ export type ContentSection = { id: string } & (
   | ({ type: 'questions' } & ComponentProps<typeof Questions>)
   | ({ type: 'facts' } & ComponentProps<typeof Facts>)
   | ({ type: 'steps' } & ComponentProps<typeof BouquetLife>)
+  | ({ type: 'delivery' } & ComponentProps<typeof DeliveryPrices>)
+  /** The stores are those of the layout, which every page has. */
+  | { type: 'stores'; title: string }
   | {
       type: 'products';
       title: string;

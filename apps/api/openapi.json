@@ -4089,7 +4089,7 @@
             "bearer": []
           }
         ],
-        "summary": "Create a page with an empty draft",
+        "summary": "Create a page with an empty draft or the text of a template",
         "tags": [
           "content"
         ],
@@ -4175,7 +4175,7 @@
         "x-required-permission": "content:manage"
       },
       "patch": {
-        "description": "Only until the page has been live, so links to it never break.",
+        "description": "The address only until the page has been live, so links to it never break.",
         "operationId": "ContentPages_update",
         "parameters": [
           {
@@ -4266,7 +4266,7 @@
             "bearer": []
           }
         ],
-        "summary": "Change the address of a page",
+        "summary": "Change the address of a page or its place in the footer",
         "tags": [
           "content"
         ],
@@ -6196,6 +6196,75 @@
           }
         },
         "summary": "The draft of a page by the token of its preview link",
+        "tags": [
+          "storefront"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
+      }
+    },
+    "/storefront/footer": {
+      "get": {
+        "description": "Public. Only live pages, in the order staff gave them.",
+        "operationId": "StorefrontFooter_footer",
+        "parameters": [
+          {
+            "name": "locale",
+            "required": false,
+            "in": "query",
+            "description": "Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content",
+            "schema": {
+              "description": "Language of the content; missing or unsupported returns the default content",
+              "type": "string",
+              "maxLength": 35
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontFooter"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Content pages linked in the footer",
         "tags": [
           "storefront"
         ],
@@ -14180,6 +14249,75 @@
         "x-required-permission": "locations:manage"
       }
     },
+    "/storefront/delivery-zones": {
+      "get": {
+        "description": "Public. A store that does not deliver is left out.",
+        "operationId": "StorefrontDelivery_list",
+        "parameters": [
+          {
+            "name": "locale",
+            "required": false,
+            "in": "query",
+            "description": "Language of the content (BCP 47, one of LOCALES; `uk-UA` matches `uk`). Missing or unsupported returns the default content",
+            "schema": {
+              "description": "Language of the content; missing or unsupported returns the default content",
+              "type": "string",
+              "maxLength": 35
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorefrontDeliveryZones"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address (limit group: read); retry after `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the limit window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Delivery prices of the active stores",
+        "tags": [
+          "storefront"
+        ],
+        "x-rate-limit": {
+          "groups": [
+            "read"
+          ]
+        }
+      }
+    },
     "/orders": {
       "post": {
         "description": "Public. Re-checks the cart in one transaction, snapshots names, SKUs and prices, and deletes the cart. A courier delivery is priced by the delivery zone of the store that covers the given point (computed again here, never taken from the client); the cost is part of the totals and frozen with the order. Idempotent per cart: repeating the call with the same cart (guest token, or `cart.id` of the account) returns the same order. The order token is the guest link; keep it and send it as `X-Order-Token`.",
@@ -20520,6 +20658,13 @@
             "type": "boolean",
             "description": "The draft differs from the newest revision, or there is none"
           },
+          "footerPosition": {
+            "nullable": true,
+            "description": "Place among the links of the footer; null when not there",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time",
@@ -20545,6 +20690,7 @@
           "scheduled",
           "draftVersion",
           "changed",
+          "footerPosition",
           "updatedAt",
           "title",
           "locales"
@@ -20593,6 +20739,15 @@
             "minLength": 1,
             "maxLength": 200,
             "description": "Heading of the page"
+          },
+          "template": {
+            "description": "Text to start from, in every language it has; omit for an empty draft. `title` replaces the title of the default version. A page with `[[examples]]` left cannot be published",
+            "type": "string",
+            "enum": [
+              "delivery",
+              "returns",
+              "contacts"
+            ]
           }
         },
         "required": [
@@ -20647,6 +20802,13 @@
             "type": "boolean",
             "description": "The draft differs from the newest revision, or there is none"
           },
+          "footerPosition": {
+            "nullable": true,
+            "description": "Place among the links of the footer; null when not there",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time",
@@ -20691,6 +20853,7 @@
           "scheduled",
           "draftVersion",
           "changed",
+          "footerPosition",
           "updatedAt",
           "slugLocked",
           "draft",
@@ -21189,6 +21352,60 @@
               "taxonId"
             ],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "stores"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "title"
+            ],
+            "additionalProperties": false,
+            "description": "Active stores: address, phone, hours"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "delivery"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "title"
+            ],
+            "additionalProperties": false,
+            "description": "Delivery prices: the zones of every store"
           }
         ]
       },
@@ -21234,11 +21451,15 @@
             "pattern": "^(?!(?:a|account|cart|checkout|orders|p|preview|products|s|stores|blog|news)$)[a-z0-9]+(-[a-z0-9]+)*$",
             "example": "delivery",
             "description": "Address of the page after the language. Not a name of a storefront page: a, account, cart, checkout, orders, p, preview, products, s, stores, blog, news"
+          },
+          "footerPosition": {
+            "nullable": true,
+            "description": "Place among the links of the footer, the smallest first; null takes the link away. Works at once, for a live page",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
           }
-        },
-        "required": [
-          "slug"
-        ]
+        }
       },
       "SaveDraftRequest": {
         "type": "object",
@@ -22619,6 +22840,60 @@
               "taxonId"
             ],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "stores"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "title"
+            ],
+            "additionalProperties": false,
+            "description": "Active stores: address, phone, hours"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "delivery"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "title"
+            ],
+            "additionalProperties": false,
+            "description": "Delivery prices: the zones of every store"
           }
         ]
       },
@@ -22645,6 +22920,43 @@
           "url",
           "width",
           "height"
+        ],
+        "additionalProperties": false
+      },
+      "StorefrontFooter": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorefrontFooterLink"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "StorefrontFooterLink": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "locale": {
+            "nullable": true,
+            "description": "Language of the title; null for the default version of the page",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "locale"
         ],
         "additionalProperties": false
       },
@@ -27526,6 +27838,67 @@
         "required": [
           "capacity"
         ]
+      },
+      "StorefrontDeliveryZones": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorefrontStoreDelivery"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "StorefrontStoreDelivery": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name of the store"
+          },
+          "zones": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "radiusM": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "cost": {
+                  "$ref": "#/components/schemas/MoneyAmount"
+                },
+                "minOrderTotal": {
+                  "$ref": "#/components/schemas/MoneyAmount"
+                }
+              },
+              "required": [
+                "radiusM",
+                "cost",
+                "minOrderTotal"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Smallest radius first, at least one"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "zones"
+        ],
+        "additionalProperties": false
       },
       "PlaceOrderRequest": {
         "type": "object",

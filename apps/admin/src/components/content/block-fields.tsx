@@ -62,7 +62,28 @@ export function BlockFields({
       return <StepsFields {...props<'steps'>(block)} />;
     case 'products':
       return <ProductsFields {...props<'products'>(block)} trees={trees} />;
+    case 'stores':
+      return <SettingsFields {...props<'stores'>(block)} />;
+    case 'delivery':
+      return <SettingsFields {...props<'delivery'>(block)} />;
   }
+}
+
+/** A block that shows data of the stores: only its heading is written here. */
+function SettingsFields({
+  block,
+  set,
+}: FieldsProps<'stores'> | FieldsProps<'delivery'>) {
+  const t = useTranslations('content.fields');
+  return (
+    <TextField
+      label={t('title')}
+      hint={t(block.type === 'stores' ? 'storesHint' : 'deliveryHint')}
+      value={block.title}
+      max={LIMITS.title}
+      onChange={(title) => set({ title })}
+    />
+  );
 }
 
 function TextFields({ block, set }: FieldsProps<'text'>) {

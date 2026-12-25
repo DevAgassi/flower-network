@@ -1,3 +1,4 @@
+import { pickDefaultLocale } from '@flower/i18n';
 import {
   BadRequestException,
   ConflictException,
@@ -8,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { and, desc, eq, inArray, isNull, lt, max, sql } from 'drizzle-orm';
 import { CatalogService } from '../catalog/catalog.service.js';
+import { AppConfigService } from '../config/app-config.module.js';
 import {
   DATABASE,
   type Database,
@@ -16,6 +18,7 @@ import {
 import type { AuthenticatedUser } from '../identity/authenticated-user.js';
 import { ContentLocales } from '../i18n/content-locales.js';
 import { toPage } from '../openapi/pagination.contract.js';
+import { SettingsService } from '../settings/settings.service.js';
 import {
   mediaIdsOf,
   type PageContent,
@@ -34,6 +37,12 @@ import {
   contentPages,
   contentRevisions,
 } from './content.schema.js';
+import { draftFrom, type PageTemplate } from './page-templates.js';
+
+const EMPTY_DRAFT: PageVersions = {
+  base: { title: '', seoTitle: null, seoDescription: null, blocks: [] },
+  translations: {},
+};
 
 /** Longest time a revision may wait. */
 const MAX_WAIT_MS = 366 * 24 * 60 * 60 * 1000;
@@ -92,6 +101,8 @@ export class ContentPagesService {
     private readonly locales: ContentLocales,
     private readonly catalog: CatalogService,
     private readonly media: ContentMediaService,
+    private readonly settings: SettingsService,
+    private readonly config: AppConfigService,
   ) {}
 
   async list(query: {
@@ -120,17 +131,15 @@ export class ContentPagesService {
 
   async create(
     user: User,
-    input: { slug: string; title: string },
+    input: { slug: string; title: string; template?: PageTemplate },
   ): Promise<PageView> {
-    const { slug, title } = input;
+    const { slug, title, template } = input;
+    const draft = template ? await this.draftOf(template) : EMPTY_DRAFT;
     const [page] = await this.db
       .insert(contentPages)
       .values({
         slug,
-        draft: {
-          base: { title, seoTitle: null, seoDescription: null, blocks: [] },
-          translations: {},
-        },
+        draft: { ...draft, base: { ...draft.base, title } },
         createdBy: user.id,
         updatedBy: user.id,
       })
@@ -140,13 +149,22 @@ export class ContentPagesService {
     return this.get(page.id);
   }
 
-  /** The address is permanent once visitors could open it: links to it must keep working. */
-  async changeSlug(user: User, id: string, slug: string): Promise<PageView> {
+  /**
+   * What is not a part of the draft: the address, permanent once visitors
+   * could open it (links to it must keep working), and the place in the
+   * footer.
+   */
+  async update(
+    user: User,
+    id: string,
+    changes: { slug?: string; footerPosition?: number | null },
+  ): Promise<PageView> {
     await this.db
       .transaction(async (tx) => {
         const page = await this.lock(tx, id);
-        if (page.slug === slug) return;
-        if (await this.wasLive(tx, id)) {
+        const { slug = page.slug, footerPosition = page.footerPosition } =
+          changes;
+        if (page.slug !== slug && (await this.wasLive(tx, id))) {
           throw conflict(
             'slug_locked',
             'The page has been published: its address cannot change',
@@ -154,11 +172,27 @@ export class ContentPagesService {
         }
         await tx
           .update(contentPages)
-          .set({ slug, updatedBy: user.id })
+          .set({ slug, footerPosition, updatedBy: user.id })
           .where(eq(contentPages.id, id));
       })
       .catch(slugTaken);
     return this.get(id);
+  }
+
+  /** The text of a template in the main language of the network and the others it has. */
+  private async draftOf(template: PageTemplate): Promise<PageVersions> {
+    const { locales } = this.locales;
+    const { defaultLocale } = await this.settings.read();
+    const main = pickDefaultLocale(
+      defaultLocale,
+      locales,
+      this.config.get('DEFAULT_LOCALE', { infer: true }),
+    );
+    return draftFrom(
+      template,
+      main,
+      locales.filter((locale) => locale !== main),
+    );
   }
 
   /** Saves a whole version: the default one, or that of a language. */

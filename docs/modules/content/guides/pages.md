@@ -14,8 +14,11 @@ The list shows every page with its **Address** and **Status**: **Draft** (visito
 ## Create a page
 
 1. Press **New page**.
-2. Enter the **Name**: it becomes the heading of the page. The address is suggested from it. `flower-guide` opens at `/uk/flower-guide`.
-3. Press **Create**. The page opens in the editor.
+2. In **Start from** choose an empty page, or a ready text: **Delivery and payment**, **Returns**, **Contacts**.
+3. Enter the **Name**: it becomes the heading of the page. The address is suggested from it. `flower-guide` opens at `/uk/flower-guide`.
+4. Press **Create**. The page opens in the editor.
+
+A ready text has examples in double brackets: `[[24 hours]]`. They are what only you know: terms, contacts, the name of the company. Read each one, correct it and remove the brackets, in every language. The page cannot be published while any are left; the message lists them.
 
 The address can be changed in the editor until the page has been on the site. After that it is permanent, because people and search engines keep links to it.
 
@@ -36,6 +39,8 @@ The address can be changed in the editor until the page has been on the site. Af
 | Tables of facts       | one or two tables with a name and a value in every row                         |
 | Steps                 | advice or an order of actions, with drawings                                   |
 | Products              | products of a category that can be bought now; the row keeps itself up to date |
+| Stores                | every active store with its address, phone and hours, taken from **Locations** |
+| Delivery prices       | what every store takes for delivery, taken from its zones in **Locations**     |
 
 **Text** understands simple marks: an empty line starts a new paragraph, and
 
@@ -66,6 +71,10 @@ Press **Preview**. The draft is saved and opens on the site in a new tab, in the
 - **Cancel the schedule**: the waiting version does not appear. What is on the site stays.
 - **Take off the site**: visitors see "page not found". The draft stays, and you can publish it again.
 - **Delete the page**: possible only when it is neither on the site nor scheduled. It cannot be undone.
+
+## Link in the footer
+
+The footer is at the end of every page of the site. In **Link in the footer** enter the place of the page among the links, the smallest number comes first, and press **Save the place**. Empty the field to take the link away. It works at once, without publishing. A page that is not on the site has no link, whatever its number.
 
 ## If something goes wrong
 

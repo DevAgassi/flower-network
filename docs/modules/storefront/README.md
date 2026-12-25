@@ -71,7 +71,7 @@ Every page lives under `/{locale}/`, where `locale` is exactly a value of `LOCAL
 | `/{locale}/orders/{token}`                   | Order status for the guest link. Private, `noindex`.                                                                                                        |
 | `/sitemap.xml`, `/robots.txt`                | Server routes, no locale prefix.                                                                                                                            |
 
-- The `/$locale` layout route loads the i18n state, the taxonomies and the active stores, reloaded on navigation after 5 minutes (`staleTime`); the root shell takes `<html lang>` from it.
+- The `/$locale` layout route loads the i18n state, the taxonomies, the active stores and the [links of the footer](../content/README.md#information-pages), reloaded on navigation after 5 minutes (`staleTime`); the root shell takes `<html lang>` from it.
 - **A category has no prefix of its own** (STF-07), so its tree must not be named like a page: `cart`, `products` and the others are refused as the slug of a taxonomy and of a content page (`STOREFRONT_PAGES` in [`storefront-pages.ts`](../../../apps/api/src/storefront/storefront-pages.ts), `400`). A new page is added there and to `PAGE_TABS` in [`navigation.ts`](../../../apps/web/src/catalog/navigation.ts); a unit test compares both with the route files.
 - Option buttons on a product page choose the variant through `?variant=<uuid>` (`pickVariant`).
 - Prices are formatted by the server functions (`priceMinText` on cards, `priceText` on variants), never in components: Node and the browser ship different CLDR data, and text formatted on both sides breaks hydration ([journal](journal.md)).

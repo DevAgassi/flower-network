@@ -78,7 +78,12 @@
   "contentPage": {
     "allProducts": "Show all",
     "otherLanguage": "This page is not available in English yet.",
-    "preview": "A preview of the draft: visitors do not see it yet."
+    "preview": "A preview of the draft: visitors do not see it yet.",
+    "delivery": {
+      "upTo": "Up to {distance} from the store",
+      "minOrder": "for orders from {amount}",
+      "free": "Free"
+    }
   },
   "listing": {
     "title": "All products",

@@ -1,5 +1,6 @@
 import type { ApiSchemas } from '@flower/api-client';
 import type { ProductCard } from '#/catalog/catalog.functions';
+import type { StoreDelivery } from '#/sections/delivery-prices';
 import type { SectionPhoto } from '#/sections/section-parts';
 import { type LinkSite, contentLink } from './content-links';
 import type { ContentSection } from './content-section';
@@ -26,6 +27,7 @@ export function sectionsOf(
   blocks: readonly Block[],
   site: LinkSite,
   products: ReadonlyMap<string, ProductCard[]>,
+  delivery: StoreDelivery[] = [],
 ): ContentSection[] {
   const link = (address: string) => contentLink(address, site);
   /** `alt` is empty where the text next to the photo already says it. */
@@ -140,6 +142,11 @@ export function sectionsOf(
           },
         ];
       }
+      case 'delivery':
+        if (!delivery.length) return [];
+        return [{ type: 'delivery', id, title: block.title, stores: delivery }];
+      case 'stores':
+        return [{ type: 'stores', id, title: block.title }];
       // A block newer than this storefront: the rest of the page is shown.
       default:
         return [];
